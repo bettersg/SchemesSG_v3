@@ -8,8 +8,25 @@ import json
 from fb_manager.firebaseManager import FirebaseManager
 from firebase_functions import https_fn, options
 from loguru import logger
+from utils.catalog_pagination import CATALOG_FIELDS
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
+from utils.scheme_lifecycle import INACTIVE_STATUS
+
+
+# Scheme documents also hold internal fields (`approved_by` is a reviewer's
+# email, `scraped_text` a raw page dump), so the response is an allowlist: the
+# catalog card fields plus what the detail page renders.
+DETAIL_FIELDS = (
+    *CATALOG_FIELDS,
+    "eligibility",
+    "how_to_apply",
+    "phone",
+    "email",
+    "address",
+    "service_area",
+    "search_booster",
+)
 
 
 def create_firebase_manager() -> FirebaseManager:
@@ -86,7 +103,10 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
             headers=headers,
         )
 
-    if not doc.exists:
+    data = doc.to_dict() if doc.exists else None
+    # Inactive schemes (dead link) are unlisted. Retired ones still answer, with
+    # status and merged_into, so the site can redirect or show its notice.
+    if data is None or data.get("status") == INACTIVE_STATUS:
         return https_fn.Response(
             response=safe_json_dumps({"error": "Scheme with provided id does not exist"}),
             status=404,
@@ -94,7 +114,7 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
             headers=headers,
         )
 
-    results = {"data": doc.to_dict()}
+    results = {"data": {field: data[field] for field in DETAIL_FIELDS if field in data}}
     return https_fn.Response(
         response=safe_json_dumps(results),
         status=200,

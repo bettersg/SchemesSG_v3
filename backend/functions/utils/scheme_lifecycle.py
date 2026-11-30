@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from typing import Any
 
 
+INACTIVE_STATUS = "inactive"
 RETIRED_STATUS = "retired"
-NON_SEARCHABLE_STATUSES = frozenset({"inactive", RETIRED_STATUS})
+NON_SEARCHABLE_STATUSES = frozenset({INACTIVE_STATUS, RETIRED_STATUS})
 
 
 def retirement_validation_error(

@@ -9,7 +9,7 @@ from google.cloud.firestore_v1.vector import Vector
 from integrations import EmbeddingsManager, FirebaseManager
 from loguru import logger
 from utils.latency import log_elapsed
-from utils.scheme_lifecycle import RETIRED_STATUS
+from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
 from .scorers import compute_vec_scores, rank_results
 
@@ -63,7 +63,7 @@ def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str
             continue
 
         scheme_data = doc.to_dict()
-        if scheme_data.get("status") == RETIRED_STATUS:
+        if scheme_data.get("status") in NON_SEARCHABLE_STATUSES:
             continue
         scheme_data["scheme_id"] = doc.id
         scheme_data.pop("scraped_text", None)
