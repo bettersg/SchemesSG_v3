@@ -21,6 +21,7 @@ from app.content_check import (
     filter_suggestions,
     format_pages,
     norm_url,
+    normalized_diff,
     page_entries,
     page_hash,
     phone_key,
@@ -216,6 +217,16 @@ def test_new_page_is_sent_as_the_page_writes_it():
     new = scraped_pages({"pages": [{"url": LINK, "text": "Call HDB Hub #05-10,\n\nMon-Fri."}]})
     expected = f"Page: {LINK}\nNew page (no previous snapshot):\n+Call HDB Hub #05-10, Mon-Fri."
     assert format_pages([LINK], new) == expected
+
+
+def test_text_before_the_first_word_is_kept():
+    new = scraped_pages({"pages": [{"url": LINK, "text": "#05-10, HDB Hub"}]})
+    assert format_pages([LINK], new).endswith("\n+#05-10, HDB Hub")
+
+
+def test_added_value_keeps_its_prefix_when_the_diff_line_starts_there():
+    diff = normalized_diff("call 6123 4567 mon fri", "call 65 6123 4567 mon fri", "Call +65 6123 4567, Mon-Fri.")
+    assert diff == " Call\n++65\n 6123 4567, Mon-Fri."
 
 
 def test_page_text_that_does_not_line_up_falls_back_to_normalized_words():

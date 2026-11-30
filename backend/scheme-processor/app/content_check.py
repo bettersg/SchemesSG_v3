@@ -77,6 +77,7 @@ URLS = re.compile(r"\]\([^)]*\)|<https?://[^>]*>|https?://\S+")
 MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 IMAGES = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 WORDS = re.compile(r"\$?[^\W_]+(?:[.,][0-9]+)*")  # words and numbers; keeps $3,500 / 1.50 intact
+LAST_SPACE = re.compile(r"\s(?=\S*$)")  # last whitespace in a searched span
 CONTACT_JUNK = re.compile(r"sentry|wixpress|example\.", re.I)  # tracking-code "emails", placeholders
 
 REVIEW_SYSTEM = """You review the source web pages of a Singapore social service scheme listed on SchemesSG.
@@ -205,15 +206,24 @@ def changed_pages(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]
 
 
 def _page_words(text: str, words: List[str]) -> List[str]:
-    """Each of the normalized words as the page writes it, with the punctuation that follows it;
-    links are reduced to their text. Falls back to the normalized words when the two don't line up."""
+    """Each of the normalized words as the page writes it, with the punctuation it touches
+    ("Payoh," "#05" "+65"); links are reduced to their text. Text before the first word and after
+    the last is kept. Falls back to the normalized words when the two don't line up."""
     text = URLS.sub(" ", MARKDOWN_LINK.sub(r"\1", text))
     found = list(WORDS.finditer(text))
     if [m.group().lower() for m in found] != words:
         logger.warning("Page text doesn't line up with its normalized words; the AI gets normalized words")
         return [w + " " for w in words]
-    starts = [m.start() for m in found] + [len(text)]
-    return [text[a:b] for a, b in zip(starts, starts[1:])]
+    if not found:
+        return []
+    # Split each gap between words at its last whitespace, so a prefix such as "#" or "+"
+    # stays with the value it belongs to even when a diff line starts there.
+    cuts = [
+        space.start() if (space := LAST_SPACE.search(text, a.end(), b.start())) else b.start()
+        for a, b in zip(found, found[1:])
+    ]
+    bounds = [0, *cuts, len(text)]
+    return [text[a:b] for a, b in zip(bounds, bounds[1:])]
 
 
 def _one_line(parts: List[str]) -> str:
