@@ -112,7 +112,15 @@ def test_empty_projected_results_skip_hydration(model, mocker):
 def test_scheme_hydration_uses_get_all_and_preserves_requested_order(mocker):
     firestore = mocker.MagicMock()
     firestore.get_all.return_value = [
-        _fake_scheme_doc("second", {"scheme": "Second", "scraped_text": "large"}),
+        _fake_scheme_doc(
+            "second",
+            {
+                "scheme": "Second",
+                "scraped_text": "large",
+                "approved_by": "reviewer@example.org",
+                "search_booster": "kw",
+            },
+        ),
         _fake_scheme_doc("retired", {"scheme": "Retired", "status": "retired"}),
         _fake_scheme_doc("inactive", {"scheme": "Dead link", "status": "inactive"}),
         _fake_scheme_doc("first", {"scheme": "First"}),
@@ -125,7 +133,7 @@ def test_scheme_hydration_uses_get_all_and_preserves_requested_order(mocker):
     )
 
     assert [scheme["scheme_id"] for scheme in schemes] == ["first", "second"]
-    assert "scraped_text" not in schemes[1]
+    assert schemes[1] == {"scheme": "Second", "search_booster": "kw", "scheme_id": "second"}
     assert missing == ["retired", "inactive", "missing"]
     firestore.get_all.assert_called_once()
     firestore.collection.return_value.document.return_value.get.assert_not_called()
