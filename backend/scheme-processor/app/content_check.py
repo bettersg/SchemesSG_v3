@@ -10,7 +10,8 @@ sidebars and footers), normalised to lowercase words and numbers. The phones/ema
 full page text are kept too, because footers often hold them.
 4. No hashes stored yet: save them as the baseline (no AI).
 5. Otherwise a page is changed when its hash differs or its URL is new. Only changed pages go to
-the AI reviewer, as full text, with the stored fields; it says which fields are now out of
+the AI reviewer, as word diffs (added and unchanged text as the page writes it, so suggested
+values keep their capitals and punctuation), with the stored fields; it says which fields are now out of
 date. Phone/email are checked by regex on every run, even when no hash changed.
 6. Not flagged: the new hashes and contacts are saved. Flagged: the old ones stay, so the change
 is found again until a volunteer acts, and a ``contentChecks`` record holds the AI's
@@ -50,7 +51,7 @@ SNAPSHOT_TRUNCATION_MARKER = "\n\n... [text truncated to stay within Firestore 1
 SKIP_STATUSES = ("inactive", "retired")
 
 REVIEW_MODEL = "gpt-5.4-mini"
-PROMPT_VERSION = "v5-normalized-diff"
+PROMPT_VERSION = "v6-cased-diff"
 # Fields the reviewer sees and may update: the extractor's content fields plus regex phone/email.
 CONTENT_FIELDS = (
     "llm_description",
@@ -73,13 +74,15 @@ TRACKER_PATTERNS = ("pixel.wp.com",)  # tracking pixels change on every load
 TRACKING_PARAMS = re.compile(r"^(utm_|fbclid$|gclid$)")
 HTML_TAG = re.compile(r"<[a-zA-Z][^>]*>")
 URLS = re.compile(r"\]\([^)]*\)|<https?://[^>]*>|https?://\S+")
+MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 IMAGES = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 WORDS = re.compile(r"\$?[^\W_]+(?:[.,][0-9]+)*")  # words and numbers; keeps $3,500 / 1.50 intact
+LAST_SPACE = re.compile(r"\s(?=\S*$)")  # last whitespace in a searched span
 CONTACT_JUNK = re.compile(r"sentry|wixpress|example\.", re.I)  # tracking-code "emails", placeholders
 
 REVIEW_SYSTEM = """You review the source web pages of a Singapore social service scheme listed on SchemesSG.
 
-The user message gives the scheme's currently stored fields and word-normalized diffs of changed source pages. Each page starts with "Page: <URL>". Lines beginning with + are newly added text; lines beginning with - were removed. Unmarked context is unchanged. Quotes must come from added (+) text; remove the diff marker when quoting. The text has been normalized to lowercase words and numbers.
+The user message gives the scheme's currently stored fields and word diffs of changed source pages. Each page starts with "Page: <URL>". Lines beginning with + are newly added text; lines beginning with - were removed. Unmarked context is unchanged. Quotes must come from added (+) text; remove the diff marker when quoting. Removed (-) text is normalized to lowercase words and numbers. Added and unchanged text is as the page writes it, without links or line breaks: copy updated values from it with their capitals and punctuation.
 
 Decide which stored fields are now out of date because of what the pages say. For each one, give the updated value, a short quote from the page text that shows the change, and the URL of the page it came from. If no stored field needs updating, return an empty list.
 
@@ -174,7 +177,13 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         key = norm_url(url)
         if key not in pages or len(text) > len(pages[key]["text"]):
             normalized = _words(main)
-            pages[key] = {"url": url, "text": text, "normalized_text": normalized, "hash": page_hash(normalized)}
+            pages[key] = {
+                "url": url,
+                "text": text,
+                "main_text": main,
+                "normalized_text": normalized,
+                "hash": page_hash(normalized),
+            }
     return pages
 
 
@@ -196,35 +205,66 @@ def changed_pages(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]
     ]
 
 
-def normalized_diff(old_text: str, new_text: str, context_words: int = 35) -> str:
-    """Compact word-level diff with unchanged surrounding words for the AI reviewer."""
+def _page_words(text: str, words: List[str]) -> List[str]:
+    """Each of the normalized words as the page writes it, with the punctuation it touches
+    ("Payoh," "#05" "+65"); links are reduced to their text. Text before the first word and after
+    the last is kept. Falls back to the normalized words when the two don't line up."""
+    text = URLS.sub(" ", MARKDOWN_LINK.sub(r"\1", text))
+    found = list(WORDS.finditer(text))
+    if [m.group().lower() for m in found] != words:
+        logger.warning("Page text doesn't line up with its normalized words; the AI gets normalized words")
+        return [w + " " for w in words]
+    if not found:
+        return []
+    # Split each gap between words at its last whitespace, so a prefix such as "#" or "+"
+    # stays with the value it belongs to even when a diff line starts there.
+    cuts = [
+        space.start() if (space := LAST_SPACE.search(text, a.end(), b.start())) else b.start()
+        for a, b in zip(found, found[1:])
+    ]
+    bounds = [0, *cuts, len(text)]
+    return [text[a:b] for a, b in zip(bounds, bounds[1:])]
+
+
+def _one_line(parts: List[str]) -> str:
+    return " ".join("".join(parts).split())
+
+
+def normalized_diff(old_text: str, new_text: str, new_page_text: str, context_words: int = 35) -> str:
+    """Compact word-level diff with unchanged surrounding words for the AI reviewer. Words are
+    compared normalized. Removed words can only be shown normalized (that is all that is stored);
+    added and unchanged words are shown as new_page_text writes them."""
     old_words, new_words = old_text.split(), new_text.split()
+    shown = _page_words(new_page_text, new_words)
     matcher = difflib.SequenceMatcher(None, old_words, new_words, autojunk=False)
     chunks = []
     for group in matcher.get_grouped_opcodes(context_words):
         lines = []
         for tag, i1, i2, j1, j2 in group:
-            if tag in ("equal", "delete", "replace") and i1 != i2:
-                prefix = " " if tag == "equal" else "-"
-                lines.append(prefix + " ".join(old_words[i1:i2]))
+            if tag == "equal" and i1 != i2:
+                lines.append(" " + _one_line(shown[j1:j2]))
+            elif tag in ("delete", "replace") and i1 != i2:
+                lines.append("-" + " ".join(old_words[i1:i2]))
             if tag in ("insert", "replace") and j1 != j2:
-                lines.append("+" + " ".join(new_words[j1:j2]))
+                lines.append("+" + _one_line(shown[j1:j2]))
         chunks.append("\n".join(lines))
     return "\n...\n".join(chunks)
 
 
 def format_pages(urls: List[str], new: Dict[str, Dict[str, Any]], previous: Optional[Dict[str, str]] = None) -> str:
-    """Send normalized word diffs, with surrounding context, not full page text."""
+    """Word diffs with surrounding context, not full page text. Added and unchanged text is shown as
+    the page writes it, so the AI's suggested values keep their capitals and punctuation (#497)."""
     previous = previous or {}
     sections = []
     for url in urls:
         key = norm_url(url)
-        current = new[key]["normalized_text"]
+        current, page_text = new[key]["normalized_text"], new[key]["main_text"]
         prior = previous.get(key)
         if prior is None:
-            sections.append(f"Page: {url}\nNew page (no previous snapshot):\n+{current}")
+            added = _one_line(_page_words(page_text, current.split()))
+            sections.append(f"Page: {url}\nNew page (no previous snapshot):\n+{added}")
         else:
-            sections.append(f"Page: {url}\n{normalized_diff(prior, current)}")
+            sections.append(f"Page: {url}\n{normalized_diff(prior, current, page_text)}")
     output = "\n\n".join(sections)
     return output
 
