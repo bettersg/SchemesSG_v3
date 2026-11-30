@@ -197,7 +197,30 @@ def test_only_changed_pages_go_to_ai_as_full_text():
     store = FakeStore(scheme({LINK: "Age 60 and above", LINK + "/about": "About us"}))
     review = reviewer([])
     run(store, scrape=scraper({LINK: "Age 65 and above\nFooter", LINK + "/about": "About us"}), review=review)
-    assert review.calls == [f"Page: {LINK}\n age\n-60\n+65\n and above\n+footer"]
+    assert review.calls == [f"Page: {LINK}\n Age\n-60\n+65\n and above\n+Footer"]
+
+
+def test_ai_sees_added_text_with_its_capitals_and_punctuation():
+    """#497: the AI copied values from normalized text, so approvals saved them lowercase."""
+    address = "490 Lorong 6 Toa Payoh, HDB Hub #05-10, Singapore 310490"
+    store = FakeStore(scheme({LINK: "Visit us at our centre."}))
+    review = reviewer([])
+    main = f"Visit us at [{address}](https://maps.example.org/x)."
+    run(store, scrape=scraper({LINK: main + "\n\nFooter"}, main={LINK: main}), review=review)
+    assert review.calls == [f"Page: {LINK}\n Visit us at\n-our centre\n+{address}."]
+    # Snapshots and hashes stay normalized, so change detection is unchanged.
+    assert store.texts[norm_url(LINK)] == "visit us at 490 lorong 6 toa payoh hdb hub 05 10 singapore 310490"
+
+
+def test_new_page_is_sent_as_the_page_writes_it():
+    new = scraped_pages({"pages": [{"url": LINK, "text": "Call HDB Hub #05-10,\n\nMon-Fri."}]})
+    expected = f"Page: {LINK}\nNew page (no previous snapshot):\n+Call HDB Hub #05-10, Mon-Fri."
+    assert format_pages([LINK], new) == expected
+
+
+def test_page_text_that_does_not_line_up_falls_back_to_normalized_words():
+    new = scraped_pages({"pages": [{"url": LINK, "text": "İstanbul office"}]})  # İ lowercases to 2 chars
+    assert format_pages([LINK], new).endswith(f"\n+{new[norm_url(LINK)]['normalized_text']}")
 
 
 def test_not_flagged_saves_new_hashes():
@@ -325,7 +348,13 @@ def test_scraped_pages_drops_trackers_and_keeps_longest_copy():
         }
     )
     assert pages == {
-        norm_url(LINK): {"url": LINK + "/", "text": "longer", "normalized_text": "longer", "hash": page_hash("longer")}
+        norm_url(LINK): {
+            "url": LINK + "/",
+            "text": "longer",
+            "main_text": "longer",
+            "normalized_text": "longer",
+            "hash": page_hash("longer"),
+        }
     }
 
 
