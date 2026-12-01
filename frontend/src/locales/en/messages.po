@@ -681,11 +681,6 @@ msgstr "Giving this the thought it needs"
 msgid "Health & Wellbeing"
 msgstr "Health & Wellbeing"
 
-#. Heading of the crisis helplines pinned above the scheme results
-#: src/components/chat/schemes-list.tsx
-msgid "Help is available now"
-msgstr "Help is available now"
-
 #: src/components/schemes/scheme-detail.tsx
 msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
 msgstr "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
@@ -804,11 +799,6 @@ msgstr "I need support for seniors or caregivers"
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "I'm a single parent looking for financial assistance…"
-
-#. Line under the crisis helplines heading
-#: src/components/chat/schemes-list.tsx
-msgid "If you or someone else is in immediate danger, call 999 or 995."
-msgstr "If you or someone else is in immediate danger, call 999 or 995."
 
 #. Info banner heading: disclaimer about scheme accuracy
 #: src/components/schemes/scheme-detail.tsx

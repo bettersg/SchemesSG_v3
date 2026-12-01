@@ -138,59 +138,6 @@ describe("chat provider flow", () => {
     });
   });
 
-  it("pins streamed crisis lines above the cards until a new chat", async () => {
-    server.use(
-      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
-        streamResponse([
-          {
-            type: "crisis_support",
-            data: {
-              lines: [
-                { name: "Samaritans of Singapore (SOS)", phone: "1767" },
-                {
-                  name: "National Anti-Violence and Sexual Harassment Helpline",
-                  phone: "1800-777-0000",
-                },
-              ],
-            },
-          },
-          { type: "text", data: { text: "You don't have to face this alone." } },
-          { type: "schemes_update", data: { schemes: [catalogScheme] } },
-        ]),
-      ),
-    );
-    const user = userEvent.setup();
-    render(
-      <I18nWrapper>
-        <ChatProvider>
-          <ChatJourney message="My dad says he doesn't want to wake up anymore" />
-        </ChatProvider>
-      </I18nWrapper>,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Start chat" }));
-
-    expect(
-      (await screen.findAllByRole("heading", { name: "Help is available now" }))
-        .length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole("link", { name: /Samaritans of Singapore \(SOS\): 1767/ })[0],
-    ).toHaveAttribute("href", "tel:1767");
-    expect(
-      screen.getAllByRole("link", { name: /Helpline: 1800-777-0000/ })[0],
-    ).toHaveAttribute("href", "tel:18007770000");
-
-    await user.click(screen.getAllByRole("button", { name: "New chat" })[0]);
-    await user.click(await screen.findByRole("button", { name: "Confirm" }));
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("heading", { name: "Help is available now" }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
   it("rolls a failed turn back into the composer for retry", async () => {
     server.use(
       http.post(

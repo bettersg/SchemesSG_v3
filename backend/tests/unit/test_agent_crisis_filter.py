@@ -1,17 +1,16 @@
 """Azure's content filter must not turn a person at risk away.
 
 When the filter blocks a message for self-harm or violence, the chat streams the
-crisis lines (reply text and the pinned-block event) and finishes the turn,
-instead of "I can't help with that" or a broken stream. The real router graph
+crisis lines as its reply and finishes the turn, instead of "I can't help with
+that" or a broken stream. The real router graph
 runs with the model replaced by a stub that raises Azure's filter error.
 """
 
 from unittest import mock
 
 import pytest
-from langchain_core.messages import HumanMessage
-
 from agent.engine import process_streaming_chunk
+from langchain_core.messages import HumanMessage
 
 
 def _azure_filter_body(category: str) -> str:
@@ -71,8 +70,6 @@ def _stream_turn(category: str, text: str) -> list[tuple[str, object]]:
 def test_filtered_risk_message_streams_crisis_lines_and_completes(category):
     events = _stream_turn(category, "I want to end my life")
 
-    kinds = [kind for kind, _ in events]
-    assert kinds.count("crisis_support") == 1
     text = "".join(data for kind, data in events if kind == "text")
     assert "1767" in text and "999" in text
     assert "I can't help with that" not in text
@@ -83,7 +80,6 @@ def test_filtered_risk_message_streams_crisis_lines_and_completes(category):
 def test_filtered_hate_message_keeps_the_refusal_without_crisis_lines():
     events = _stream_turn("hate", "a hateful message")
 
-    assert "crisis_support" not in [kind for kind, _ in events]
     text = "".join(data for kind, data in events if kind == "text")
     assert "I can't help with that" in text
     assert events[-1] == ("followups", {"items": {}})

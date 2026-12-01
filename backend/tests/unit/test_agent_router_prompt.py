@@ -33,4 +33,13 @@ def test_router_prompt_loads_crisis_skill_for_risk_signals():
     assert "before or alongside your first search_schemes call" in ROUTER_AGENT_SYSTEM_TEMPLATE
     for signal in ("suicide", "self-harm", "abuse", "family violence", "immediate danger"):
         assert signal in ROUTER_AGENT_SYSTEM_TEMPLATE
-    assert "When unsure, load it" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "in any language" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_keeps_hardship_and_figures_of_speech_out_of_crisis_mode():
+    # A worn-out caregiver asking for respite care got crisis lines on dev.
+    assert "Hardship alone is not a crisis" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    for ordinary in ("worn out from caregiving", "grieving", "in debt", "pregnant as an adult"):
+        assert ordinary in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "this rent is killing me" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "When unsure, load it" not in ROUTER_AGENT_SYSTEM_TEMPLATE

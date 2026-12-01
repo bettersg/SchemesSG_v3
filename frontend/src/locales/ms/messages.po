@@ -681,11 +681,6 @@ msgstr "Memberikan pertimbangan yang sewajarnya"
 msgid "Health & Wellbeing"
 msgstr "Kesihatan & Kesejahteraan"
 
-#. Heading of the crisis helplines pinned above the scheme results
-#: src/components/chat/schemes-list.tsx
-msgid "Help is available now"
-msgstr ""
-
 #: src/components/schemes/scheme-detail.tsx
 msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
 msgstr "Bantu pastikan Schemes.sg tepat dengan membetulkan penyenaraian ini atau menyumbang skim baharu."
@@ -804,11 +799,6 @@ msgstr "Saya memerlukan sokongan untuk warga emas atau penjaga"
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "Saya seorang ibu/bapa tunggal yang mencari bantuan kewangan…"
-
-#. Line under the crisis helplines heading
-#: src/components/chat/schemes-list.tsx
-msgid "If you or someone else is in immediate danger, call 999 or 995."
-msgstr ""
 
 #. Info banner heading: disclaimer about scheme accuracy
 #: src/components/schemes/scheme-detail.tsx

@@ -1,8 +1,5 @@
 import type { RawSchemeData } from "@/types/types";
 
-/** A helpline the backend pins above the scheme cards when a chat signals crisis (#499). */
-export type CrisisLine = { name: string; phone: string };
-
 export type ChatStreamEvent =
   | {
       type: "chunk";
@@ -44,12 +41,6 @@ export type ChatStreamEvent =
       type: "schemes_update";
       data: {
         schemes?: RawSchemeData[];
-      };
-    }
-  | {
-      type: "crisis_support";
-      data: {
-        lines?: CrisisLine[];
       };
     }
   | {

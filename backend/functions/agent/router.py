@@ -25,7 +25,7 @@ from .tools import (
     retrieve_schemes_by_ids_tool,
     search_schemes_tool,
 )
-from .tools.load_skill import CRISIS_LINES_TEXT, emit_crisis_support
+from .tools.load_skill import CRISIS_LINES_TEXT
 
 
 logger = setup_logging()
@@ -127,7 +127,6 @@ class RouterAgentGraph:
             # so the stream ends cleanly instead of hanging on an exception.
             if _is_content_filter_error(err) and _CRISIS_FILTER_PATTERN.search(str(err)):
                 logger.info("Content filter blocked self-harm or violence; returning crisis lines")
-                emit_crisis_support()
                 return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
             if _is_content_filter_error(err):
                 logger.info("Content filter triggered; returning safe refusal")

@@ -6,7 +6,6 @@ import asyncio
 from typing import Any, Literal
 
 from langchain_core.tools import StructuredTool
-from langgraph.config import get_stream_writer
 from pydantic import BaseModel, Field
 
 
@@ -32,10 +31,11 @@ DRAFT_EMAIL_PROMPT = (
     "an English email."
 )
 
-# One source for the crisis skill text, the block pinned above the scheme cards
-# and the content-filter fallback in router.py.
-# ponytail: provisional list pending Partner E sign-off (#499); add text/WhatsApp
-# lines once verified.
+# One source for the crisis skill text and the content-filter fallback in router.py.
+# Numbers checked on official sites, Dec 2026: police.gov.sg, gov.sg, sos.org.sg,
+# moh.gov.sg, msf.gov.sg. Partner E still has to sign off the list (#499).
+# ponytail: call lines only; Police SMS 70999 and the SOS/Mindline WhatsApp lines
+# need sms:/WhatsApp links in the UI, add them with that.
 CRISIS_LINES = (
     {"name": "Police", "phone": "999"},
     {"name": "Ambulance (SCDF)", "phone": "995"},
@@ -47,11 +47,20 @@ CRISIS_LINES_TEXT = "\n".join(f"- {line['name']}: {line['phone']}" for line in C
 
 CRISIS_SUPPORT_PROMPT = (
     "The user, or someone they are asking about, may be at risk: suicide or self-harm, abuse, family "
-    "violence, or immediate danger. Start your reply with one short, warm sentence acknowledging what "
-    "they shared, then list these crisis lines exactly as written, before any scheme suggestions. Say "
-    "that anyone in immediate danger should call 999 or 995 now. Do not refuse, lecture, minimise, or "
-    "ask probing questions about the crisis, and do not promise outcomes or confidentiality. Then "
-    "continue as usual: search for schemes that fit their situation and mention a few.\n"
+    "violence, or immediate danger. If their words show only hardship or a figure of speech (\"this rent "
+    "is killing me\"), with no sign of harm or danger, answer normally without crisis lines. Otherwise, "
+    "start with one short, warm sentence acknowledging what they shared. Then, before any scheme "
+    "suggestions, give the crisis lines that fit:\n"
+    "- suicide, self-harm or emotional crisis: Samaritans of Singapore (SOS) and National Mindline\n"
+    "- abuse, family violence or sexual harassment: National Anti-Violence and Sexual Harassment Helpline\n"
+    "- immediate danger: Police (999) or Ambulance (SCDF) (995), always\n"
+    "Do not list lines that do not fit. Write the whole reply in the language and script of the user's "
+    "message (Tamil for Tamil, Malay for Malay, Chinese for Chinese), never in another language, but keep "
+    "the line names and numbers exactly as written. Point them to people who can help; do not offer to "
+    "stay, wait or talk with them yourself. Do not refuse, lecture, minimise, describe methods, or ask "
+    "probing questions about the crisis, and do not promise outcomes or confidentiality. If longer-term "
+    "help would fit (counselling, caregiver or eldercare support, shelter, financial help), search for "
+    "schemes and mention a few; otherwise keep the reply short and focused on reaching help now.\n"
     "Crisis lines:\n" + CRISIS_LINES_TEXT
 )
 
@@ -84,7 +93,7 @@ def _build_skills_payload(skill: str) -> dict[str, Any]:
     elif skill == "draft_email":
         selected = {"draft_email": skills["draft_email"]}
     elif skill == "crisis_support":
-        # Not part of "all": loading it pins the crisis lines in the UI.
+        # Not part of "all": it makes the reply lead with crisis lines.
         selected = {"crisis_support": CRISIS_SUPPORT_PROMPT}
     else:
         selected = skills
@@ -96,25 +105,11 @@ def _build_skills_payload(skill: str) -> dict[str, Any]:
     }
 
 
-def emit_crisis_support() -> None:
-    """Tell the chat UI to pin the crisis lines above the scheme cards."""
-    try:
-        get_stream_writer()({"type": "crisis_support", "data": {"lines": list(CRISIS_LINES)}})
-    except Exception:
-        # No writer outside a streamed run (non-stream API, evals); the reply
-        # text still carries the lines.
-        pass
-
-
 def _load_skills_sync(skill: SkillName = "all") -> dict[str, Any]:
-    if skill == "crisis_support":
-        emit_crisis_support()
     return _build_skills_payload(skill)
 
 
 async def _load_skills_async(skill: SkillName = "all") -> dict[str, Any]:
-    if skill == "crisis_support":
-        emit_crisis_support()
     return await asyncio.to_thread(_build_skills_payload, skill)
 
 
@@ -130,4 +125,4 @@ load_skills_tool = StructuredTool.from_function(
 )
 
 
-__all__ = ["CRISIS_LINES_TEXT", "emit_crisis_support", "load_skills_tool"]
+__all__ = ["CRISIS_LINES_TEXT", "load_skills_tool"]
