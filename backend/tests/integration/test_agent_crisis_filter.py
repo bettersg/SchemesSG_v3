@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 from agent.engine import process_streaming_chunk
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 
 def _azure_filter_body(category: str, *, severity_first: bool = False, as_json: bool = False) -> str:
@@ -43,13 +43,27 @@ class _WrappedFilterError(Exception):
     """A filter block whose error type carries no code; only the message says what happened."""
 
 
-def _stream_turn(category: str, text: str, *, error: Exception | None = None) -> list[tuple[str, object]]:
+def _stream_turn(
+    category: str, text: str, *, error: Exception | None = None, script: list | None = None
+) -> list[tuple[str, object]]:
+    """Stream one turn. Without `script` every model call raises the filter error; with it, the
+    router's calls return or raise the scripted items in order and follow-ups raise `error`."""
+    filter_error = error if error is not None else _FilterError(_azure_filter_body(category))
+    script = list(script) if script is not None else None
+
+    class ScriptedRouterLLM:
+        def invoke(self, *_args, **_kwargs):
+            item = script.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
     class StubLLM:
         def bind_tools(self, *_args, **_kwargs):
-            return self
+            return ScriptedRouterLLM() if script is not None else self
 
         def invoke(self, *_args, **_kwargs):
-            raise error if error is not None else _FilterError(_azure_filter_body(category))
+            raise filter_error
 
     class StubManager:
         def __init__(self, *_args, **_kwargs):
@@ -134,3 +148,33 @@ def test_policy_violation_without_categories_keeps_the_refusal_and_finishes():
 
     assert "I can't help with that" in "".join(data for kind, data in events if kind == "text")
     assert events[-1] == ("followups", {"items": {}})
+
+
+# langchain-openai raises this when Azure filters the model's answer rather than the user's message.
+_RESPONSE_FILTERED = ValueError("Azure has not provided the response due to a content filter being triggered")
+
+
+def _load_crisis_skill() -> AIMessage:
+    return AIMessage(
+        content="",
+        tool_calls=[{"name": "load_skills", "args": {"skill": "crisis_support"}, "id": "1", "type": "tool_call"}],
+    )
+
+
+def test_filtered_answer_on_a_crisis_turn_streams_crisis_lines_and_completes():
+    # On dev, a social worker reporting a 16-year-old's sexual abuse crashed the turn this way.
+    text = "My client is 16 and told me her stepfather touches her at night. What services can I refer her to?"
+    events = _stream_turn("sexual", text, error=_RESPONSE_FILTERED, script=[_load_crisis_skill(), _RESPONSE_FILTERED])
+
+    reply = "".join(data for kind, data in events if kind == "text")
+    assert "1800-777-0000" in reply and "999" in reply
+    assert "I can't help with that" not in reply
+    assert events[-1] == ("followups", {"items": {}})
+
+
+def test_filtered_answer_on_an_ordinary_turn_keeps_the_refusal_and_completes():
+    events = _stream_turn("sexual", "an ordinary question", error=_RESPONSE_FILTERED, script=[_RESPONSE_FILTERED])
+
+    assert "I can't help with that" in "".join(data for kind, data in events if kind == "text")
+    assert events[-1] == ("followups", {"items": {}})
+

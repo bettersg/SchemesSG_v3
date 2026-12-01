@@ -43,7 +43,9 @@ def is_content_filter_error(err: Exception) -> bool:
     code = getattr(err, "code", None)
     if code == "content_filter":
         return True
-    return "content_filter" in str(err) or "ResponsibleAIPolicyViolation" in str(err)
+    text = str(err)
+    # The last one is langchain-openai's error when Azure filters the model's answer itself.
+    return any(m in text for m in ("content_filter", "ResponsibleAIPolicyViolation", "content filter being triggered"))
 
 
 @dataclass(frozen=True)

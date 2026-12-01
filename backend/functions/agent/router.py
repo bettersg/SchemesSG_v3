@@ -57,6 +57,16 @@ _CRISIS_FILTER_PATTERN = re.compile(
 )
 
 
+def _crisis_skill_loaded_this_turn(messages: list) -> bool:
+    """Whether load_skills returned crisis_support since the user's latest message."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if getattr(message, "name", None) == "load_skills" and "crisis_support" in str(message.content):
+            return True
+    return False
+
+
 class RouterAgentState(TypedDict):
     messages: Annotated[list[AIMessage | HumanMessage | SystemMessage], add_messages]
 
@@ -113,7 +123,9 @@ class RouterAgentGraph:
             # etc.) with a content_filter error. Turn that into a calm refusal
             # so the stream ends cleanly instead of hanging on an exception.
             if is_content_filter_error(err):
-                if _CRISIS_FILTER_PATTERN.search(str(err)):
+                # A blocked message about self-harm or violence, or a blocked answer on a turn
+                # already in crisis mode (Azure then names no category).
+                if _CRISIS_FILTER_PATTERN.search(str(err)) or _crisis_skill_loaded_this_turn(all_messages):
                     logger.info("Content filter blocked self-harm or violence; returning crisis lines")
                     return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
                 logger.info("Content filter triggered; returning safe refusal")
