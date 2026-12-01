@@ -174,6 +174,8 @@ def main():
     outdir.mkdir(exist_ok=True)
 
     print(f"Running agent ({os.getenv('FB_PROJECT_ID')}) over {len(queries)} queries ...\n")
+    # Untimed warm-up turn: Firebase, gRPC and tokenizer cold start would otherwise land in the first turn's latency.
+    run_agent(queries[0]["query"], thread_id=f"eval-{ts}-warmup")
     rows = []
     ragas_samples = []
     for q in queries:
@@ -219,13 +221,14 @@ def main():
 
     # ---- latency and tokens per turn (all LLM calls in the turn, every model)
     latencies = [r["elapsed_s"] for r in rows]
-    if len(latencies) >= 2:
+    if latencies:
         summary["latency_p50_s"] = statistics.median(latencies)
-        summary["latency_p95_s"] = statistics.quantiles(latencies, n=20, method="inclusive")[-1]
+        summary["latency_p95_s"] = (statistics.quantiles(latencies, n=20, method="inclusive")[-1]
+                                    if len(latencies) > 1 else latencies[0])
+        print(f"  Latency   : p50 {summary['latency_p50_s']:.1f}s  p95 {summary['latency_p95_s']:.1f}s")
     for key, label in (("input_tokens", "input"), ("output_tokens", "output")):
         totals = [sum(u.get(key, 0) for u in r["usage"].values()) for r in rows]
         summary[f"{label}_tokens_per_turn"] = sum(totals) / len(totals) if totals else 0.0
-    print(f"  Latency   : p50 {summary.get('latency_p50_s', 0):.1f}s  p95 {summary.get('latency_p95_s', 0):.1f}s")
     print(f"  Tokens    : {summary['input_tokens_per_turn']:.0f} in / {summary['output_tokens_per_turn']:.0f} out per turn")
 
     # ---- write phase-1 artifacts: tool-use results + traces for phase-2 RAGAS scoring
