@@ -25,12 +25,16 @@ uv run --with "numpy<2" --with torch --with transformers --with faiss-cpu \
 ```
 
 The agent evaluation runs in two phases. Phase 1 reads the production scheme
-corpus but replaces all agent persistence with an in-memory evaluation store:
+corpus, or `schemessg-v3-dev` with `--dev` (reads `functions/.env.dev`; its corpus
+is synced daily from production), but replaces all agent persistence with an
+in-memory evaluation store. It runs the models set in `functions/agent/` and
+records each turn's latency and token use per model:
 
 ```bash
 cd backend/functions
-uv run ../scripts/run_agent_eval.py
-uv run --with "numpy<2" --with "ragas==0.2.15" \
+uv run ../scripts/run_agent_eval.py        # production
+uv run ../scripts/run_agent_eval.py --dev  # schemessg-v3-dev
+uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \
   --with "langchain-community==0.3.1" --with langchain-openai \
   ../scripts/score_ragas_from_traces.py ../scripts/benchmark_out/agent_traces_TIMESTAMP.json
 ```

@@ -1,7 +1,7 @@
 """Agent eval harness — evaluates the SchemesSG LangGraph router agent end to end.
 
-Runs the REAL agent (RouterAgentGraph) against production scheme data + Azure
-gpt-5.4-mini without persisting evaluation state,
+Runs the REAL agent (RouterAgentGraph), with the models set in agent/, against the
+production scheme corpus (or schemessg-v3-dev with --dev) without persisting evaluation state,
 captures the full message trace per query (tool calls + tool outputs + final answer),
 and scores THREE dimensions:
 
@@ -30,9 +30,11 @@ Run:
     cd backend/functions
     uv run ../scripts/run_agent_eval.py                 # phase 1 -> writes traces + tool-use
     uv run ../scripts/run_agent_eval.py --limit 2       # smoke
+    uv run ../scripts/run_agent_eval.py --dev           # schemessg-v3-dev instead of production
     # then phase 2 (see score_ragas_from_traces.py header for the pinned invocation)
 
-Must run from backend/functions/ (imports the agent package). Reads .env.prod.
+Must run from backend/functions/ (imports the agent package). Reads .env.prod, or .env.dev with --dev.
+Each turn also records wall-clock latency and token use per model.
 Firestore access is read-only: the graph has no checkpointer, and the query/rerank
 persistence seams are replaced with an in-memory evaluation store.
 """
@@ -41,6 +43,7 @@ import argparse
 import csv
 import json
 import os
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -58,17 +61,19 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "True")
 PROD_PROJECT_ID = "schemessg"
+DEV_PROJECT_ID = "schemessg-v3-dev"
 _EVAL_RESULTS: dict[str, list[dict]] = {}
 
 from agent_eval_queries import AGENT_QUERIES  # noqa: E402
 
 
-def load_prod_environment() -> None:
-    env_file = FUNCTIONS_DIR / ".env.prod"
+def load_environment(dev: bool) -> None:
+    env_name, project_id = (".env.dev", DEV_PROJECT_ID) if dev else (".env.prod", PROD_PROJECT_ID)
+    env_file = FUNCTIONS_DIR / env_name
     if not load_dotenv(env_file, override=True):
-        raise RuntimeError(f"Unable to load production environment: {env_file}")
-    if os.getenv("FB_PROJECT_ID") != PROD_PROJECT_ID:
-        raise RuntimeError(f"Agent evaluation must use {PROD_PROJECT_ID}")
+        raise RuntimeError(f"Unable to load environment: {env_file}")
+    if os.getenv("FB_PROJECT_ID") != project_id:
+        raise RuntimeError(f"Agent evaluation must use {project_id}")
 
 
 def save_eval_query(_handler, _query: str, _session_id: str, schemes: list[dict]) -> str:
@@ -89,9 +94,10 @@ def save_eval_rerank(_doc_id: str, schemes: list[dict]) -> str:
 
 # ------------------------------------------------------------------ run the agent
 def run_agent(query: str, thread_id: str) -> dict:
-    """Invoke the compiled router graph once; return trace: tools called, tool outputs, answer."""
+    """Invoke the compiled router graph once; return trace: tools called, tool outputs, answer, latency, tokens."""
     import agent.tools.filter_rerank as filter_rerank_module
     from agent.router import RouterAgentGraph
+    from langchain_core.callbacks import get_usage_metadata_callback
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
     from search import QueryHandler
 
@@ -101,11 +107,14 @@ def run_agent(query: str, thread_id: str) -> dict:
         patch.object(QueryHandler, "save_llm_query", save_eval_query),
         patch.object(filter_rerank_module, "_retrieve_search_results_by_doc_id", retrieve_eval_results),
         patch.object(filter_rerank_module, "_save_filtered_reranked_schemes", save_eval_rerank),
+        get_usage_metadata_callback() as usage,
     ):
+        started = time.perf_counter()
         result = graph.invoke(
             {"messages": [HumanMessage(content=query)]},
             config={"configurable": {"thread_id": thread_id}},
         )
+        elapsed_s = time.perf_counter() - started
     messages = result.get("messages", []) if isinstance(result, dict) else []
 
     tools_called: list[str] = []
@@ -131,7 +140,8 @@ def run_agent(query: str, thread_id: str) -> dict:
             if isinstance(c, str) and c.strip():
                 final_answer = c.strip()
 
-    return {"tools_called": tools_called, "tool_outputs": tool_outputs, "answer": final_answer}
+    return {"tools_called": tools_called, "tool_outputs": tool_outputs, "answer": final_answer,
+            "elapsed_s": elapsed_s, "usage": usage.usage_metadata}
 
 
 # ------------------------------------------------------------------ dim 1: tool-use accuracy
@@ -154,8 +164,9 @@ def tool_use_scores(called: list[str], expected: set[str], allow_extra: set[str]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None, help="run only first N queries (smoke test)")
+    ap.add_argument("--dev", action="store_true", help="use schemessg-v3-dev and .env.dev instead of production")
     args = ap.parse_args()
-    load_prod_environment()
+    load_environment(args.dev)
 
     queries = AGENT_QUERIES[: args.limit] if args.limit else AGENT_QUERIES
     ts = time.strftime("%Y%m%d-%H%M%S")
@@ -177,7 +188,8 @@ def main():
         ragas_scorable = bool(q["expected_tools"] & {"search_schemes", "retrieve_schemes_by_ids"})
         rows.append({"id": q["id"], "kind": q["kind"], "query": q["query"],
                      "expected": sorted(q["expected_tools"]), "called": trace["tools_called"],
-                     "tool_use": tu, "ragas_scorable": ragas_scorable})
+                     "tool_use": tu, "ragas_scorable": ragas_scorable,
+                     "elapsed_s": trace["elapsed_s"], "usage": trace["usage"]})
         ragas_samples.append({
             "user_input": q["query"],
             "response": trace["answer"] or "(no answer produced)",
@@ -186,7 +198,8 @@ def main():
             "ragas_scorable": ragas_scorable,
         })
         print(f"{q['id']} [{q['kind']:<6}] tools={trace['tools_called']}  "
-              f"exp={sorted(q['expected_tools'])}  F1={tu['f1']:.2f} exact={int(tu['exact_match'])}")
+              f"exp={sorted(q['expected_tools'])}  F1={tu['f1']:.2f} exact={int(tu['exact_match'])}  "
+              f"{trace['elapsed_s']:.1f}s")
 
     # ---- dim 1 aggregate
     def avg(key):
@@ -204,6 +217,17 @@ def main():
     summary = {"tool_precision": avg("precision"), "tool_recall": avg("recall"),
                "tool_f1": avg("f1"), "tool_exact_match": avg("exact_match")}
 
+    # ---- latency and tokens per turn (all LLM calls in the turn, every model)
+    latencies = [r["elapsed_s"] for r in rows]
+    if len(latencies) >= 2:
+        summary["latency_p50_s"] = statistics.median(latencies)
+        summary["latency_p95_s"] = statistics.quantiles(latencies, n=20, method="inclusive")[-1]
+    for key, label in (("input_tokens", "input"), ("output_tokens", "output")):
+        totals = [sum(u.get(key, 0) for u in r["usage"].values()) for r in rows]
+        summary[f"{label}_tokens_per_turn"] = sum(totals) / len(totals) if totals else 0.0
+    print(f"  Latency   : p50 {summary.get('latency_p50_s', 0):.1f}s  p95 {summary.get('latency_p95_s', 0):.1f}s")
+    print(f"  Tokens    : {summary['input_tokens_per_turn']:.0f} in / {summary['output_tokens_per_turn']:.0f} out per turn")
+
     # ---- write phase-1 artifacts: tool-use results + traces for phase-2 RAGAS scoring
     traces_path = outdir / f"agent_traces_{ts}.json"
     traces_path.write_text(
@@ -218,7 +242,7 @@ def main():
 
     print(f"\nWrote:\n  {traces_path}\n  {outdir / f'agent_tooluse_summary_{ts}.csv'}")
     print("\nNext — score faithfulness + response relevancy (isolated env):")
-    print('  cd backend/functions && uv run --with "numpy<2" --with "ragas==0.2.15" \\')
+    print('  cd backend/functions && uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \\')
     print('    --with "langchain-community==0.3.1" --with langchain-openai \\')
     print(f'    ../scripts/score_ragas_from_traces.py "{traces_path}"')
 

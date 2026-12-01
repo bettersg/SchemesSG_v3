@@ -17,7 +17,7 @@ reverse-question relevancy step mis-scores — including them would unfairly dra
 Those turns are still fully covered by Dimension 1 (tool-use accuracy).
 
 Run (from backend/functions, pins matter — see run_agent_eval.py header):
-    uv run --with "numpy<2" --with "ragas==0.2.15" --with "langchain-community==0.3.1" \
+    uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" --with "langchain-community==0.3.1" \
         --with langchain-openai ../scripts/score_ragas_from_traces.py <traces.json>
 
 Reads .env.dev for the judge LLM + embeddings.
