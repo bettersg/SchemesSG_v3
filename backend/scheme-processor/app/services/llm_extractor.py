@@ -83,8 +83,8 @@ async def extract_with_llm(content: str, scheme_name: str = "") -> Dict[str, Any
         import litellm
 
         # Get Azure config from environment
-        azure_key = os.getenv("AZURE_OPENAI_API_KEY", "")
-        azure_base = os.getenv("AZURE_OPENAI_ENDPOINT", "")
+        azure_key = os.getenv("AZURE_OPENAI_API_KEY_SEA", "")
+        azure_base = os.getenv("AZURE_OPENAI_ENDPOINT_SEA", "")
         azure_version = os.getenv("OPENAI_API_VERSION", "2025-01-01-preview")
         deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-6-luna")
 
