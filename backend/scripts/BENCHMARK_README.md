@@ -39,6 +39,18 @@ uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \
   ../scripts/score_ragas_from_traces.py ../scripts/benchmark_out/agent_traces_TIMESTAMP.json
 ```
 
+To compare two model configs, run phase 1 for each (three runs each is a
+reasonable minimum), then judge the turns pairwise. gpt-5.4 at high reasoning
+judges each pair in both answer orders and counts a win only when both orders
+agree. Prefer it to RAGAS response relevancy for this agent: relevancy scores
+clarifying questions and brief answers as 0 and never sees the scheme cards.
+
+```bash
+uv run ../scripts/score_pairwise_from_traces.py \
+  --baseline ../scripts/benchmark_out/agent_traces_A1.json ../scripts/benchmark_out/agent_traces_A2.json \
+  --candidate ../scripts/benchmark_out/agent_traces_C1.json ../scripts/benchmark_out/agent_traces_C2.json
+```
+
 ## Where results are saved
 
 All generated artifacts are saved under
@@ -52,6 +64,7 @@ All generated artifacts are saved under
 | `agent_traces_<ts>.json` | Agent messages, tool calls, tool outputs, and RAGAS samples |
 | `agent_tooluse_summary_<ts>.csv` | Deterministic tool-use metrics |
 | `agent_eval_report_<ts>.json/.csv` | Combined tool-use, faithfulness, and response-relevancy report |
+| `pairwise_report_<ts>.json` | Pairwise verdicts, both orders, per criterion |
 | `SEARCH_BENCHMARK_BRIEF.md` | Human-readable retrieval findings |
 
 Raw timestamped artifacts remain local and are gitignored because traces can contain
@@ -75,6 +88,7 @@ end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval ru
 | `agent_eval_queries.py` | Agent tool-use and response test cases |
 | `run_agent_eval.py` | Phase 1: run the agent and save in-memory-backed traces |
 | `score_ragas_from_traces.py` | Phase 2: score faithfulness and response relevancy |
+| `score_pairwise_from_traces.py` | Compare two configs' traces with an order-swapped pairwise judge |
 | `benchmark_out/SEARCH_BENCHMARK_BRIEF.md` | Reviewed baseline results safe to commit |
 
 ## What it measures
