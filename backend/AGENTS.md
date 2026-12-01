@@ -48,8 +48,9 @@ when deployed). Secrets come from Secret Manager, declared and given values in
 - scheme-processor service and content check job: `SECRETS` in
   `scheme-processor/deploy.sh`. It never passes a Secret Manager name from the
   env file as a plain env var.
-- One secret per credential: the SEA Azure key is `AZURE_OPENAI_API_KEY_SEA`
-  everywhere (scheme-processor also gets it as `AZURE_OPENAI_API_KEY`).
+- One secret per credential: `AZURE_OPENAI_API_KEY_SEA` is the SEA key for chat,
+  embeddings and the content check. scheme-processor also gets the Japan East
+  key as `AZURE_OPENAI_API_KEY`, the key for its `AZURE_OPENAI_ENDPOINT`.
 
 To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
 list it as above, then remove it from `FUNCTIONS_ENV_VARS*`.

@@ -51,8 +51,9 @@ echo "Setting GCP project..."
 gcloud config set project $PROJECT_ID
 
 # The service and the job read these from Secret Manager (bettersg/schemessg-infra), never the env file.
-# ENV_NAME=SECRET_ID: the code also reads the SEA key as AZURE_OPENAI_API_KEY.
-SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY=AZURE_OPENAI_API_KEY_SEA AZURE_OPENAI_API_KEY_SEA=AZURE_OPENAI_API_KEY_SEA ONEMAP_EMAIL_PASSWORD=ONEMAP_EMAIL_PASSWORD SLACK_BOT_TOKEN=SLACK_BOT_TOKEN"
+# ENV_NAME=SECRET_ID. AZURE_OPENAI_API_KEY is the key for AZURE_OPENAI_ENDPOINT, the Japan East resource:
+# point it at another secret if that endpoint changes.
+SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY=AZURE_OPENAI_API_KEY_JAPANEAST AZURE_OPENAI_API_KEY_SEA=AZURE_OPENAI_API_KEY_SEA ONEMAP_EMAIL_PASSWORD=ONEMAP_EMAIL_PASSWORD SLACK_BOT_TOKEN=SLACK_BOT_TOKEN"
 
 # Never send a secret as a plain env var (Cloud Run also rejects a name set as both): skip the names above,
 # every secret in the project, and old copies of the SEA and Japan East keys that env files may still hold.
