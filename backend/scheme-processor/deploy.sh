@@ -67,6 +67,12 @@ for s in $SECRETS; do SKIP_KEYS+="${s%%=*} "; done
 echo "Reading environment variables..."
 ENV_VARS=""
 while IFS='=' read -r key value || [ -n "$key" ]; do
+    # Env files may write "KEY = value". Trim the spaces, or a secret's name slips past SKIP_KEYS
+    # and values deploy with a leading space.
+    key="${key//[[:space:]]/}"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+
     # Skip comments and empty lines
     [[ $key =~ ^#.*$ ]] && continue
     [[ -z $key ]] && continue

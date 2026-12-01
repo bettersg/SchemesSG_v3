@@ -44,7 +44,8 @@ when deployed). Secrets come from Secret Manager, declared and given values in
   every function lists in `secrets=[...]` (a unit test checks). Deployed, they
   must not also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep
   them in `functions/.env`: the emulator logs that it can't read Secret Manager
-  and uses the `.env` value.
+  and uses the `.env` value. `uv run python scripts/pull_secrets.py dev` fills
+  them from Secret Manager with your gcloud login (needs dev access).
 - scheme-processor service and content check job: `SECRETS` in
   `scheme-processor/deploy.sh`. It never passes a Secret Manager name from the
   env file as a plain env var.
