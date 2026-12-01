@@ -14,6 +14,7 @@ from utils.auth import verify_auth_token
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
 from utils.logging_setup import setup_logging
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from .engine import stream_chat_events
 from .event_type import AgentStreamEventType, StatusPhase
@@ -29,6 +30,7 @@ def stream_chat_events_sync(input_text: str, session_id: str):
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
+    secrets=RUNTIME_SECRETS,
 )
 def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
     """HTTP endpoint for runtime-based agent chat and streaming."""

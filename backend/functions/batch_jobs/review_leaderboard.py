@@ -22,6 +22,7 @@ from firebase_functions import options, scheduler_fn
 from loguru import logger
 from slack_sdk.errors import SlackApiError
 from utils.catalog_filtering import as_datetime
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from batch_jobs.notion_client import NotionClient, decode_row, encode_properties
 
@@ -229,7 +230,7 @@ def sync_review_leaderboard(
     retry_count=1,  # safe: each run recomputes everything
     # Deployed: from Secret Manager, so keep it out of FUNCTIONS_ENV_VARS*.
     # Emulator: from functions/.env, after it logs that it can't read Secret Manager.
-    secrets=["NOTION_LEADERBOARD_TOKEN"],
+    secrets=[*RUNTIME_SECRETS, "NOTION_LEADERBOARD_TOKEN"],
 )
 def scheduled_review_leaderboard_sync(event: scheduler_fn.ScheduledEvent) -> None:
     """Recount scheme reviews per volunteer and refresh the Notion Review Leaderboard (prod only)."""

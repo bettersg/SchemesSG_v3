@@ -49,6 +49,8 @@ from firebase_admin import auth
 from firebase_functions import options, scheduler_fn
 from loguru import logger
 
+from utils.runtime_secrets import RUNTIME_SECRETS
+
 
 def get_endpoint_url(function_name: str) -> str:
     """
@@ -145,6 +147,7 @@ def make_warmup_request(url: str, method: str = "GET", json_data: Optional[Dict]
     min_instances=0,  # Don't keep instances warm
     max_instances=1,  # Maximum one instance
     retry_count=0,  # Don't retry on failure
+    secrets=RUNTIME_SECRETS,
 )
 def keep_endpoints_warm(event: scheduler_fn.ScheduledEvent) -> None:
     """

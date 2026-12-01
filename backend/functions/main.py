@@ -79,6 +79,7 @@ from slack_integration.slack import (  # noqa: F401
 )
 from update_scheme.update_scheme import update_scheme  # noqa: F401
 from utils.endpoints import keep_endpoints_warm  # noqa: F401
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 
 # Dev-only: syncs prod's schemes into dev. Not imported, so never deployed, in prod.
@@ -100,6 +101,7 @@ logger.info("Logger initialised")
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,  # Increases memory to 1GB
+    secrets=RUNTIME_SECRETS,
 )
 def health(req: https_fn.Request) -> https_fn.Response:
     """

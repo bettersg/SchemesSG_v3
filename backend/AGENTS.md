@@ -36,16 +36,21 @@ without the other silently diverges dev from deployed behavior.
 
 ## Secrets
 
-Everything comes from `functions/.env` (the `FUNCTIONS_ENV_VARS*` GitHub
-secrets when deployed) except the names below, which come from Secret Manager
-(`bettersg/schemessg-infra`):
+Config comes from `functions/.env` (the `FUNCTIONS_ENV_VARS*` GitHub secrets
+when deployed). Secrets come from Secret Manager, declared and given values in
+`bettersg/schemessg-infra`:
 
-- Functions: names in a function's `secrets=[...]`. Deployed, they must not
-  also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep them in
-  `functions/.env`: the emulator logs that it can't read Secret Manager and
-  uses the `.env` value.
-- Content check job: `JOB_SECRET_KEYS` in `scheme-processor/deploy.sh`. The
-  Functions can keep the same name in `.env`; the two don't clash.
+- Functions: `RUNTIME_SECRETS` in `functions/utils/runtime_secrets.py`, which
+  every function lists in `secrets=[...]` (a unit test checks). Deployed, they
+  must not also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep
+  them in `functions/.env`: the emulator logs that it can't read Secret Manager
+  and uses the `.env` value.
+- scheme-processor service and content check job: `SECRETS` in
+  `scheme-processor/deploy.sh`. It never passes a Secret Manager name from the
+  env file as a plain env var.
+- One secret per credential: `AZURE_OPENAI_API_KEY_SEA` is the SEA key for chat,
+  embeddings and the content check. scheme-processor also gets the Japan East
+  key as `AZURE_OPENAI_API_KEY`, the key for its `AZURE_OPENAI_ENDPOINT`.
 
 To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
 list it as above, then remove it from `FUNCTIONS_ENV_VARS*`.

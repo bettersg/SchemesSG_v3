@@ -4,6 +4,7 @@ import firebase_admin
 from firebase_admin import firestore
 from firebase_functions import options, scheduler_fn
 from loguru import logger
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from batch_jobs.run_link_check_and_reindex import get_slack_channel, get_slack_client
 
@@ -143,6 +144,7 @@ def sync_collection(collection_name="schemes", dry_run=True):
     timeout_sec=540,
     retry_count=1,
     service_account="collections-sync@schemessg-v3-dev.iam.gserviceaccount.com",
+    secrets=RUNTIME_SECRETS,
 )
 def scheduled_firebase_collection_sync(event: scheduler_fn.ScheduledEvent) -> None:
     try:
