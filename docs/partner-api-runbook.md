@@ -143,9 +143,11 @@ by forgetting a flag.
 
 **Gotcha:** these are `.env.dev` / `.env.prod`, *not* the `.env` the emulator and
 smoke script use. If you only have `.env` locally the command exits immediately
-with `Env file not found: …/.env.dev`. Copy your service-account values into the
-matching file first. Each needs `FB_PROJECT_ID`, `FB_CLIENT_EMAIL`,
-`FB_PRIVATE_KEY` and the other `FB_*` keys.
+with `Env file not found: …/.env.dev`. Create the matching file first: copy `.env`
+to `.env.dev` for dev (prod config comes from a project owner), then fill its
+secrets, `FB_PRIVATE_KEY` included, with `uv run python scripts/pull_secrets.py dev`
+(or `prod`, owners only) from `backend/`. Each file needs `FB_PROJECT_ID`,
+`FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY` and the other `FB_*` keys.
 
 `--prod` additionally makes you type the project id at a prompt before it writes.
 

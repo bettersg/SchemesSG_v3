@@ -54,7 +54,10 @@ when deployed). Secrets come from Secret Manager, declared and given values in
   key as `AZURE_OPENAI_API_KEY`, the key for its `AZURE_OPENAI_ENDPOINT`.
 
 To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
-list it as above, then remove it from `FUNCTIONS_ENV_VARS*`.
+list it as above, then remove it from `FUNCTIONS_ENV_VARS*`, in the order the
+runbook gives (the deploy fails until the name leaves `FUNCTIONS_ENV_VARS*`).
+Adding, rotating, moving and access: `docs/secrets-runbook.md` in
+`bettersg/schemessg-infra` (contributors only).
 
 ## Verification
 
