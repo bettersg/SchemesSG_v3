@@ -127,7 +127,8 @@ def main() -> None:
         with os.fdopen(fd, "w") as f:
             f.write(text)
         os.replace(tmp, path)
-        print(f"{name}: wrote {len(secrets)} secrets ({', '.join(sorted(secrets))})")
+        written = sorted(n for n in names if n in secrets)  # names only, never values
+        print(f"{name}: wrote {len(written)} secrets ({', '.join(written)})")
 
 
 if __name__ == "__main__":
