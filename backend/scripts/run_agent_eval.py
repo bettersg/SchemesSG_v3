@@ -131,7 +131,7 @@ def run_agent(query: str, thread_id: str) -> dict:
         # tool outputs (RAGAS contexts) live on ToolMessages
         if isinstance(m, ToolMessage):
             content = m.content if isinstance(m.content, str) else json.dumps(m.content, default=str)
-            tool_outputs.append(content[:4000])  # cap per-context size
+            tool_outputs.append(content)  # whole output: faithfulness must judge what the model saw
         # final answer = last AIMessage with text content and no tool calls
         if isinstance(m, AIMessage) and not getattr(m, "tool_calls", None):
             c = m.content

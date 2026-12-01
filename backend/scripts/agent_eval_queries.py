@@ -18,9 +18,10 @@ retrieve_schemes_by_ids, duckduckgo_web_search, fetch_webpage, load_skills.
 
 Routing rules distilled from the system prompt:
 - New recommendation / eligibility match            -> search_schemes
-- "the best N" / shortlist / rank a subset          -> search_schemes + filter_rerank_by_directive
+- "the best N" / shortlist on a new-search turn     -> search_schemes only (filter_rerank_by_directive is
+                                                       forbidden after a fresh search and the tool refuses it)
 - "tell me more" / eligibility / how-to / compare   -> retrieve_schemes_by_ids (needs prior schemes)
-- refine current results                            -> filter_rerank_by_directive
+- refine current results (a later turn)             -> filter_rerank_by_directive
 - contact/apply detail not in data                  -> fetch_webpage (and/or duckduckgo_web_search)
 - external / not-in-DB facts                         -> duckduckgo_web_search
 - draft / rewrite / polish an email                  -> load_skills(skill="draft_email")
@@ -33,50 +34,51 @@ AGENT_QUERIES = [
         "query": "I'm a single parent looking for financial assistance",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     {
         "id": "a02",
         "query": "healthcare subsidies for seniors",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     {
         "id": "a03",
         "query": "education grants for low-income families",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     {
         "id": "a04",
         "query": "I need support for seniors or caregivers",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     {
         "id": "a05",
         "query": "I need disability or transport support",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     {
         "id": "a06",
         "query": "I need legal or safety support",
         "kind": "search",
         "expected_tools": {"search_schemes"},
-        "allow_extra": {"filter_rerank_by_directive"},
+        "allow_extra": set(),
     },
     # ---- agent-specific: exercise the non-search tools ----
     {
         "id": "a07",
         "query": "Find me financial assistance schemes, then show me just the best 3.",
         "kind": "agent",
-        # New search + explicit shortlist -> must sync cards via filter_rerank_by_directive.
-        "expected_tools": {"search_schemes", "filter_rerank_by_directive"},
+        # New search + shortlist: the cards mandate does not apply on a new-search turn, and the
+        # tool refuses to rerank fresh results (agent/tools/filter_rerank.py), so search only.
+        "expected_tools": {"search_schemes"},
         "allow_extra": set(),
     },
     {
@@ -86,7 +88,7 @@ AGENT_QUERIES = [
         "kind": "agent",
         # Recommendation -> then apply/contact detail -> retrieve details, and if not present, fetch the page.
         "expected_tools": {"search_schemes", "retrieve_schemes_by_ids"},
-        "allow_extra": {"fetch_webpage", "duckduckgo_web_search", "filter_rerank_by_directive"},
+        "allow_extra": {"fetch_webpage", "duckduckgo_web_search"},
     },
     {
         "id": "a09",
