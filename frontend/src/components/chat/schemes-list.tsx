@@ -4,7 +4,7 @@ import clsx from "clsx";
 import SchemeCard from "../schemes/scheme-card";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollShadow, Skeleton } from "@heroui/react";
-import { SearchX } from "lucide-react";
+import { Phone, SearchX } from "lucide-react";
 import { productCard } from "@/lib/design-system/product-styles";
 import { FilterObjType } from "@/types/types";
 import SchemesFilter from "../schemes/schemes-filter";
@@ -18,7 +18,8 @@ import {
   staggerLimit,
   transition,
 } from "@/lib/design-system/motion";
-import { useLingui, Plural } from "@lingui/react/macro";
+import { useLingui, Plural, Trans } from "@lingui/react/macro";
+import type { CrisisLine } from "@/lib/schemes";
 
 // Reveal cards progressively so a large result set (e.g. 193 schemes) doesn't
 // mount every card at once. All schemes are already client-side; this is purely
@@ -46,6 +47,43 @@ function EmptySchemesState({
         </p>
       </div>
     </div>
+  );
+}
+
+// Pinned between the header and the cards, outside the scroll area, so it stays
+// visible while results load, when none are found, and while scrolling.
+function CrisisLinesBlock({ lines }: { lines: CrisisLine[] }) {
+  return (
+    <section
+      aria-labelledby="crisis-lines-heading"
+      className="mx-3 mt-3 shrink-0 rounded-xl border border-(--schemes-status-alert-border) bg-(--schemes-status-alert-bg) p-3 text-(--schemes-status-alert-text)"
+    >
+      <h2 id="crisis-lines-heading" className="text-sm font-semibold">
+        <Trans comment="Heading of the crisis helplines pinned above the scheme results">
+          Help is available now
+        </Trans>
+      </h2>
+      <p className="mt-0.5 text-xs leading-5">
+        <Trans comment="Line under the crisis helplines heading">
+          If you or someone else is in immediate danger, call 999 or 995.
+        </Trans>
+      </p>
+      <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+        {lines.map((line) => (
+          <li key={line.phone}>
+            <a
+              href={`tel:${line.phone.replace(/[^\d+]/g, "")}`}
+              className="inline-flex items-center gap-1.5 text-sm underline-offset-2 hover:underline"
+            >
+              <Phone size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              <span>
+                {line.name}: <span className="font-semibold">{line.phone}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -88,12 +126,14 @@ interface SchemesListProps {
   isGenerating?: boolean;
   handleNewChat?: () => void;
   className?: string;
+  crisisLines?: CrisisLine[];
 }
 
 export default function SchemesList({
   isGenerating = false,
   handleNewChat,
   className,
+  crisisLines = [],
 }: SchemesListProps) {
   const { schemes } = useChat();
   const { t } = useLingui();
@@ -238,6 +278,8 @@ export default function SchemesList({
           )}
         </div>
       </div>
+
+      {crisisLines.length > 0 && <CrisisLinesBlock lines={crisisLines} />}
 
       {/* Scrollable list */}
       {isGenerating ? (

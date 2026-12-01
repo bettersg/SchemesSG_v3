@@ -681,6 +681,11 @@ msgstr "இதற்குத் தேவையான கவனத்தைச�
 msgid "Health & Wellbeing"
 msgstr "சுகாதாரம் மற்றும் நல்வாழ்வு"
 
+#. Heading of the crisis helplines pinned above the scheme results
+#: src/components/chat/schemes-list.tsx
+msgid "Help is available now"
+msgstr ""
+
 #: src/components/schemes/scheme-detail.tsx
 msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
 msgstr "இந்தப் பதிவைத் திருத்தியோ, புதிய திட்டத்தைப் பரிந்துரைத்தோ Schemes.sg தகவல்கள் சரியாக இருக்க உதவவும்."
@@ -799,6 +804,11 @@ msgstr "எனக்கு மூத்தோர் அல்லது பரா
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "நான் தனிப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
+
+#. Line under the crisis helplines heading
+#: src/components/chat/schemes-list.tsx
+msgid "If you or someone else is in immediate danger, call 999 or 995."
+msgstr ""
 
 #. Info banner heading: disclaimer about scheme accuracy
 #: src/components/schemes/scheme-detail.tsx

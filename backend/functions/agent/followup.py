@@ -2,6 +2,7 @@ import json
 import logging
 import re
 
+from langchain_core.messages import AIMessage
 from langgraph.graph.state import StateGraph, START
 from integrations.llm_manager import LLMManager
 from .prompts.followup import (
@@ -135,12 +136,21 @@ class FollowupSubgraph:
             transcript=transcript,
             latest_user_message=latest_user_message(state),
         )
-        response = self.llm.invoke(
-            [
-                {"role": "system", "content": system_message},
-                {"role": "user", "content": prompt},
-            ]
-        )
+        try:
+            response = self.llm.invoke(
+                [
+                    {"role": "system", "content": system_message},
+                    {"role": "user", "content": prompt},
+                ]
+            )
+        except Exception as err:
+            # The transcript that tripped Azure's content filter for the reply
+            # trips it again here. Skip suggestions rather than fail the turn,
+            # which would roll back the refusal or crisis reply in the UI.
+            if getattr(err, "code", None) != "content_filter" and "content_filter" not in str(err):
+                raise
+            logging.info("Content filter blocked follow-up generation; returning no suggestions")
+            return {"messages": [AIMessage(content="{}")]}
         response = replace_message_content(response, sanitize_followup_content(response.content))
         return {
             "messages": [response]

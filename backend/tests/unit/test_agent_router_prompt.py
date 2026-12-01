@@ -26,3 +26,11 @@ def test_router_prompt_keeps_cards_in_sync_for_user_requested_refinements():
     assert "current message asks you to narrow, shortlist, rank" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "you MUST call filter_rerank_by_directive in the same turn" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert 'even if the user does not use the word "filter"' in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_loads_crisis_skill_for_risk_signals():
+    assert 'load_skills with skill="crisis_support"' in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "before or alongside your first search_schemes call" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    for signal in ("suicide", "self-harm", "abuse", "family violence", "immediate danger"):
+        assert signal in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "When unsure, load it" in ROUTER_AGENT_SYSTEM_TEMPLATE

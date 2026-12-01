@@ -9,7 +9,7 @@ import ChatInputBar from "@/components/chat/chat-input-bar";
 import { Tabs } from "@heroui/react";
 import NewChatModal from "@/components/chat/new-chat-modal";
 import { mapToScheme } from "@/lib/scheme-mappers";
-import { ChatStreamEvent, streamChat } from "@/lib/schemes";
+import { ChatStreamEvent, CrisisLine, streamChat } from "@/lib/schemes";
 import { fetchWithAuth } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -73,6 +73,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   );
   const [streamingBlocks, setStreamingBlocks] = useState<string[]>([]);
   const streamingBlocksRef = useRef<string[]>([]);
+  // Pinned above the cards for the rest of the chat once a turn signals
+  // crisis; only "New chat" clears it, not a later turn or a failed one.
+  const [crisisLines, setCrisisLines] = useState<CrisisLine[]>([]);
   // Mobile-only Tabs selection (desktop shows chat + schemes side by side).
   const [selectedTab, setSelectedTab] = useState<"chat" | "schemes">("chat");
 
@@ -324,6 +327,14 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         }
         break;
       }
+      case "crisis_support": {
+        const data = (event.data ?? {}) as { lines?: CrisisLine[] };
+        if (data.lines?.length) {
+          setCrisisLines(data.lines);
+          setPendingSchemesTabPulse(true);
+        }
+        break;
+      }
       case "followups": {
         const data = (event.data ?? {}) as {
           items?: Record<string, string>;
@@ -544,6 +555,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       "quickReplies",
     ].forEach((k) => sessionStorage.removeItem(k));
     setSchemes([]);
+    setCrisisLines([]);
     setMessages([]);
     setSessionId("");
     setResetModalIsOpen(false);
@@ -629,6 +641,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         <SchemesList
           handleNewChat={() => setResetModalIsOpen(true)}
           isGenerating={schemesListIsLoading}
+          crisisLines={crisisLines}
         />
       </div>
       {/* Mobile:  Tabs layout */}
@@ -709,6 +722,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
             <SchemesList
               handleNewChat={() => setResetModalIsOpen(true)}
               isGenerating={schemesListIsLoading}
+              crisisLines={crisisLines}
             />
           </Tabs.Panel>
         </Tabs>

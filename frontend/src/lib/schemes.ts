@@ -3,7 +3,7 @@ import { parseSseText, type ChatStreamEvent } from "@/lib/chat-stream";
 import { mapCatalogScheme } from "@/lib/scheme-mappers";
 import { RawSchemeData, SearchResponse, Scheme } from "../types/types";
 
-export type { ChatStreamEvent } from "@/lib/chat-stream";
+export type { ChatStreamEvent, CrisisLine } from "@/lib/chat-stream";
 
 type StreamCallbacks = {
   onStart?: () => void;

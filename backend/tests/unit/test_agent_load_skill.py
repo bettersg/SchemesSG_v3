@@ -40,3 +40,36 @@ def test_load_skills_all_includes_draft_email():
 def test_load_skills_rejects_unknown_skill_name():
     with pytest.raises(ValidationError):
         load_skill.LoadSkillsInput(skill="unknown")
+
+
+def test_crisis_support_lists_every_crisis_line():
+    payload = load_skill._build_skills_payload("crisis_support")
+
+    assert set(payload["skills"]) == {"crisis_support"}
+    for line in load_skill.CRISIS_LINES:
+        assert f"{line['name']}: {line['phone']}" in payload["skills"]["crisis_support"]
+
+
+def test_all_bundle_leaves_out_crisis_support():
+    # "all" must not pin the crisis lines on ordinary chats.
+    assert "crisis_support" not in load_skill._build_skills_payload("all")["skills"]
+
+
+@pytest.mark.parametrize("skill", ["crisis_support", "draft_email", "all"])
+def test_only_crisis_support_pins_the_crisis_lines(monkeypatch, skill):
+    events = []
+    monkeypatch.setattr(load_skill, "get_stream_writer", lambda: events.append)
+
+    load_skill._load_skills_sync(skill)
+
+    expected = [{"type": "crisis_support", "data": {"lines": list(load_skill.CRISIS_LINES)}}]
+    assert events == (expected if skill == "crisis_support" else [])
+
+
+def test_crisis_support_still_loads_without_a_stream_writer(monkeypatch):
+    def no_writer():
+        raise RuntimeError("Called get_config outside of a runnable context")
+
+    monkeypatch.setattr(load_skill, "get_stream_writer", no_writer)
+
+    assert "crisis_support" in load_skill._load_skills_sync("crisis_support")["skills"]

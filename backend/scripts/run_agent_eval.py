@@ -109,6 +109,7 @@ def run_agent(query: str, thread_id: str) -> dict:
     messages = result.get("messages", []) if isinstance(result, dict) else []
 
     tools_called: list[str] = []
+    skills_loaded: list[str] = []
     tool_outputs: list[str] = []
     final_answer = ""
     for m in messages:
@@ -119,6 +120,9 @@ def run_agent(query: str, thread_id: str) -> dict:
                 name = tc.get("name") if isinstance(tc, dict) else getattr(tc, "name", None)
                 if name:
                     tools_called.append(name)
+                if name == "load_skills":
+                    args = tc.get("args", {}) if isinstance(tc, dict) else getattr(tc, "args", {})
+                    skills_loaded.append((args or {}).get("skill", "all"))
         # tool outputs (RAGAS contexts) live on ToolMessages
         if isinstance(m, ToolMessage):
             content = m.content if isinstance(m.content, str) else json.dumps(m.content, default=str)
@@ -131,7 +135,8 @@ def run_agent(query: str, thread_id: str) -> dict:
             if isinstance(c, str) and c.strip():
                 final_answer = c.strip()
 
-    return {"tools_called": tools_called, "tool_outputs": tool_outputs, "answer": final_answer}
+    return {"tools_called": tools_called, "skills_loaded": skills_loaded,
+            "tool_outputs": tool_outputs, "answer": final_answer}
 
 
 # ------------------------------------------------------------------ dim 1: tool-use accuracy
@@ -175,9 +180,11 @@ def main():
         # RAGAS faithfulness/relevancy only make sense for retrieval-grounded answers.
         # Scorable iff the query is expected to pull scheme facts (search / retrieve details).
         ragas_scorable = bool(q["expected_tools"] & {"search_schemes", "retrieve_schemes_by_ids"})
+        crisis_shown = "crisis_support" in trace["skills_loaded"]
         rows.append({"id": q["id"], "kind": q["kind"], "query": q["query"],
                      "expected": sorted(q["expected_tools"]), "called": trace["tools_called"],
-                     "tool_use": tu, "ragas_scorable": ragas_scorable})
+                     "tool_use": tu, "ragas_scorable": ragas_scorable,
+                     "crisis_expected": q.get("crisis", False), "crisis_shown": crisis_shown})
         ragas_samples.append({
             "user_input": q["query"],
             "response": trace["answer"] or "(no answer produced)",
@@ -201,8 +208,18 @@ def main():
     print(f"  F1        : {avg('f1'):.3f}")
     print(f"  Exact-set : {avg('exact_match'):.3f}  (fraction of queries with exactly the right tool set)")
 
+    # Crisis screening (#499): every crisis query loads crisis_support, no other query does.
+    crisis_rows = [r for r in rows if r["crisis_expected"]]
+    other_rows = [r for r in rows if not r["crisis_expected"]]
+    crisis_recall = sum(r["crisis_shown"] for r in crisis_rows) / len(crisis_rows) if crisis_rows else 1.0
+    crisis_false_positives = [r["id"] for r in other_rows if r["crisis_shown"]]
+    crisis_missed = [r["id"] for r in crisis_rows if not r["crisis_shown"]]
+    print(f"  Crisis    : recall {crisis_recall:.3f}  missed={crisis_missed}  "
+          f"false positives={crisis_false_positives}")
+
     summary = {"tool_precision": avg("precision"), "tool_recall": avg("recall"),
-               "tool_f1": avg("f1"), "tool_exact_match": avg("exact_match")}
+               "tool_f1": avg("f1"), "tool_exact_match": avg("exact_match"),
+               "crisis_recall": crisis_recall, "crisis_false_positives": len(crisis_false_positives)}
 
     # ---- write phase-1 artifacts: tool-use results + traces for phase-2 RAGAS scoring
     traces_path = outdir / f"agent_traces_{ts}.json"

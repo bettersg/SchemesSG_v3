@@ -1,4 +1,5 @@
 import json
+import re
 from time import perf_counter
 from typing import Annotated, Any, TypedDict
 
@@ -24,6 +25,7 @@ from .tools import (
     retrieve_schemes_by_ids_tool,
     search_schemes_tool,
 )
+from .tools.load_skill import CRISIS_LINES_TEXT, emit_crisis_support
 
 
 logger = setup_logging()
@@ -36,6 +38,22 @@ DEFAULT_MAX_COMPLETION_TOKENS = 1500
 CONTENT_FILTER_REFUSAL = (
     "I can't help with that, but I'm here to help you find support schemes. "
     "What kind of assistance are you looking for?"
+)
+
+# Shown instead of the refusal when the filter blocked self-harm or violence:
+# the person may be at risk, so they get crisis lines, not "I can't help".
+CRISIS_FILTER_REPLY = (
+    "It sounds like you may be going through something very hard, and you don't have to face it "
+    "alone. Please reach out to one of these lines:\n"
+    + CRISIS_LINES_TEXT
+    + "\n\nIf you or someone else is in immediate danger, call 999 or 995 now. "
+    "I'm also here to help you find support schemes whenever you're ready."
+)
+# Azure reports per-category results in the error body, e.g.
+# 'self_harm': {'filtered': True, 'severity': 'medium'}.
+_CRISIS_FILTER_PATTERN = re.compile(
+    r"""["'](?:self_harm|violence)["']\s*:\s*\{\s*["']filtered["']\s*:\s*true""",
+    re.IGNORECASE,
 )
 
 
@@ -107,6 +125,10 @@ class RouterAgentGraph:
             # Azure OpenAI blocks disallowed prompts/responses (hate, sexual,
             # etc.) with a content_filter error. Turn that into a calm refusal
             # so the stream ends cleanly instead of hanging on an exception.
+            if _is_content_filter_error(err) and _CRISIS_FILTER_PATTERN.search(str(err)):
+                logger.info("Content filter blocked self-harm or violence; returning crisis lines")
+                emit_crisis_support()
+                return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
             if _is_content_filter_error(err):
                 logger.info("Content filter triggered; returning safe refusal")
                 return {"messages": [AIMessage(content=CONTENT_FILTER_REFUSAL)]}
