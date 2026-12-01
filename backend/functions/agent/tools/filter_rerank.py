@@ -25,7 +25,7 @@ SHORT_ACTION_MESSAGE_ON_END = "Schemes filtered"
 MINIMAL_LLM_KEYS = {"scheme", "agency", "summary"}
 
 QUERY_COLLECTION_NAME = "llmQuery"
-MODEL_NAME = "gpt-5.4-mini"
+MODEL_NAME = "gpt-6-luna"
 RERANKER_COLLECTION_NAME = "filterRerankResults"
 
 

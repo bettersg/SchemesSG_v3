@@ -13,7 +13,7 @@ from .context_manager import RouterAgentState
 MAX_FOLLOWUP_KV = 3
 DEFAULT_FOLLOWUP_MAX_COMPLETION_TOKENS = 400
 MODEL_TEMPERATURE = 0.7
-MODEL_NAME = "gpt-5.4-mini"
+MODEL_NAME = "gpt-6-luna"
 BRACKETED_PLACEHOLDER_PATTERN = re.compile(r"\[([^\[\]]+)\]")
 
 
