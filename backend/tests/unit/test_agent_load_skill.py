@@ -148,3 +148,10 @@ def test_crisis_skill_backs_off_when_it_was_only_hardship():
     # On dev, "This rent is killing me" loaded the skill and got SOS and Mindline.
     assert "answer normally without crisis lines" in _crisis_skill_text()
 
+
+
+def test_crisis_skill_sends_a_pregnant_minor_to_pregnancy_services():
+    # No helpline in the list fits a pregnant 15-year-old; the specialised services do.
+    text = _crisis_skill_text()
+
+    assert "a pregnant minor: the pregnancy crisis services the search finds" in text

@@ -3,7 +3,7 @@ import re
 from time import perf_counter
 from typing import Annotated, Any, TypedDict
 
-from integrations import LLMManager
+from integrations import LLMManager, is_content_filter_error
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
@@ -52,22 +52,9 @@ CRISIS_FILTER_REPLY = (
 # Azure reports per-category results in the error body, e.g.
 # 'self_harm': {'filtered': True, 'severity': 'medium'}.
 _CRISIS_FILTER_PATTERN = re.compile(
-    r"""["'](?:self_harm|violence)["']\s*:\s*\{\s*["']filtered["']\s*:\s*true""",
+    r"""["'](?:self_harm|violence)["']\s*:\s*\{[^}]*["']filtered["']\s*:\s*true""",
     re.IGNORECASE,
 )
-
-
-def _is_content_filter_error(err: Exception) -> bool:
-    """True when an LLM error is an Azure OpenAI content-policy block.
-
-    We match on the error's structure/text rather than importing the openai
-    exception class, since the error reaches us wrapped by LangChain and the
-    concrete type can vary across versions.
-    """
-    code = getattr(err, "code", None)
-    if code == "content_filter":
-        return True
-    return "content_filter" in str(err) or "ResponsibleAIPolicyViolation" in str(err)
 
 
 class RouterAgentState(TypedDict):
@@ -125,10 +112,10 @@ class RouterAgentGraph:
             # Azure OpenAI blocks disallowed prompts/responses (hate, sexual,
             # etc.) with a content_filter error. Turn that into a calm refusal
             # so the stream ends cleanly instead of hanging on an exception.
-            if _is_content_filter_error(err) and _CRISIS_FILTER_PATTERN.search(str(err)):
-                logger.info("Content filter blocked self-harm or violence; returning crisis lines")
-                return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
-            if _is_content_filter_error(err):
+            if is_content_filter_error(err):
+                if _CRISIS_FILTER_PATTERN.search(str(err)):
+                    logger.info("Content filter blocked self-harm or violence; returning crisis lines")
+                    return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
                 logger.info("Content filter triggered; returning safe refusal")
                 return {"messages": [AIMessage(content=CONTENT_FILTER_REFUSAL)]}
             raise RuntimeError(f"LLM invocation failed: {err}") from err

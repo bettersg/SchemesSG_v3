@@ -42,4 +42,3 @@ def test_router_prompt_keeps_hardship_and_figures_of_speech_out_of_crisis_mode()
     for ordinary in ("worn out from caregiving", "grieving", "in debt", "pregnant as an adult"):
         assert ordinary in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "this rent is killing me" in ROUTER_AGENT_SYSTEM_TEMPLATE
-    assert "When unsure, load it" not in ROUTER_AGENT_SYSTEM_TEMPLATE

@@ -4,7 +4,7 @@ import re
 
 from langchain_core.messages import AIMessage
 from langgraph.graph.state import StateGraph, START
-from integrations.llm_manager import LLMManager
+from integrations.llm_manager import LLMManager, is_content_filter_error
 from .prompts.followup import (
     FOLLOWUP_SYSTEM_TEMPLATE,
     FOLLOWUP_PROMPT_TEMPLATE,
@@ -147,7 +147,7 @@ class FollowupSubgraph:
             # The transcript that tripped Azure's content filter for the reply
             # trips it again here. Skip suggestions rather than fail the turn,
             # which would roll back the refusal or crisis reply in the UI.
-            if getattr(err, "code", None) != "content_filter" and "content_filter" not in str(err):
+            if not is_content_filter_error(err):
                 raise
             logging.info("Content filter blocked follow-up generation; returning no suggestions")
             return {"messages": [AIMessage(content="{}")]}

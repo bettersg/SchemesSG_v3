@@ -36,24 +36,24 @@ DRAFT_EMAIL_PROMPT = (
 # moh.gov.sg, msf.gov.sg. Partner E still has to sign off the list (#499).
 # ponytail: call lines only; Police SMS 70999 and the SOS/Mindline WhatsApp lines
 # need sms:/WhatsApp links in the UI, add them with that.
-CRISIS_LINES = (
-    {"name": "Police", "phone": "999"},
-    {"name": "Ambulance (SCDF)", "phone": "995"},
-    {"name": "Samaritans of Singapore (SOS)", "phone": "1767"},
-    {"name": "National Mindline", "phone": "1771"},
-    {"name": "National Anti-Violence and Sexual Harassment Helpline", "phone": "1800-777-0000"},
+CRISIS_LINES_TEXT = (
+    "- Police: 999\n"
+    "- Ambulance (SCDF): 995\n"
+    "- Samaritans of Singapore (SOS): 1767\n"
+    "- National Mindline: 1771\n"
+    "- National Anti-Violence and Sexual Harassment Helpline: 1800-777-0000"
 )
-CRISIS_LINES_TEXT = "\n".join(f"- {line['name']}: {line['phone']}" for line in CRISIS_LINES)
 
 CRISIS_SUPPORT_PROMPT = (
     "The user, or someone they are asking about, may be at risk: suicide or self-harm, abuse, family "
-    "violence, or immediate danger. If their words show only hardship or a figure of speech (\"this rent "
+    "violence, immediate danger, or a pregnant minor. If their words show only hardship or a figure of speech (\"this rent "
     "is killing me\"), with no sign of harm or danger, answer normally without crisis lines. Otherwise, "
     "start with one short, warm sentence acknowledging what they shared. Then, before any scheme "
     "suggestions, give the crisis lines that fit:\n"
     "- suicide, self-harm or emotional crisis: Samaritans of Singapore (SOS) and National Mindline\n"
     "- abuse, family violence or sexual harassment: National Anti-Violence and Sexual Harassment Helpline\n"
     "- immediate danger: Police (999) or Ambulance (SCDF) (995), always\n"
+    "- a pregnant minor: the pregnancy crisis services the search finds, with their contacts\n"
     "Do not list lines that do not fit. Write the whole reply in the language and script of the user's "
     "message (Tamil for Tamil, Malay for Malay, Chinese for Chinese), never in another language, but keep "
     "the line names and numbers exactly as written. Point them to people who can help; do not offer to "
