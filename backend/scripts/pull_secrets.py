@@ -23,7 +23,7 @@ KEY_LINE = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)")
 
 def quote(value: str) -> str:
     """Double-quote a value so dotenv and the Firebase emulator read it back exactly."""
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r") + '"'
 
 
 def _closes(text: str, q: str) -> bool:
@@ -40,21 +40,28 @@ def _closes(text: str, q: str) -> bool:
 
 
 def merge(text: str, secrets: dict[str, str]) -> str:
-    """Set each secret's line (replacing a multi-line quoted value whole), drop repeats, append missing ones."""
-    lines, out, written, i = text.splitlines(), [], set(), 0
+    """Set each secret's line, drop repeats and append missing ones. A multi-line quoted value is one
+    assignment: a secret's is replaced whole, any other's is kept verbatim, KEY= lines inside it included."""
+    lines, out, written, i = text.split("\n"), [], set(), 0
+    if lines and lines[-1] == "":
+        lines.pop()
     while i < len(lines):
         line = lines[i]
         i += 1
         m = KEY_LINE.match(line)
-        if not m or m.group(1) not in secrets:
+        if not m:
             out.append(line)
             continue
-        value = m.group(2)
+        name, value, block = m.group(1), m.group(2), [line]
         if value and value[0] in "\"'" and not _closes(value[1:], value[0]):
-            while i < len(lines) and not _closes(lines[i], value[0]):
+            while i < len(lines):
+                block.append(lines[i])
                 i += 1
-            i += 1
-        name = m.group(1)
+                if _closes(block[-1], value[0]):
+                    break
+        if name not in secrets:
+            out += block
+            continue
         if name not in written:
             out.append(f"{name}={quote(secrets[name])}")
             written.add(name)
@@ -84,23 +91,29 @@ def main() -> None:
     if not names:
         sys.exit(f"No Secret Manager secrets found in {project}")
     # Read everything before writing anything, so a failure leaves every file untouched.
-    secrets, skipped = {}, []
+    secrets, skipped, unsafe = {}, [], []
     for n in names:
         r = subprocess.run(
             ["gcloud", "secrets", "versions", "access", "latest", "--secret", n, "--project", project],
-            capture_output=True,
-            text=True,
+            capture_output=True,  # bytes: text mode would turn CR and CRLF into LF
         )
+        err = r.stderr.decode(errors="replace")
         if r.returncode == 0:
-            secrets[n] = r.stdout
-        elif any(code in r.stderr for code in ("PERMISSION_DENIED", "NOT_FOUND", "FAILED_PRECONDITION")):
+            value = r.stdout.decode()
+            if "${" in value:
+                unsafe.append(n)  # dotenv would expand it; set this one by hand, single-quoted
+            else:
+                secrets[n] = value
+        elif any(code in err for code in ("PERMISSION_DENIED", "NOT_FOUND", "FAILED_PRECONDITION")):
             skipped.append(n)  # not granted to you, or no enabled version
         else:
-            sys.exit(
-                f"gcloud secrets versions access {n} failed: {(r.stderr.strip().splitlines() or ['no output'])[-1]}"
-            )
+            sys.exit(f"gcloud secrets versions access {n} failed: {(err.strip().splitlines() or ['no output'])[-1]}")
     if skipped:
         print(f"skipped, no access or no value: {', '.join(skipped)}")
+    if unsafe:
+        print(
+            f"skipped, value contains '${{' that dotenv would expand (set by hand, single-quoted): {', '.join(unsafe)}"
+        )
     if not secrets:
         sys.exit(f"You can't read any secret in {project}; no file changed")
 

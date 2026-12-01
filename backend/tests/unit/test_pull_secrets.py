@@ -47,3 +47,15 @@ def test_values_round_trip_exactly():
         "AWKWARD": 'has "quotes" # and a hash and spaces',
     }
     assert dotenv_values(stream=io.StringIO(ps.merge("", values))) == values
+
+
+def test_keeps_another_keys_multi_line_value_verbatim():
+    text = "NOTES='first\nTOKEN=old\nlast'\nTOKEN=stale\n"
+    out = ps.merge(text, {"TOKEN": "new"})
+    assert out.startswith("NOTES='first\nTOKEN=old\nlast'\n")
+    assert dotenv_values(stream=io.StringIO(out)) == {"NOTES": "first\nTOKEN=old\nlast", "TOKEN": "new"}
+
+
+def test_carriage_returns_round_trip():
+    values = {"CRLF": "line1\r\nline2", "CR": "a\rb"}
+    assert dotenv_values(stream=io.StringIO(ps.merge("", values))) == values
