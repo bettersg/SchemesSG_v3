@@ -39,6 +39,7 @@ from loguru import logger
 from new_scheme.constants import SCHEME_TYPE, WHAT_IT_GIVES, WHO_IS_IT_FOR
 from new_scheme.taxonomy import translate_legacy
 from utils.catalog_filtering import as_datetime
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from batch_jobs.notion_client import NotionClient, decode_row, encode_properties, rich_text
 
@@ -616,7 +617,7 @@ def push_pending(
     retry_count=0,  # the next run is an hour away
     # Deployed: from Secret Manager, so keep these out of FUNCTIONS_ENV_VARS*.
     # Emulator: from functions/.env, after it logs that it can't read Secret Manager.
-    secrets=["NOTION_API_TOKEN", "NOTION_CONTENT_CHECK_DATA_SOURCE_ID"],
+    secrets=[*RUNTIME_SECRETS, "NOTION_API_TOKEN", "NOTION_CONTENT_CHECK_DATA_SOURCE_ID"],
 )
 def scheduled_notion_content_review(event: scheduler_fn.ScheduledEvent) -> None:
     """Sync pending checks to Notion, then apply volunteer verdicts from the Notion review queue."""

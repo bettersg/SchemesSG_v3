@@ -11,6 +11,7 @@ from loguru import logger
 from utils.catalog_pagination import DETAIL_FIELDS
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
+from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import INACTIVE_STATUS
 
 
@@ -23,6 +24,7 @@ def create_firebase_manager() -> FirebaseManager:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,  # Increases memory to 1GB
+    secrets=RUNTIME_SECRETS,
 )
 def schemes(req: https_fn.Request) -> https_fn.Response:
     """

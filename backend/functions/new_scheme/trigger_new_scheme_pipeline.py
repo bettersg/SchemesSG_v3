@@ -21,6 +21,7 @@ from google.oauth2 import service_account
 from loguru import logger
 from slack_sdk.web import WebClient
 from utils.json_utils import safe_json_dumps
+from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import retirement_validation_error
 
 from new_scheme.new_scheme_blocks import build_new_scheme_duplicate_message, build_scheme_retirement_review_message
@@ -450,6 +451,7 @@ def post_duplicate_to_slack(doc_id: str, data: dict, duplicate_info: dict) -> No
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,  # Lightweight - just calls Cloud Run service
     timeout_sec=FUNCTION_TIMEOUT_SEC,  # Includes waiting for Cloud Run response and retries
+    secrets=RUNTIME_SECRETS,
 )
 def on_new_scheme_entry(event: firestore_fn.Event[DocumentSnapshot]) -> None:
     """

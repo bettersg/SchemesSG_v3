@@ -29,6 +29,7 @@ from utils.catalog_filtering import (
 from utils.catalog_pagination import CATALOG_FIELDS, PaginationResult, _count_total, get_paginated_results
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
+from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 from werkzeug.datastructures import MultiDict
 
@@ -290,7 +291,7 @@ def _supported_catalog_query_message() -> str:
     )
 
 
-@https_fn.on_request(region="asia-southeast1", memory=options.MemoryOption.GB_1)
+@https_fn.on_request(region="asia-southeast1", memory=options.MemoryOption.GB_1, secrets=RUNTIME_SECRETS)
 def catalog(req: https_fn.Request) -> https_fn.Response:
     """
     Handler for catalog endpoint
