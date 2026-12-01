@@ -80,8 +80,8 @@ def test_tagging_resource_can_differ_from_the_shared_one(monkeypatch):
     seen = {}
     payload = {"who_is_it_for": [], "what_it_gives": [], "scheme_type": [], "age_min": None, "age_max": None, "rationale": "x"}
     _fake_openai(monkeypatch, json.dumps(payload), seen)
-    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://shared.example")
-    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "shared-key")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://shared.example")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY_SEA", "shared-key")
     monkeypatch.setenv("AZURE_OPENAI_TAGGING_ENDPOINT", "https://tagging.example")
     monkeypatch.setenv("AZURE_OPENAI_TAGGING_API_KEY", "tagging-key")
     tagger.tag_scheme({"agency": "AIC"})
@@ -105,7 +105,7 @@ def test_tagging_resource_falls_back_to_the_shared_one(monkeypatch):
     seen = {}
     payload = {"who_is_it_for": [], "what_it_gives": [], "scheme_type": [], "age_min": None, "age_max": None, "rationale": "x"}
     _fake_openai(monkeypatch, json.dumps(payload), seen)
-    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://shared.example")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://shared.example")
     for name in ("AZURE_OPENAI_TAGGING_ENDPOINT", "AZURE_OPENAI_TAGGING_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     tagger.tag_scheme({"agency": "AIC"})
