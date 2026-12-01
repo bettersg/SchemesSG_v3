@@ -50,8 +50,14 @@ fi
 echo "Setting GCP project..."
 gcloud config set project $PROJECT_ID
 
-# The content check job reads these from Secret Manager (schemessg-infra), not the env file.
-JOB_SECRET_KEYS="AZURE_OPENAI_API_KEY_SEA SLACK_BOT_TOKEN"
+# The service and the job read these from Secret Manager (bettersg/schemessg-infra), never the env file.
+# ENV_NAME=SECRET_ID: the code also reads the SEA key as AZURE_OPENAI_API_KEY.
+SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY=AZURE_OPENAI_API_KEY_SEA AZURE_OPENAI_API_KEY_SEA=AZURE_OPENAI_API_KEY_SEA ONEMAP_EMAIL_PASSWORD=ONEMAP_EMAIL_PASSWORD SLACK_BOT_TOKEN=SLACK_BOT_TOKEN"
+
+# Never send a secret as a plain env var (Cloud Run also rejects a name set as both): skip the names above,
+# every secret in the project, and old copies of the SEA and Japan East keys that env files may still hold.
+SKIP_KEYS=" $(gcloud secrets list --project "$PROJECT_ID" --format='value(name)' | tr '\n' ' ') APIKEY AZURE_OPENAI_API_KEY_EMBEDDING AZURE_OPENAI_EMBEDDING_API_KEY "
+for s in $SECRETS; do SKIP_KEYS+="${s%%=*} "; done
 
 # Read env vars from .env file and format for Cloud Run
 echo "Reading environment variables..."
@@ -67,20 +73,12 @@ while IFS='=' read -r key value || [ -n "$key" ]; do
     # Skip if key or value is empty
     [[ -z $key || -z $value ]] && continue
 
-    # Add to env vars string
-    if [ -z "$ENV_VARS" ]; then
-        ENV_VARS="$key=$value"
-    else
-        ENV_VARS="$ENV_VARS,$key=$value"
-    fi
-
-    # Cloud Run rejects a name set as both an env var and a secret.
-    [[ " $JOB_SECRET_KEYS " == *" $key "* ]] && continue
-    JOB_ENV_VARS="${JOB_ENV_VARS:+$JOB_ENV_VARS,}$key=$value"
+    [[ "$SKIP_KEYS" == *" $key "* ]] && continue
+    ENV_VARS="${ENV_VARS:+$ENV_VARS,}$key=$value"
 done < "$ENV_FILE"
 
-JOB_SECRETS=$(for k in $JOB_SECRET_KEYS; do printf '%s=%s:latest,' "$k" "$k"; done)
-JOB_SECRETS=${JOB_SECRETS%,}
+SET_SECRETS=$(for s in $SECRETS; do printf '%s:latest,' "$s"; done)
+SET_SECRETS=${SET_SECRETS%,}
 
 # Deploy to Cloud Run from source (auto-builds and creates repo)
 echo "Building and deploying to Cloud Run..."
@@ -98,6 +96,7 @@ gcloud run deploy $SERVICE_NAME \
     --min-instances 0 \
     --max-instances 10 \
     --set-env-vars "$ENV_VARS" \
+    --set-secrets "$SET_SECRETS" \
     --no-allow-unauthenticated
 
 # Get the service URL and image
@@ -126,8 +125,8 @@ gcloud run jobs deploy $JOB_NAME \
     --cpu 2 \
     --task-timeout 86400 \
     --max-retries 1 \
-    --set-env-vars "$JOB_ENV_VARS" \
-    --set-secrets "$JOB_SECRETS"
+    --set-env-vars "$ENV_VARS" \
+    --set-secrets "$SET_SECRETS"
 
 # Schedule the Cloud Run Job with Cloud Scheduler (0 10 1 * * = 10am SGT on 1st of every month)
 SCHEDULER_JOB="scheduled-content-check"
