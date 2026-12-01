@@ -57,7 +57,10 @@ SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY=AZURE_OPENAI_API_KEY
 
 # Never send a secret as a plain env var (Cloud Run also rejects a name set as both): skip the names above,
 # every secret in the project, and old copies of the SEA and Japan East keys that env files may still hold.
-SKIP_KEYS=" $(gcloud secrets list --project "$PROJECT_ID" --format='value(name)' | tr '\n' ' ') APIKEY AZURE_OPENAI_API_KEY_EMBEDDING AZURE_OPENAI_EMBEDDING_API_KEY "
+# Fail closed: without this list, secrets in the env file would go out as plain env vars.
+PROJECT_SECRETS=$(gcloud secrets list --project "$PROJECT_ID" --format='value(name)')
+[ -n "$PROJECT_SECRETS" ] || { echo "Error: could not list Secret Manager secrets in $PROJECT_ID"; exit 1; }
+SKIP_KEYS=" ${PROJECT_SECRETS//$'\n'/ } APIKEY AZURE_OPENAI_API_KEY_EMBEDDING AZURE_OPENAI_EMBEDDING_API_KEY "
 for s in $SECRETS; do SKIP_KEYS+="${s%%=*} "; done
 
 # Read env vars from .env file and format for Cloud Run
