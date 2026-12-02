@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { Tabs } from "@heroui/react";
 import Image from "next/image";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
+import { useWhatsNewUnread } from "@/hooks/use-whats-new-unread";
 import { useChat } from "@/providers/chat-provider";
 import {
   cssTransition,
@@ -60,6 +61,24 @@ function useTabsFit() {
   return { navRef, logoRef, tabsRef, languageRef, fits };
 }
 
+function UnreadDot() {
+  const { t } = useLingui();
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="ml-1.5 size-2 shrink-0 rounded-full bg-(--schemes-blue-600)"
+      />{" "}
+      <span className="sr-only">
+        {t({
+          message: "(new since your last visit)",
+          comment: "Screen reader text after the What's new link when there are unseen updates",
+        })}
+      </span>
+    </>
+  );
+}
+
 type NavLink = {
   label: string;
   href: string;
@@ -70,6 +89,12 @@ export function Navbar() {
   const { t } = useLingui();
   const pathname = usePathname();
   const { hasActiveChat, setResetModalIsOpen } = useChat();
+  const whatsNewUnread = useWhatsNewUnread();
+  const onWhatsNew = pathname === "/whats-new";
+  const whatsNewLabel = t({
+    message: "What's new",
+    comment: "Navbar link to the page listing new schemes and site updates",
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const { navRef, logoRef, tabsRef, languageRef, fits } = useTabsFit();
   // Below md the menu always collapses; above it, only when the tabs do not fit.
@@ -219,14 +244,26 @@ export function Navbar() {
 
         <div
           ref={languageRef}
-          className={cn("hidden md:flex items-center", collapsed && "md:ml-auto")}
+          className={cn("hidden md:flex items-center gap-1", collapsed && "md:ml-auto")}
         >
+          <Link
+            href="/whats-new"
+            aria-current={onWhatsNew ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-neutral-500 hover:text-neutral-900",
+              cssTransition.colorsState,
+              onWhatsNew && "font-semibold text-neutral-900",
+            )}
+          >
+            {whatsNewLabel}
+            {whatsNewUnread && <UnreadDot />}
+          </Link>
           <LanguageToggle />
         </div>
 
         <button
           className={cn(
-            "inline-flex size-11 items-center justify-center rounded-lg cursor-pointer",
+            "relative inline-flex size-11 items-center justify-center rounded-lg cursor-pointer",
             !collapsed && "md:hidden",
           )}
           onClick={() => setMobileOpen(!mobileOpen)}
@@ -236,6 +273,14 @@ export function Navbar() {
             <X className="h-5 w-5" />
           ) : (
             <Menu className="h-5 w-5" />
+          )}
+          {/* On mobile the What's new link sits inside this menu, so the dot shows here too. */}
+          {whatsNewUnread && !mobileOpen && (
+            <span
+              aria-hidden="true"
+              data-testid="menu-unread-dot"
+              className="absolute top-2 right-2 size-2 rounded-full bg-(--schemes-blue-600)"
+            />
           )}
         </button>
       </nav>
@@ -275,6 +320,20 @@ export function Navbar() {
                     </a>
                   );
                 })}
+              <a
+                href="/whats-new"
+                onClick={() => setMobileOpen(false)}
+                aria-current={onWhatsNew ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-11 items-center justify-center text-center cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-colors md:hidden",
+                  onWhatsNew
+                    ? "bg-(--schemes-amber-400) font-semibold text-neutral-900 hover:bg-(--schemes-amber-100)"
+                    : "text-neutral-900 hover:bg-neutral-100",
+                )}
+              >
+                {whatsNewLabel}
+                {whatsNewUnread && <UnreadDot />}
+              </a>
             </div>
             <div className="mt-3 flex justify-center md:hidden">
               <LanguageToggle />

@@ -16,6 +16,11 @@ msgstr ", selected"
 msgid "({shownCount} of {totalCount})"
 msgstr "({shownCount} of {totalCount})"
 
+#. Screen reader text after the What's new link when there are unseen updates
+#: src/components/layout/navbar.tsx
+msgid "(new since your last visit)"
+msgstr "(new since your last visit)"
+
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
 #. placeholder {0}: count(p)
@@ -116,6 +121,11 @@ msgstr "A volunteer reviews and approves the listing"
 #: src/components/layout/navbar.tsx
 msgid "About"
 msgstr "About"
+
+#. What's new page: how far back the new schemes list goes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Added in the last 30 days"
+msgstr "Added in the last 30 days"
 
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
@@ -416,7 +426,6 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "Couldn’t read \"{url}\"."
 
 #. Label above the demo search input in the features tutorial
-#. Search box label in the feature walkthrough demo
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation"
 msgstr "Describe your situation"
@@ -640,6 +649,11 @@ msgstr "Finding the best schemes..."
 msgid "Finding the schemes that best match \"{query}\""
 msgstr "Finding the schemes that best match \"{query}\""
 
+#. What's new page: label on a fixed problem
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Fixed"
+msgstr "Fixed"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "Free to use. No sign-up required."
@@ -805,6 +819,11 @@ msgstr "I'm a single parent looking for financial assistance…"
 msgid "Important Information"
 msgstr "Important Information"
 
+#. What's new page: label on an improvement
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Improved"
+msgstr "Improved"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "Is my personal information safe?"
@@ -955,6 +974,11 @@ msgstr "Navigation"
 msgid "Navigation tabs"
 msgstr "Navigation tabs"
 
+#. What's new page: label on a new feature
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New"
+msgstr "New"
+
 #: src/components/chat/new-chat-button.tsx
 msgid "New chat"
 msgstr "New chat"
@@ -963,6 +987,11 @@ msgstr "New chat"
 #: src/components/chat/new-chat-modal.tsx
 msgid "New Chat"
 msgstr "New Chat"
+
+#. What's new page section heading
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New schemes"
+msgstr "New schemes"
 
 #: src/components/chat/schemes-panel-pulse.tsx
 msgid "New schemes available"
@@ -983,6 +1012,11 @@ msgstr "No location"
 msgid "No matches"
 msgstr "No matches"
 
+#. What's new page: no schemes were added recently
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No new schemes in the last 30 days. <0>Browse every scheme</0>"
+msgstr "No new schemes in the last 30 days. <0>Browse every scheme</0>"
+
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/schemes-list.tsx
@@ -993,6 +1027,11 @@ msgstr "No schemes found"
 #: src/components/chat/schemes-list.tsx
 msgid "No schemes match the selected filters"
 msgstr "No schemes match the selected filters"
+
+#. What's new page: no website changes are listed yet
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No updates to show yet."
+msgstr "No updates to show yet."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1028,6 +1067,11 @@ msgstr "Options"
 #: src/lib/planning-area-labels.ts
 msgid "Orchard"
 msgstr "Orchard"
+
+#. What's new page: group for new schemes with no category
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Other"
+msgstr "Other"
 
 #. Section header above partner organization logos
 #: src/components/landing/sections/featured-section.tsx
@@ -1177,6 +1221,11 @@ msgstr "Schemes"
 #: src/lib/status-step-copy.ts
 msgid "Schemes filtered"
 msgstr "Schemes filtered"
+
+#. What's new page intro
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Schemes we added recently, and what changed on the site. This page updates every day."
+msgstr "Schemes we added recently, and what changed on the site. This page updates every day."
 
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Schemes.sg helps our staff quickly find relevant support options for service users. We're excited to see how this tool can strengthen our work with the community."
@@ -1330,6 +1379,16 @@ msgstr "Share your thoughts, suggestions, or concerns"
 msgid "Short-term financial support for lower-income households facing temporary difficulty."
 msgstr "Short-term financial support for lower-income households facing temporary difficulty."
 
+#. What's new page: show older site updates
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show earlier updates"
+msgstr "Show earlier updates"
+
+#. What's new page: collapse the new schemes list
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show fewer"
+msgstr "Show fewer"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Simpang"
@@ -1351,6 +1410,11 @@ msgstr "Singapore River"
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Single mother, Jurong West"
 msgstr "Single mother, Jurong West"
+
+#. What's new page section heading: changes to the website
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Site updates"
+msgstr "Site updates"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -1519,6 +1583,11 @@ msgstr "Try a different search or category"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "Try adjusting the filter options to broaden the list."
 
+#. Button: load the What's new page again
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Try again"
+msgstr "Try again"
+
 #. Empty state hint when search returns no results
 #: src/components/chat/schemes-list.tsx
 msgid "Try asking with a broader need, fewer conditions, or a different support area."
@@ -1551,6 +1620,11 @@ msgstr "Visit the agency website →"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "Visit website"
+
+#. What's new page: the updates could not be loaded
+#: src/components/landing/whats-new-page-content.tsx
+msgid "We couldn't load the latest updates. Check your connection and try again."
+msgstr "We couldn't load the latest updates. Check your connection and try again."
 
 #. Alert banner title: the scheme's URL failed health check
 #: src/components/schemes/scheme-detail.tsx
@@ -1634,6 +1708,15 @@ msgstr "What types of schemes are covered?"
 #: src/components/schemes/scheme-detail.tsx
 msgid "What you receive"
 msgstr "What you receive"
+
+#. Footer link to the page listing new schemes and site updates
+#. Navbar link to the page listing new schemes and site updates
+#. What's new page heading
+#: src/components/landing/whats-new-page-content.tsx
+#: src/components/layout/footer.tsx
+#: src/components/layout/navbar.tsx
+msgid "What's new"
+msgstr "What's new"
 
 #. Section heading: who can apply for this scheme
 #. Tab label: eligibility requirements section on a scheme page

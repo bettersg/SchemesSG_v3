@@ -87,6 +87,10 @@ export function Footer() {
   const resourceLinks = [
     { label: <Trans comment="Footer link">About</Trans>, href: "/about" },
     {
+      label: <Trans comment="Footer link to the page listing new schemes and site updates">What&apos;s new</Trans>,
+      href: "/whats-new",
+    },
+    {
       label: <Trans comment="Footer link">Contribute</Trans>,
       href: "/contribute",
     },

@@ -31,6 +31,9 @@ export const SEO_COPY = {
   termsTitle: "Terms of Service | Schemes.sg",
   termsDescription:
     "The terms that apply when you use Schemes.sg or access its scheme data.",
+  whatsNewTitle: "What's New | Schemes.sg",
+  whatsNewDescription:
+    "Schemes recently added to Schemes.sg, and the latest changes to the site.",
   schemeDescriptionFallback:
     "Access government and community schemes from agencies like MSF, MOH, HDB, CPF, and more, all in one searchable database.",
 };

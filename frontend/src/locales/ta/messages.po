@@ -16,6 +16,11 @@ msgstr ", தேர்ந்தெடுக்கப்பட்டது"
 msgid "({shownCount} of {totalCount})"
 msgstr "({totalCount}-இல் {shownCount})"
 
+#. Screen reader text after the What's new link when there are unseen updates
+#: src/components/layout/navbar.tsx
+msgid "(new since your last visit)"
+msgstr "(நீங்கள் கடைசியாக வந்ததிலிருந்து புதியவை)"
+
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
 #. placeholder {0}: count(p)
@@ -116,6 +121,11 @@ msgstr "ஒரு தொண்டூழியர் விவரங்களை�
 #: src/components/layout/navbar.tsx
 msgid "About"
 msgstr "எங்களைப் பற்றி"
+
+#. What's new page: how far back the new schemes list goes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Added in the last 30 days"
+msgstr "கடந்த 30 நாட்களில் சேர்க்கப்பட்டவை"
 
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
@@ -416,7 +426,6 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "\"{url}\" இணையப்பக்கத்தைப் படிக்க முடியவில்லை."
 
 #. Label above the demo search input in the features tutorial
-#. Search box label in the feature walkthrough demo
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation"
 msgstr "உங்கள் நிலைமையை விவரிக்கவும்"
@@ -640,6 +649,11 @@ msgstr "மிகவும் பொருத்தமான திட்டங�
 msgid "Finding the schemes that best match \"{query}\""
 msgstr "\"{query}\" என்பதற்கு மிகவும் பொருந்தும் திட்டங்களைக் கண்டறிகிறது"
 
+#. What's new page: label on a fixed problem
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Fixed"
+msgstr "சரிசெய்யப்பட்டது"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "இலவசமாகப் பயன்படுத்தலாம். பதிவு தேவையில்லை."
@@ -805,6 +819,11 @@ msgstr "நான் தனிப் பெற்றோர். நிதி உ�
 msgid "Important Information"
 msgstr "முக்கியத் தகவல்"
 
+#. What's new page: label on an improvement
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Improved"
+msgstr "மேம்படுத்தப்பட்டது"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "என் தனிப்பட்ட தகவல்கள் பாதுகாப்பாக உள்ளனவா?"
@@ -955,6 +974,11 @@ msgstr "வழிசெலுத்தல்"
 msgid "Navigation tabs"
 msgstr "வழிசெலுத்தல் தாவல்கள்"
 
+#. What's new page: label on a new feature
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New"
+msgstr "புதியது"
+
 #: src/components/chat/new-chat-button.tsx
 msgid "New chat"
 msgstr "புதிய உரையாடல்"
@@ -963,6 +987,11 @@ msgstr "புதிய உரையாடல்"
 #: src/components/chat/new-chat-modal.tsx
 msgid "New Chat"
 msgstr "புதிய உரையாடல்"
+
+#. What's new page section heading
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New schemes"
+msgstr "புதிய திட்டங்கள்"
 
 #: src/components/chat/schemes-panel-pulse.tsx
 msgid "New schemes available"
@@ -983,6 +1012,11 @@ msgstr "குறிப்பிட்ட இடம் இல்லை"
 msgid "No matches"
 msgstr "பொருத்தங்கள் இல்லை"
 
+#. What's new page: no schemes were added recently
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No new schemes in the last 30 days. <0>Browse every scheme</0>"
+msgstr "கடந்த 30 நாட்களில் புதிய திட்டங்கள் எதுவும் இல்லை. <0>எல்லாத் திட்டங்களையும் பாருங்கள்</0>"
+
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/schemes-list.tsx
@@ -993,6 +1027,11 @@ msgstr "திட்டங்கள் எதுவும் கிடைக்�
 #: src/components/chat/schemes-list.tsx
 msgid "No schemes match the selected filters"
 msgstr "தேர்ந்தெடுக்கப்பட்ட வடிகட்டிகளுக்கு எந்தத் திட்டமும் பொருந்தவில்லை"
+
+#. What's new page: no website changes are listed yet
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No updates to show yet."
+msgstr "இன்னும் புதுப்பிப்புகள் எதுவும் இல்லை."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1028,6 +1067,11 @@ msgstr "காட்சி விருப்பங்கள்"
 #: src/lib/planning-area-labels.ts
 msgid "Orchard"
 msgstr "ஆர்ச்சர்ட்"
+
+#. What's new page: group for new schemes with no category
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Other"
+msgstr "மற்றவை"
 
 #. Section header above partner organization logos
 #: src/components/landing/sections/featured-section.tsx
@@ -1177,6 +1221,11 @@ msgstr "திட்டங்கள்"
 #: src/lib/status-step-copy.ts
 msgid "Schemes filtered"
 msgstr "திட்டங்கள் வடிகட்டப்பட்டன"
+
+#. What's new page intro
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Schemes we added recently, and what changed on the site. This page updates every day."
+msgstr "நாங்கள் சமீபத்தில் சேர்த்த திட்டங்களும், தளத்தில் நடந்த மாற்றங்களும். இந்தப் பக்கம் தினமும் புதுப்பிக்கப்படும்."
 
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Schemes.sg helps our staff quickly find relevant support options for service users. We're excited to see how this tool can strengthen our work with the community."
@@ -1330,6 +1379,16 @@ msgstr "உங்கள் கருத்துகள், பரிந்து
 msgid "Short-term financial support for lower-income households facing temporary difficulty."
 msgstr "தற்காலிகச் சிரமங்களை எதிர்கொள்ளும் குறைந்த வருமானம் உள்ள வீடுகளில் வசிப்பவர்களுக்குக் குறுகியகால நிதி உதவி."
 
+#. What's new page: show older site updates
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show earlier updates"
+msgstr "முந்தைய புதுப்பிப்புகளைக் காட்டு"
+
+#. What's new page: collapse the new schemes list
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show fewer"
+msgstr "குறைவாகக் காட்டு"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Simpang"
@@ -1351,6 +1410,11 @@ msgstr "சிங்கப்பூர் நதி"
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Single mother, Jurong West"
 msgstr "தனித்தாய், ஜூரோங் வெஸ்ட்"
+
+#. What's new page section heading: changes to the website
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Site updates"
+msgstr "தளப் புதுப்பிப்புகள்"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -1519,6 +1583,11 @@ msgstr "வேறு தேடல் சொல் அல்லது பிர�
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "பட்டியலை விரிவாக்க வடிகட்டிகளை மாற்றி முயலவும்."
 
+#. Button: load the What's new page again
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Try again"
+msgstr "மீண்டும் முயலவும்"
+
 #. Empty state hint when search returns no results
 #: src/components/chat/schemes-list.tsx
 msgid "Try asking with a broader need, fewer conditions, or a different support area."
@@ -1551,6 +1620,11 @@ msgstr "அமைப்பின் இணையத்தளத்திற்�
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "தளத்தைப் பார்க்கவும்"
+
+#. What's new page: the updates could not be loaded
+#: src/components/landing/whats-new-page-content.tsx
+msgid "We couldn't load the latest updates. Check your connection and try again."
+msgstr "சமீபத்திய புதுப்பிப்புகளை ஏற்ற முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்த்துவிட்டு மீண்டும் முயலவும்."
 
 #. Alert banner title: the scheme's URL failed health check
 #: src/components/schemes/scheme-detail.tsx
@@ -1634,6 +1708,15 @@ msgstr "என்ன வகையான திட்டங்கள் உள்
 #: src/components/schemes/scheme-detail.tsx
 msgid "What you receive"
 msgstr "உங்களுக்கு என்ன கிடைக்கும்"
+
+#. Footer link to the page listing new schemes and site updates
+#. Navbar link to the page listing new schemes and site updates
+#. What's new page heading
+#: src/components/landing/whats-new-page-content.tsx
+#: src/components/layout/footer.tsx
+#: src/components/layout/navbar.tsx
+msgid "What's new"
+msgstr "புதியவை"
 
 #. Section heading: who can apply for this scheme
 #. Tab label: eligibility requirements section on a scheme page

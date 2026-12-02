@@ -80,6 +80,7 @@ from slack_integration.slack import (  # noqa: F401
 from update_scheme.update_scheme import update_scheme  # noqa: F401
 from utils.endpoints import keep_endpoints_warm  # noqa: F401
 from utils.runtime_secrets import RUNTIME_SECRETS
+from whats_new.whats_new import scheduled_whats_new_sync, whats_new  # noqa: F401
 
 
 # Dev-only: syncs prod's schemes into dev. Not imported, so never deployed, in prod.
