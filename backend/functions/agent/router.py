@@ -29,7 +29,7 @@ from .tools.load_skill import CRISIS_LINES_TEXT
 
 
 logger = setup_logging()
-MODEL_NAME = "gpt-5.4-mini"
+MODEL_NAME = "gpt-6-luna"
 DEFAULT_TEMPERATURE = 0.7
 DEFAULT_MAX_COMPLETION_TOKENS = 1500
 

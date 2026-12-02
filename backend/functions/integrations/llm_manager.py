@@ -25,6 +25,14 @@ PRESET_LLM_CONFIGS = {
         "api_key": os.getenv("AZURE_OPENAI_API_KEY_SEA"),
         "api_version": os.getenv("OPENAI_API_VERSION"),
     },
+    "gpt-6-luna": {
+        "endpoint": os.getenv("AZURE_OPENAI_ENDPOINT_SEA"),
+        "api_key": os.getenv("AZURE_OPENAI_API_KEY_SEA"),
+        "api_version": os.getenv("OPENAI_API_VERSION"),
+        # Luna reasons by default, and while reasoning, Chat Completions rejects function tools and any temperature
+        # but 1. "none" keeps the router's tools and every caller's temperature valid.
+        "reasoning_effort": "none",
+    },
     "gpt-4.1-mini": {
         "endpoint": os.getenv("AZURE_OPENAI_ENDPOINT_JAPANEAST"),
         "api_key": os.getenv("AZURE_OPENAI_API_KEY_JAPANEAST"),
@@ -59,6 +67,7 @@ class LLMConfig:
     api_key: str
     api_version: str
     deployment_name: str
+    reasoning_effort: str | None = None
 
     @classmethod
     def from_preset(
@@ -84,6 +93,7 @@ class LLMConfig:
             api_key=api_key,
             api_version=api_version,
             deployment_name=deployment_name,
+            reasoning_effort=cfg.get("reasoning_effort"),
         )
 
 
@@ -116,6 +126,10 @@ class LLMManager:
             azure_endpoint=config.endpoint,
             api_key=config.api_key,
             model_name=config.deployment_name,
+            reasoning_effort=config.reasoning_effort,
+            # Newer langchain-openai sends gpt-6 models with tools to the Responses API, which our Azure
+            # api-version lacks. The agent is built and evaluated on Chat Completions; keep it there.
+            use_responses_api=False,
         )
 
     def get_llm(self) -> AzureChatOpenAI:

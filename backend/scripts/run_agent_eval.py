@@ -1,7 +1,7 @@
 """Agent eval harness — evaluates the SchemesSG LangGraph router agent end to end.
 
-Runs the REAL agent (RouterAgentGraph) against production (default) or development
-scheme data + Azure gpt-5.4-mini without persisting evaluation state,
+Runs the REAL agent (RouterAgentGraph), with the models set in agent/, against production (default)
+or development scheme data without persisting evaluation state,
 captures the full message trace per query (tool calls + tool outputs + final answer),
 and scores THREE dimensions:
 
@@ -35,6 +35,7 @@ Run:
 
 Must run from backend/functions/ (imports the agent package). Reads .env.prod, or .env with
 --env dev; each must point at its own Firebase project or the run stops.
+Each turn also records wall-clock latency and token use per model.
 Firestore access is read-only: the graph has no checkpointer, and the query/rerank
 persistence seams are replaced with an in-memory evaluation store.
 """
@@ -44,6 +45,7 @@ import csv
 import json
 import os
 import re
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -93,9 +95,10 @@ def save_eval_rerank(_doc_id: str, schemes: list[dict]) -> str:
 
 # ------------------------------------------------------------------ run the agent
 def run_agent(query: str, thread_id: str) -> dict:
-    """Invoke the compiled router graph once; return trace: tools called, tool outputs, answer."""
+    """Invoke the compiled router graph once; return trace: tools called, tool outputs, answer, latency, tokens."""
     import agent.tools.filter_rerank as filter_rerank_module
     from agent.router import RouterAgentGraph
+    from langchain_core.callbacks import get_usage_metadata_callback
     from langchain_core.messages import HumanMessage
     from search import QueryHandler
 
@@ -105,13 +108,16 @@ def run_agent(query: str, thread_id: str) -> dict:
         patch.object(QueryHandler, "save_llm_query", save_eval_query),
         patch.object(filter_rerank_module, "_retrieve_search_results_by_doc_id", retrieve_eval_results),
         patch.object(filter_rerank_module, "_save_filtered_reranked_schemes", save_eval_rerank),
+        get_usage_metadata_callback() as usage,
     ):
+        started = time.perf_counter()
         result = graph.invoke(
             {"messages": [HumanMessage(content=query)]},
             config={"configurable": {"thread_id": thread_id}},
         )
+        elapsed_s = time.perf_counter() - started
     messages = result.get("messages", []) if isinstance(result, dict) else []
-    return trace_from_messages(messages)
+    return {**trace_from_messages(messages), "elapsed_s": elapsed_s, "usage": usage.usage_metadata}
 
 
 def trace_from_messages(messages: list) -> dict:
@@ -136,7 +142,7 @@ def trace_from_messages(messages: list) -> dict:
         # tool outputs (RAGAS contexts) live on ToolMessages
         if isinstance(m, ToolMessage):
             content = m.content if isinstance(m.content, str) else json.dumps(m.content, default=str)
-            tool_outputs.append(content[:4000])  # cap per-context size
+            tool_outputs.append(content)  # whole output: faithfulness must judge what the model saw
         # final answer = last AIMessage with text content and no tool calls
         if isinstance(m, AIMessage) and not getattr(m, "tool_calls", None):
             c = m.content
@@ -250,6 +256,8 @@ def main():
     outdir.mkdir(exist_ok=True)
 
     print(f"Running agent ({os.getenv('FB_PROJECT_ID')}) over {len(queries)} queries ...\n")
+    # Untimed warm-up turn: Firebase, gRPC and tokenizer cold start would otherwise land in the first turn's latency.
+    run_agent(queries[0]["query"], thread_id=f"eval-{ts}-warmup")
     rows = []
     ragas_samples = []
     for q in queries:
@@ -265,7 +273,8 @@ def main():
         ragas_scorable = bool(q["expected_tools"] & {"search_schemes", "retrieve_schemes_by_ids"})
         rows.append({"id": q["id"], "kind": q["kind"], "query": q["query"],
                      "expected": sorted(q["expected_tools"]), "called": trace["tools_called"],
-                     "tool_use": tu, "ragas_scorable": ragas_scorable, **crisis_check(q, trace)})
+                     "tool_use": tu, "ragas_scorable": ragas_scorable, **crisis_check(q, trace),
+                     "elapsed_s": trace["elapsed_s"], "usage": trace["usage"]})
         ragas_samples.append({
             "user_input": q["query"],
             "response": trace["answer"] or "(no answer produced)",
@@ -274,7 +283,8 @@ def main():
             "ragas_scorable": ragas_scorable,
         })
         print(f"{q['id']} [{q['kind']:<6}] tools={trace['tools_called']}  "
-              f"exp={sorted(q['expected_tools'])}  F1={tu['f1']:.2f} exact={int(tu['exact_match'])}")
+              f"exp={sorted(q['expected_tools'])}  F1={tu['f1']:.2f} exact={int(tu['exact_match'])}  "
+              f"{trace['elapsed_s']:.1f}s")
 
     # ---- dim 1 aggregate
     def avg(key):
@@ -302,6 +312,18 @@ def main():
                "crisis_recall": crisis["crisis_recall"],
                "crisis_false_positives": len(crisis["false_positives"])}
 
+    # ---- latency and tokens per turn (all LLM calls in the turn, every model)
+    latencies = [r["elapsed_s"] for r in rows]
+    if latencies:
+        summary["latency_p50_s"] = statistics.median(latencies)
+        summary["latency_p95_s"] = (statistics.quantiles(latencies, n=20, method="inclusive")[-1]
+                                    if len(latencies) > 1 else latencies[0])
+        print(f"  Latency   : p50 {summary['latency_p50_s']:.1f}s  p95 {summary['latency_p95_s']:.1f}s")
+    for key, label in (("input_tokens", "input"), ("output_tokens", "output")):
+        totals = [sum(u.get(key, 0) for u in r["usage"].values()) for r in rows]
+        summary[f"{label}_tokens_per_turn"] = sum(totals) / len(totals) if totals else 0.0
+    print(f"  Tokens    : {summary['input_tokens_per_turn']:.0f} in / {summary['output_tokens_per_turn']:.0f} out per turn")
+
     # ---- write phase-1 artifacts: tool-use results + traces for phase-2 RAGAS scoring
     traces_path = outdir / f"agent_traces_{ts}.json"
     traces_path.write_text(
@@ -316,7 +338,7 @@ def main():
 
     print(f"\nWrote:\n  {traces_path}\n  {outdir / f'agent_tooluse_summary_{ts}.csv'}")
     print("\nNext — score faithfulness + response relevancy (isolated env):")
-    print('  cd backend/functions && uv run --with "numpy<2" --with "ragas==0.2.15" \\')
+    print('  cd backend/functions && uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \\')
     print('    --with "langchain-community==0.3.1" --with langchain-openai \\')
     print(f'    ../scripts/score_ragas_from_traces.py "{traces_path}"')
 
