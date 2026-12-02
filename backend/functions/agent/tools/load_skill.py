@@ -33,7 +33,7 @@ DRAFT_EMAIL_PROMPT = (
 
 # One source for the crisis skill text and the content-filter fallback in router.py.
 # Numbers checked on official sites, Dec 2026: police.gov.sg, gov.sg, sos.org.sg,
-# moh.gov.sg, msf.gov.sg. Partner E still has to sign off the list (#499).
+# moh.gov.sg, msf.gov.sg. Partner E reviews the list and replies before production (#499).
 # ponytail: call lines only; Police SMS 70999 and the SOS/Mindline WhatsApp lines
 # need sms:/WhatsApp links in the UI, add them with that.
 CRISIS_LINES_TEXT = (
