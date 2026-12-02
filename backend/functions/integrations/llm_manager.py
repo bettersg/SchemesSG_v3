@@ -33,6 +33,21 @@ PRESET_LLM_CONFIGS = {
 }
 
 
+def is_content_filter_error(err: Exception) -> bool:
+    """True when an LLM error is an Azure OpenAI content-policy block.
+
+    We match on the error's structure/text rather than importing the openai
+    exception class, since the error reaches us wrapped by LangChain and the
+    concrete type can vary across versions.
+    """
+    code = getattr(err, "code", None)
+    if code == "content_filter":
+        return True
+    text = str(err)
+    # The last one is langchain-openai's error when Azure filters the model's answer itself.
+    return any(m in text for m in ("content_filter", "ResponsibleAIPolicyViolation", "content filter being triggered"))
+
+
 @dataclass(frozen=True)
 class LLMConfig:
     """Minimal, validated config needed to initialize an Azure OpenAI client.

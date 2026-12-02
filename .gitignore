@@ -183,6 +183,7 @@ backend/dev_schemes_data.json
 # Local benchmark artifacts may contain production-derived records.
 backend/scripts/benchmark_out/*
 !backend/scripts/benchmark_out/SEARCH_BENCHMARK_BRIEF.md
+!backend/scripts/benchmark_out/AGENT_CRISIS_EVAL_BRIEF.md
 backend/firestore-backup/
 backend/functions/reports/
 
