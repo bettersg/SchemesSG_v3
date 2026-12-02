@@ -12,6 +12,7 @@ import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
+import { useReducedMotion } from "framer-motion";
 import { useLingui } from "@lingui/react/macro";
 
 const SchemesSGAvatar = () => {
@@ -48,7 +49,21 @@ export default function ChatMessageList({
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isUserPinnedToBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const hasScrolledRef = useRef(false);
+  const reduceMotion = useReducedMotion();
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  // Which reply's "How I found these" is open, by its first step's id. The
+  // streaming reply and the message it commits to are different elements, so
+  // the open state lives here to survive the swap.
+  const [openStepsId, setOpenStepsId] = useState<string | null>(null);
+  const renderSteps = (steps: StatusStep[]) => (
+    <StatusStepsAccordion
+      steps={steps}
+      expanded={steps[0]?.id === openStepsId}
+      onExpandedChange={(open) => setOpenStepsId(open ? steps[0].id : null)}
+    />
+  );
 
   const isNearBottom = () => {
     const el = scrollRef.current;
@@ -68,16 +83,32 @@ export default function ChatMessageList({
   };
 
   const handleScroll = () => {
-    const pinned = isNearBottom();
-    isUserPinnedToBottomRef.current = pinned;
-    setShowJumpToLatest(!pinned);
+    const el = scrollRef.current;
+    if (!el) return;
+    // Only scrolling up unpins. A smooth scroll down to the latest passes
+    // through positions far from the bottom, and reading those as the user
+    // leaving flashed the jump-to-latest button mid-glide.
+    const scrolledUp = el.scrollTop < lastScrollTopRef.current;
+    lastScrollTopRef.current = el.scrollTop;
+    if (isNearBottom()) {
+      isUserPinnedToBottomRef.current = true;
+      setShowJumpToLatest(false);
+    } else if (scrolledUp) {
+      isUserPinnedToBottomRef.current = false;
+      setShowJumpToLatest(true);
+    }
   };
 
   useEffect(() => {
-    if (isUserPinnedToBottomRef.current) {
-      handleScrollToBottom("instant");
-    }
-  }, [messages, streamingBlocks, statusSteps]);
+    if (!isUserPinnedToBottomRef.current) return;
+    // Instant while streaming, so each chunk stays in view, and on first
+    // paint, so restored history doesn't animate. Smooth once a reply
+    // finishes: its notice, actions, and follow-up chips arrive together, and
+    // snapping to them jumped the text up in one frame.
+    const glide = !isGenerating && hasScrolledRef.current && !reduceMotion;
+    hasScrolledRef.current = true;
+    handleScrollToBottom(glide ? "smooth" : "instant");
+  }, [messages, streamingBlocks, statusSteps, isGenerating, reduceMotion]);
 
   const nonEmptyStreamingBlocks = streamingBlocks.filter(
     (block) => block.trim().length > 0,
@@ -111,9 +142,9 @@ export default function ChatMessageList({
           )} */}
           {msg.type === "bot" ? (
             <div className="group/message flex w-full max-w-full flex-col items-start gap-2">
-              {i === latestBotMessageIndex && msg.statusSteps?.length ? (
-                <StatusStepsAccordion steps={msg.statusSteps} />
-              ) : null}
+              {i === latestBotMessageIndex && msg.statusSteps?.length
+                ? renderSteps(msg.statusSteps)
+                : null}
               <div className="w-full break-words text-sm leading-relaxed text-(--schemes-ink-soft)">
                 <div className="markdown-content prose prose-sm max-w-none text-(--schemes-ink-soft)">
                   <ReactMarkdown>{msg.text}</ReactMarkdown>
@@ -163,7 +194,7 @@ export default function ChatMessageList({
         <div className="flex items-end gap-2.5">
           <div className="flex w-full max-w-full flex-col items-start gap-2">
             {nonEmptyStreamingBlocks.length > 0 ? (
-              <StatusStepsAccordion steps={statusSteps} />
+              renderSteps(statusSteps)
             ) : (
               <StreamStatusSteps steps={statusSteps} isActive={isGenerating} />
             )}

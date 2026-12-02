@@ -13,14 +13,25 @@ import { statusStepCopy } from "@/lib/status-step-copy";
 
 type StatusStepsAccordionProps = {
   steps: StatusStep[];
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 };
 
-export function StatusStepsAccordion({ steps }: StatusStepsAccordionProps) {
+export function StatusStepsAccordion({
+  steps,
+  expanded,
+  onExpandedChange,
+}: StatusStepsAccordionProps) {
   const { i18n } = useLingui();
   if (!steps.length) return null;
 
   return (
-    <Accordion hideSeparator className={`${statusStepContainerClass} p-0`}>
+    <Accordion
+      hideSeparator
+      className={`${statusStepContainerClass} p-0`}
+      expandedKeys={expanded ? ["response-steps"] : []}
+      onExpandedChange={(keys) => onExpandedChange(keys.has("response-steps"))}
+    >
       <Accordion.Item id="response-steps" className="w-full bg-transparent">
         <Accordion.Heading className="w-fit max-w-full">
           <Accordion.Trigger
