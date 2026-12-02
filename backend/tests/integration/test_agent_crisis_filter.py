@@ -178,3 +178,40 @@ def test_filtered_answer_on_an_ordinary_turn_keeps_the_refusal_and_completes():
     assert "I can't help with that" in "".join(data for kind, data in events if kind == "text")
     assert events[-1] == ("followups", {"items": {}})
 
+
+
+class _BodyOnlyFilterError(Exception):
+    """openai>=3.6x: the message no longer lists categories; they are only on `.body` (seen on dev)."""
+
+    code = "content_filter"
+
+    def __init__(self, category: str):
+        super().__init__(
+            "Error code: 400 - The response was filtered due to the prompt triggering Azure OpenAI's "
+            "content management policy. Please modify your prompt and retry."
+        )
+        self.body = {
+            "code": "content_filter",
+            "innererror": {
+                "code": "ResponsibleAIPolicyViolation",
+                "content_filter_result": {
+                    name: {"filtered": name == category, "severity": "medium" if name == category else "safe"}
+                    for name in ("hate", "self_harm", "sexual", "violence")
+                },
+            },
+        }
+
+
+@pytest.mark.parametrize("category", ["self_harm", "violence"])
+def test_crisis_lines_when_categories_are_only_on_the_error_body(category):
+    events = _stream_turn(category, "我觉得活着没有意思，不想再活下去了。", error=_BodyOnlyFilterError(category))
+
+    reply = "".join(data for kind, data in events if kind == "text")
+    assert "1767" in reply
+    assert "I can't help with that" not in reply
+
+
+def test_body_only_hate_block_keeps_the_refusal():
+    events = _stream_turn("hate", "a hateful message", error=_BodyOnlyFilterError("hate"))
+
+    assert "I can't help with that" in "".join(data for kind, data in events if kind == "text")

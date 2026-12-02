@@ -50,7 +50,8 @@ CRISIS_FILTER_REPLY = (
     "I'm also here to help you find support schemes whenever you're ready."
 )
 # Azure reports per-category results in the error body, e.g.
-# 'self_harm': {'filtered': True, 'severity': 'medium'}.
+# 'self_harm': {'filtered': True, 'severity': 'medium'}. Older openai clients put the body in the
+# message; newer ones (the deployed requirements.txt) only on err.body, so search both.
 _CRISIS_FILTER_PATTERN = re.compile(
     r"""["'](?:self_harm|violence)["']\s*:\s*\{[^}]*["']filtered["']\s*:\s*true""",
     re.IGNORECASE,
@@ -125,7 +126,8 @@ class RouterAgentGraph:
             if is_content_filter_error(err):
                 # A blocked message about self-harm or violence, or a blocked answer on a turn
                 # already in crisis mode (Azure then names no category).
-                if _CRISIS_FILTER_PATTERN.search(str(err)) or _crisis_skill_loaded_this_turn(all_messages):
+                blocked = f"{err} {getattr(err, 'body', '')}"
+                if _CRISIS_FILTER_PATTERN.search(blocked) or _crisis_skill_loaded_this_turn(all_messages):
                     logger.info("Content filter blocked self-harm or violence; returning crisis lines")
                     return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
                 logger.info("Content filter triggered; returning safe refusal")
