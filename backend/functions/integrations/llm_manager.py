@@ -112,6 +112,9 @@ class LLMManager:
             api_key=config.api_key,
             model_name=config.deployment_name,
             reasoning_effort=config.reasoning_effort,
+            # Newer langchain-openai sends gpt-6 models with tools to the Responses API, which our Azure
+            # api-version lacks. The agent is built and evaluated on Chat Completions; keep it there.
+            use_responses_api=False,
         )
 
     def get_llm(self) -> AzureChatOpenAI:
