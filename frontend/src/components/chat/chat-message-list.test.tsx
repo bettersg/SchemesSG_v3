@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ChatMessageList from "./chat-message-list";
 import { THINKING_PHRASES } from "./thinking-phrases";
@@ -72,12 +73,62 @@ describe("ChatMessageList", () => {
     expect(screen.queryByText(ANY_PHRASE)).not.toBeInTheDocument();
   });
 
+  it("shows the steps accordion above streamed text, where the finished message keeps it", () => {
+    // #515: the live row vanished on the first chunk and the accordion was
+    // inserted above the text on `done`, pushing the reply down.
+    render(
+      <I18nWrapper>
+        <ChatMessageList
+        messages={userTurn}
+        streamingBlocks={["Here are some schemes that may help."]}
+        statusSteps={[
+          { id: "1", label: "Searching schemes", message: "Searched for preschool fees" },
+        ]}
+        isGenerating
+      />
+      </I18nWrapper>,
+    );
+
+    expect(screen.getByText(/How I found these/)).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-spinner")).not.toBeInTheDocument();
+  });
+
+  it("keeps the steps accordion open when the streamed reply commits", async () => {
+    const steps = [
+      { id: "1", label: "Searching schemes", message: "Searched for preschool fees" },
+    ];
+    const reply = "Here are some schemes that may help.";
+    const { rerender } = render(
+      <I18nWrapper>
+        <ChatMessageList
+        messages={userTurn}
+        streamingBlocks={[reply]}
+        statusSteps={steps}
+        isGenerating
+      />
+      </I18nWrapper>,
+    );
+    await userEvent.click(screen.getByText(/How I found these/));
+    expect(screen.getByText(steps[0].message)).toBeVisible();
+
+    // `done`: the reply moves into messages, carrying the same steps.
+    rerender(
+      <I18nWrapper>
+        <ChatMessageList
+        messages={[...userTurn, { type: "bot", text: reply, statusSteps: steps }]}
+        streamingBlocks={[]}
+        statusSteps={[]}
+      />
+      </I18nWrapper>,
+    );
+    expect(screen.getByText(steps[0].message)).toBeVisible();
+  });
+
   it("does not bring the placeholder back once the answer is streaming", () => {
-    // The reported bug: the first chunk clears statusSteps upstream but
-    // isGenerating stays true until the `done` event, so the placeholder
-    // reappeared above the streamed text and sat there until the quick replies
-    // showed up. This is that exact state — text on screen, no steps, still
-    // generating.
+    // The reported bug: isGenerating stays true until the `done` event, so the
+    // placeholder reappeared above the streamed text and sat there until the
+    // quick replies showed up. This is that exact state — text on screen, no
+    // steps, still generating.
     render(
       <I18nWrapper>
         <ChatMessageList

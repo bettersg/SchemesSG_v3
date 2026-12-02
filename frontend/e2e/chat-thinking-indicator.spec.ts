@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { interceptChatStreamScenarios } from "./fixtures/chat-resilience";
 import { LANDING_QUERY, waitForHydration } from "./fixtures/landing-results";
+import { expectReplyStaysPut } from "./fixtures/reply-motion";
 
 // thinking-phrases.ts uses Lingui macros, which only Next and Vitest compile,
 // so the phrases come from the English catalog.
@@ -112,4 +113,8 @@ test.describe("with motion enabled", () => {
       page.getByText(REAL_STEP_LABEL).filter({ visible: true }),
     ).toHaveCount(2);
   });
+
+  test("the streamed reply stays put when the stream finishes (#515)", ({
+    page,
+  }) => expectReplyStaysPut(page));
 });
