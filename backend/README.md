@@ -166,6 +166,7 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 | `/update_scheme` | POST | Submit new scheme or request edit |
 | `/feedback` | POST | Submit user feedback |
 | `/retrieve_search_queries/{session_id}` | GET | Get search history |
+| `/whats_new` | GET | Public: app updates, and schemes added in the last 30 days dated by the reindex that made them searchable |
 | `/slack_trigger_message` | POST | Trigger Slack review message |
 | `/slack_interactive` | POST | Handle Slack buttons/modals |
 | `/keep_endpoints_warm-0` | GET | Warmup function (scheduled) |
@@ -240,6 +241,22 @@ curl -X POST http://localhost:8081/process \
 ```bash
 cd backend/functions
 uv run python -m scripts.run_link_check_and_reindex
+```
+
+### scheduled_whats_new_sync
+**Schedule**: Daily (10am SGT), and right after every release: the `refresh-whats-new` job in
+`.github/workflows/release.yml` runs it once the new release is in the feed.
+
+**What it does**: reads the 10 latest GitHub releases from the repository's releases Atom feed,
+and for each release not yet in Firestore `whatsNew/{tag}` has the LLM rewrite its notes into
+plain-language entries in English, Chinese, Malay and Tamil. A release with nothing visitors would
+notice is stored with no entries, so it is not sent again. The `/whats_new` endpoint serves the
+stored entries to the frontend `/whats-new` page.
+
+**Manual trigger**:
+```bash
+cd backend/functions
+uv run python -c "from whats_new.whats_new import sync_whats_new_core; sync_whats_new_core()"
 ```
 
 ## Scripts

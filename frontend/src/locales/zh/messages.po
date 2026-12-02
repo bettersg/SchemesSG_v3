@@ -16,6 +16,21 @@ msgstr "，已选中"
 msgid "({shownCount} of {totalCount})"
 msgstr "（{shownCount} / {totalCount}）"
 
+#. Screen reader text after a #123 link on a What's new site update
+#: src/components/landing/whats-new-page-content.tsx
+msgid "(change on GitHub, opens in new tab)"
+msgstr "（GitHub 上的更改，在新标签页中打开）"
+
+#. Screen reader text after the What's new link when there are unseen updates
+#: src/components/layout/navbar.tsx
+msgid "(new since your last visit)"
+msgstr "（您上次访问后有新内容）"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {# new scheme} other {# new schemes}}"
+msgstr "{0, plural, one {# 个新增援助计划} other {# 个新增援助计划}}"
+
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
 #. placeholder {0}: count(p)
@@ -54,6 +69,11 @@ msgstr "{0, plural, one {我是如何找到这些的（# 个步骤）} other {�
 #: src/lib/status-step-copy.ts
 msgid "{0, plural, one {Retrieved detailed information for # scheme.} other {Retrieved detailed information for # schemes.}}"
 msgstr "{0, plural, one {已获取 # 个援助计划的详细信息。} other {已获取 # 个援助计划的详细信息。}}"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
+msgstr "{0, plural, one {显示 # 个援助计划} other {显示 # 个援助计划}}"
 
 #. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
@@ -416,7 +436,6 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "无法读取“{url}”。"
 
 #. Label above the demo search input in the features tutorial
-#. Search box label in the feature walkthrough demo
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation"
 msgstr "描述您的情况"
@@ -640,6 +659,11 @@ msgstr "正在寻找最合适的援助计划……"
 msgid "Finding the schemes that best match \"{query}\""
 msgstr "正在寻找最符合“{query}”的援助计划"
 
+#. What's new page: label on a fixed problem
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Fixed"
+msgstr "已修复"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "免费使用。无需注册。"
@@ -694,6 +718,11 @@ msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "有帮助"
+
+#. What's new page: hide one week's list of new schemes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Hide schemes"
+msgstr "收起援助计划"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -805,6 +834,11 @@ msgstr "我是单亲家长，想找经济援助……"
 msgid "Important Information"
 msgstr "重要信息"
 
+#. What's new page: label on an improvement
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Improved"
+msgstr "已改进"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "我的个人信息安全吗？"
@@ -848,6 +882,11 @@ msgstr "知道我们遗漏了哪些援助计划吗？欢迎推荐，帮助更多
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "语言：{currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "最后更新：{updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
@@ -955,6 +994,11 @@ msgstr "导航"
 msgid "Navigation tabs"
 msgstr "导航标签页"
 
+#. What's new page: label on a new feature
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New"
+msgstr "新增"
+
 #: src/components/chat/new-chat-button.tsx
 msgid "New chat"
 msgstr "新对话"
@@ -963,6 +1007,11 @@ msgstr "新对话"
 #: src/components/chat/new-chat-modal.tsx
 msgid "New Chat"
 msgstr "新对话"
+
+#. What's new page section heading
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New schemes"
+msgstr "新增援助计划"
 
 #: src/components/chat/schemes-panel-pulse.tsx
 msgid "New schemes available"
@@ -983,6 +1032,11 @@ msgstr "无特定地区"
 msgid "No matches"
 msgstr "无匹配项"
 
+#. What's new page: no schemes were added recently
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No new schemes in the last two months. <0>Browse every scheme</0>"
+msgstr "最近两个月没有新增援助计划。<0>浏览所有援助计划</0>"
+
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/schemes-list.tsx
@@ -993,6 +1047,11 @@ msgstr "未找到援助计划"
 #: src/components/chat/schemes-list.tsx
 msgid "No schemes match the selected filters"
 msgstr "没有符合所选筛选条件的援助计划"
+
+#. What's new page: no website changes are listed yet
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No updates to show yet."
+msgstr "目前还没有更新。"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1028,6 +1087,11 @@ msgstr "视图选项"
 #: src/lib/planning-area-labels.ts
 msgid "Orchard"
 msgstr "乌节"
+
+#. What's new page: group for new schemes with no category
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Other"
+msgstr "其他"
 
 #. Section header above partner organization logos
 #: src/components/landing/sections/featured-section.tsx
@@ -1177,6 +1241,11 @@ msgstr "援助计划"
 #: src/lib/status-step-copy.ts
 msgid "Schemes filtered"
 msgstr "已筛选援助计划"
+
+#. What's new page intro
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Schemes we added recently, and what changed on the site. This page updates every day."
+msgstr "我们最近新增的援助计划，以及网站的最新变化。本页每天更新。"
 
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Schemes.sg helps our staff quickly find relevant support options for service users. We're excited to see how this tool can strengthen our work with the community."
@@ -1330,6 +1399,18 @@ msgstr "告诉我们您的想法、建议或顾虑"
 msgid "Short-term financial support for lower-income households facing temporary difficulty."
 msgstr "为暂时面对困难的低收入家庭提供短期经济援助。"
 
+#. What's new page: show older site updates
+#. What's new page: show older site updates
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show earlier updates"
+msgstr "显示更早的更新"
+
+#. What's new page: collapse the new schemes list
+#. What's new page: collapse the new schemes list
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show fewer"
+msgstr "收起"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Simpang"
@@ -1351,6 +1432,11 @@ msgstr "新加坡河"
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Single mother, Jurong West"
 msgstr "单亲妈妈，裕廊西"
+
+#. What's new page section heading: changes to the website
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Site updates"
+msgstr "网站更新"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -1519,6 +1605,11 @@ msgstr "换个关键词或分类试试"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "试着调整筛选条件，查看更多援助计划。"
 
+#. Button: load the What's new page again
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Try again"
+msgstr "重试"
+
 #. Empty state hint when search returns no results
 #: src/components/chat/schemes-list.tsx
 msgid "Try asking with a broader need, fewer conditions, or a different support area."
@@ -1551,6 +1642,11 @@ msgstr "前往机构网站 →"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "访问网站"
+
+#. What's new page: the updates could not be loaded
+#: src/components/landing/whats-new-page-content.tsx
+msgid "We couldn't load the latest updates. Check your connection and try again."
+msgstr "暂时无法加载最新动态。请检查网络连接后重试。"
 
 #. Alert banner title: the scheme's URL failed health check
 #: src/components/schemes/scheme-detail.tsx
@@ -1634,6 +1730,15 @@ msgstr "涵盖哪些类型的援助计划？"
 #: src/components/schemes/scheme-detail.tsx
 msgid "What you receive"
 msgstr "可获得的援助"
+
+#. Footer link to the page listing new schemes and site updates
+#. Navbar link to the page listing new schemes and site updates
+#. What's new page heading
+#: src/components/landing/whats-new-page-content.tsx
+#: src/components/layout/footer.tsx
+#: src/components/layout/navbar.tsx
+msgid "What's new"
+msgstr "最新动态"
 
 #. Section heading: who can apply for this scheme
 #. Tab label: eligibility requirements section on a scheme page

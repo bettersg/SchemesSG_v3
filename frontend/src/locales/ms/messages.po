@@ -16,6 +16,21 @@ msgstr ", dipilih"
 msgid "({shownCount} of {totalCount})"
 msgstr "({shownCount} daripada {totalCount})"
 
+#. Screen reader text after a #123 link on a What's new site update
+#: src/components/landing/whats-new-page-content.tsx
+msgid "(change on GitHub, opens in new tab)"
+msgstr "(perubahan di GitHub, dibuka dalam tab baharu)"
+
+#. Screen reader text after the What's new link when there are unseen updates
+#: src/components/layout/navbar.tsx
+msgid "(new since your last visit)"
+msgstr "(baharu sejak lawatan terakhir anda)"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {# new scheme} other {# new schemes}}"
+msgstr "{0, plural, one {# skim baharu} other {# skim baharu}}"
+
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
 #. placeholder {0}: count(p)
@@ -54,6 +69,11 @@ msgstr "{0, plural, one {Cara saya menemui ini (# langkah)} other {Cara saya men
 #: src/lib/status-step-copy.ts
 msgid "{0, plural, one {Retrieved detailed information for # scheme.} other {Retrieved detailed information for # schemes.}}"
 msgstr "{0, plural, one {Maklumat terperinci bagi # skim telah didapatkan.} other {Maklumat terperinci bagi # skim telah didapatkan.}}"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
+msgstr "{0, plural, one {Tunjukkan # skim} other {Tunjukkan # skim}}"
 
 #. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
@@ -416,7 +436,6 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "Tidak dapat membaca \"{url}\"."
 
 #. Label above the demo search input in the features tutorial
-#. Search box label in the feature walkthrough demo
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation"
 msgstr "Ceritakan keadaan anda"
@@ -640,6 +659,11 @@ msgstr "Mencari skim terbaik..."
 msgid "Finding the schemes that best match \"{query}\""
 msgstr "Mencari skim yang paling sepadan dengan \"{query}\""
 
+#. What's new page: label on a fixed problem
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Fixed"
+msgstr "Dibaiki"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "Percuma. Tidak perlu mendaftar."
@@ -694,6 +718,11 @@ msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "Membantu"
+
+#. What's new page: hide one week's list of new schemes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Hide schemes"
+msgstr "Sembunyikan skim"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -805,6 +834,11 @@ msgstr "Saya seorang ibu/bapa tunggal yang mencari bantuan kewangan…"
 msgid "Important Information"
 msgstr "Maklumat Penting"
 
+#. What's new page: label on an improvement
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Improved"
+msgstr "Ditambah baik"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "Adakah maklumat peribadi saya selamat?"
@@ -848,6 +882,11 @@ msgstr "Tahu tentang skim yang kami terlepas pandang? Cadangkannya dan bantu ora
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "Bahasa: {currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "Kemas kini terakhir {updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
@@ -955,6 +994,11 @@ msgstr "Navigasi"
 msgid "Navigation tabs"
 msgstr "Tab navigasi"
 
+#. What's new page: label on a new feature
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New"
+msgstr "Baharu"
+
 #: src/components/chat/new-chat-button.tsx
 msgid "New chat"
 msgstr "Sembang baharu"
@@ -963,6 +1007,11 @@ msgstr "Sembang baharu"
 #: src/components/chat/new-chat-modal.tsx
 msgid "New Chat"
 msgstr "Sembang Baharu"
+
+#. What's new page section heading
+#: src/components/landing/whats-new-page-content.tsx
+msgid "New schemes"
+msgstr "Skim baharu"
 
 #: src/components/chat/schemes-panel-pulse.tsx
 msgid "New schemes available"
@@ -983,6 +1032,11 @@ msgstr "Tiada lokasi"
 msgid "No matches"
 msgstr "Tiada padanan"
 
+#. What's new page: no schemes were added recently
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No new schemes in the last two months. <0>Browse every scheme</0>"
+msgstr "Tiada skim baharu dalam dua bulan lalu. <0>Lihat semua skim</0>"
+
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/schemes-list.tsx
@@ -993,6 +1047,11 @@ msgstr "Tiada skim ditemui"
 #: src/components/chat/schemes-list.tsx
 msgid "No schemes match the selected filters"
 msgstr "Tiada skim yang sepadan dengan penapis yang dipilih"
+
+#. What's new page: no website changes are listed yet
+#: src/components/landing/whats-new-page-content.tsx
+msgid "No updates to show yet."
+msgstr "Belum ada kemas kini."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1028,6 +1087,11 @@ msgstr "Pilihan paparan"
 #: src/lib/planning-area-labels.ts
 msgid "Orchard"
 msgstr "Orchard"
+
+#. What's new page: group for new schemes with no category
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Other"
+msgstr "Lain-lain"
 
 #. Section header above partner organization logos
 #: src/components/landing/sections/featured-section.tsx
@@ -1177,6 +1241,11 @@ msgstr "Skim"
 #: src/lib/status-step-copy.ts
 msgid "Schemes filtered"
 msgstr "Skim telah ditapis"
+
+#. What's new page intro
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Schemes we added recently, and what changed on the site. This page updates every day."
+msgstr "Skim yang baru kami tambah, dan perubahan pada laman ini. Halaman ini dikemas kini setiap hari."
 
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Schemes.sg helps our staff quickly find relevant support options for service users. We're excited to see how this tool can strengthen our work with the community."
@@ -1330,6 +1399,18 @@ msgstr "Kongsi pandangan, cadangan atau kebimbangan anda"
 msgid "Short-term financial support for lower-income households facing temporary difficulty."
 msgstr "Bantuan kewangan jangka pendek untuk isi rumah berpendapatan rendah yang menghadapi kesukaran sementara."
 
+#. What's new page: show older site updates
+#. What's new page: show older site updates
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show earlier updates"
+msgstr "Tunjukkan kemas kini terdahulu"
+
+#. What's new page: collapse the new schemes list
+#. What's new page: collapse the new schemes list
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Show fewer"
+msgstr "Tunjukkan kurang"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Simpang"
@@ -1351,6 +1432,11 @@ msgstr "Sungai Singapura"
 #: src/components/landing/sections/testimonial-section.tsx
 msgid "Single mother, Jurong West"
 msgstr "Ibu tunggal, Jurong West"
+
+#. What's new page section heading: changes to the website
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Site updates"
+msgstr "Kemas kini laman"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -1519,6 +1605,11 @@ msgstr "Cuba carian atau kategori lain"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "Cuba laras pilihan penapis untuk meluaskan senarai."
 
+#. Button: load the What's new page again
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Try again"
+msgstr "Cuba lagi"
+
 #. Empty state hint when search returns no results
 #: src/components/chat/schemes-list.tsx
 msgid "Try asking with a broader need, fewer conditions, or a different support area."
@@ -1551,6 +1642,11 @@ msgstr "Lawati laman web agensi →"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "Lawati laman web"
+
+#. What's new page: the updates could not be loaded
+#: src/components/landing/whats-new-page-content.tsx
+msgid "We couldn't load the latest updates. Check your connection and try again."
+msgstr "Kami tidak dapat memuatkan kemas kini terkini. Semak sambungan anda dan cuba lagi."
 
 #. Alert banner title: the scheme's URL failed health check
 #: src/components/schemes/scheme-detail.tsx
@@ -1634,6 +1730,15 @@ msgstr "Apakah jenis skim yang dirangkumi?"
 #: src/components/schemes/scheme-detail.tsx
 msgid "What you receive"
 msgstr "Apa yang anda terima"
+
+#. Footer link to the page listing new schemes and site updates
+#. Navbar link to the page listing new schemes and site updates
+#. What's new page heading
+#: src/components/landing/whats-new-page-content.tsx
+#: src/components/layout/footer.tsx
+#: src/components/layout/navbar.tsx
+msgid "What's new"
+msgstr "Apa yang baharu"
 
 #. Section heading: who can apply for this scheme
 #. Tab label: eligibility requirements section on a scheme page
