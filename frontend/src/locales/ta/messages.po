@@ -122,11 +122,6 @@ msgstr "ஒரு தொண்டூழியர் விவரங்களை�
 msgid "About"
 msgstr "எங்களைப் பற்றி"
 
-#. What's new page: how far back the new schemes list goes
-#: src/components/landing/whats-new-page-content.tsx
-msgid "Added in the last 30 days"
-msgstr "கடந்த 30 நாட்களில் சேர்க்கப்பட்டவை"
-
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
@@ -867,6 +862,11 @@ msgstr "நாங்கள் சேர்க்காத திட்டம் 
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "மொழி: {currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "கடைசியாகப் புதுப்பிக்கப்பட்டது {updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx

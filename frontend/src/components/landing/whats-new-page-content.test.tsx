@@ -115,27 +115,40 @@ describe("WhatsNewPageContent", () => {
     expect(screen.getByText("No updates to show yet.")).toBeInTheDocument();
   });
 
-  it("groups new schemes by category, with uncategorised ones last", async () => {
+  it("dates new schemes by reindex run, then groups each run by category", async () => {
+    const dec1 = "2026-12-01T08:40:25+00:00";
+    const nov16 = "2026-11-16T09:06:00+00:00";
     serve({
       updates: [],
+      schemes_updated_at: dec1,
       new_schemes: [
         {
           scheme_id: "a",
           scheme: "Rent Relief",
           scheme_type: ["Financial Assistance"],
-          created_at: "2026-11-20T00:00:00Z",
+          created_at: "2026-11-28T00:00:00Z",
+          added_on: dec1,
         },
         {
           scheme_id: "b",
           scheme: "Mystery Fund",
           scheme_type: ["Unknown type"],
-          created_at: "2026-11-19T00:00:00Z",
+          created_at: "2026-11-27T00:00:00Z",
+          added_on: dec1,
         },
         {
           scheme_id: "c",
           scheme: "Bill Help",
           scheme_type: ["Financial Assistance"],
-          created_at: "2026-11-18T00:00:00Z",
+          created_at: "2026-11-27T00:00:00Z",
+          added_on: dec1,
+        },
+        {
+          scheme_id: "d",
+          scheme: "Eldercare Grant",
+          scheme_type: ["Seniors & Caregiving"],
+          created_at: "2026-11-10T00:00:00Z",
+          added_on: nov16,
         },
       ],
     });
@@ -143,20 +156,29 @@ describe("WhatsNewPageContent", () => {
     renderPage();
     const section = await screen.findByRole("region", { name: "New schemes" });
 
-    const groups = await within(section).findAllByRole("heading", { level: 3 });
-    expect(groups.map((g) => g.textContent)).toEqual([
-      "Financial Assistance2",
-      "Other1",
-    ]);
-    const financial = groups[0].closest("li")!;
     expect(
-      within(financial)
+      within(section).getByText("Last updated 1 Dec 2026"),
+    ).toBeInTheDocument();
+    const runs = within(section)
+      .getAllByRole("listitem")
+      .filter((li) => li.querySelector(":scope > time"));
+    expect(runs.map((li) => li.querySelector("time")!.textContent)).toEqual([
+      "1 Dec 2026",
+      "16 Nov 2026",
+    ]);
+    expect(
+      within(runs[0])
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["Financial Assistance2", "Other1"]);
+    expect(
+      within(runs[0])
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Rent Relief", "Bill Help"]);
+    ).toEqual(["Rent Relief", "Bill Help", "Mystery Fund"]);
     expect(
-      within(financial).getByRole("link", { name: "Rent Relief" }),
-    ).toHaveAttribute("href", "/schemes/a");
+      within(runs[1]).getByRole("link", { name: "Eldercare Grant" }),
+    ).toHaveAttribute("href", "/schemes/d");
   });
 
   it("shows the latest three releases and expands to earlier ones", async () => {

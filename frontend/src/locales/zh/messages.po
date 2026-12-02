@@ -122,11 +122,6 @@ msgstr "义工会审核并批准刊登"
 msgid "About"
 msgstr "关于我们"
 
-#. What's new page: how far back the new schemes list goes
-#: src/components/landing/whats-new-page-content.tsx
-msgid "Added in the last 30 days"
-msgstr "最近 30 天新增"
-
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
@@ -867,6 +862,11 @@ msgstr "知道我们遗漏了哪些援助计划吗？欢迎推荐，帮助更多
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "语言：{currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "最后更新：{updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx

@@ -94,34 +94,51 @@ def test_rewrite_caps_entries(mocker):
     assert "feat: x" in structured.invoke.call_args.args[0][1][1]
 
 
-def test_recent_schemes_queries_by_created_at_and_hides_unlisted(mocker):
-    created = datetime(2026, 11, 20, tzinfo=timezone.utc)
-    listed = mocker.MagicMock(id="abc")
-    listed.to_dict.return_value = {
-        "scheme": "Eldercare Grant",
-        "agency": "AIC",
-        "summary": "Help",
-        "created_at": created,
-    }
-    retired = mocker.MagicMock(id="old")
-    retired.to_dict.return_value = {"scheme": "Gone", "status": "retired", "created_at": created}
+def _scheme_doc(mocker, doc_id, **data):
+    doc = mocker.MagicMock(id=doc_id)
+    doc.to_dict.return_value = {"created_at": datetime(2026, 11, 20, tzinfo=timezone.utc), **data}
+    return doc
+
+
+def _embedding(mocker, doc_id, created):
+    snap = mocker.MagicMock(id=doc_id, exists=True, create_time=created)
+    return snap
+
+
+def test_recent_schemes_dates_each_scheme_by_the_reindex_that_made_it_searchable(mocker):
+    nov16 = datetime(2026, 11, 16, 9, 6, tzinfo=timezone.utc)
+    dec01 = datetime(2026, 12, 1, 8, 40, tzinfo=timezone.utc)
     db = mocker.MagicMock()
     query = db.collection.return_value.where.return_value.order_by.return_value.select.return_value.limit.return_value
-    query.stream.return_value = [listed, retired]
+    query.stream.return_value = [
+        _scheme_doc(mocker, "older", scheme="Eldercare Grant", agency="AIC"),
+        _scheme_doc(mocker, "pending", scheme="Not indexed yet"),
+        _scheme_doc(mocker, "gone", scheme="Retired", status="retired"),
+        _scheme_doc(mocker, "newer", scheme="Rent Relief"),
+    ]
+    db.get_all.return_value = [_embedding(mocker, "older", nov16), _embedding(mocker, "newer", dec01)]
 
     schemes = wn._recent_schemes(db)
 
-    db.collection.assert_called_once_with("schemes")
     condition = db.collection.return_value.where.call_args.kwargs["filter"]
     assert (condition.field_path, condition.op_string) == ("created_at", ">=")
     assert (datetime.now(timezone.utc) - condition.value).days == wn.NEW_SCHEME_DAYS
-    assert (
-        "approved_by"
-        not in db.collection.return_value.where.return_value.order_by.return_value.select.call_args.args[0]
-    )
-    assert schemes == [
-        {"scheme_id": "abc", "scheme": "Eldercare Grant", "agency": "AIC", "summary": "Help", "created_at": created}
-    ]
+    selected = db.collection.return_value.where.return_value.order_by.return_value.select.call_args.args[0]
+    assert "approved_by" not in selected and "scraped_text" not in selected
+    # Index metadata only: never pull the 2048-number vectors.
+    assert db.get_all.call_args.kwargs["field_paths"] == []
+    # Newest reindex first; the unindexed scheme waits for the next run; retired never shows.
+    assert [(s["scheme_id"], s["added_on"]) for s in schemes] == [("newer", dec01), ("older", nov16)]
+    assert schemes[1]["agency"] == "AIC"
+
+
+def test_schemes_updated_at_is_when_the_index_was_last_rewritten(mocker):
+    db = mocker.MagicMock()
+    sample = mocker.MagicMock(update_time=datetime(2026, 12, 1, 8, 40, tzinfo=timezone.utc))
+    db.collection.return_value.select.return_value.limit.return_value.stream.return_value = iter([sample])
+
+    assert wn._schemes_updated_at(db) == sample.update_time
+    db.collection.assert_called_once_with("schemes_embeddings")
 
 
 def test_whats_new_returns_updates_with_entries_newest_first(mock_request, fake_firestore, mocker):
@@ -134,6 +151,9 @@ def test_whats_new_returns_updates_with_entries_newest_first(mock_request, fake_
     fake_firestore.seed("whatsNew", "v1.0.1", {"tag": "v1.0.1", "published_at": "2026-10-15T00:00:00Z", "entries": []})
     mocker.patch("whats_new.whats_new.get_firestore_client", return_value=fake_firestore)
     mocker.patch("whats_new.whats_new._recent_schemes", return_value=[{"scheme_id": "abc"}])
+    mocker.patch(
+        "whats_new.whats_new._schemes_updated_at", return_value=datetime(2026, 12, 1, 8, 40, tzinfo=timezone.utc)
+    )
 
     response = wn.whats_new(mock_request(method="GET"))
 
@@ -143,6 +163,7 @@ def test_whats_new_returns_updates_with_entries_newest_first(mock_request, fake_
     body = json.loads(response.get_data())
     assert [u["tag"] for u in body["updates"]] == ["v1.1.0", "v1.0.0"]
     assert body["new_schemes"] == [{"scheme_id": "abc"}]
+    assert body["schemes_updated_at"] == "2026-12-01T08:40:00+00:00"
 
 
 def test_whats_new_answers_warmup_without_reading_firestore(mock_request, mocker):

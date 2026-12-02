@@ -5,7 +5,7 @@
   Firestore `whatsNew/{tag}`. A release with nothing visitors would notice is stored
   with no entries, so it is never sent to the LLM again.
 - `whats_new` (GET, public) returns those updates and the schemes added in the last
-  `NEW_SCHEME_DAYS` days.
+  `NEW_SCHEME_DAYS` days, each dated by the weekly reindex that made it searchable.
 
 Run the sync locally with:
     uv run python -c "from whats_new.whats_new import sync_whats_new_core; sync_whats_new_core()"
@@ -44,6 +44,8 @@ NEW_SCHEME_DAYS = 30
 NEW_SCHEME_LIMIT = 50
 # Public fields only: scheme docs also hold reviewer emails and scraped page text.
 NEW_SCHEME_FIELDS = ["scheme", "agency", "summary", "scheme_type", "created_at", "status"]
+# Search reads this collection, and only the reindex job writes it (utils/reindex_embeddings.py).
+EMBEDDINGS = "schemes_embeddings"
 
 PROMPT = """You write the "What's new" page for Schemes.sg, a website that helps people in \
 Singapore find government and community support schemes. Readers are members of the public, \
@@ -157,13 +159,26 @@ def _recent_schemes(db) -> list[dict]:
         .limit(NEW_SCHEME_LIMIT * 2)
         .stream()
     )
-    schemes = []
+    candidates = []
     for doc in docs:
         data = doc.to_dict()
         if data.pop("status", None) in NON_SEARCHABLE_STATUSES:
             continue
-        schemes.append({"scheme_id": doc.id, **data})
+        candidates.append({"scheme_id": doc.id, **data})
+
+    # An approved scheme is searchable only once the reindex job writes its embedding, so the
+    # embedding's create_time is the date of the run that added it. Not indexed yet: wait.
+    refs = [db.collection(EMBEDDINGS).document(s["scheme_id"]) for s in candidates]
+    indexed = {snap.id: snap.create_time for snap in db.get_all(refs, field_paths=[]) if snap.exists} if refs else {}
+    schemes = [{**s, "added_on": indexed[s["scheme_id"]]} for s in candidates if s["scheme_id"] in indexed]
+    schemes.sort(key=lambda s: s["added_on"], reverse=True)
     return schemes[:NEW_SCHEME_LIMIT]
+
+
+def _schemes_updated_at(db):
+    """When the last reindex ran: it rewrites every embedding, so any one carries that time."""
+    sample = next(db.collection(EMBEDDINGS).select([]).limit(1).stream(), None)
+    return sample.update_time if sample else None
 
 
 def _recent_updates(db) -> list[dict]:
@@ -199,7 +214,11 @@ def whats_new(req: https_fn.Request) -> https_fn.Response:
 
     try:
         db = get_firestore_client()
-        payload = {"updates": _recent_updates(db), "new_schemes": _recent_schemes(db)}
+        payload = {
+            "updates": _recent_updates(db),
+            "new_schemes": _recent_schemes(db),
+            "schemes_updated_at": _schemes_updated_at(db),
+        }
     except Exception:
         logger.exception("Unable to read what's new from Firestore")
         return https_fn.Response(

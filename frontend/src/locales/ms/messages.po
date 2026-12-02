@@ -122,11 +122,6 @@ msgstr "Seorang sukarelawan menyemak dan meluluskan penyenaraian ini"
 msgid "About"
 msgstr "Tentang kami"
 
-#. What's new page: how far back the new schemes list goes
-#: src/components/landing/whats-new-page-content.tsx
-msgid "Added in the last 30 days"
-msgstr "Ditambah dalam 30 hari lalu"
-
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
@@ -867,6 +862,11 @@ msgstr "Tahu tentang skim yang kami terlepas pandang? Cadangkannya dan bantu ora
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "Bahasa: {currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "Kemas kini terakhir {updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx

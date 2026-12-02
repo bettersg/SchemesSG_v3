@@ -166,7 +166,7 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 | `/update_scheme` | POST | Submit new scheme or request edit |
 | `/feedback` | POST | Submit user feedback |
 | `/retrieve_search_queries/{session_id}` | GET | Get search history |
-| `/whats_new` | GET | Public: app updates and schemes added in the last 30 days |
+| `/whats_new` | GET | Public: app updates, and schemes added in the last 30 days dated by the reindex that made them searchable |
 | `/slack_trigger_message` | POST | Trigger Slack review message |
 | `/slack_interactive` | POST | Handle Slack buttons/modals |
 | `/keep_endpoints_warm-0` | GET | Warmup function (scheduled) |

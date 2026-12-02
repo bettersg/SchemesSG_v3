@@ -122,11 +122,6 @@ msgstr "A volunteer reviews and approves the listing"
 msgid "About"
 msgstr "About"
 
-#. What's new page: how far back the new schemes list goes
-#: src/components/landing/whats-new-page-content.tsx
-msgid "Added in the last 30 days"
-msgstr "Added in the last 30 days"
-
 #. Filter label: filter schemes by agency
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
@@ -867,6 +862,11 @@ msgstr "Know a scheme we’re missing? Suggest it and help others find it."
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "Language: {currentLanguage}"
+
+#. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Last updated {updatedDate}"
+msgstr "Last updated {updatedDate}"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx

@@ -79,6 +79,25 @@ describe("useWhatsNewUnread", () => {
     await waitFor(() => expect(result.current).toBe(true));
   });
 
+  it("counts a scheme from the reindex that made it searchable", async () => {
+    markWhatsNewSeen(Date.parse("2026-11-25T00:00:00Z"));
+    serve({
+      updates: [],
+      new_schemes: [
+        {
+          scheme_id: "late",
+          scheme: "Approved before the visit, indexed after it",
+          created_at: "2026-11-24T00:00:00Z",
+          added_on: "2026-12-01T08:40:00+00:00",
+        },
+      ],
+    });
+
+    const { result } = renderHook(() => useWhatsNewUnread());
+
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
   it("stays clear when nothing changed since the last visit", async () => {
     markWhatsNewSeen(Date.parse("2026-11-21T00:00:00Z"));
     const fetchSpy = serve(data);

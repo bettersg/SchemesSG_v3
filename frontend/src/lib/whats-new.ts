@@ -21,9 +21,16 @@ export type NewScheme = {
   summary?: string;
   scheme_type?: string[];
   created_at: string;
+  /** When the weekly reindex made it searchable: the date shown on the page. */
+  added_on?: string;
 };
 
-export type WhatsNew = { updates: WhatsNewUpdate[]; new_schemes: NewScheme[] };
+export type WhatsNew = {
+  updates: WhatsNewUpdate[];
+  new_schemes: NewScheme[];
+  /** When the scheme search index was last refreshed. */
+  schemes_updated_at?: string | null;
+};
 
 const SEEN_KEY = "schemes-whats-new-seen";
 
@@ -38,7 +45,7 @@ export async function getWhatsNew(): Promise<WhatsNew> {
 export function latestChange({ updates, new_schemes }: WhatsNew): number {
   const times = [
     ...updates.map((u) => Date.parse(u.added_at ?? u.published_at)),
-    ...new_schemes.map((s) => Date.parse(s.created_at)),
+    ...new_schemes.map((s) => Date.parse(s.added_on ?? s.created_at)),
   ];
   return Math.max(0, ...times.filter(Number.isFinite));
 }

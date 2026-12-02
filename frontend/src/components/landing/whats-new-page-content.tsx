@@ -74,6 +74,8 @@ export default function WhatsNewPageContent() {
       day: "numeric",
       month: "short",
       year: "numeric",
+      // Singapore dates for everyone, matching when the jobs actually ran.
+      timeZone: "Asia/Singapore",
     }).format(new Date(iso));
 
   return (
@@ -119,7 +121,7 @@ export default function WhatsNewPageContent() {
           </StatusBanner>
         ) : (
           <>
-            <NewSchemes state={state} />
+            <NewSchemes state={state} formatDate={formatDate} />
             <AppUpdates state={state} formatDate={formatDate} locale={locale} />
           </>
         )}
@@ -133,19 +135,32 @@ type SectionProps = {
   formatDate: (iso: string) => string;
 };
 
-function NewSchemes({ state }: Pick<SectionProps, "state">) {
-  const { i18n, t } = useLingui();
-  const schemes = state.status === "ready" ? state.data.new_schemes : [];
-
-  // Each scheme sits under its first recognised category, so the counts add up.
+// Each scheme sits under its first recognised category, so the counts add up.
+function byCategory(schemes: NewScheme[]) {
   const groups = new Map<SchemeCategory | "other", NewScheme[]>();
   for (const scheme of schemes) {
     const key = resolveSchemeCategory(scheme.scheme_type ?? []) ?? "other";
     groups.set(key, [...(groups.get(key) ?? []), scheme]);
   }
-  const keys = [...SCHEME_CATEGORIES, "other" as const].filter((key) =>
-    groups.has(key),
-  );
+  return [...SCHEME_CATEGORIES, "other" as const]
+    .filter((key) => groups.has(key))
+    .map((key) => ({ key, schemes: groups.get(key) ?? [] }));
+}
+
+function NewSchemes({ state, formatDate }: SectionProps) {
+  const { i18n, t } = useLingui();
+  const schemes = state.status === "ready" ? state.data.new_schemes : [];
+  const updatedAt =
+    state.status === "ready" ? state.data.schemes_updated_at : undefined;
+  const updatedDate = updatedAt ? formatDate(updatedAt) : "";
+
+  // One row per reindex run (the backend sends them newest first), so the
+  // dates show the weekly rhythm of additions.
+  const byDate = new Map<string, NewScheme[]>();
+  for (const scheme of schemes) {
+    const day = formatDate(scheme.added_on ?? scheme.created_at);
+    byDate.set(day, [...(byDate.get(day) ?? []), scheme]);
+  }
 
   return (
     <section
@@ -157,16 +172,18 @@ function NewSchemes({ state }: Pick<SectionProps, "state">) {
         <Headline as="h2" id="new-schemes" className="text-xl sm:text-2xl">
           <Trans comment="What's new page section heading">New schemes</Trans>
         </Headline>
-        <Body className="text-(--schemes-muted)">
-          <Trans comment="What's new page: how far back the new schemes list goes">
-            Added in the last 30 days
-          </Trans>
-        </Body>
+        {updatedAt && (
+          <Body className="text-(--schemes-muted)">
+            <Trans comment="What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026">
+              Last updated {updatedDate}
+            </Trans>
+          </Body>
+        )}
       </div>
 
       {state.status === "loading" ? (
         <RowsSkeleton />
-      ) : keys.length === 0 ? (
+      ) : byDate.size === 0 ? (
         <Body className="mt-4 text-base">
           <Trans comment="What's new page: no schemes were added recently">
             No new schemes in the last 30 days.{" "}
@@ -176,60 +193,72 @@ function NewSchemes({ state }: Pick<SectionProps, "state">) {
           </Trans>
         </Body>
       ) : (
-        <ul className="mt-4 divide-y divide-(--schemes-border-neutral) border-y border-(--schemes-border-neutral)">
-          {keys.map((key) => {
-            const group = groups.get(key) ?? [];
-            return (
-              <li key={key} className="py-3">
-                <h3 className="flex items-center gap-2">
-                  <span
-                    className={
-                      key === "other"
-                        ? "inline-flex whitespace-nowrap rounded-full border border-(--schemes-border-neutral) bg-(--schemes-surface) px-2.5 py-0.5 text-xs font-semibold text-(--schemes-ink-soft)"
-                        : getSchemeCategoryChipClassName(
-                            key,
-                            "px-2.5 py-0.5 text-xs",
-                          )
-                    }
-                  >
-                    {key === "other"
-                      ? t({
-                          message: "Other",
-                          comment:
-                            "What's new page: group for new schemes with no category",
-                        })
-                      : i18n._(CATEGORY_LABELS[key])}
-                  </span>
-                  {/* The list below already tells screen readers how many. */}
-                  <span
-                    aria-hidden="true"
-                    className="text-sm text-(--schemes-muted) tabular-nums"
-                  >
-                    {group.length}
-                  </span>
-                </h3>
-                {/* Inline, comma-separated: reads like a sentence and wraps cleanly. */}
-                <ul className="mt-1.5 text-sm leading-[1.7] text-(--schemes-muted) [&>li]:inline">
-                  {group.map((scheme, i) => (
-                    <li key={scheme.scheme_id} lang="en">
-                      <Link
-                        href={`/schemes/${scheme.scheme_id}`}
-                        title={scheme.summary}
-                        className={cn(
-                          "rounded-sm font-medium text-(--schemes-blue-900) underline-offset-2 hover:text-(--schemes-blue-600) hover:underline",
-                          FOCUS,
-                        )}
+        <ol className="mt-4 divide-y divide-(--schemes-border-neutral) border-y border-(--schemes-border-neutral)">
+          {[...byDate].map(([day, daySchemes]) => (
+            <li
+              key={day}
+              className="py-4 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-8"
+            >
+              <time
+                dateTime={daySchemes[0].added_on ?? daySchemes[0].created_at}
+                className="block text-sm font-semibold text-(--schemes-ink-soft) tabular-nums sm:pt-0.5 sm:font-medium sm:text-(--schemes-muted)"
+              >
+                {day}
+              </time>
+              <ul className="mt-2 space-y-3 sm:mt-0">
+                {byCategory(daySchemes).map(({ key, schemes: group }) => (
+                  <li key={key}>
+                    <h3 className="flex items-center gap-2">
+                      <span
+                        className={
+                          key === "other"
+                            ? "inline-flex whitespace-nowrap rounded-full border border-(--schemes-border-neutral) bg-(--schemes-surface) px-2.5 py-0.5 text-xs font-semibold text-(--schemes-ink-soft)"
+                            : getSchemeCategoryChipClassName(
+                                key,
+                                "px-2.5 py-0.5 text-xs",
+                              )
+                        }
                       >
-                        {scheme.scheme}
-                      </Link>
-                      {i < group.length - 1 && ", "}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
+                        {key === "other"
+                          ? t({
+                              message: "Other",
+                              comment:
+                                "What's new page: group for new schemes with no category",
+                            })
+                          : i18n._(CATEGORY_LABELS[key])}
+                      </span>
+                      {/* The list below already tells screen readers how many. */}
+                      <span
+                        aria-hidden="true"
+                        className="text-sm text-(--schemes-muted) tabular-nums"
+                      >
+                        {group.length}
+                      </span>
+                    </h3>
+                    {/* Inline, comma-separated: reads like a sentence and wraps cleanly. */}
+                    <ul className="mt-1 text-sm leading-[1.7] text-(--schemes-muted) [&>li]:inline">
+                      {group.map((scheme, i) => (
+                        <li key={scheme.scheme_id} lang="en">
+                          <Link
+                            href={`/schemes/${scheme.scheme_id}`}
+                            title={scheme.summary}
+                            className={cn(
+                              "rounded-sm font-medium text-(--schemes-blue-900) underline-offset-2 hover:text-(--schemes-blue-600) hover:underline",
+                              FOCUS,
+                            )}
+                          >
+                            {scheme.scheme}
+                          </Link>
+                          {i < group.length - 1 && ", "}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );
