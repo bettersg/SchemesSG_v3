@@ -25,15 +25,14 @@ uv run --with "numpy<2" --with torch --with transformers --with faiss-cpu \
 ```
 
 The agent evaluation runs in two phases. Phase 1 reads the production scheme
-corpus, or `schemessg-v3-dev` with `--dev` (reads `functions/.env.dev`; its corpus
-is synced daily from production), but replaces all agent persistence with an
-in-memory evaluation store. It runs the models set in `functions/agent/` and
-records each turn's latency and token use per model:
+corpus (or development with `--env dev`) but replaces all agent persistence with an
+in-memory evaluation store. It runs the models set in `functions/agent/` and records each
+turn's latency and token use per model. Add `--pause 10` if the model returns 429 rate-limit errors:
 
 ```bash
 cd backend/functions
 uv run ../scripts/run_agent_eval.py        # production
-uv run ../scripts/run_agent_eval.py --dev  # schemessg-v3-dev
+uv run ../scripts/run_agent_eval.py --env dev --pause 10  # development
 uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \
   --with "langchain-community==0.3.1" --with langchain-openai \
   ../scripts/score_ragas_from_traces.py ../scripts/benchmark_out/agent_traces_TIMESTAMP.json
@@ -66,10 +65,13 @@ All generated artifacts are saved under
 | `agent_eval_report_<ts>.json/.csv` | Combined tool-use, faithfulness, and response-relevancy report |
 | `pairwise_report_<ts>.json` | Pairwise verdicts, both orders, per criterion |
 | `SEARCH_BENCHMARK_BRIEF.md` | Human-readable retrieval findings |
+| `AGENT_CRISIS_EVAL_BRIEF.md` | Reviewed crisis-screening baseline: per-case verdicts by language |
 
 Raw timestamped artifacts remain local and are gitignored because traces can contain
-production-derived scheme records. The committed `SEARCH_BENCHMARK_BRIEF.md`
-preserves the reviewed retrieval baseline.
+production-derived scheme records. The committed briefs preserve the reviewed baselines;
+update one only in a pull request that says what changed and shows the new per-case
+verdicts, never by copying the latest run over it. Post the run's summary in that pull
+request too.
 
 The agent harness does not write checkpoints, `llmQuery` documents, or rerank
 documents to production Firestore.
@@ -90,6 +92,7 @@ end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval ru
 | `score_ragas_from_traces.py` | Phase 2: score faithfulness and response relevancy |
 | `score_pairwise_from_traces.py` | Compare two configs' traces with an order-swapped pairwise judge |
 | `benchmark_out/SEARCH_BENCHMARK_BRIEF.md` | Reviewed baseline results safe to commit |
+| `benchmark_out/AGENT_CRISIS_EVAL_BRIEF.md` | Reviewed crisis-screening baseline (#499) safe to commit |
 
 ## What it measures
 

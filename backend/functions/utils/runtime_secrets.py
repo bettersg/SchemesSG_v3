@@ -7,9 +7,7 @@ Every Function lists all of them: each one runs main.py, which imports every mod
 
 RUNTIME_SECRETS = [
     "FB_PRIVATE_KEY",
-    "AZURE_OPENAI_API_KEY_SEA",  # chat and embeddings: the SEA resource's one key
-    "AZURE_OPENAI_API_KEY_EASTUS2",
-    "AZURE_OPENAI_API_KEY_JAPANEAST",
+    "AZURE_OPENAI_API_KEY_SEA",  # chat and embeddings: the app's only Azure key
     "SLACK_BOT_TOKEN",
     "SLACK_SIGNING_SECRET",
     "LANGFUSE_SECRET_KEY",  # read by the Langfuse SDK

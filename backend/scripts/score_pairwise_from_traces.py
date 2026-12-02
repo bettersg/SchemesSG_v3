@@ -10,7 +10,9 @@ Why not RAGAS alone: response relevancy scores an answer 0 when every question g
 noncommittal, which penalises the clarifying questions and brief answers the router prompt asks for, and
 it never sees the cards.
 
-Run from backend/functions (reads .env.dev for the EASTUS2 gpt-5.4 deployment):
+Run from backend/functions. Reads functions/.env (development) and needs AZURE_OPENAI_ENDPOINT_EASTUS2 and
+AZURE_OPENAI_API_KEY_EASTUS2: gpt-5.4 is deployed there, and since the app moved to the SEA key it is not an
+app secret, so add both by hand:
     uv run ../scripts/score_pairwise_from_traces.py \\
         --baseline ../scripts/benchmark_out/agent_traces_A1.json ../scripts/benchmark_out/agent_traces_A2.json \\
         --candidate ../scripts/benchmark_out/agent_traces_C1.json ../scripts/benchmark_out/agent_traces_C2.json
@@ -127,7 +129,11 @@ def main():
     from dotenv import load_dotenv
     from openai import AzureOpenAI
 
-    load_dotenv(FUNCTIONS_DIR / ".env.dev", override=True)
+    load_dotenv(FUNCTIONS_DIR / ".env", override=True)
+    missing = [k for k in ("AZURE_OPENAI_ENDPOINT_EASTUS2", "AZURE_OPENAI_API_KEY_EASTUS2", "OPENAI_API_VERSION")
+               if not os.getenv(k)]
+    if missing:
+        sys.exit(f"Missing {', '.join(missing)} in functions/.env; the judge runs on gpt-5.4 in East US 2")
     client = AzureOpenAI(api_key=os.environ["AZURE_OPENAI_API_KEY_EASTUS2"],
                          azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT_EASTUS2"],
                          api_version=os.environ["OPENAI_API_VERSION"])
