@@ -1,11 +1,5 @@
 # Product
 
-## Register
-
-product
-
-The product surfaces (search, agentic chat, results, scheme detail, account) are the default. The `/about` route is the one brand surface and may be designed against the brand register when explicitly named in a task.
-
 ## Users
 
 **Primary: Singaporeans looking for help.** Often in a stressful moment (job loss, medical bills, eldercare, housing, caregiving). Frequently mobile, varied digital fluency, varied English fluency. They want a clear answer about what schemes apply to their situation and what to do next, not a catalog to browse.
