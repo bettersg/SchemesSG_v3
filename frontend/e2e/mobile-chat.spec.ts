@@ -8,10 +8,7 @@ import {
   interceptLandingResultsJourney,
   waitForHydration,
 } from "./fixtures/landing-results";
-import {
-  expectLongReplyGlides,
-  expectReplyStaysPut,
-} from "./fixtures/reply-motion";
+import { expectLongReplyGlides } from "./fixtures/reply-motion";
 
 test("mobile navigation and chat result tabs remain usable", async ({ page }) => {
   await interceptLandingResultsJourney(page);
@@ -73,12 +70,9 @@ test("mobile navigation and chat result tabs remain usable", async ({ page }) =>
 });
 
 // Narrow screens overflow sooner, so the glide case is the common one here.
+// The stays-put check runs on desktop; see fixtures/reply-motion.ts.
 test.describe("with motion enabled", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
-
-  test("the streamed reply stays put when the stream finishes (#515)", ({
-    page,
-  }) => expectReplyStaysPut(page));
 
   test("a long reply glides up to make room for the follow-ups instead of snapping (#515)", ({
     page,
