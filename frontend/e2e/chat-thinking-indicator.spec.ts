@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { interceptChatStreamScenarios } from "./fixtures/chat-resilience";
-import { LANDING_QUERY, waitForHydration } from "./fixtures/landing-results";
+import {
+  FOLLOW_UP,
+  LANDING_ANSWER,
+  LANDING_QUERY,
+  LANDING_RESULT_EVENTS,
+  waitForHydration,
+} from "./fixtures/landing-results";
 
 // thinking-phrases.ts uses Lingui macros, which only Next and Vitest compile,
 // so the phrases come from the English catalog.
@@ -111,5 +117,51 @@ test.describe("with motion enabled", () => {
     await expect(
       page.getByText(REAL_STEP_LABEL).filter({ visible: true }),
     ).toHaveCount(2);
+  });
+
+  test("the streamed reply stays put when the stream finishes (#515)", async ({
+    page,
+  }) => {
+    // Same journey, but `done` is held back so the streamed state is on screen
+    // long enough to measure before it commits.
+    await interceptChatStreamScenarios(page, [
+      {
+        events: LANDING_RESULT_EVENTS.map((event) =>
+          event.type === "done" ? { ...event, delayMs: 1500 } : event,
+        ),
+        finish: "complete",
+      },
+    ]);
+
+    await page.goto("/");
+    await waitForHydration(page.getByRole("textbox"));
+    await page.getByRole("textbox").fill(LANDING_QUERY);
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(
+      page.getByText(LANDING_ANSWER).filter({ visible: true }),
+    ).toBeVisible();
+    await page.waitForTimeout(400); // let the streaming entrance settle
+
+    // Sample the reply's top edge every frame across the commit. The element is
+    // replaced on `done`, so it is looked up again each frame.
+    const tops = await page.evaluate(async (answer) => {
+      const samples: number[] = [];
+      const end = performance.now() + 2500;
+      while (performance.now() < end) {
+        const el = [...document.querySelectorAll(".markdown-content")].find(
+          (node) =>
+            node.textContent?.includes(answer) &&
+            (node as HTMLElement).offsetParent !== null,
+        );
+        if (el) samples.push(el.getBoundingClientRect().top);
+        await new Promise(requestAnimationFrame);
+      }
+      return samples;
+    }, LANDING_ANSWER);
+
+    await expect(
+      page.getByRole("button", { name: FOLLOW_UP.label }).filter({ visible: true }),
+    ).toBeVisible();
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
   });
 });

@@ -9,6 +9,8 @@ type MessageEntranceProps = {
   className?: string;
   "aria-live"?: React.AriaAttributes["aria-live"];
   role?: React.AriaRole;
+  /** False renders in place, for content the user has already seen. */
+  appear?: boolean;
 };
 
 export function MessageEntrance({
@@ -16,10 +18,11 @@ export function MessageEntrance({
   className,
   "aria-live": ariaLive,
   role,
+  appear = true,
 }: MessageEntranceProps) {
   return (
     <motion.div
-      initial={motionPreset.fadeInUpXs.initial}
+      initial={appear ? motionPreset.fadeInUpXs.initial : false}
       animate={motionPreset.fadeInUpXs.animate}
       transition={transition.state}
       className={cn(className)}

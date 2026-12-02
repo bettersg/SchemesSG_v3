@@ -395,8 +395,6 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const appendStreamingChunk = (chunk: string, blockIndex?: number) => {
     if (!chunk) return;
 
-    setStatusSteps([]);
-
     const blocks = [...streamingBlocksRef.current];
     const targetIndex =
       typeof blockIndex === "number" && blockIndex >= 0

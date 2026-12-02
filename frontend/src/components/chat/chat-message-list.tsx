@@ -98,6 +98,9 @@ export default function ChatMessageList({
       {messages.map((msg, i) => (
         <MessageEntrance
           key={i}
+          // A bot message already faded in while it streamed; replaying the
+          // entrance when it commits flashes text the user is reading.
+          appear={msg.type === "user"}
           className={`flex items-end gap-2.5 ${msg.type === "user" ? "flex-row-reverse" : "flex-row"}`}
         >
           {/* {msg.type === "bot" && <SchemesSGAvatar />} */}
@@ -127,12 +130,14 @@ export default function ChatMessageList({
                   below) and isn't in this list. So actions always show; gating
                   on isGenerating wrongly hid the previous message's actions while
                   a new query was answering. */}
-              <FeedbackPrompt
-                variant="rating"
-                text={msg.text}
-                rating={msg.rating}
-                onMsgRate={(rating) => onMsgRate?.(i, rating)}
-              />
+              <MessageEntrance>
+                <FeedbackPrompt
+                  variant="rating"
+                  text={msg.text}
+                  rating={msg.rating}
+                  onMsgRate={(rating) => onMsgRate?.(i, rating)}
+                />
+              </MessageEntrance>
             </div>
           ) : (
             <div className="max-w-[min(90%,450px)] wrap-break-words rounded-2xl rounded-br-md bg-(--schemes-blue-50) px-3.5 py-2.5 text-sm leading-relaxed text-(--schemes-ink)">
@@ -149,15 +154,19 @@ export default function ChatMessageList({
           Gated on isGenerating alone: it is set synchronously before the
           request's first await, while the first status event only arrives once
           the agent decides to call a tool. Also requiring a chunk or a step
-          held the indicator hostage to the network. */}
+          held the indicator hostage to the network.
+
+          Once text arrives the live row becomes the collapsed "How I found
+          these" accordion the committed message shows in the same slot, so
+          finishing the stream inserts nothing above the text. */}
       {isGenerating && (
         <div className="flex items-end gap-2.5">
           <div className="flex w-full max-w-full flex-col items-start gap-2">
-            <StreamStatusSteps
-              steps={statusSteps}
-              isActive={isGenerating}
-              hasStreamedContent={nonEmptyStreamingBlocks.length > 0}
-            />
+            {nonEmptyStreamingBlocks.length > 0 ? (
+              <StatusStepsAccordion steps={statusSteps} />
+            ) : (
+              <StreamStatusSteps steps={statusSteps} isActive={isGenerating} />
+            )}
             {displayedStreamingBlocks.map((block, index) => (
               <StreamingAssistantMessage key={index} text={block} />
             ))}
