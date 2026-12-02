@@ -130,12 +130,15 @@ export function Navbar() {
     { label: t({ message: "About", comment: "Navbar tab" }), href: "/about" },
   ];
 
+  // Pages without a tab (What's new, privacy, terms) select none, so the
+  // highlight never points at a page the visitor is not on. A key no tab has,
+  // not null: React Aria selects the first tab when the key is null.
   const selectedKey =
     navLinks.find(
       (link) =>
         link.href === pathname ||
         (link.href !== "/" && pathname.startsWith(link.href)),
-    )?.href ?? "/";
+    )?.href ?? "none";
 
   useEffect(() => {
     setMobileOpen(false);

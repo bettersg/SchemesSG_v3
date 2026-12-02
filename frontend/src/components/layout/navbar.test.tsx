@@ -56,6 +56,21 @@ async function renderNavbar({
 }
 
 describe("Navbar", () => {
+  it("marks no tab as current on a page that has none", async () => {
+    navigation.pathname = "/whats-new";
+
+    render(
+      <LanguageProvider>
+        <ChatProvider>
+          <Navbar />
+        </ChatProvider>
+      </LanguageProvider>,
+    );
+
+    expect(screen.getAllByRole("tab").filter((tab) => tab.getAttribute("aria-selected") === "true")).toEqual([]);
+    expect(screen.getAllByRole("link", { name: "What's new" })[0]).toHaveAttribute("aria-current", "page");
+  });
+
   it("marks What's new for a returning visitor with unseen changes", async () => {
     markWhatsNewSeen(Date.parse("2026-11-01T00:00:00Z"));
     server.use(
