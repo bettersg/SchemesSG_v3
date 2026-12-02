@@ -244,7 +244,8 @@ uv run python -m scripts.run_link_check_and_reindex
 ```
 
 ### scheduled_whats_new_sync
-**Schedule**: Daily (10am)
+**Schedule**: Daily (10am SGT), and right after every release: the `refresh-whats-new` job in
+`.github/workflows/release.yml` runs it once the new release is in the feed.
 
 **What it does**: reads the 10 latest GitHub releases from the repository's releases Atom feed,
 and for each release not yet in Firestore `whatsNew/{tag}` has the LLM rewrite its notes into
