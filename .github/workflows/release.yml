@@ -49,6 +49,9 @@ jobs:
   refresh-whats-new:
     needs: release
     runs-on: ubuntu-latest
+    # Read the latest release tag; nothing else.
+    permissions:
+      contents: read
     # The daily 10am run catches up if this fails, e.g. before the function first deploys.
     continue-on-error: true
     steps:
