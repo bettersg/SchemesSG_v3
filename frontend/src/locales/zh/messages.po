@@ -16,10 +16,20 @@ msgstr "，已选中"
 msgid "({shownCount} of {totalCount})"
 msgstr "（{shownCount} / {totalCount}）"
 
+#. Screen reader text after a #123 link on a What's new site update
+#: src/components/landing/whats-new-page-content.tsx
+msgid "(change on GitHub, opens in new tab)"
+msgstr "（GitHub 上的更改，在新标签页中打开）"
+
 #. Screen reader text after the What's new link when there are unseen updates
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "（您上次访问后有新内容）"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {# new scheme} other {# new schemes}}"
+msgstr "{0, plural, one {# 个新增援助计划} other {# 个新增援助计划}}"
 
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
@@ -59,6 +69,11 @@ msgstr "{0, plural, one {我是如何找到这些的（# 个步骤）} other {�
 #: src/lib/status-step-copy.ts
 msgid "{0, plural, one {Retrieved detailed information for # scheme.} other {Retrieved detailed information for # schemes.}}"
 msgstr "{0, plural, one {已获取 # 个援助计划的详细信息。} other {已获取 # 个援助计划的详细信息。}}"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
+msgstr "{0, plural, one {显示 # 个援助计划} other {显示 # 个援助计划}}"
 
 #. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
@@ -704,6 +719,11 @@ msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
 msgid "Helpful"
 msgstr "有帮助"
 
+#. What's new page: hide one week's list of new schemes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Hide schemes"
+msgstr "收起援助计划"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Hougang"
@@ -1014,8 +1034,8 @@ msgstr "无匹配项"
 
 #. What's new page: no schemes were added recently
 #: src/components/landing/whats-new-page-content.tsx
-msgid "No new schemes in the last 30 days. <0>Browse every scheme</0>"
-msgstr "最近 30 天没有新增援助计划。<0>浏览所有援助计划</0>"
+msgid "No new schemes in the last two months. <0>Browse every scheme</0>"
+msgstr "最近两个月没有新增援助计划。<0>浏览所有援助计划</0>"
 
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
@@ -1380,10 +1400,12 @@ msgid "Short-term financial support for lower-income households facing temporary
 msgstr "为暂时面对困难的低收入家庭提供短期经济援助。"
 
 #. What's new page: show older site updates
+#. What's new page: show older site updates
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show earlier updates"
 msgstr "显示更早的更新"
 
+#. What's new page: collapse the new schemes list
 #. What's new page: collapse the new schemes list
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"

@@ -16,10 +16,20 @@ msgstr ", dipilih"
 msgid "({shownCount} of {totalCount})"
 msgstr "({shownCount} daripada {totalCount})"
 
+#. Screen reader text after a #123 link on a What's new site update
+#: src/components/landing/whats-new-page-content.tsx
+msgid "(change on GitHub, opens in new tab)"
+msgstr "(perubahan di GitHub, dibuka dalam tab baharu)"
+
 #. Screen reader text after the What's new link when there are unseen updates
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "(baharu sejak lawatan terakhir anda)"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {# new scheme} other {# new schemes}}"
+msgstr "{0, plural, one {# skim baharu} other {# skim baharu}}"
 
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
@@ -59,6 +69,11 @@ msgstr "{0, plural, one {Cara saya menemui ini (# langkah)} other {Cara saya men
 #: src/lib/status-step-copy.ts
 msgid "{0, plural, one {Retrieved detailed information for # scheme.} other {Retrieved detailed information for # schemes.}}"
 msgstr "{0, plural, one {Maklumat terperinci bagi # skim telah didapatkan.} other {Maklumat terperinci bagi # skim telah didapatkan.}}"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
+msgstr "{0, plural, one {Tunjukkan # skim} other {Tunjukkan # skim}}"
 
 #. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
@@ -704,6 +719,11 @@ msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
 msgid "Helpful"
 msgstr "Membantu"
 
+#. What's new page: hide one week's list of new schemes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Hide schemes"
+msgstr "Sembunyikan skim"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Hougang"
@@ -1014,8 +1034,8 @@ msgstr "Tiada padanan"
 
 #. What's new page: no schemes were added recently
 #: src/components/landing/whats-new-page-content.tsx
-msgid "No new schemes in the last 30 days. <0>Browse every scheme</0>"
-msgstr "Tiada skim baharu dalam 30 hari lalu. <0>Lihat semua skim</0>"
+msgid "No new schemes in the last two months. <0>Browse every scheme</0>"
+msgstr "Tiada skim baharu dalam dua bulan lalu. <0>Lihat semua skim</0>"
 
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
@@ -1380,10 +1400,12 @@ msgid "Short-term financial support for lower-income households facing temporary
 msgstr "Bantuan kewangan jangka pendek untuk isi rumah berpendapatan rendah yang menghadapi kesukaran sementara."
 
 #. What's new page: show older site updates
+#. What's new page: show older site updates
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show earlier updates"
 msgstr "Tunjukkan kemas kini terdahulu"
 
+#. What's new page: collapse the new schemes list
 #. What's new page: collapse the new schemes list
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"

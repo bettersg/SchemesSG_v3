@@ -20,6 +20,7 @@ ENTRY = {
         "ms": "Taip dalam bahasa Cina.",
         "ta": "சீன மொழியில் தட்டச்சு செய்யுங்கள்.",
     },
+    "refs": [],
 }
 
 
@@ -80,6 +81,18 @@ def test_fetch_releases_reads_the_atom_feed_as_plain_text(mocker):
     ]
     response.raise_for_status.assert_called_once()
     assert get.call_args.kwargs["timeout"] == 10
+
+
+def test_rewrite_keeps_only_refs_the_notes_actually_cite(mocker):
+    structured = mocker.MagicMock()
+    structured.invoke.return_value = wn.Entries(entries=[wn.Entry(**{**ENTRY, "refs": [465, 999, 46]})])
+    manager = mocker.patch("whats_new.whats_new.LLMManager")
+    manager.return_value.get_llm.return_value.with_structured_output.return_value = structured
+
+    [entry] = wn._rewrite("reduce search overhead (#465)\nfix filters (#4650)")
+
+    # 999 is invented; 46 only appears inside #4650, so neither becomes a link.
+    assert entry["refs"] == [465]
 
 
 def test_rewrite_caps_entries(mocker):

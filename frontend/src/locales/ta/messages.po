@@ -16,10 +16,20 @@ msgstr ", தேர்ந்தெடுக்கப்பட்டது"
 msgid "({shownCount} of {totalCount})"
 msgstr "({totalCount}-இல் {shownCount})"
 
+#. Screen reader text after a #123 link on a What's new site update
+#: src/components/landing/whats-new-page-content.tsx
+msgid "(change on GitHub, opens in new tab)"
+msgstr "(GitHub-இல் உள்ள மாற்றம், புதிய தாவலில் திறக்கும்)"
+
 #. Screen reader text after the What's new link when there are unseen updates
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "(நீங்கள் கடைசியாக வந்ததிலிருந்து புதியவை)"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {# new scheme} other {# new schemes}}"
+msgstr "{0, plural, one {# புதிய திட்டம்} other {# புதிய திட்டங்கள்}}"
 
 #. Chat status step: the scheme search finished
 #. placeholder {0}: 10
@@ -59,6 +69,11 @@ msgstr "{0, plural, one {இவற்றை நான் எவ்வாறு �
 #: src/lib/status-step-copy.ts
 msgid "{0, plural, one {Retrieved detailed information for # scheme.} other {Retrieved detailed information for # schemes.}}"
 msgstr "{0, plural, one {# திட்டத்திற்கான விரிவான தகவல்கள் பெறப்பட்டன.} other {# திட்டங்களுக்கான விரிவான தகவல்கள் பெறப்பட்டன.}}"
+
+#. placeholder {0}: daySchemes.length
+#: src/components/landing/whats-new-page-content.tsx
+msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
+msgstr "{0, plural, one {# திட்டத்தைக் காட்டு} other {# திட்டங்களைக் காட்டு}}"
 
 #. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
@@ -704,6 +719,11 @@ msgstr "உங்கள் மதிப்புமிக்க கருத்�
 msgid "Helpful"
 msgstr "பயனுள்ளது"
 
+#. What's new page: hide one week's list of new schemes
+#: src/components/landing/whats-new-page-content.tsx
+msgid "Hide schemes"
+msgstr "திட்டங்களை மறை"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Hougang"
@@ -1014,8 +1034,8 @@ msgstr "பொருத்தங்கள் இல்லை"
 
 #. What's new page: no schemes were added recently
 #: src/components/landing/whats-new-page-content.tsx
-msgid "No new schemes in the last 30 days. <0>Browse every scheme</0>"
-msgstr "கடந்த 30 நாட்களில் புதிய திட்டங்கள் எதுவும் இல்லை. <0>எல்லாத் திட்டங்களையும் பாருங்கள்</0>"
+msgid "No new schemes in the last two months. <0>Browse every scheme</0>"
+msgstr "கடந்த இரண்டு மாதங்களில் புதிய திட்டங்கள் எதுவும் இல்லை. <0>எல்லாத் திட்டங்களையும் பாருங்கள்</0>"
 
 #. Empty state heading when search returns no results
 #: src/components/catalog/catalog-detail.tsx
@@ -1380,10 +1400,12 @@ msgid "Short-term financial support for lower-income households facing temporary
 msgstr "தற்காலிகச் சிரமங்களை எதிர்கொள்ளும் குறைந்த வருமானம் உள்ள வீடுகளில் வசிப்பவர்களுக்குக் குறுகியகால நிதி உதவி."
 
 #. What's new page: show older site updates
+#. What's new page: show older site updates
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show earlier updates"
 msgstr "முந்தைய புதுப்பிப்புகளைக் காட்டு"
 
+#. What's new page: collapse the new schemes list
 #. What's new page: collapse the new schemes list
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"

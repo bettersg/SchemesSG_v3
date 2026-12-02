@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Skeleton } from "@heroui/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { Body, Headline, Title } from "@/components/ui/typography";
 import StatusBanner from "@/components/feedback/status-banner";
 import { useLanguage, type Locale } from "@/lib/landing-i18n";
@@ -37,6 +37,7 @@ const DATE_LOCALES: Record<Locale, string> = {
 
 // Enough to scan; earlier releases open on request so the page stays short.
 const RELEASES_PREVIEW = 3;
+const RUNS_PREVIEW = 4;
 
 const LINK =
   "font-medium text-(--schemes-blue-600) underline decoration-1 underline-offset-2 hover:decoration-2";
@@ -147,20 +148,61 @@ function byCategory(schemes: NewScheme[]) {
     .map((key) => ({ key, schemes: groups.get(key) ?? [] }));
 }
 
-function NewSchemes({ state, formatDate }: SectionProps) {
+function CategoryChip({
+  category,
+  count,
+}: {
+  category: SchemeCategory | "other";
+  count?: number;
+}) {
   const { i18n, t } = useLingui();
+  const label =
+    category === "other"
+      ? t({
+          message: "Other",
+          comment: "What's new page: group for new schemes with no category",
+        })
+      : i18n._(CATEGORY_LABELS[category]);
+  return (
+    <span
+      className={
+        category === "other"
+          ? "inline-flex whitespace-nowrap rounded-full border border-(--schemes-border-neutral) bg-(--schemes-surface) px-2.5 py-0.5 text-xs font-semibold text-(--schemes-ink-soft)"
+          : getSchemeCategoryChipClassName(category, "px-2.5 py-0.5 text-xs")
+      }
+    >
+      {label}
+      {count !== undefined && (
+        <span className="ml-1.5 font-medium">{count}</span>
+      )}
+    </span>
+  );
+}
+
+function NewSchemes({ state, formatDate }: SectionProps) {
   const schemes = state.status === "ready" ? state.data.new_schemes : [];
   const updatedAt =
     state.status === "ready" ? state.data.schemes_updated_at : undefined;
   const updatedDate = updatedAt ? formatDate(updatedAt) : "";
+  // The latest week opens with its schemes; older weeks open on request.
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
 
-  // One row per reindex run (the backend sends them newest first), so the
-  // dates show the weekly rhythm of additions.
+  // One row per weekly reindex (the backend sends them newest first), so the
+  // column of dates shows the steady rhythm of additions.
   const byDate = new Map<string, NewScheme[]>();
   for (const scheme of schemes) {
     const day = formatDate(scheme.added_on ?? scheme.created_at);
     byDate.set(day, [...(byDate.get(day) ?? []), scheme]);
   }
+  const runs = [...byDate];
+  const toggle = (day: string) =>
+    setOpened((current) => {
+      const next = new Set(current);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
 
   return (
     <section
@@ -183,82 +225,135 @@ function NewSchemes({ state, formatDate }: SectionProps) {
 
       {state.status === "loading" ? (
         <RowsSkeleton />
-      ) : byDate.size === 0 ? (
+      ) : runs.length === 0 ? (
         <Body className="mt-4 text-base">
           <Trans comment="What's new page: no schemes were added recently">
-            No new schemes in the last 30 days.{" "}
+            No new schemes in the last two months.{" "}
             <Link href="/catalog" className={LINK}>
               Browse every scheme
             </Link>
           </Trans>
         </Body>
       ) : (
-        <ol className="mt-4 divide-y divide-(--schemes-border-neutral) border-y border-(--schemes-border-neutral)">
-          {[...byDate].map(([day, daySchemes]) => (
-            <li
-              key={day}
-              className="py-4 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-8"
-            >
-              <time
-                dateTime={daySchemes[0].added_on ?? daySchemes[0].created_at}
-                className="block text-sm font-semibold text-(--schemes-ink-soft) tabular-nums sm:pt-0.5 sm:font-medium sm:text-(--schemes-muted)"
-              >
-                {day}
-              </time>
-              <ul className="mt-2 space-y-3 sm:mt-0">
-                {byCategory(daySchemes).map(({ key, schemes: group }) => (
-                  <li key={key}>
-                    <h3 className="flex items-center gap-2">
-                      <span
-                        className={
-                          key === "other"
-                            ? "inline-flex whitespace-nowrap rounded-full border border-(--schemes-border-neutral) bg-(--schemes-surface) px-2.5 py-0.5 text-xs font-semibold text-(--schemes-ink-soft)"
-                            : getSchemeCategoryChipClassName(
-                                key,
-                                "px-2.5 py-0.5 text-xs",
-                              )
-                        }
-                      >
-                        {key === "other"
-                          ? t({
-                              message: "Other",
-                              comment:
-                                "What's new page: group for new schemes with no category",
-                            })
-                          : i18n._(CATEGORY_LABELS[key])}
-                      </span>
-                      {/* The list below already tells screen readers how many. */}
-                      <span
-                        aria-hidden="true"
-                        className="text-sm text-(--schemes-muted) tabular-nums"
-                      >
-                        {group.length}
-                      </span>
-                    </h3>
-                    {/* Inline, comma-separated: reads like a sentence and wraps cleanly. */}
-                    <ul className="mt-1 text-sm leading-[1.7] text-(--schemes-muted) [&>li]:inline">
-                      {group.map((scheme, i) => (
-                        <li key={scheme.scheme_id} lang="en">
-                          <Link
-                            href={`/schemes/${scheme.scheme_id}`}
-                            title={scheme.summary}
-                            className={cn(
-                              "rounded-sm font-medium text-(--schemes-blue-900) underline-offset-2 hover:text-(--schemes-blue-600) hover:underline",
-                              FOCUS,
-                            )}
-                          >
-                            {scheme.scheme}
-                          </Link>
-                          {i < group.length - 1 && ", "}
-                        </li>
-                      ))}
-                    </ul>
+        <>
+          <ol
+            id="new-schemes-runs"
+            className="mt-4 divide-y divide-(--schemes-border-neutral) border-y border-(--schemes-border-neutral)"
+          >
+            {(showAll ? runs : runs.slice(0, RUNS_PREVIEW)).map(
+              ([day, daySchemes], index) => {
+                const groups = byCategory(daySchemes);
+                const isOpen = index === 0 || opened.has(day);
+                const listId = `new-schemes-${index}`;
+                return (
+                  <li
+                    key={day}
+                    className="py-4 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-8"
+                  >
+                    <time
+                      dateTime={
+                        daySchemes[0].added_on ?? daySchemes[0].created_at
+                      }
+                      className="block text-sm font-semibold text-(--schemes-ink-soft) tabular-nums sm:pt-0.5 sm:font-medium sm:text-(--schemes-muted)"
+                    >
+                      {day}
+                    </time>
+                    <div className="mt-1 sm:mt-0">
+                      <Title as="h3" className="text-base">
+                        <Plural
+                          value={daySchemes.length}
+                          one="# new scheme"
+                          other="# new schemes"
+                        />
+                      </Title>
+                      {isOpen ? (
+                        <ul id={listId} className="mt-2 space-y-3">
+                          {groups.map(({ key, schemes: group }) => (
+                            <li key={key}>
+                              <CategoryChip
+                                category={key}
+                                count={group.length}
+                              />
+                              {/* Inline, comma-separated: reads like a sentence and wraps cleanly. */}
+                              <ul className="mt-1 text-sm leading-[1.7] text-(--schemes-muted) [&>li]:inline">
+                                {group.map((scheme, i) => (
+                                  <li key={scheme.scheme_id} lang="en">
+                                    <Link
+                                      href={`/schemes/${scheme.scheme_id}`}
+                                      title={scheme.summary}
+                                      className={cn(
+                                        "rounded-sm font-medium text-(--schemes-blue-900) underline-offset-2 hover:text-(--schemes-blue-600) hover:underline",
+                                        FOCUS,
+                                      )}
+                                    >
+                                      {scheme.scheme}
+                                    </Link>
+                                    {i < group.length - 1 && ", "}
+                                  </li>
+                                ))}
+                              </ul>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {groups.map(({ key, schemes: group }) => (
+                            <CategoryChip
+                              key={key}
+                              category={key}
+                              count={group.length}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {index > 0 && (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? listId : undefined}
+                          onClick={() => toggle(day)}
+                          className={cn(
+                            "mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-sm text-sm font-medium text-(--schemes-blue-600) underline-offset-2 hover:underline sm:min-h-0",
+                            FOCUS,
+                          )}
+                        >
+                          {isOpen ? (
+                            <Trans comment="What's new page: hide one week's list of new schemes">
+                              Hide schemes
+                            </Trans>
+                          ) : (
+                            <Plural
+                              value={daySchemes.length}
+                              one="Show # scheme"
+                              other="Show # schemes"
+                            />
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
+                );
+              },
+            )}
+          </ol>
+          {runs.length > RUNS_PREVIEW && (
+            <ShowMoreButton
+              expanded={showAll}
+              controls="new-schemes-runs"
+              onToggle={() => setShowAll((open) => !open)}
+            >
+              {showAll ? (
+                <Trans comment="What's new page: collapse the new schemes list">
+                  Show fewer
+                </Trans>
+              ) : (
+                <Trans comment="What's new page: show older site updates">
+                  Show earlier updates
+                </Trans>
+              )}
+            </ShowMoreButton>
+          )}
+        </>
       )}
     </section>
   );
@@ -329,8 +424,13 @@ function AppUpdates({
                         </div>
                         <Body
                           className="mt-0.5 max-w-[65ch] leading-[1.6]"
-                          {...localized(entry.body)}
-                        />
+                          lang={localized(entry.body).lang}
+                        >
+                          {localized(entry.body).children}
+                          {entry.refs?.map((n) => (
+                            <PullRequestLink key={n} number={n} />
+                          ))}
+                        </Body>
                       </li>
                     ))}
                   </ul>
@@ -358,6 +458,35 @@ function AppUpdates({
         </>
       )}
     </section>
+  );
+}
+
+// Cites the change on GitHub, kept small: it is for the curious, not the main read.
+function PullRequestLink({ number }: { number: number }) {
+  const { t } = useLingui();
+  return (
+    <>
+      {" "}
+      <a
+        href={`https://github.com/bettersg/SchemesSG_v3/pull/${number}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        lang="en"
+        className={cn(
+          "rounded-sm text-xs text-(--schemes-muted) tabular-nums underline-offset-2 hover:text-(--schemes-blue-600) hover:underline",
+          FOCUS,
+        )}
+      >
+        #{number}{" "}
+        <span className="sr-only">
+          {t({
+            message: "(change on GitHub, opens in new tab)",
+            comment:
+              "Screen reader text after a #123 link on a What's new site update",
+          })}
+        </span>
+      </a>
+    </>
   );
 }
 

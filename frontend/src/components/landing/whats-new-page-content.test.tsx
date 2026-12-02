@@ -21,6 +21,7 @@ const data: WhatsNew = {
             en: "Type in Chinese and get a reply in Chinese.",
             zh: "用中文输入。",
           },
+          refs: [465],
         },
       ],
     },
@@ -83,6 +84,14 @@ describe("WhatsNewPageContent", () => {
       }),
     ).toBeInTheDocument();
     expect(within(updates).getByText("New")).toBeInTheDocument();
+    expect(
+      within(updates).getByRole("link", {
+        name: "#465 (change on GitHub, opens in new tab)",
+      }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/bettersg/SchemesSG_v3/pull/465",
+    );
     // An update dated after the visit still counts as seen once the page showed it.
     expect(readWhatsNewSeen()).toBe(Date.parse("2099-01-02T00:00:00Z"));
   });
@@ -107,7 +116,7 @@ describe("WhatsNewPageContent", () => {
     renderPage();
 
     expect(
-      await screen.findByText(/No new schemes in the last 30 days/),
+      await screen.findByText(/No new schemes in the last two months/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Browse every scheme" }),
@@ -115,7 +124,7 @@ describe("WhatsNewPageContent", () => {
     expect(screen.getByText("No updates to show yet.")).toBeInTheDocument();
   });
 
-  it("dates new schemes by reindex run, then groups each run by category", async () => {
+  it("opens the latest week and summarises older weeks until asked", async () => {
     const dec1 = "2026-12-01T08:40:25+00:00";
     const nov16 = "2026-11-16T09:06:00+00:00";
     serve({
@@ -155,10 +164,10 @@ describe("WhatsNewPageContent", () => {
 
     renderPage();
     const section = await screen.findByRole("region", { name: "New schemes" });
-
     expect(
       within(section).getByText("Last updated 1 Dec 2026"),
     ).toBeInTheDocument();
+
     const runs = within(section)
       .getAllByRole("listitem")
       .filter((li) => li.querySelector(":scope > time"));
@@ -167,18 +176,56 @@ describe("WhatsNewPageContent", () => {
       "16 Nov 2026",
     ]);
     expect(
-      within(runs[0])
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(["Financial Assistance2", "Other1"]);
+      within(runs[0]).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("3 new schemes");
     expect(
       within(runs[0])
         .getAllByRole("link")
         .map((l) => l.textContent),
     ).toEqual(["Rent Relief", "Bill Help", "Mystery Fund"]);
+
+    // The older week shows counts by category until opened.
+    expect(within(runs[1]).queryByRole("link")).toBeNull();
+    expect(
+      within(runs[1]).getByText("Seniors & Caregiving"),
+    ).toBeInTheDocument();
+    const show = within(runs[1]).getByRole("button", { name: "Show 1 scheme" });
+    await userEvent.click(show);
     expect(
       within(runs[1]).getByRole("link", { name: "Eldercare Grant" }),
     ).toHaveAttribute("href", "/schemes/d");
+    expect(show).toHaveAccessibleName("Hide schemes");
+    expect(show).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps weeks beyond the latest four behind Show earlier updates", async () => {
+    const weeks = Array.from({ length: 5 }, (_, i) =>
+      new Date(Date.UTC(2026, 10, 28) - i * 7 * 86_400_000).toISOString(),
+    );
+    serve({
+      updates: [],
+      new_schemes: weeks.map((added_on, i) => ({
+        scheme_id: `s${i}`,
+        scheme: `Scheme ${i}`,
+        created_at: added_on,
+        added_on,
+      })),
+    });
+
+    renderPage();
+    const section = await screen.findByRole("region", { name: "New schemes" });
+    const countRuns = () =>
+      within(section).getAllByRole("heading", { level: 3 }).length;
+    await within(section).findByRole("button", {
+      name: "Show earlier updates",
+    });
+    expect(countRuns()).toBe(4);
+
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Show earlier updates" }),
+    );
+
+    expect(countRuns()).toBe(5);
   });
 
   it("shows the latest three releases and expands to earlier ones", async () => {

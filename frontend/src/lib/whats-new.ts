@@ -4,6 +4,8 @@ export type WhatsNewEntry = {
   kind: "new" | "improved" | "fixed";
   title: Partial<Record<Locale, string>>;
   body: Partial<Record<Locale, string>>;
+  /** GitHub pull request or issue numbers the release notes cite for this change. */
+  refs?: number[];
 };
 
 export type WhatsNewUpdate = {

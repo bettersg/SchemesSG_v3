@@ -24,7 +24,7 @@ from firebase_functions import https_fn, options, scheduler_fn
 from google.cloud.firestore_v1 import FieldFilter, Query
 from integrations.llm_manager import LLMManager
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
 from utils.runtime_secrets import RUNTIME_SECRETS
@@ -39,9 +39,10 @@ COLLECTION = "whatsNew"
 MODEL_NAME = "gpt-6-luna"
 MAX_ENTRIES = 5
 MAX_UPDATES = 20
-NEW_SCHEME_DAYS = 30
-# The page groups schemes by category, so a month of weekly additions fits.
-NEW_SCHEME_LIMIT = 50
+# About eight weekly updates: the page shows four, the rest behind "Show earlier updates".
+NEW_SCHEME_DAYS = 60
+# shortcut: a safety cap well above two months of additions (about 20 a week); lower DAYS if it ever binds.
+NEW_SCHEME_LIMIT = 300
 # Public fields only: scheme docs also hold reviewer emails and scraped page text.
 NEW_SCHEME_FIELDS = ["scheme", "agency", "summary", "scheme_type", "created_at", "status"]
 # Search reads this collection, and only the reindex job writes it (utils/reindex_embeddings.py).
@@ -62,7 +63,9 @@ changed for the visitor. Use everyday words a 12-year-old understands. No jargon
 exclamation marks, emoji or em dashes. Never call people "beneficiaries" or "those in need". \
 Do not add details the notes do not support. Set kind to new, improved or fixed. Write each \
 text in English (en), Simplified Chinese (zh), Malay (ms) and Tamil (ta), matching the site's \
-words for a scheme: 援助计划, skim, திட்டம். Use each language's own punctuation."""
+words for a scheme: 援助计划, skim, திட்டம். Use each language's own punctuation. In refs, \
+list at most 3 pull request or issue numbers the notes cite for that entry, as #N; never \
+invent one, and leave refs empty when the notes cite none."""
 
 
 class LocalizedText(BaseModel):
@@ -76,6 +79,9 @@ class Entry(BaseModel):
     kind: Literal["new", "improved", "fixed"]
     title: LocalizedText
     body: LocalizedText
+    refs: list[int] = Field(
+        description="Pull request or issue numbers (N in #N) the notes cite for this entry; empty if none"
+    )
 
 
 class Entries(BaseModel):
@@ -103,7 +109,11 @@ def _fetch_releases() -> list[dict]:
 def _rewrite(notes: str) -> list[dict]:
     llm = LLMManager(MODEL_NAME).get_llm().with_structured_output(Entries)
     result = llm.invoke([("system", PROMPT), ("user", notes)])
-    return [entry.model_dump() for entry in result.entries[:MAX_ENTRIES]]
+    entries = [entry.model_dump() for entry in result.entries[:MAX_ENTRIES]]
+    for entry in entries:
+        # A ref becomes a public link, so keep only numbers the notes really contain.
+        entry["refs"] = [n for n in entry["refs"] if re.search(rf"#{n}(?!\d)", notes)][:3]
+    return entries
 
 
 def sync_whats_new_core() -> int:
@@ -155,8 +165,7 @@ def _recent_schemes(db) -> list[dict]:
         .where(filter=FieldFilter("created_at", ">=", cutoff))
         .order_by("created_at", direction=Query.DESCENDING)
         .select(NEW_SCHEME_FIELDS)
-        # Over-fetch so hiding retired or inactive schemes still leaves a full list.
-        .limit(NEW_SCHEME_LIMIT * 2)
+        .limit(NEW_SCHEME_LIMIT)
         .stream()
     )
     candidates = []
