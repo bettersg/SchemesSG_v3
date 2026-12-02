@@ -107,8 +107,8 @@ def make_client():
     from openai import AzureOpenAI
 
     return AzureOpenAI(
-        api_key=os.getenv("AZURE_OPENAI_TAGGING_API_KEY") or os.getenv("AZURE_OPENAI_API_KEY", ""),
-        azure_endpoint=os.getenv("AZURE_OPENAI_TAGGING_ENDPOINT") or os.getenv("AZURE_OPENAI_ENDPOINT", ""),
+        api_key=os.getenv("AZURE_OPENAI_TAGGING_API_KEY") or os.getenv("AZURE_OPENAI_API_KEY_SEA", ""),
+        azure_endpoint=os.getenv("AZURE_OPENAI_TAGGING_ENDPOINT") or os.getenv("AZURE_OPENAI_ENDPOINT_SEA", ""),
         api_version=os.getenv("AZURE_OPENAI_TAGGING_API_VERSION") or os.getenv("OPENAI_API_VERSION", "2025-04-01-preview"),
         timeout=TAGGING_TIMEOUT_SECONDS,
         max_retries=TAGGING_MAX_RETRIES,
