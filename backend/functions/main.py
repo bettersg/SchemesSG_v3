@@ -33,7 +33,11 @@ The following endpoints are available:
    - scheduled_link_check_and_reindex: Weekly scheduled job to check all scheme links,
      mark dead links inactive, post summary to Slack, and reindex embeddings
    - scheduled_firebase_collection_sync: Dev only. Twice-monthly job that makes dev's
-     schemes collection an exact copy of prod's
+     schemes collection a copy of prod's, keeping dev's content check state
+   - scheduled_notion_content_review: hourly job that applies Approved/Rejected Notion review rows
+     to Firestore, then trashes the rows
+   - scheduled_review_leaderboard_sync: Prod only. Daily job that counts scheme reviews per
+     volunteer and refreshes the Better.sg Notion Review Leaderboard
 
 7. System:
    - health: Health check endpoint
@@ -57,6 +61,8 @@ import os
 import sys
 
 from agent.handler import agent_chat_message  # noqa: F401
+from batch_jobs.notion_content_review import scheduled_notion_content_review  # noqa: F401
+from batch_jobs.review_leaderboard import scheduled_review_leaderboard_sync  # noqa: F401
 from batch_jobs.run_link_check_and_reindex import scheduled_link_check_and_reindex  # noqa: F401
 from feedback.feedback import feedback  # noqa: F401
 from firebase_functions import https_fn, options
@@ -73,6 +79,8 @@ from slack_integration.slack import (  # noqa: F401
 )
 from update_scheme.update_scheme import update_scheme  # noqa: F401
 from utils.endpoints import keep_endpoints_warm  # noqa: F401
+from utils.runtime_secrets import RUNTIME_SECRETS
+from whats_new.whats_new import scheduled_whats_new_sync, whats_new  # noqa: F401
 
 
 # Dev-only: syncs prod's schemes into dev. Not imported, so never deployed, in prod.
@@ -94,6 +102,7 @@ logger.info("Logger initialised")
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,  # Increases memory to 1GB
+    secrets=RUNTIME_SECRETS,
 )
 def health(req: https_fn.Request) -> https_fn.Response:
     """

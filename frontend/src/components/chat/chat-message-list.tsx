@@ -12,18 +12,23 @@ import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
+import { useReducedMotion } from "framer-motion";
+import { useLingui } from "@lingui/react/macro";
 
-const SchemesSGAvatar = () => (
-  <div className="flex h-7 w-7 items-center justify-center">
-    <Image
-      src="/logo.svg"
-      alt="Schemes.sg logo"
-      width={24}
-      height={24}
-      className="h-6 w-6"
-    />
-  </div>
-);
+const SchemesSGAvatar = () => {
+  const { t } = useLingui();
+  return (
+    <div className="flex h-7 w-7 items-center justify-center">
+      <Image
+        src="/logo.svg"
+        alt={t`Schemes.sg logo`}
+        width={24}
+        height={24}
+        className="h-6 w-6"
+      />
+    </div>
+  );
+};
 
 interface ChatMessageListProps {
   messages: Message[];
@@ -44,7 +49,21 @@ export default function ChatMessageList({
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isUserPinnedToBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const hasScrolledRef = useRef(false);
+  const reduceMotion = useReducedMotion();
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  // Which reply's "How I found these" is open, by its first step's id. The
+  // streaming reply and the message it commits to are different elements, so
+  // the open state lives here to survive the swap.
+  const [openStepsId, setOpenStepsId] = useState<string | null>(null);
+  const renderSteps = (steps: StatusStep[]) => (
+    <StatusStepsAccordion
+      steps={steps}
+      expanded={steps[0]?.id === openStepsId}
+      onExpandedChange={(open) => setOpenStepsId(open ? steps[0].id : null)}
+    />
+  );
 
   const isNearBottom = () => {
     const el = scrollRef.current;
@@ -64,16 +83,32 @@ export default function ChatMessageList({
   };
 
   const handleScroll = () => {
-    const pinned = isNearBottom();
-    isUserPinnedToBottomRef.current = pinned;
-    setShowJumpToLatest(!pinned);
+    const el = scrollRef.current;
+    if (!el) return;
+    // Only scrolling up unpins. A smooth scroll down to the latest passes
+    // through positions far from the bottom, and reading those as the user
+    // leaving flashed the jump-to-latest button mid-glide.
+    const scrolledUp = el.scrollTop < lastScrollTopRef.current;
+    lastScrollTopRef.current = el.scrollTop;
+    if (isNearBottom()) {
+      isUserPinnedToBottomRef.current = true;
+      setShowJumpToLatest(false);
+    } else if (scrolledUp) {
+      isUserPinnedToBottomRef.current = false;
+      setShowJumpToLatest(true);
+    }
   };
 
   useEffect(() => {
-    if (isUserPinnedToBottomRef.current) {
-      handleScrollToBottom("instant");
-    }
-  }, [messages, streamingBlocks, statusSteps]);
+    if (!isUserPinnedToBottomRef.current) return;
+    // Instant while streaming, so each chunk stays in view, and on first
+    // paint, so restored history doesn't animate. Smooth once a reply
+    // finishes: its notice, actions, and follow-up chips arrive together, and
+    // snapping to them jumped the text up in one frame.
+    const glide = !isGenerating && hasScrolledRef.current && !reduceMotion;
+    hasScrolledRef.current = true;
+    handleScrollToBottom(glide ? "smooth" : "instant");
+  }, [messages, streamingBlocks, statusSteps, isGenerating, reduceMotion]);
 
   const nonEmptyStreamingBlocks = streamingBlocks.filter(
     (block) => block.trim().length > 0,
@@ -94,6 +129,9 @@ export default function ChatMessageList({
       {messages.map((msg, i) => (
         <MessageEntrance
           key={i}
+          // A bot message already faded in while it streamed; replaying the
+          // entrance when it commits flashes text the user is reading.
+          appear={msg.type === "user"}
           className={`flex items-end gap-2.5 ${msg.type === "user" ? "flex-row-reverse" : "flex-row"}`}
         >
           {/* {msg.type === "bot" && <SchemesSGAvatar />} */}
@@ -104,9 +142,9 @@ export default function ChatMessageList({
           )} */}
           {msg.type === "bot" ? (
             <div className="group/message flex w-full max-w-full flex-col items-start gap-2">
-              {i === latestBotMessageIndex && msg.statusSteps?.length ? (
-                <StatusStepsAccordion steps={msg.statusSteps} />
-              ) : null}
+              {i === latestBotMessageIndex && msg.statusSteps?.length
+                ? renderSteps(msg.statusSteps)
+                : null}
               <div className="w-full break-words text-sm leading-relaxed text-(--schemes-ink-soft)">
                 <div className="markdown-content prose prose-sm max-w-none text-(--schemes-ink-soft)">
                   <ReactMarkdown>{msg.text}</ReactMarkdown>
@@ -123,12 +161,14 @@ export default function ChatMessageList({
                   below) and isn't in this list. So actions always show; gating
                   on isGenerating wrongly hid the previous message's actions while
                   a new query was answering. */}
-              <FeedbackPrompt
-                variant="rating"
-                text={msg.text}
-                rating={msg.rating}
-                onMsgRate={(rating) => onMsgRate?.(i, rating)}
-              />
+              <MessageEntrance>
+                <FeedbackPrompt
+                  variant="rating"
+                  text={msg.text}
+                  rating={msg.rating}
+                  onMsgRate={(rating) => onMsgRate?.(i, rating)}
+                />
+              </MessageEntrance>
             </div>
           ) : (
             <div className="max-w-[min(90%,450px)] wrap-break-words rounded-2xl rounded-br-md bg-(--schemes-blue-50) px-3.5 py-2.5 text-sm leading-relaxed text-(--schemes-ink)">
@@ -145,15 +185,19 @@ export default function ChatMessageList({
           Gated on isGenerating alone: it is set synchronously before the
           request's first await, while the first status event only arrives once
           the agent decides to call a tool. Also requiring a chunk or a step
-          held the indicator hostage to the network. */}
+          held the indicator hostage to the network.
+
+          Once text arrives the live row becomes the collapsed "How I found
+          these" accordion the committed message shows in the same slot, so
+          finishing the stream inserts nothing above the text. */}
       {isGenerating && (
         <div className="flex items-end gap-2.5">
           <div className="flex w-full max-w-full flex-col items-start gap-2">
-            <StreamStatusSteps
-              steps={statusSteps}
-              isActive={isGenerating}
-              hasStreamedContent={nonEmptyStreamingBlocks.length > 0}
-            />
+            {nonEmptyStreamingBlocks.length > 0 ? (
+              renderSteps(statusSteps)
+            ) : (
+              <StreamStatusSteps steps={statusSteps} isActive={isGenerating} />
+            )}
             {displayedStreamingBlocks.map((block, index) => (
               <StreamingAssistantMessage key={index} text={block} />
             ))}

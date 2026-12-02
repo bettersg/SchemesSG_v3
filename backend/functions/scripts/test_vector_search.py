@@ -60,7 +60,7 @@ def init_embeddings():
     """Initialize Azure OpenAI embeddings (same config as searchModelManager.py)."""
     return AzureOpenAIEmbeddings(
         azure_endpoint=os.environ["AZURE_OPENAI_EMBEDDING_ENDPOINT"],
-        api_key=os.environ["AZURE_OPENAI_EMBEDDING_API_KEY"],
+        api_key=os.environ["AZURE_OPENAI_API_KEY_SEA"],
         api_version=os.environ["OPENAI_EMBEDDING_API_VERSION"],
         model=os.environ["AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME"],
         dimensions=2048,  # Firestore max is 2048

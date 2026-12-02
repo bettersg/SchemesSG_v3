@@ -25,14 +25,29 @@ uv run --with "numpy<2" --with torch --with transformers --with faiss-cpu \
 ```
 
 The agent evaluation runs in two phases. Phase 1 reads the production scheme
-corpus but replaces all agent persistence with an in-memory evaluation store:
+corpus (or development with `--env dev`) but replaces all agent persistence with an
+in-memory evaluation store. It runs the models set in `functions/agent/` and records each
+turn's latency and token use per model. Add `--pause 10` if the model returns 429 rate-limit errors:
 
 ```bash
 cd backend/functions
-uv run ../scripts/run_agent_eval.py
-uv run --with "numpy<2" --with "ragas==0.2.15" \
+uv run ../scripts/run_agent_eval.py        # production
+uv run ../scripts/run_agent_eval.py --env dev --pause 10  # development
+uv run --with "numpy<2" --with "pyarrow<22" --with "ragas==0.2.15" \
   --with "langchain-community==0.3.1" --with langchain-openai \
   ../scripts/score_ragas_from_traces.py ../scripts/benchmark_out/agent_traces_TIMESTAMP.json
+```
+
+To compare two model configs, run phase 1 for each (three runs each is a
+reasonable minimum), then judge the turns pairwise. gpt-5.4 at high reasoning
+judges each pair in both answer orders and counts a win only when both orders
+agree. Prefer it to RAGAS response relevancy for this agent: relevancy scores
+clarifying questions and brief answers as 0 and never sees the scheme cards.
+
+```bash
+uv run ../scripts/score_pairwise_from_traces.py \
+  --baseline ../scripts/benchmark_out/agent_traces_A1.json ../scripts/benchmark_out/agent_traces_A2.json \
+  --candidate ../scripts/benchmark_out/agent_traces_C1.json ../scripts/benchmark_out/agent_traces_C2.json
 ```
 
 ## Where results are saved
@@ -48,11 +63,15 @@ All generated artifacts are saved under
 | `agent_traces_<ts>.json` | Agent messages, tool calls, tool outputs, and RAGAS samples |
 | `agent_tooluse_summary_<ts>.csv` | Deterministic tool-use metrics |
 | `agent_eval_report_<ts>.json/.csv` | Combined tool-use, faithfulness, and response-relevancy report |
+| `pairwise_report_<ts>.json` | Pairwise verdicts, both orders, per criterion |
 | `SEARCH_BENCHMARK_BRIEF.md` | Human-readable retrieval findings |
+| `AGENT_CRISIS_EVAL_BRIEF.md` | Reviewed crisis-screening baseline: per-case verdicts by language |
 
 Raw timestamped artifacts remain local and are gitignored because traces can contain
-production-derived scheme records. The committed `SEARCH_BENCHMARK_BRIEF.md`
-preserves the reviewed retrieval baseline.
+production-derived scheme records. The committed briefs preserve the reviewed baselines;
+update one only in a pull request that says what changed and shows the new per-case
+verdicts, never by copying the latest run over it. Post the run's summary in that pull
+request too.
 
 The agent harness does not write checkpoints, `llmQuery` documents, or rerank
 documents to production Firestore.
@@ -71,7 +90,9 @@ end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval ru
 | `agent_eval_queries.py` | Agent tool-use and response test cases |
 | `run_agent_eval.py` | Phase 1: run the agent and save in-memory-backed traces |
 | `score_ragas_from_traces.py` | Phase 2: score faithfulness and response relevancy |
+| `score_pairwise_from_traces.py` | Compare two configs' traces with an order-swapped pairwise judge |
 | `benchmark_out/SEARCH_BENCHMARK_BRIEF.md` | Reviewed baseline results safe to commit |
+| `benchmark_out/AGENT_CRISIS_EVAL_BRIEF.md` | Reviewed crisis-screening baseline (#499) safe to commit |
 
 ## What it measures
 

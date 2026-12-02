@@ -20,11 +20,13 @@ class Settings:
     SLACK_BOT_TOKEN: str = os.getenv("SLACK_BOT_TOKEN", "")
     SLACK_CHANNEL_ID: str = os.getenv("SLACK_CHANNEL_ID", "")
 
-    # Azure OpenAI
-    AZURE_OPENAI_API_KEY: str = os.getenv("AZURE_OPENAI_API_KEY", "")
-    AZURE_OPENAI_ENDPOINT: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
+    # Azure OpenAI: extraction and tagging deployment, on the SEA resource below
     AZURE_OPENAI_DEPLOYMENT_NAME: str = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-6-luna")
     OPENAI_API_VERSION: str = os.getenv("OPENAI_API_VERSION", "2025-01-01-preview")
+
+    # Azure OpenAI, Southeast Asia: one key for every model here (extraction, tagging, content check)
+    AZURE_OPENAI_ENDPOINT_SEA: str = os.getenv("AZURE_OPENAI_ENDPOINT_SEA", "")
+    AZURE_OPENAI_API_KEY_SEA: str = os.getenv("AZURE_OPENAI_API_KEY_SEA", "")
 
 
 settings = Settings()

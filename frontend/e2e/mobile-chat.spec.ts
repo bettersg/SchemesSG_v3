@@ -8,6 +8,7 @@ import {
   interceptLandingResultsJourney,
   waitForHydration,
 } from "./fixtures/landing-results";
+import { expectLongReplyGlides } from "./fixtures/reply-motion";
 
 test("mobile navigation and chat result tabs remain usable", async ({ page }) => {
   await interceptLandingResultsJourney(page);
@@ -16,7 +17,7 @@ test("mobile navigation and chat result tabs remain usable", async ({ page }) =>
 
   const header = page.getByRole("banner");
   await header.getByRole("button", { name: "Open menu" }).click();
-  for (const linkName of ["Catalog", "Contribute", "About"]) {
+  for (const linkName of ["Catalogue", "Contribute", "About"]) {
     await expect(header.getByRole("link", { name: linkName })).toBeVisible();
   }
   await header.getByRole("button", { name: "Close menu" }).click();
@@ -66,4 +67,14 @@ test("mobile navigation and chat result tabs remain usable", async ({ page }) =>
     scale: "css",
     stylePath: path.join(__dirname, "fixtures/visual-baseline.css"),
   });
+});
+
+// Narrow screens overflow sooner, so the glide case is the common one here.
+// The stays-put check runs on desktop; see fixtures/reply-motion.ts.
+test.describe("with motion enabled", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("a long reply glides up to make room for the follow-ups instead of snapping (#515)", ({
+    page,
+  }) => expectLongReplyGlides(page));
 });

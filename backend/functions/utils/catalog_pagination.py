@@ -34,6 +34,21 @@ CATALOG_FIELDS = (
     "merged_into",
 )
 
+# Scheme documents also hold internal fields (`approved_by` is a reviewer's
+# email, `scraped_text` a raw page dump), so public reads of a whole scheme
+# (detail page, search, chat) use an allowlist: the catalog card fields plus
+# what the detail page renders.
+DETAIL_FIELDS = (
+    *CATALOG_FIELDS,
+    "eligibility",
+    "how_to_apply",
+    "phone",
+    "email",
+    "address",
+    "service_area",
+    "search_booster",
+)
+
 
 @dataclass
 class PaginationResult:

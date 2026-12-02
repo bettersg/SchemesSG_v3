@@ -8,8 +8,9 @@ from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
 from google.cloud.firestore_v1.vector import Vector
 from integrations import EmbeddingsManager, FirebaseManager
 from loguru import logger
+from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
-from utils.scheme_lifecycle import RETIRED_STATUS
+from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
 from .scorers import compute_vec_scores, rank_results
 
@@ -63,11 +64,12 @@ def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str
             continue
 
         scheme_data = doc.to_dict()
-        if scheme_data.get("status") == RETIRED_STATUS:
+        if scheme_data.get("status") in NON_SEARCHABLE_STATUSES:
             continue
-        scheme_data["scheme_id"] = doc.id
-        scheme_data.pop("scraped_text", None)
-        scheme_details_by_id[doc.id] = scheme_data
+        # Search results stream to the browser, so drop internal fields here.
+        public_data = {field: scheme_data[field] for field in DETAIL_FIELDS if field in scheme_data}
+        public_data["scheme_id"] = doc.id
+        scheme_details_by_id[doc.id] = public_data
 
     scheme_details = [scheme_details_by_id[scheme_id] for scheme_id in unique_scheme_ids if scheme_id in scheme_details_by_id]
     missing_scheme_ids = [scheme_id for scheme_id in unique_scheme_ids if scheme_id not in scheme_details_by_id]

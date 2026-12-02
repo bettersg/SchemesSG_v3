@@ -22,7 +22,7 @@ load_dotenv()
 PRESET_EMBEDDING_CONFIGS = {
     "text-embedding-3-large": {
         "endpoint": os.getenv("AZURE_OPENAI_ENDPOINT_SEA"),
-        "api_key": os.getenv("AZURE_OPENAI_API_KEY_EMBEDDING"),
+        "api_key": os.getenv("AZURE_OPENAI_API_KEY_SEA"),
         "api_version": os.getenv("OPENAI_API_VERSION"),
         "dimensions": 2048,
     }
