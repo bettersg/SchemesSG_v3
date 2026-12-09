@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 from langgraph.graph.state import StateGraph, START
 from integrations.llm_manager import LLMManager, is_content_filter_error
 from .prompts.followup import (
+    DEFAULT_FOLLOWUP_KV,
     FOLLOWUP_SYSTEM_TEMPLATE,
     FOLLOWUP_PROMPT_TEMPLATE,
 )
@@ -16,6 +17,13 @@ DEFAULT_FOLLOWUP_MAX_COMPLETION_TOKENS = 400
 MODEL_TEMPERATURE = 0.7
 MODEL_NAME = "gpt-6-luna"
 BRACKETED_PLACEHOLDER_PATTERN = re.compile(r"\[([^\[\]]+)\]")
+
+# Writing systems the model must not drift into unless the user typed them.
+# Latin is left out: English and Malay share it, so the model judges those.
+NON_LATIN_SCRIPTS = {
+    "Tamil": re.compile(r"[\u0B80-\u0BFF]"),
+    "Chinese": re.compile(r"[\u3400-\u9FFF\uF900-\uFAFF]"),
+}
 
 
 def latest_user_message(state: RouterAgentState) -> str:
@@ -151,7 +159,12 @@ class FollowupSubgraph:
                 raise
             logging.info("Content filter blocked follow-up generation; returning no suggestions")
             return {"messages": [AIMessage(content="{}")]}
-        response = replace_message_content(response, sanitize_followup_content(response.content))
+        content = sanitize_followup_content(response.content)
+        user_text = " ".join(str(msg.content) for msg in state["messages"] if msg.type == "human")
+        if any(p.search(str(response.content)) and not p.search(user_text) for p in NON_LATIN_SCRIPTS.values()):
+            logging.info("Follow-up suggestions used a script the user never typed; using defaults")
+            content = json.dumps(DEFAULT_FOLLOWUP_KV)
+        response = replace_message_content(response, content)
         return {
             "messages": [response]
         }
