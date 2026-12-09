@@ -23,12 +23,12 @@ def test_latest_user_message_is_the_newest_human_turn():
         "messages": [
             _message("human", "I need financial assistance"),
             _message("ai", "Here are some schemes."),
-            _message("human", "ComCare SMTA 的申请条件是什么？"),
-            _message("ai", "ComCare SMTA 需要……"),
+            _message("human", "Household Support Scheme 的申请条件是什么？"),
+            _message("ai", "Household Support Scheme 需要……"),
         ]
     }
 
-    assert latest_user_message(state) == "ComCare SMTA 的申请条件是什么？"
+    assert latest_user_message(state) == "Household Support Scheme 的申请条件是什么？"
 
 
 def test_latest_user_message_is_empty_without_a_human_turn():
@@ -43,7 +43,7 @@ def test_prompt_hands_the_latest_message_to_the_model():
         "messages": [
             _message("human", "I need financial assistance"),
             _message("ai", "Here are some schemes."),
-            _message("human", "ComCare SMTA 的申请条件是什么？"),
+            _message("human", "Household Support Scheme 的申请条件是什么？"),
         ],
         "current_results_json": "",
     }
@@ -54,5 +54,5 @@ def test_prompt_hands_the_latest_message_to_the_model():
     assert "{language}" not in system["content"]
     assert "Latest user message" in system["content"]
     latest_section = user["content"].split("Latest user message", 1)[1]
-    assert "ComCare SMTA 的申请条件是什么？" in latest_section
+    assert "Household Support Scheme 的申请条件是什么？" in latest_section
     assert "I need financial assistance" not in latest_section
