@@ -7,6 +7,7 @@ embedding client, and keeps Azure wiring out of retrieval code.
 
 import hashlib
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
@@ -32,6 +33,7 @@ EMBEDDING_REQUEST_TIMEOUT_SECONDS = 6.0
 EMBEDDING_MAX_RETRIES = 1
 TOKENIZER_ASSET = Path(__file__).resolve().parents[1] / "assets" / "tiktoken" / "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
 TOKENIZER_SHA256 = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+_REPLACE_ATTEMPTS = 5
 
 
 def prepare_tokenizer_cache() -> None:
@@ -50,7 +52,16 @@ def prepare_tokenizer_cache() -> None:
     with TemporaryDirectory(dir=cache_dir) as temporary_dir:
         temporary_file = Path(temporary_dir) / TOKENIZER_ASSET.name
         temporary_file.write_bytes(data)
-        temporary_file.replace(destination)
+        # Windows refuses to replace a file another initializer has open or is
+        # itself replacing, for a few milliseconds; Linux never refuses.
+        for attempt in range(_REPLACE_ATTEMPTS):
+            try:
+                temporary_file.replace(destination)
+                break
+            except PermissionError:
+                if attempt == _REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(0.05)
 
 
 @dataclass(frozen=True)
