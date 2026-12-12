@@ -23,7 +23,11 @@ PROVIDER_NAME = "azure.ai.openai"
 
 
 def emit(message: str, attributes: dict[str, Any], severity: str = "INFO") -> None:
-    print(json.dumps({"severity": severity, "message": message, **attributes}, default=str), flush=True)
+    """Best effort: a failed write must never change the chat stream or hide the agent's own exception."""
+    try:
+        print(json.dumps({"severity": severity, "message": message, **attributes}, default=str), flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 def error_type(err: BaseException) -> str:
@@ -78,6 +82,8 @@ def record_updates(turn: dict[str, Any], updates: Any, session_id: str) -> None:
                 turn["input_tokens"] += usage.get("input_tokens", 0)
                 turn["output_tokens"] += usage.get("output_tokens", 0)
             elif node == "tools":
+                # shortcut: a tool that raises (not returns {"error"}) gets no record here; the turn still records
+                # outcome error. Move tool records to an on_tool_end/on_tool_error callback if the per-tool chart needs them.
                 tool = getattr(message, "name", None) or "unknown"
                 outcome = tool_outcome(message)
                 turn["tool_calls"] += 1

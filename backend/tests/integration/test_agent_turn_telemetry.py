@@ -147,3 +147,20 @@ def test_langfuse_callbacks_get_the_session_and_a_stable_trace_name(mocker):
 
     assert recorder.metadata[0]["langfuse_session_id"] == "session-1"
     assert recorder.metadata[0]["langfuse_trace_name"] == "schemes-agent"
+
+
+def test_a_failing_log_write_changes_neither_the_stream_nor_the_exception(mocker):
+    mocker.patch.object(engine, "FirebaseManager")
+    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
+    mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
+    mocker.patch("builtins.print", side_effect=BrokenPipeError)
+    tool_call = {"name": "fetch_webpage", "args": {"url": "https://example.gov.sg"}, "id": "call_1"}
+    replies = [AIMessage(content="", tool_calls=[tool_call], usage_metadata=USAGE), AIMessage(content="Two schemes.")]
+
+    mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=_graph(replies)))
+    events = list(engine.stream_chat_events("help with rent", "session-1"))
+    assert events[-1]["type"] == engine.AgentStreamEventType.DONE
+
+    mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=_graph([_AuthError("401")])))
+    with pytest.raises(RuntimeError, match="LLM invocation failed"):
+        list(engine.stream_chat_events("help with rent", "session-1"))
