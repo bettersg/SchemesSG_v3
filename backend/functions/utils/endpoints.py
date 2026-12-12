@@ -237,6 +237,11 @@ def keep_endpoints_warm(event: scheduler_fn.ScheduledEvent) -> None:
             for endpoint in endpoints
         ]
 
+        # The warmup requests above return before any LLM call, so also check the model itself.
+        from agent.probe import probe_llm
+
+        probe_llm()
+
         # Log overall status
         if all(results):
             logger.info("Successfully kept all endpoints warm")

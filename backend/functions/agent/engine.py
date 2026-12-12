@@ -13,6 +13,9 @@ from .tracing import load_langfuse_client_and_handler
 
 
 _FIRST_TURN = True
+# The function times out at 60s and Cloud Run then cuts the stream with no record.
+# Give up first, so the turn is recorded as error.type timeout.
+TURN_DEADLINE_S = 50
 
 
 def restore_messages_state(graph: Any, thread_id: str) -> dict[str, Any]:
@@ -65,6 +68,8 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
     global _FIRST_TURN
 
     turn_started_at = perf_counter()
+    # Recorded before any work, so the SLO counts turns that die without an end record.
+    telemetry.emit_turn_start(session_id=session_id, model=MODEL_NAME)
     first_turn = _FIRST_TURN
     _FIRST_TURN = False
     completed = False
@@ -104,6 +109,9 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
             stream_mode=["messages", "custom", "updates"],
             version="v2",
         ):
+            # shortcut: checked between chunks, so one LLM or tool call that blocks past 60s still escapes.
+            if perf_counter() - turn_started_at > TURN_DEADLINE_S:
+                raise TimeoutError(f"turn exceeded {TURN_DEADLINE_S}s")
             # Process message chunks into text events
             if isinstance(chunk, dict) and chunk.get("type") == "messages":
                 result = process_streaming_chunk(chunk)
@@ -130,7 +138,11 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
         turn["error_type"] = telemetry.error_type(err)
         raise
     finally:
-        # GeneratorExit (client gone or request timed out) leaves outcome as "abandoned".
+        if turn["outcome"] == "abandoned":
+            # GeneratorExit: the stream closed early. No answer after 10s is a stall the user
+            # gave up on; otherwise the user chose to leave.
+            waited_s = perf_counter() - turn_started_at
+            turn["outcome"] = "stalled" if turn["ttft_ms"] is None and waited_s > 10 else "left"
         log_elapsed(logger, session_id, "turn_complete", turn_started_at, completed=completed)
         telemetry.emit_turn(
             turn,

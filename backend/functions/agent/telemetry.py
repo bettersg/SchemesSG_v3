@@ -99,14 +99,27 @@ def record_updates(turn: dict[str, Any], updates: Any, session_id: str) -> None:
                 emit(f"execute_tool {tool}", attributes, "WARNING" if outcome == "error" else "INFO")
 
 
-def emit_turn(turn: dict[str, Any], *, session_id: str, model: str, duration_ms: int) -> None:
-    """One `invoke_workflow` record per turn. outcome: completed, empty, error or abandoned."""
-    attributes = {
+def _turn_attributes(session_id: str, model: str, phase: str) -> dict[str, Any]:
+    return {
         "gen_ai.operation.name": "invoke_workflow",
         "gen_ai.agent.name": AGENT_NAME,
         "gen_ai.provider.name": PROVIDER_NAME,
         "gen_ai.request.model": model,
         "gen_ai.conversation.id": session_id,
+        "schemes.turn.phase": phase,
+    }
+
+
+def emit_turn_start(*, session_id: str, model: str) -> None:
+    """One `start` record per turn, so turns that never write an `end` record still count."""
+    emit(f"invoke_workflow {AGENT_NAME} start", _turn_attributes(session_id, model, "start"))
+
+
+def emit_turn(turn: dict[str, Any], *, session_id: str, model: str, duration_ms: int) -> None:
+    """One `end` record per turn. outcome: completed, empty, error, stalled (closed with no answer
+    after 10s) or left (closed after the answer started, or within 10s)."""
+    attributes = {
+        **_turn_attributes(session_id, model, "end"),
         "gen_ai.usage.input_tokens": turn["input_tokens"],
         "gen_ai.usage.output_tokens": turn["output_tokens"],
         "schemes.turn.outcome": turn["outcome"],
