@@ -83,3 +83,12 @@ def test_sync_with_no_verdicts_prints_nothing(langfuse_env, capsys):
 
     assert sync.sync_previous_hour(now=datetime(2026, 12, 12, 10, 5, tzinfo=timezone.utc), session=session) == 0
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    ("value", "label"), [(True, "pass"), (1, "pass"), (1.0, "pass"), (False, "fail"), (0, "fail"), (None, "fail")]
+)
+def test_verdict_label_accepts_boolean_and_numeric_scores(value, label, capsys):
+    sync.emit_verdict({"value": value, "subject": {"kind": "trace", "id": "t1"}})
+
+    assert json.loads(capsys.readouterr().out)["gen_ai.evaluation.score.label"] == label

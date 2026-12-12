@@ -61,7 +61,7 @@ def fetch_verdicts(
 
 
 def emit_verdict(score: dict[str, Any]) -> None:
-    passed = score.get("value") is True
+    passed = score.get("value") == 1  # v3 returns true/false; older APIs returned 1/0. Both compare equal to 1.
     subject = score.get("subject") or {}
     record = {
         "severity": "INFO" if passed else "WARNING",
