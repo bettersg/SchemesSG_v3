@@ -129,6 +129,7 @@ def test_emit_turn_uses_otel_genai_keys_and_omits_error_type_on_success(capsys):
         "gen_ai.provider.name": "azure.ai.openai",
         "gen_ai.request.model": "gpt-6-luna",
         "gen_ai.conversation.id": "s1",
+        "schemes.turn.phase": "end",
         "gen_ai.usage.input_tokens": 200,
         "gen_ai.usage.output_tokens": 40,
         "schemes.turn.outcome": "completed",
@@ -137,4 +138,19 @@ def test_emit_turn_uses_otel_genai_keys_and_omits_error_type_on_success(capsys):
         "schemes.turn.llm_calls": 2,
         "schemes.turn.tool_calls": 1,
         "schemes.turn.tool_errors": 0,
+    }
+
+
+def test_emit_turn_start_writes_a_start_record_with_no_outcome(capsys):
+    telemetry.emit_turn_start(session_id="s1", model="gpt-6-luna")
+
+    assert json.loads(capsys.readouterr().out) == {
+        "severity": "INFO",
+        "message": "invoke_workflow schemes-agent start",
+        "gen_ai.operation.name": "invoke_workflow",
+        "gen_ai.agent.name": "schemes-agent",
+        "gen_ai.provider.name": "azure.ai.openai",
+        "gen_ai.request.model": "gpt-6-luna",
+        "gen_ai.conversation.id": "s1",
+        "schemes.turn.phase": "start",
     }

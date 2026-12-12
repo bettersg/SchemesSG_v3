@@ -63,8 +63,9 @@ def run_turn(mocker, capsys):
                 events.close()
                 break
         records = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
-        turns = [r for r in records if r["gen_ai.operation.name"] == "invoke_workflow"]
-        assert len(turns) == 1
+        starts = [r for r in records if r.get("schemes.turn.phase") == "start"]
+        turns = [r for r in records if r.get("schemes.turn.phase") == "end"]
+        assert len(starts) == 1 and len(turns) == 1
         return turns[0], [r for r in records if r["gen_ai.operation.name"] == "execute_tool"]
 
     return run
@@ -101,7 +102,8 @@ def test_llm_auth_failure_record(mocker, capsys):
     with pytest.raises(RuntimeError):
         list(engine.stream_chat_events("help with rent", "session-1"))
 
-    turn = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    start, turn = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert start["schemes.turn.phase"] == "start"
     assert (turn["gen_ai.operation.name"], turn["schemes.turn.outcome"], turn["error.type"], turn["severity"]) == (
         "invoke_workflow",
         "error",
@@ -117,10 +119,10 @@ def test_turn_that_ends_without_an_answer_is_empty_not_completed(run_turn):
     assert turn["severity"] == "ERROR"
 
 
-def test_consumer_that_stops_reading_leaves_the_turn_abandoned(run_turn):
+def test_consumer_that_leaves_after_the_answer_starts_is_left(run_turn):
     turn, _ = run_turn([AIMessage(content="Here are two rental schemes.", usage_metadata=USAGE)], stop_after=1)
 
-    assert turn["schemes.turn.outcome"] == "abandoned"
+    assert turn["schemes.turn.outcome"] == "left"
 
 
 def test_langfuse_callbacks_get_the_session_and_a_stable_trace_name(mocker):
@@ -164,3 +166,70 @@ def test_a_failing_log_write_changes_neither_the_stream_nor_the_exception(mocker
     mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=_graph([_AuthError("401")])))
     with pytest.raises(RuntimeError, match="LLM invocation failed"):
         list(engine.stream_chat_events("help with rent", "session-1"))
+
+
+def _patch_setup(mocker):
+    mocker.patch.object(engine, "FirebaseManager")
+    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
+    mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
+
+
+def _end_record(capsys):
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    return [r for r in records if r.get("schemes.turn.phase") == "end"][0]
+
+
+def _clocked_graph(clock, advance_to, reply, status_event=False):
+    """One agent node that moves a fake clock, optionally streams a status event, then replies."""
+    from langgraph.config import get_stream_writer
+
+    def agent(state):
+        clock["t"] = advance_to
+        if status_event:
+            get_stream_writer()({"type": "status", "data": {"label": "Searching"}})
+        return {"messages": [reply]}
+
+    builder = StateGraph(MessagesState)
+    builder.add_node("agent", agent)
+    builder.add_edge(START, "agent")
+    builder.add_edge("agent", END)
+    return builder.compile()
+
+
+def test_stream_closed_with_no_answer_after_10s_is_stalled(mocker, capsys):
+    _patch_setup(mocker)
+    clock = {"t": 0.0}
+    mocker.patch.object(engine, "perf_counter", lambda: clock["t"])
+    graph = _clocked_graph(clock, 11.0, AIMessage(content="Too late."), status_event=True)
+    mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=graph))
+
+    events = engine.stream_chat_events("help with rent", "session-1")
+    next(events)  # the status event, before any answer text
+    events.close()
+
+    assert _end_record(capsys)["schemes.turn.outcome"] == "stalled"
+
+
+def test_turn_past_the_deadline_is_recorded_as_a_timeout(mocker, capsys):
+    _patch_setup(mocker)
+    clock = {"t": 0.0}
+    mocker.patch.object(engine, "perf_counter", lambda: clock["t"])
+    graph = _clocked_graph(clock, engine.TURN_DEADLINE_S + 1, AIMessage(content="Too late."))
+    mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=graph))
+
+    with pytest.raises(TimeoutError):
+        list(engine.stream_chat_events("help with rent", "session-1"))
+
+    turn = _end_record(capsys)
+    assert (turn["schemes.turn.outcome"], turn["error.type"]) == ("error", "timeout")
+
+
+def test_setup_failure_still_writes_a_start_and_an_end_record(mocker, capsys):
+    mocker.patch.object(engine, "FirebaseManager", side_effect=RuntimeError("firestore down"))
+
+    with pytest.raises(RuntimeError):
+        list(engine.stream_chat_events("help with rent", "session-1"))
+
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    assert [r["schemes.turn.phase"] for r in records] == ["start", "end"]
+    assert records[1]["schemes.turn.outcome"] == "error"
