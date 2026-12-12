@@ -38,6 +38,8 @@ The following endpoints are available:
      to Firestore, then trashes the rows
    - scheduled_review_leaderboard_sync: Prod only. Daily job that counts scheme reviews per
      volunteer and refreshes the Better.sg Notion Review Leaderboard
+   - scheduled_agent_quality_sync: hourly job that copies Langfuse's grounded verdicts on agent
+     answers into Cloud Logging, where the quality SLO counts them
 
 7. System:
    - health: Health check endpoint
@@ -61,6 +63,7 @@ import os
 import sys
 
 from agent.handler import agent_chat_message  # noqa: F401
+from batch_jobs.agent_quality_sync import scheduled_agent_quality_sync  # noqa: F401
 from batch_jobs.notion_content_review import scheduled_notion_content_review  # noqa: F401
 from batch_jobs.review_leaderboard import scheduled_review_leaderboard_sync  # noqa: F401
 from batch_jobs.run_link_check_and_reindex import scheduled_link_check_and_reindex  # noqa: F401
