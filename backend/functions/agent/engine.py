@@ -9,7 +9,6 @@ from utils.latency import log_elapsed
 from . import telemetry
 from .event_type import AgentStreamEventType
 from .router import MODEL_NAME, RouterAgentGraph
-from .tracing import load_langfuse_client_and_handler
 
 
 _FIRST_TURN = True
@@ -90,8 +89,6 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
         graph = main_agent_graph.graph
         log_elapsed(logger, session_id, "request_setup", started_at, first_turn_in_process=first_turn)
 
-        _, langfuse_handler = load_langfuse_client_and_handler()
-
         started_at = perf_counter()
         demo_state = restore_messages_state(graph, session_id)
         log_elapsed(logger, session_id, "checkpoint_restore", started_at)
@@ -99,13 +96,7 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
 
         for chunk in graph.stream(
             demo_state,
-            config={
-                "callbacks": [langfuse_handler] if langfuse_handler else [],
-                "configurable": {"thread_id": session_id},
-                # Langfuse reads these: a stable trace name for the quality evaluator's rule,
-                # and the session so its scores join back to the conversation.
-                "metadata": {"langfuse_session_id": session_id, "langfuse_trace_name": telemetry.AGENT_NAME},
-            },
+            config={"configurable": {"thread_id": session_id}},
             stream_mode=["messages", "custom", "updates"],
             version="v2",
         ):
