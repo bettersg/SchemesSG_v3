@@ -52,7 +52,6 @@ def _graph(replies):
 @pytest.fixture
 def run_turn(mocker, capsys):
     mocker.patch.object(engine, "FirebaseManager")
-    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
     mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
 
     def run(replies, *, stop_after=None):
@@ -95,7 +94,6 @@ def test_completed_turn_counts_tool_errors_the_answer_hides(run_turn):
 
 def test_llm_auth_failure_record(mocker, capsys):
     mocker.patch.object(engine, "FirebaseManager")
-    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
     mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
     mocker.patch.object(engine, "RouterAgentGraph", return_value=mocker.Mock(graph=_graph([_AuthError("401")])))
 
@@ -125,35 +123,8 @@ def test_consumer_that_leaves_after_the_answer_starts_is_left(run_turn):
     assert turn["schemes.turn.outcome"] == "left"
 
 
-def test_langfuse_callbacks_get_the_session_and_a_stable_trace_name(mocker):
-    from langchain_core.callbacks import BaseCallbackHandler
-
-    class _Recorder(BaseCallbackHandler):
-        def __init__(self):
-            self.metadata = []
-
-        def on_chain_start(self, serialized, inputs, *, metadata=None, **kwargs):
-            self.metadata.append(metadata or {})
-
-    recorder = _Recorder()
-    mocker.patch.object(engine, "FirebaseManager")
-    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, recorder))
-    mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
-    mocker.patch.object(
-        engine,
-        "RouterAgentGraph",
-        return_value=mocker.Mock(graph=_graph([AIMessage(content="Hi.", usage_metadata=USAGE)])),
-    )
-
-    list(engine.stream_chat_events("help with rent", "session-1"))
-
-    assert recorder.metadata[0]["langfuse_session_id"] == "session-1"
-    assert recorder.metadata[0]["langfuse_trace_name"] == "schemes-agent"
-
-
 def test_a_failing_log_write_changes_neither_the_stream_nor_the_exception(mocker):
     mocker.patch.object(engine, "FirebaseManager")
-    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
     mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
     mocker.patch("builtins.print", side_effect=BrokenPipeError)
     tool_call = {"name": "fetch_webpage", "args": {"url": "https://example.gov.sg"}, "id": "call_1"}
@@ -170,7 +141,6 @@ def test_a_failing_log_write_changes_neither_the_stream_nor_the_exception(mocker
 
 def _patch_setup(mocker):
     mocker.patch.object(engine, "FirebaseManager")
-    mocker.patch.object(engine, "load_langfuse_client_and_handler", return_value=(None, None))
     mocker.patch.object(engine, "restore_messages_state", return_value={"messages": []})
 
 

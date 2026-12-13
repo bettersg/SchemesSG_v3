@@ -10,6 +10,5 @@ RUNTIME_SECRETS = [
     "AZURE_OPENAI_API_KEY_SEA",  # chat and embeddings: the app's only Azure key
     "SLACK_BOT_TOKEN",
     "SLACK_SIGNING_SECRET",
-    "LANGFUSE_SECRET_KEY",  # read by the Langfuse SDK
     "CURSOR_SECRET",
 ]
