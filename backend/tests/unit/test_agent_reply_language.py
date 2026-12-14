@@ -52,6 +52,14 @@ def test_tamil_or_chinese_message_ends_the_prompt_with_a_language_instruction(la
     assert result == {"messages": [reply]}
 
 
+def test_an_explicit_language_request_overrides_the_instruction():
+    prompt, _, _ = _router_prompt([HumanMessage(content=TAMIL_QUESTION)])
+
+    assert "asked in this conversation for replies in a specific language" in prompt[-1].content
+    assert "does not count as such a request" in prompt[-1].content
+    assert "if the user asks for replies in a specific language" in prompt[0].content
+
+
 @pytest.mark.parametrize("latest", ["I need help with my mother's medical costs", "Saya perlukan bantuan", "hello"])
 def test_latin_script_message_prompt_is_unchanged(latest):
     messages = [HumanMessage(content=latest)]
