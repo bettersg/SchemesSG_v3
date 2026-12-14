@@ -198,7 +198,7 @@ def _recent_updates(db) -> list[dict]:
     return updates[:MAX_UPDATES]
 
 
-@https_fn.on_request(region="asia-southeast1", secrets=RUNTIME_SECRETS)
+@https_fn.on_request(region="asia-southeast1", memory=options.MemoryOption.GB_1, secrets=RUNTIME_SECRETS)
 def whats_new(req: https_fn.Request) -> https_fn.Response:
     """Public: the same release notes and scheme names every visitor can already see."""
     if req.method == "OPTIONS":
