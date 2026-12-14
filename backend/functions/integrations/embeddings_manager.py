@@ -45,8 +45,13 @@ def prepare_tokenizer_cache() -> None:
     if hashlib.sha256(data).hexdigest() != TOKENIZER_SHA256:
         raise ValueError("Packaged cl100k_base tokenizer checksum mismatch")
     destination = cache_dir / TOKENIZER_ASSET.name
-    if destination.is_file() and destination.read_bytes() == data:
-        return
+    try:
+        if destination.is_file() and destination.read_bytes() == data:
+            return
+    except PermissionError:
+        # Windows refuses to open a file another initializer is replacing; the
+        # write below retries until it can.
+        pass
     cache_dir.mkdir(parents=True, exist_ok=True)
     # Atomic replacement lets concurrent initializers share the writable cache.
     with TemporaryDirectory(dir=cache_dir) as temporary_dir:
