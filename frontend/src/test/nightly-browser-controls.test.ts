@@ -43,9 +43,9 @@ describe("nightly browser controls", () => {
     expect(workflow).not.toContain("secrets.");
     // SIGINT, not timeout's default SIGTERM: Playwright only prints its failure
     // report when interrupted, so a budget overrun still shows the assertions.
-    // Firefox and WebKit lanes get 180s: a clean WebKit run under `next dev`
-    // takes up to ~117s, so 120s left no room for a single retry. Chromium
-    // gets 300s because it also runs the full locale layout matrix.
+    // Each lane's budget is a clean CI run under `next dev` plus room for one
+    // retry: ~235s in Chromium (which also runs the full locale layout
+    // matrix), ~200s in WebKit, ~125s in Firefox.
     expect(
       workflow.match(
         /timeout -s INT --kill-after=10s "\$\{BUDGET\}s" npm run test:e2e:nightly/g,
@@ -59,7 +59,7 @@ describe("nightly browser controls", () => {
     ).toEqual([
       ["chromium", 300],
       ["firefox", 180],
-      ["webkit", 180],
+      ["webkit", 300],
     ]);
     expect(
       workflow.match(/timeout -s INT --kill-after=10s 120s/g),
