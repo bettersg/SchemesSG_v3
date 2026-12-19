@@ -307,6 +307,11 @@ msgstr "Teluk Changi"
 msgid "Chat"
 msgstr "Sembang"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "Semak nombor telefon di laman web rasmi sebelum menelefon."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "Menyemak apa yang tersedia untuk anda"

@@ -307,6 +307,11 @@ msgstr "சாங்கி பே"
 msgid "Chat"
 msgstr "உரையாடல்"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "அழைப்பதற்கு முன், அதிகாரப்பூர்வ இணையதளத்தில் தொலைபேசி எண்களைச் சரிபார்க்கவும்."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "உங்களுக்கான திட்டங்களைச் சரிபார்க்கிறது"

@@ -307,6 +307,11 @@ msgstr "Changi Bay"
 msgid "Chat"
 msgstr "Chat"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "Check phone numbers on the official website before calling."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "Checking what's out there for you"

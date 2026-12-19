@@ -307,6 +307,11 @@ msgstr "樟宜湾"
 msgid "Chat"
 msgstr "对话"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "拨打前，请在官方网站核对电话号码。"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "正在为您查看有哪些选择"
