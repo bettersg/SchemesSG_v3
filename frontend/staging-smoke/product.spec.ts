@@ -8,11 +8,11 @@ test("deployed staging renders the landing and catalog routes without writes", a
   expect(landingResponse?.status()).toBe(200);
   await expect(
     page.getByRole("heading", {
-      name: "Find the Right Schemes, All in One Place",
+      name: "Find the Right Assistance Schemes in Singapore",
     }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Catalog", exact: true }).first().click();
+  await page.getByRole("link", { name: "Catalogue", exact: true }).first().click();
   await expect(page).toHaveURL(`${STAGING_ORIGIN}/catalog`);
   await expect(
     page.getByRole("heading", { level: 1, name: /All schemes/ }),
