@@ -22,6 +22,15 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        include:
+          # Seconds per lane. Chromium also checks every language, width and
+          # page of e2e/locale-layout.spec.ts (about 2m locally).
+          - browser: chromium
+            budget: 300
+          - browser: firefox
+            budget: 180
+          - browser: webkit
+            budget: 180
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,18 +57,19 @@ jobs:
         shell: bash
         env:
           BROWSER: ${{ matrix.browser }}
+          BUDGET: ${{ matrix.budget }}
           # Every width and page of e2e/locale-layout.spec.ts, in Chromium only.
           LOCALE_LAYOUT_FULL: ${{ matrix.browser == 'chromium' && '1' || '' }}
         run: |
           lane_started_at=$(date +%s)
           set +e
-          timeout -s INT --kill-after=10s 180s npm run test:e2e:nightly -- --project="$BROWSER"
+          timeout -s INT --kill-after=10s "${BUDGET}s" npm run test:e2e:nightly -- --project="$BROWSER"
           lane_status=$?
           set -e
           lane_duration=$(( $(date +%s) - lane_started_at ))
-          echo "Nightly ${BROWSER} smoke: ${lane_duration}s / 180s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Nightly ${BROWSER} smoke: ${lane_duration}s / ${BUDGET}s" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$lane_status" -eq 124 ] || [ "$lane_status" -eq 137 ]; then
-            echo "::error title=Cross-browser runtime budget exceeded::${BROWSER} smoke reached the 180s limit. Run 'npm run test:e2e:nightly -- --project=${BROWSER}' in frontend."
+            echo "::error title=Cross-browser runtime budget exceeded::${BROWSER} smoke reached the ${BUDGET}s limit. Run 'npm run test:e2e:nightly -- --project=${BROWSER}' in frontend."
             exit 1
           fi
           if [ "$lane_status" -ne 0 ]; then

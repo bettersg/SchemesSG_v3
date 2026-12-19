@@ -27,6 +27,21 @@ const PAGES = FULL
     ]
   : ["/", "/catalog", "/schemes/bright-start-support"];
 
+// Under `next dev` a route compiles on its first visit, and that compile can
+// make the page still open reload itself and abort the next navigation.
+// Compiling every page before a browser page is open keeps the hops between
+// pages below clear of that race.
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.setTimeout(120_000);
+  const request = await playwright.request.newContext({
+    baseURL: testInfo.project.use.baseURL,
+  });
+  for (const path of PAGES) {
+    expect((await request.get(path)).ok(), `GET ${path}`).toBe(true);
+  }
+  await request.dispose();
+});
+
 for (const locale of LOCALES) {
   test(`${locale}: pages fit the screen and the navbar never overlaps`, async ({
     page,
@@ -44,7 +59,15 @@ for (const locale of LOCALES) {
           "lang",
           locale === "zh" ? "zh-Hans" : locale,
         );
-        await page.evaluate(() => document.fonts.ready);
+        // The navbar measures its tabs in a ResizeObserver once the language
+        // and fonts apply, then re-renders collapsed a frame later; measuring
+        // before that sees the logo squeezed by tabs that are about to hide.
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          );
+        });
 
         const layout = await page.evaluate(() => {
           window.scrollTo(10_000, 0);
@@ -61,14 +84,27 @@ for (const locale of LOCALES) {
             language && (language as HTMLElement).offsetParent
               ? language.getBoundingClientRect()
               : null;
+          // An element overflows when its scrollWidth exceeds its clientWidth
+          // and its contents also leave its own box. scrollWidth rounds up and
+          // clientWidth down, so glyph ink alone reads 2px over. It alone
+          // over-reports in Firefox, which gives inline links a scrollWidth
+          // but no clientWidth and counts end padding that wrapped text only
+          // reaches into. The contents' box alone would count text a child
+          // truncates with an ellipsis, which scrollWidth leaves out.
+          const overflows = (el: Element) => {
+            if (el.scrollWidth <= el.clientWidth + 4) return false;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const contents = range.getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            return contents.left < box.left - 1 || contents.right > box.right + 1;
+          };
           // Fixed bars do not widen the page, so text spilling out of a button
-          // or link has to be caught on the control itself. scrollWidth rounds
-          // up and clientWidth down, so glyph ink alone reads 2px over.
+          // or link has to be caught on the control itself.
           const clipped = [...document.querySelectorAll("button, a")]
             .filter(
               (el) =>
-                (el as HTMLElement).offsetParent !== null &&
-                el.scrollWidth > el.clientWidth + 4,
+                (el as HTMLElement).offsetParent !== null && overflows(el),
             )
             .map((el) => (el.textContent ?? "").trim().slice(0, 40));
           // Rows of tabs or links that run past their own box without a scroll
@@ -77,9 +113,8 @@ for (const locale of LOCALES) {
             .filter((el) => {
               if (el.closest('[aria-hidden="true"]')) return false;
               if ((el as HTMLElement).offsetParent === null) return false;
-              const overflowX = getComputedStyle(el).overflowX;
               return (
-                overflowX === "visible" && el.scrollWidth > el.clientWidth + 4
+                getComputedStyle(el).overflowX === "visible" && overflows(el)
               );
             })
             .map((el) => (el.textContent ?? "").trim().slice(0, 40));
