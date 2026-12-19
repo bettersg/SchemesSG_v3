@@ -1027,6 +1027,11 @@ msgstr "புதிய திட்டங்கள் உள்ளன"
 msgid "Newton"
 msgstr "நியூட்டன்"
 
+#. Error card heading when the chat turn failed before any answer appeared
+#: src/components/chat/streaming-error-card.tsx
+msgid "No answer came through"
+msgstr "பதில் எதுவும் வரவில்லை"
+
 #. Location filter option for schemes not tied to a planning area
 #: src/components/schemes/schemes-filter.tsx
 msgid "No location"
@@ -1559,6 +1564,11 @@ msgstr "உங்கள் கருத்துத் தெரிவிப்�
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "நன்றி, உங்கள் பரிந்துரை கிடைத்தது. ஒரு தொண்டூழியர் அதைச் சரிபார்ப்பார்."
 
+#. Chat error after the answer timed out, above a Try again button
+#: src/components/chat/chat-page.tsx
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "இது அதிக நேரம் எடுத்தது. மீண்டும் முயலவும், அல்லது எளிமையான கேள்வியைக் கேட்கவும்."
+
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
 msgid "The answer stopped partway"
@@ -1610,7 +1620,9 @@ msgstr "வேறு தேடல் சொல் அல்லது பிர�
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "பட்டியலை விரிவாக்க வடிகட்டிகளை மாற்றி முயலவும்."
 
+#. Button in the chat error card: send the same question again
 #. Button: load the What's new page again
+#: src/components/chat/streaming-error-card.tsx
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Try again"
 msgstr "மீண்டும் முயலவும்"

@@ -46,7 +46,8 @@ export async function streamChat(
 
       for (const event of parsed.events) {
         callbacks.onEvent(event);
-        if (event.type === "done") return true;
+        // Both end the turn: done on success, error when the server reports a failed turn.
+        if (event.type === "done" || event.type === "error") return true;
       }
 
       return false;
@@ -66,7 +67,8 @@ export async function streamChat(
     }
 
     buffer += decoder.decode();
-    processEvents(buffer, true);
+    // A turn that ends without done was cut off (server timeout or crash), not finished.
+    if (!processEvents(buffer, true)) throw new Error("Chat stream ended before done");
   } catch (e) {
     if ((e as DOMException)?.name === "AbortError") return;
     console.error(e);

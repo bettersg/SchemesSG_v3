@@ -52,8 +52,8 @@ The old `Chatbot` singleton was removed with the `ml_logic` package, and
 chat implementation left. The removed endpoint's direct `userQuery` Firestore
 lookup and agency/planning-area filtering no longer exist in the current
 handler, so those assertions were not recreated.
-Detailed stream-event ordering, terminal events, cancellation, and broader
-error contracts remain deferred to #371.
+A turn that fails mid-stream ends with an `error` event carrying `reason`
+(`timeout` or `error`) (#528). Broader error contracts remain deferred to #371.
 
 ## Enforced coverage baseline
 

@@ -2,7 +2,7 @@ from time import perf_counter
 from typing import Any, Iterator
 
 from integrations import FirebaseManager
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from loguru import logger
 from utils.latency import log_elapsed
 
@@ -16,6 +16,20 @@ _FIRST_TURN = True
 # The function times out at 60s and Cloud Run then cuts the stream with no record.
 # Give up first, so the turn is recorded as error.type timeout.
 TURN_DEADLINE_S = 50
+# Once the answer has started, it gets until just before that cut, so an answer the user is
+# reading is not thrown away at 50s (#528). Past it with the answer done, follow-ups are skipped.
+ANSWER_DEADLINE_S = 57
+
+
+def _finishes_the_answer(chunk: Any) -> bool:
+    """Whether a node just returned the answer: an AI message with text and no tool calls."""
+    if not (isinstance(chunk, dict) and chunk.get("type") == "updates"):
+        return False
+    for update in (chunk.get("data") or {}).values():
+        messages = update.get("messages") if isinstance(update, dict) else None
+        if any(isinstance(m, AIMessage) and m.content and not m.tool_calls for m in messages or []):
+            return True
+    return False
 
 
 def restore_messages_state(graph: Any, thread_id: str) -> dict[str, Any]:
@@ -96,7 +110,7 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
         demo_state = restore_messages_state(graph, session_id)
         log_elapsed(logger, session_id, "checkpoint_restore", started_at)
         demo_state["messages"].append(HumanMessage(content=input_text))
-
+        answered = False
         for chunk in graph.stream(
             demo_state,
             config={"configurable": {"thread_id": session_id}},
@@ -104,7 +118,11 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
             version="v2",
         ):
             # shortcut: checked between chunks, so one LLM or tool call that blocks past 60s still escapes.
-            if perf_counter() - turn_started_at > TURN_DEADLINE_S:
+            answered = answered or _finishes_the_answer(chunk)
+            elapsed = perf_counter() - turn_started_at
+            if elapsed > TURN_DEADLINE_S and (turn["ttft_ms"] is None or elapsed > ANSWER_DEADLINE_S):
+                if answered:
+                    break  # keep the finished answer; skip the follow-ups still running
                 raise TimeoutError(f"turn exceeded {TURN_DEADLINE_S}s")
             # Process message chunks into text events
             if isinstance(chunk, dict) and chunk.get("type") == "messages":

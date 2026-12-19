@@ -173,6 +173,79 @@ describe("chat provider flow", () => {
       screen.getAllByText("Your earlier support answer").length,
     ).toBeGreaterThan(0);
   });
+
+  it("tells the user a timed-out turn took too long and restores the question", async () => {
+    // #528: the turn hit the backend deadline before writing any answer.
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "error", data: { reason: "timeout" } },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Find urgent housing or food assistance available today" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+
+    expect(
+      (await screen.findAllByText(/that took too long/i)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByRole("textbox", { name: "" })[0]).toHaveValue(
+      "Find urgent housing or food assistance available today",
+    );
+  });
+
+  it("retries a turn that gave no answer with one tap", async () => {
+    const questions: unknown[] = [];
+    let turn = 0;
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+        questions.push(((await request.json()) as { message: string }).message);
+        turn += 1;
+        return streamResponse(
+          turn === 1
+            ? [{ type: "error", data: { reason: "timeout" } }]
+            : [
+                {
+                  type: "action_message",
+                  data: { phase: "search", label: "Searching", message: "Checking schemes" },
+                },
+                { type: "text", data: { text: "Here is help with rent." } },
+              ],
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Help me pay rent this month" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    // Nothing had streamed, so the card says no answer came, not that one stopped partway.
+    expect((await screen.findAllByText("No answer came through")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("The answer stopped partway")).toBeNull();
+
+    await user.click(screen.getAllByRole("button", { name: "Try again" })[0]);
+
+    expect((await screen.findAllByText("Here is help with rent.")).length).toBeGreaterThan(0);
+    expect(questions).toEqual(["Help me pay rent this month", "Help me pay rent this month"]);
+    expect(screen.queryByText("No answer came through")).toBeNull();
+  });
 });
 
 describe("phone numbers in an answer (#514)", () => {
