@@ -174,3 +174,57 @@ describe("chat provider flow", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("phone numbers in an answer (#514)", () => {
+  // A distinct question per test: chat-page de-duplicates first requests by their text.
+  function renderAnswer(message: string, events: unknown[]) {
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          // Real turns run a tool before answering; with no step the thinking phrase holds longer.
+          {
+            type: "action_message",
+            data: { phase: "search", label: "Searching", message: "Checking schemes" },
+          },
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          ...events,
+        ]),
+      ),
+    );
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message={message} />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+  }
+
+  it("asks the user to check the number on the official website", async () => {
+    renderAnswer("How do I contact ComCare?", [
+      { type: "text", data: { text: "Call the ComCare hotline at 1800 222 0000." } },
+      { type: "check_numbers", data: {} },
+    ]);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start chat" }));
+
+    expect(
+      (await screen.findAllByText(/check phone numbers on the official website before calling/i))
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("shows no note when the server does not flag the answer", async () => {
+    renderAnswer("I need help with rent", [
+      { type: "text", data: { text: "Here are two rental schemes." } },
+    ]);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start chat" }));
+
+    expect((await screen.findAllByText("Here are two rental schemes.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/check phone numbers on the official website/i)).toBeNull();
+  });
+});
