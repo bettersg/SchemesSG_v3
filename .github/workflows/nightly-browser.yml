@@ -23,16 +23,16 @@ jobs:
       matrix:
         browser: [chromium, firefox, webkit]
         include:
-          # Seconds per lane: a clean run plus room for one retry. Clean CI
-          # runs take ~235s in Chromium (it also checks every language, width
-          # and page of e2e/locale-layout.spec.ts), ~200s in WebKit, and
-          # ~125s in Firefox.
+          # Seconds per lane: the slowest clean CI run plus room for one retry.
+          # Clean runs take up to ~235s in Chromium (it also checks every
+          # language, width and page of e2e/locale-layout.spec.ts), ~250s in
+          # WebKit (where one retry costs ~45s), and ~125s in Firefox.
           - browser: chromium
             budget: 300
           - browser: firefox
             budget: 180
           - browser: webkit
-            budget: 300
+            budget: 360
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
