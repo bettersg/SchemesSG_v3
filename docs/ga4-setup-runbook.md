@@ -251,7 +251,8 @@ parameter cannot be both built-in and custom, so registering these is rejected.
 Same page, **Custom metrics** tab → **Create custom metrics**.
 
 Custom metrics are always event-scoped, so there may be no Scope selector.
-Ignore the **Calculated metrics** tab — that is a different feature.
+Leave the **Calculated metrics** tab for now; step 10c builds three averages
+there from these metrics.
 
 | # | Metric name | Event parameter | Unit of measurement | Description |
 | --- | --- | --- | --- | --- |
@@ -261,9 +262,12 @@ Ignore the **Calculated metrics** tab — that is a different feature.
 | 4 | `Chat Schemes Found` | `schemes_found` | **Standard** | Chat — number of schemes returned with an answer. |
 | 5 | `Search Result Count` | `result_count` | **Standard** | Scheme search — number of results returned. |
 
-Getting **Unit of measurement** wrong does not break collection, but the three
-timing metrics will render as bare numbers instead of durations, which makes the
-latency card much harder to read.
+**Unit of measurement** tells GA4 what unit the incoming value is in, not how
+to display it. The code sends milliseconds, so keep **Milliseconds**: choosing
+Seconds would read a 7.3s wait (`7321`) as two hours. Standard reports format
+these metrics as durations, but explorations always show the raw number, so a
+bare `2,401,389` in an exploration is milliseconds and not a sign the unit is
+wrong. Step 10c converts them to seconds.
 
 A parameter can be registered as a dimension **or** a metric, never both. If a
 metric is rejected, check it was not created as a dimension by mistake.
@@ -539,11 +543,24 @@ Note that **funnels do not use ROWS or VALUES** — those are Free form slots. A
 funnel's conditions live in its **STEPS** editor. Adding a dimension to
 Variables for a funnel is only needed if you want it as a BREAKDOWN.
 
-Start with the integrity strip below — it is the simplest and teaches the UI.
+### One exploration, five tabs
+
+Build everything below as **one** exploration named `Chat health`, with one tab
+per sub-step: `Integrity strip`, `Turn outcome mix`, `Answer latency`,
+`Abandon wait` and `Search to help`. Add a tab with the **+** beside the tab
+strip, and double-click a tab to rename it.
+
+Tabs share the Variables panel, so the date range and the pool of dimensions,
+metrics and segments are set once for all five. Each tab keeps its own
+technique and Settings, **including FILTERS**, so every tab needs its own
+`Event name` filter. Sharing the one exploration (step 11) shares every tab.
+
+Start with the integrity strip below: it is the simplest and teaches the UI.
 
 ### 10a — Integrity strip (Free form, start here)
 
-**Explore** → **Free form**.
+**Explore** → **Free form**. Set EXPLORATION NAME (top of Variables) to
+`Chat health` and rename this tab `Integrity strip`.
 
 | Panel | Action |
 | --- | --- |
@@ -552,14 +569,18 @@ Start with the integrity strip below — it is the simplest and teaches the UI.
 | Settings → ROWS | drag `Chat Send Trigger` |
 | Settings → VALUES | drag `Event count` |
 | Settings → FILTERS | `Event name` **exactly matches** `chat_message_send` |
+| Settings → VISUALIZATION | **Table** for the totals, or **Line chart** to watch the trend |
 
-Rename the exploration (top left) to `Integrity strip`.
+If the table shows a large `(not set)` row, the filter is missing.
 
 Watch the `auto_resume` share. If it climbs, either the backend slowed down or
-the resume dedupe broke — and every other number is suspect until that is
-explained.
+the resume dedupe broke, and every other number is suspect until that is
+explained. A visitor who refreshes a stalled answer fires `auto_resume`, so an
+outage shows up here first.
 
 ### 10b — Turn outcome mix (Free form)
+
+New tab, renamed `Turn outcome mix`.
 
 | Panel | Action |
 | --- | --- |
@@ -568,30 +589,99 @@ explained.
 | Settings → ROWS | `Event name` |
 | Settings → VALUES | `Event count` |
 | Settings → FILTERS | `Event name` **matches regex** `chat_answer_shown\|chat_turn_aborted\|chat_turn_failed\|chat_turn_abandoned` |
-| Settings → Visualization | **Stacked bar chart** |
+| Settings → VISUALIZATION | **Line chart** |
+
+The line chart shows each outcome week by week; **Bar chart** would show only
+one total per event, with no time axis. For exact weekly shares, switch to
+**Table** and add `Week` to ROWS beside `Event name`.
 
 The four-way split is the payoff of keeping stop and failure separate: it
-distinguishes giving up, changing your mind, and hitting a bug.
+distinguishes giving up, changing your mind, and hitting a bug. A fall in
+answers with no rise in failures means turns are hanging rather than erroring.
 
 ### 10c — Answer latency (Free form)
+
+Explorations always **sum** a custom metric. There is no Median or Average
+aggregation, and a sum of durations says nothing about one person's wait. So
+first create three calculated metrics that divide by the number of events and
+convert to seconds:
+
+**Admin → Data display → Custom definitions → Calculated metrics** →
+**Create calculated metric**. In the formula box, type a metric's name and pick
+it from the list; type `/` and `1000` as plain text.
+
+| Name | Formula | Unit |
+| --- | --- | --- |
+| `Avg Time to First Token (s)` | `{Chat Time to First Token} / {Event count} / 1000` | **Standard** |
+| `Avg Time to Answer Complete (s)` | `{Chat Time to Answer Complete} / {Event count} / 1000` | **Standard** |
+| `Avg Time Since Send (s)` | `{Chat Time Since Send} / {Event count} / 1000` | **Standard** |
+
+The unit is Standard because the result is already a plain number of seconds.
+A standard property allows five calculated metrics; these use three.
+
+Then a new tab, renamed `Answer latency`:
 
 | Panel | Action |
 | --- | --- |
 | Variables → DIMENSIONS | `Device category` |
-| Variables → METRICS | `Chat Time to First Token`, `Chat Time to Answer Complete` |
+| Variables → METRICS | `Event count`, `Avg Time to First Token (s)`, `Avg Time to Answer Complete (s)` (calculated metrics are under the **Calculated** group) |
 | Settings → ROWS | `Device category` |
-| Settings → VALUES | both metrics |
+| Settings → VALUES | `Event count`, then both averages |
+| Settings → FILTERS | `Event name` **exactly matches** `chat_answer_shown` |
 
-Click each metric chip in VALUES to change its aggregation from Sum to
-**Median**. Sum of a duration is meaningless — this is the easiest thing to get
-wrong here.
+The filter is what makes the averages right. The timing parameters ride only on
+`chat_answer_shown`, so the filter turns `Event count` into "answers shown".
+Without it, the divisor is every event on the site and the averages collapse to
+a few milliseconds. Keep `Event count` in VALUES as the sample size.
+
+The Total row is a true average: GA4 divides the total time by the total count,
+not the row averages by the number of rows.
+
+These are means, so a few very slow turns pull them up. A true median needs the
+BigQuery export (`APPROX_QUANTILES`) or a latency-band dimension sent from the
+code; neither is set up.
+
+This tab counts only turns that **finished**, so it cannot show an outage on its
+own: hung turns end as `chat_turn_abandoned` and are missing here. 10d covers
+them.
 
 First real evidence on whether anyone tolerates the ~45 second wait the UI was
 designed around.
 
-### 10d — Search to help funnel (Funnel exploration)
+### 10d — Abandon wait (Free form)
 
-**Explore** → **Funnel exploration**.
+Right-click the `Answer latency` tab → **Duplicate**, and rename the copy
+`Abandon wait`.
+
+| Panel | Action |
+| --- | --- |
+| Variables → DIMENSIONS | add `Chat Last Milestone` |
+| Settings → ROWS | `Device category`, then `Chat Last Milestone` |
+| Settings → VALUES | `Event count`, `Avg Time Since Send (s)` (remove the two answer averages) |
+| Settings → FILTERS | `Event name` **exactly matches** `chat_turn_abandoned` |
+
+`Chat Last Milestone` says how far the turn got before the visitor left:
+
+| Value | The latest thing the visitor had seen |
+| --- | --- |
+| `sent` | nothing back from the backend |
+| `status` | status steps, such as searching |
+| `results` | scheme results |
+| `token` | the answer starting to stream |
+
+Compare each row's wait with 10c's time to first token. Leaving at `sent` after
+waiting much longer than a normal answer takes means the backend never started
+responding: a stall, not impatience. Leaving at `status` or `token` after a few
+seconds is ordinary behaviour.
+
+The event fires whenever the tab is hidden mid-answer, including a tab switch
+that later comes back, so read its count as an upper bound. Desktop visitors
+switch tabs far more than mobile ones, which inflates desktop's share.
+
+### 10e — Search to help funnel (Funnel exploration)
+
+New tab, renamed `Search to help`, with the technique set to **Funnel
+exploration**.
 
 Set these in the **Settings** panel, top to bottom:
 
@@ -608,7 +698,11 @@ Set these in the **Settings** panel, top to bottom:
 | NEXT ACTION | leave empty |
 
 **MAKE OPEN FUNNEL** matters: a closed funnel only counts people who entered at
-step 1, silently excluding anyone who arrives mid-journey.
+step 1, silently excluding anyone who arrives mid-journey. The trade-off is
+step 3: an open funnel also counts someone who taps an agency's phone or email
+from the catalogue without ever chatting, so "Agency contacted" reads higher
+than what the chat alone delivered. Turn it off to count only people who
+chatted first.
 
 Then click the **pencil** beside STEPS. Each step takes a name and a condition:
 
@@ -618,27 +712,68 @@ Then click the **pencil** beside STEPS. Each step takes a name and a condition:
 | 2 | Answer shown | event `chat_answer_shown` |
 | 3 | Agency contacted | event `agency_contact_click` |
 
-**Apply**, then set EXPLORATION NAME (Variables panel) to `Search to help`.
+Leave each step's connector as **is indirectly followed by**, with no time
+limit (the stopwatch icon), then **Apply**.
 
 The step-1 parameter filter is not optional: without it, auto-resumed turns
-after a page refresh inflate the funnel's entry count. Note this condition goes
-**inside the STEPS editor** — adding `Chat Send Trigger` to Variables does not
-filter anything, it only makes the dimension available as a BREAKDOWN.
+after a page refresh inflate the funnel's entry count. Use **exactly matches**,
+not **contains**: the two give the same result today, but **contains** would
+quietly match any later value that includes `user_submit`. Note this condition
+goes **inside the STEPS editor**. Adding `Chat Send Trigger` to Variables does
+not filter anything; it only makes the dimension available as a BREAKDOWN.
 
-## Step 11 — Report collection
+## Step 11 — Share the exploration and build the report collection
 
-**Reports → Library** (bottom of the left nav) → **Create new collection**.
+A Library collection holds standard reports only; an exploration cannot be
+added to one. So the explorations and the reports are shared separately.
+
+### 11a — share the exploration
+
+**Explore** → open `Chat health` → **Share** icon (top right) → **Share
+exploration**. Everyone with access to the property can then open it, read-only,
+from their own **Explore** list, with all five tabs. Anyone who wants to change
+it makes a copy.
+
+### 11b — build the collection
+
+**Reports → Library** (bottom of the Reports nav; needs the Editor or
+Administrator role) → **Create new collection** → **Blank**.
 
 | Field | Value |
 | --- | --- |
 | Collection name | `Schemes.sg` |
+| Topic `Traffic` | **Traffic acquisition**, **User acquisition** |
+| Topic `Engagement` | **Engagement overview**, **Events**, **Pages and screens** |
 
-Drag in the saved explorations plus the standard **Acquisition** and
-**Engagement** reports, then **Save** and **Publish** the collection so it
-appears in the left nav for the whole team.
+Create each topic with **Create new topic**, then drag its reports in from the
+list on the right. **Save**, go **Back to library**, and on the `Schemes.sg`
+card choose **⋮** → **Publish** so it appears in the left nav for the whole
+team.
 
-A curated collection means people land on the right view instead of browsing —
-which is the entire point of keeping the event list small.
+Add no saved filters. Team traffic is already excluded property-wide by step
+4b (on staging, where the filter stays in Testing, use **Add comparison** →
+`Internal traffic type` **does not exactly match** `internal` when needed). For
+mobile and desktop, use **Add comparison** with `Device category` or the
+`Mobile chat users` audience instead of baking a filter into a shared report.
+The **Events** report counts every `chat_message_send`, including refresh
+resumes, so questions asked come from the `Integrity strip` tab, not from there.
+
+### 11c — tidy the default collections
+
+GA4 publishes some collections of its own. Unpublishing one only hides it from
+the left nav; nothing is deleted, and **Publish** in the Library brings it back.
+
+| Collection | Do | Why |
+| --- | --- | --- |
+| **App developer** | Unpublish | Firebase mobile app data; Schemes.sg is a website |
+| **Data import** | Unpublish | Only useful when uploading outside data, which this setup does not do |
+| **Life cycle** | Keep | Overlaps `Schemes.sg`, but its **Retention** report feeds the step 12 baseline |
+| **User** | Keep | **Tech** (device, browser, screen size) answers device questions; **Demographics** stays mostly empty while Google signals is off |
+
+A curated collection means people land on the right view instead of browsing,
+which is the entire point of keeping the event list small. Tell the team where
+each half lives: **Reports → Schemes.sg** for traffic, **Explore → Chat
+health** for chat.
 
 ## Step 12 — Baseline, do not set targets
 
@@ -666,7 +801,7 @@ tick inside a step would claim more than it can know.
 | 8 — Events fired, DebugView verified | ☑ | n/a |
 | 9 — Key event | ☐ | ☐ |
 | 10 — Explorations | ☐ | ☐ |
-| 11 — Report collection | ☐ | ☐ |
+| 11 — Exploration shared, collection published | ☐ | ☐ |
 | 12 — Baseline started | ☐ | ☐ |
 
 Staging measurement ID confirmed: `G-________________`
