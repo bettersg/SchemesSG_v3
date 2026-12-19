@@ -1559,10 +1559,10 @@ msgstr "感谢您的反馈。"
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "谢谢，我们已收到您的建议。义工会进行审核。"
 
-#. Chat error after the answer timed out. 'Area' is the town or neighbourhood the user lives in, e.g. Sengkang
+#. Chat error after the answer timed out, above a Try again button
 #: src/components/chat/chat-page.tsx
-msgid "That took too long. Send it again, or add your area so I can narrow it down."
-msgstr "回答时间太长了。请重新发送，或加上您所在的地区，以便我缩小范围。"
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "等待时间太长了。请重试，或换一个更简单的问题。"
 
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx

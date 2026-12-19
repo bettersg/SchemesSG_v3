@@ -345,9 +345,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
           handleStreamError(
             t({
               message:
-                "That took too long. Send it again, or add your area so I can narrow it down.",
+                "That took too long. Try again, or ask a simpler question.",
               comment:
-                "Chat error after the answer timed out. 'Area' is the town or neighbourhood the user lives in, e.g. Sengkang",
+                "Chat error after the answer timed out, above a Try again button",
             }),
           );
         } else {

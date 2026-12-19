@@ -1559,10 +1559,10 @@ msgstr "உங்கள் கருத்துத் தெரிவிப்�
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "நன்றி, உங்கள் பரிந்துரை கிடைத்தது. ஒரு தொண்டூழியர் அதைச் சரிபார்ப்பார்."
 
-#. Chat error after the answer timed out. 'Area' is the town or neighbourhood the user lives in, e.g. Sengkang
+#. Chat error after the answer timed out, above a Try again button
 #: src/components/chat/chat-page.tsx
-msgid "That took too long. Send it again, or add your area so I can narrow it down."
-msgstr "பதிலளிக்க அதிக நேரம் ஆனது. மீண்டும் அனுப்பவும், அல்லது தேடலைச் சுருக்க உங்கள் பகுதியைச் சேர்க்கவும்."
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "இது அதிக நேரம் எடுத்தது. மீண்டும் முயலவும், அல்லது எளிமையான கேள்வியைக் கேட்கவும்."
 
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
