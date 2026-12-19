@@ -62,7 +62,10 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   );
   const [statusSteps, setStatusSteps] = useState<StatusStep[]>([]);
   const statusStepsRef = useRef<StatusStep[]>([]);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamError, setStreamError] = useState<{
+    message: string;
+    answerStarted: boolean;
+  } | null>(null);
   // Refs, not state: read inside stream callbacks, must not re-render.
   const sendAtRef = useRef<number | null>(null);
   const firstResultsAtRef = useRef<number | null>(null);
@@ -465,8 +468,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const handleStreamError = (
     message = t`The connection dropped before the response finished. Send it again when ready.`,
   ) => {
+    const hadText = streamingBlocksRef.current.length > 0;
     if (sendAtRef.current !== null) {
-      const hadText = streamingBlocksRef.current.length > 0;
       track("chat_turn_failed", {
         // Never the error text, only the coarse stage: failing before any
         // token means the request fell over, after means the stream broke.
@@ -476,7 +479,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       });
       sendAtRef.current = null;
     }
-    rollbackActiveRequest(message);
+    rollbackActiveRequest(message, hadText);
   };
 
   const handleStreamEnd = () => {
@@ -505,7 +508,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   }, []);
 
   const rollbackActiveRequest = useCallback(
-    (errorMessage?: string) => {
+    (errorMessage?: string, answerStarted = false) => {
       activeRequestIdRef.current += 1;
       setDraftMessage(lastUserMessageRef.current);
       setMessages((prev) => {
@@ -536,7 +539,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       setIsGenerating(false);
       schemesFoundCountRef.current = 0;
       setPendingSchemesTabPulse(false);
-      setStreamError(errorMessage ?? null);
+      setStreamError(
+        errorMessage ? { message: errorMessage, answerStarted } : null,
+      );
     },
     [
       setMessages,
@@ -625,7 +630,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
 
           {streamError && (
             <StreamingErrorCard
-              message={streamError}
+              message={streamError.message}
+              answerStarted={streamError.answerStarted}
+              onRetry={() => handleSend(lastUserMessageRef.current)}
               onNewChat={() => setResetModalIsOpen(true)}
             />
           )}
@@ -704,7 +711,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
 
               {streamError && (
                 <StreamingErrorCard
-                  message={streamError}
+                  message={streamError.message}
+                  answerStarted={streamError.answerStarted}
+                  onRetry={() => handleSend(lastUserMessageRef.current)}
                   onNewChat={() => setResetModalIsOpen(true)}
                 />
               )}

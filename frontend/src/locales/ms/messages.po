@@ -1022,6 +1022,11 @@ msgstr "Skim baharu kini tersedia"
 msgid "Newton"
 msgstr "Newton"
 
+#. Error card heading when the chat turn failed before any answer appeared
+#: src/components/chat/streaming-error-card.tsx
+msgid "No answer came through"
+msgstr "Tiada jawapan diterima"
+
 #. Location filter option for schemes not tied to a planning area
 #: src/components/schemes/schemes-filter.tsx
 msgid "No location"
@@ -1610,7 +1615,9 @@ msgstr "Cuba carian atau kategori lain"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "Cuba laras pilihan penapis untuk meluaskan senarai."
 
+#. Button in the chat error card: send the same question again
 #. Button: load the What's new page again
+#: src/components/chat/streaming-error-card.tsx
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Try again"
 msgstr "Cuba lagi"
