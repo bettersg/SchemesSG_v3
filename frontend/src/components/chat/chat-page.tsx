@@ -78,6 +78,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
 
   // tracks number of schemes found when schemes list updates
   const schemesFoundCountRef = useRef(0);
+  // the server flagged a phone number in this answer (#514)
+  const checkNumbersRef = useRef(false);
 
   // guard against stale requests
   const activeRequestIdRef = useRef(0);
@@ -236,6 +238,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const resetStreamUi = useCallback(() => {
     streamingBlocksRef.current = [];
     schemesFoundCountRef.current = 0;
+    checkNumbersRef.current = false;
     statusStepsRef.current = [];
     setStreamingBlocks([]);
     setStatusSteps([]);
@@ -322,6 +325,10 @@ export default function ChatPage({ onReset }: ChatPageProps) {
           }
           setPendingSchemesTabPulse(parsedSchemes.length > 0);
         }
+        break;
+      }
+      case "check_numbers": {
+        checkNumbersRef.current = true;
         break;
       }
       case "followups": {
@@ -423,6 +430,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         const completedStatusSteps = includeSchemeUpdate
           ? statusStepsRef.current
           : [];
+        const checkNumbers = includeSchemeUpdate && checkNumbersRef.current;
         const newBotMessages = blocks.map((text, index) => ({
           type: "bot" as const,
           text,
@@ -432,12 +440,16 @@ export default function ChatPage({ onReset }: ChatPageProps) {
           ...(completedStatusSteps.length > 0 && index === blocks.length - 1
             ? { statusSteps: completedStatusSteps }
             : {}),
+          ...(checkNumbers && index === blocks.length - 1
+            ? { checkNumbers }
+            : {}),
         })) as BotMessage[];
         setMessages((prev) => [...prev, ...newBotMessages]);
       }
 
       if (includeSchemeUpdate) {
         schemesFoundCountRef.current = 0;
+        checkNumbersRef.current = false;
         statusStepsRef.current = [];
       }
       streamingBlocksRef.current = [];

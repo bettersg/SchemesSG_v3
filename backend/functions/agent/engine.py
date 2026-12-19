@@ -8,7 +8,8 @@ from utils.latency import log_elapsed
 
 from . import telemetry
 from .event_type import AgentStreamEventType
-from .router import MODEL_NAME, RouterAgentGraph
+from .phone_numbers import needs_number_check
+from .router import CRISIS_FILTER_REPLY, MODEL_NAME, RouterAgentGraph, _crisis_skill_loaded_this_turn
 
 
 _FIRST_TURN = True
@@ -82,6 +83,8 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
         "input_tokens": 0,
         "output_tokens": 0,
     }
+    reply_parts: list[str] = []
+    crisis_turn = False
     try:
         started_at = perf_counter()
         firebase_manager = FirebaseManager()
@@ -109,6 +112,7 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
                 if result:
                     if turn["ttft_ms"] is None:
                         turn["ttft_ms"] = round((perf_counter() - turn_started_at) * 1000)
+                    reply_parts.append(result["data"]["text"])
                     yield result
                 continue
 
@@ -120,6 +124,9 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
             # Node outputs carry the full messages: tool results and token usage
             if isinstance(chunk, dict) and chunk.get("type") == "updates":
                 telemetry.record_updates(turn, chunk.get("data"), session_id)
+                for update in (chunk.get("data") or {}).values():
+                    if isinstance(update, dict) and _crisis_skill_loaded_this_turn(update.get("messages") or []):
+                        crisis_turn = True
                 continue
         completed = True
         # A turn that ends without a word of answer failed the user, even with no exception.
@@ -142,6 +149,12 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
             duration_ms=round((perf_counter() - turn_started_at) * 1000),
         )
 
+    # A reply that gives a phone number asks the user to check it, except crisis lines in a crisis
+    # turn: the crisis skill or the content-filter fallback gave them (#514). The fallback can
+    # follow a few words the agent said before the filtered call, so it is found, not matched.
+    reply = "".join(reply_parts)
+    if needs_number_check(reply, crisis_turn=crisis_turn or CRISIS_FILTER_REPLY.strip() in reply):
+        yield {"type": AgentStreamEventType.CHECK_NUMBERS, "data": {}}
     # final state fetch (optional) - yield a DONE marker
     yield {"type": AgentStreamEventType.DONE, "data": {}}
 
