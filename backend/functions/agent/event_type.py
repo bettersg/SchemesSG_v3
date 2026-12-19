@@ -17,6 +17,7 @@ class AgentStreamEventType(_StringEnum):
     SCHEMES = "schemes"
     FOLLOWUPS = "followups"
     DONE = "done"
+    ERROR = "error"
 
 
 class StatusPhase(_StringEnum):

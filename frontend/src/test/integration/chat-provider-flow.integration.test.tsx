@@ -173,4 +173,36 @@ describe("chat provider flow", () => {
       screen.getAllByText("Your earlier support answer").length,
     ).toBeGreaterThan(0);
   });
+
+  it("tells the user a timed-out turn took too long and restores the question", async () => {
+    // #528: the turn hit the backend deadline before writing any answer.
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "error", data: { reason: "timeout" } },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Find urgent housing or food assistance available today" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+
+    expect(
+      (await screen.findAllByText(/that took too long/i)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByRole("textbox", { name: "" })[0]).toHaveValue(
+      "Find urgent housing or food assistance available today",
+    );
+  });
 });

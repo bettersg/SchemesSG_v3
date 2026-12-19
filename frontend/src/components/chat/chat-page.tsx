@@ -336,6 +336,22 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         setQuickReplies(replies);
         break;
       }
+      case "error": {
+        const data = (event.data ?? {}) as { reason?: string };
+        if (data.reason === "timeout") {
+          handleStreamError(
+            t({
+              message:
+                "That took too long. Send it again, or add your area so I can narrow it down.",
+              comment:
+                "Chat error after the answer timed out. 'Area' is the town or neighbourhood the user lives in, e.g. Sengkang",
+            }),
+          );
+        } else {
+          handleStreamError();
+        }
+        break;
+      }
       case "done": {
         if (sendAtRef.current !== null) {
           const doneAt = markNow();
@@ -446,7 +462,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     [setMessages],
   );
 
-  const handleStreamError = () => {
+  const handleStreamError = (
+    message = t`The connection dropped before the response finished. Send it again when ready.`,
+  ) => {
     if (sendAtRef.current !== null) {
       const hadText = streamingBlocksRef.current.length > 0;
       track("chat_turn_failed", {
@@ -458,9 +476,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       });
       sendAtRef.current = null;
     }
-    rollbackActiveRequest(
-      t`The connection dropped before the response finished. Send it again when ready.`,
-    );
+    rollbackActiveRequest(message);
   };
 
   const handleStreamEnd = () => {

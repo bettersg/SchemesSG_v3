@@ -1554,6 +1554,11 @@ msgstr "Terima kasih atas maklum balas anda."
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "Terima kasih, kami telah menerima cadangan anda. Seorang sukarelawan akan menyemaknya."
 
+#. Chat error after the answer timed out. 'Area' is the town or neighbourhood the user lives in, e.g. Sengkang
+#: src/components/chat/chat-page.tsx
+msgid "That took too long. Send it again, or add your area so I can narrow it down."
+msgstr "Jawapan mengambil masa terlalu lama. Hantar semula, atau tambah kawasan anda supaya saya boleh mengecilkan carian."
+
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
 msgid "The answer stopped partway"

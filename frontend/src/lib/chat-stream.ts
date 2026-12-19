@@ -54,6 +54,13 @@ export type ChatStreamEvent =
       data?: Record<string, unknown>;
     }
   | {
+      // The server failed the turn; no done follows.
+      type: "error";
+      data: {
+        reason?: "timeout" | "error";
+      };
+    }
+  | {
       type: string;
       data?: Record<string, unknown>;
     };

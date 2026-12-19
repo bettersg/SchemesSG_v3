@@ -191,16 +191,32 @@ def test_chat_stream_cancellation_closes_agent_events(
     assert cancelled is True
 
 
-def test_chat_stream_runtime_error_aborts_and_closes_agent_events(
-    mock_request, mock_https_response, mock_auth, mocker
+def _wrapped_timeout() -> Exception:
+    # An LLM client timeout reaches the handler wrapped, as telemetry classifies it.
+    err = RuntimeError("model call failed")
+    err.__cause__ = TimeoutError("read timed out")
+    return err
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (TimeoutError("turn exceeded 50s"), "timeout"),
+        (_wrapped_timeout(), "timeout"),
+        (RuntimeError("Agent failed"), "error"),
+    ],
+)
+def test_chat_stream_failed_turn_ends_with_error_event(
+    mock_request, mock_https_response, mock_auth, mocker, error, reason
 ):
+    """#528: a turn that fails mid-stream tells the client, instead of ending with no reply."""
     closed = False
 
     def agent_events():
         nonlocal closed
         try:
             yield {"type": AgentStreamEventType.TEXT, "data": {"text": "Partial"}}
-            raise RuntimeError("Agent failed")
+            raise error
         finally:
             closed = True
 
@@ -209,13 +225,13 @@ def test_chat_stream_runtime_error_aborts_and_closes_agent_events(
         method="POST",
         json_data={"message": "test", "sessionID": "test-session", "stream": True},
     )
-    response = agent_chat_message(request)
-    stream = iter(response.response)
 
-    next(stream)
-    next(stream)
-    with pytest.raises(RuntimeError, match="Agent failed"):
-        next(stream)
+    events = response_stream_events(agent_chat_message(request))
+
+    assert events[-2:] == [
+        {"type": "text", "data": {"text": "Partial"}},
+        {"type": "error", "data": {"reason": reason}},
+    ]
 
     assert closed is True
 
