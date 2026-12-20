@@ -1,0 +1,10 @@
+# Never commit usage data, exports, labels or credentials.
+data/
+*.csv
+!config/*.csv
+!tests/fixtures/*.csv
+*.parquet
+*.json
+.venv/
+__pycache__/
+.streamlit/secrets.toml

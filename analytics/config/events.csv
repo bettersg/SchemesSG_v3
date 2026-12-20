@@ -1,0 +1,20 @@
+date,kind,label,approx,source
+2025-02-16,release,v3.0.0,no,git tag
+2025-07-20,outreach,Sengkang newsletter feature,yes,Notion 2025 analysis (late Jul); annual report answers
+2025-09-13,outreach,better.sg hackathon,yes,annual report answers (Sep 2025)
+2025-10-08,outreach,MONEY FM 89.3 Good Tech interview,no,annual report answers
+2026-02-03,outreach,better.sg Pitch and Demo Night,no,annual data analysis brief
+2026-03-15,outreach,Care Corner testimonial on site,yes,annual report answers (Mar 2026)
+2026-04-03,data,Chat storage moves to checkpoints,no,git: agent runtime migration
+2026-04-20,release,v3.5.0,no,git tag
+2026-05-16,seo,SSR + robots.txt + sitemap,no,git
+2026-05-27,outreach,AISDC booth at ATxSummit,yes,annual report answers (May 2026)
+2026-06-21,release,v4.0.0 agentic chat,no,git tag
+2026-09-02,seo,Sitemap lists all schemes,no,git
+2026-09-12,seo,Crawlers render catalog and scheme pages,no,git
+2026-09-13,release,v4.2.0,no,git tag
+2026-09-14,outreach,Partner API live (CareCompass),no,tracker
+2026-10-06,seo,/catalog results page; GA4 custom events start,no,git
+2026-11-01,release,v4.4.0,no,git tag
+2026-11-14,outreach,BEACON 2026 demo,no,tracker
+2026-12-13,release,v4.6.0,no,git tag

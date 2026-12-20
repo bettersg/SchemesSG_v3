@@ -1,0 +1,85 @@
+field,portal_value,group
+type,Financial Assistance,Financial assistance
+type,Low Income,Financial assistance
+type,Loss of Breadwinner Support,Financial assistance
+type,Debt Assistance,Debt assistance
+type,Financial Planning and Retirement Support,Retirement and financial planning
+type,Education Support,Education
+type,Student Care Support,Education
+type,Family and Parenting Support,Family and parenting
+type,Family,Family and parenting
+type,Fostering and alternative care,Family and parenting
+type,Mental Health,Mental health and counselling
+type,Counselling and Emotional Support,Mental health and counselling
+type,Child and youth emotional support,Mental health and counselling
+type,Caregiver Support,Caregiver support
+type,Employment Support,Employment
+type,Youth development,Youth development
+type,Youth,Youth development
+type,Active Ageing and Social Activities,Active ageing
+type,Elderly,Active ageing
+type,Disability Support,Disability support
+type,Healthcare,Healthcare
+type,General Healthcare Subsidies,Healthcare
+type,Dental Healthcare,Healthcare
+type,Chronic or Terminal Illness Support,Chronic illness and palliative care
+type,End-of-Life/Palliative Care,Chronic illness and palliative care
+type,Protection from Violence,Protection from violence
+type,Food Support,Food support
+type,Housing/Shelter,Housing and shelter
+type,Addictions Rehabilitation,Addictions
+type,Ex-offender Support,Ex-offender support
+type,Transport Support,Transport
+type,Technology Support,Technology
+type,Legal Aid,Legal aid
+type,Community Funding,Community funding
+type,General Public Support,Other
+type,Migrant Workers/Foreign Workers,Other
+type,Referral and Information Services,Other
+type,Women,Other
+who,Children,Children (0-12)
+who,Infants and toddlers (0-3),Children (0-12)
+who,Preschool children (4-6),Children (0-12)
+who,Primary school children (7-12),Children (0-12)
+who,Youth,Youth and students
+who,Teenagers (13-17),Youth and students
+who,Young adults,Youth and students
+who,Youth-at-risk,Youth and students
+who,Students,Youth and students
+who,Teenagers facing pregnancy,Youth and students
+who,Seniors,Seniors
+who,Low income seniors,Seniors
+who,Seniors with dementia,Seniors
+who,Families,Families and parents
+who,Single parents,Families and parents
+who,Multi-stressed families,Families and parents
+who,Pregnant individuals in distress,Families and parents
+who,Transnational families/Foreign spouses,Families and parents
+who,Caregivers,Caregivers
+who,Low income,Low income
+who,Low income families,Low income
+who,Facing financial hardship,Low income
+who,Unemployed,Unemployed or retrenched
+who,Retrenched,Unemployed or retrenched
+who,Persons with disabilities (PWDs),Disability or special needs
+who,Persons with special needs,Disability or special needs
+who,Persons on autism spectrum,Disability or special needs
+who,Persons with mental health conditions,Mental health conditions
+who,Individuals struggling with loss,Mental health conditions
+who,Persons with chronic or terminal illnesses,Chronic or terminal illness
+who,Facing end of life,Chronic or terminal illness
+who,Victims of abuse or harassment,Victims of abuse
+who,Women,Women
+who,Persons with substance and behavioural addictions,Addictions
+who,Individuals with gambling addiction,Addictions
+who,Ex-offenders,Ex-offenders and families
+who,Inmates,Ex-offenders and families
+who,Families of inmates or ex-offenders,Ex-offenders and families
+who,Migrant workers/Foreign workers,Migrant and domestic workers
+who,Foreign domestic workers/maids,Migrant and domestic workers
+who,Homeless,Homeless
+who,Malay/Muslim community,Ethnic community
+who,Indian community,Ethnic community
+who,Chinese community,Ethnic community
+who,Adults,Adults or general public
+who,General public,Adults or general public

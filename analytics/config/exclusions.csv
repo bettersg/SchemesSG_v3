@@ -1,0 +1,2 @@
+start,end,source,reason
+2026-06-11,2026-06-21,userQuery,"Synthetic burst before v4 launch: up to 1,865 docs/day, evenings, ~2.6k unique texts repeated 2-6x. Only burst days are dropped (see pipeline burst rule)."
