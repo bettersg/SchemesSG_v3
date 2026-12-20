@@ -10,6 +10,23 @@ Not part of the app build or CI. **No data lives in this folder.**
 - The dashboard runs locally only. It shows aggregates, never query or chat text.
 - Public mode hides counts under 10. Use it for anything shared outside the team.
 
+## Latest data
+
+The latest exports, GA4 tables and labels are in the Schemes Google Drive:
+**Schemes files / Data Analysis / 2026 schemes-analytics-data**. Access is limited to the
+Schemes team; the folder holds free-text queries, so do not share it further.
+
+To use it, download the folder to `~/schemes-analytics-data/` (or point the dashboard's
+"Data folder" box at wherever you put it). Expected layout:
+
+| Folder | What |
+|---|---|
+| `raw/` | `searches.csv`, `recommendations.csv`, `chats.csv`, `schemes.csv` from the exporter |
+| `ga/` | GA4 tables (see step 2 below) |
+| `labels/` | Agent labels per task (`<task>.csv` or `<task>.<part>.csv`, columns `hash,label`) |
+
+With that folder in place, skip steps 1 to 3 and run the dashboard (step 4).
+
 ## Run
 
 ```bash
@@ -35,8 +52,14 @@ uv run python -m schemes_analytics.labels todo --task needs
 uv run streamlit run app.py
 ```
 
+Label tasks: `needs`, `chat_intent`, `unmet`, `agency_type`, `portal` (portal taxonomy for
+demand vs supply). When several agents label in parallel, give each its own scratch folder
+and output file (`<task>.p0.csv`, `<task>.p1.csv`, …): shared scratch files once attached
+labels to the wrong texts. Spot-check each part file against an existing task before use.
+
 January full-year re-run: repeat steps 1 to 4. Labels are cached by text hash, so only
-new texts need labelling. Edit `config/events.csv` for new outreach and releases.
+new texts need labelling. Edit `config/events.csv` for new outreach and releases. Upload
+the refreshed data folder to the Drive location above.
 
 ## Layout
 
@@ -46,7 +69,8 @@ new texts need labelling. Edit `config/events.csv` for new outreach and releases
 | `schemes_analytics/pipeline.py` | Cleaning, funnel, sessions |
 | `schemes_analytics/labels.py` | Label batches and cache |
 | `schemes_analytics/ga.py` | GA4 CSV reader |
+| `schemes_analytics/portal.py` | Demand vs supply and profile × scheme type |
 | `app.py` | Streamlit dashboard |
-| `config/` | Events, exclusions, place terms |
+| `config/` | Events, exclusions, place terms, portal taxonomy |
 | `prompts/labels.md` | Labelling prompts |
 | `METHOD.md` | Method and caveats (also in the dashboard) |
