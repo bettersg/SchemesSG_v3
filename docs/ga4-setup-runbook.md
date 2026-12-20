@@ -634,6 +634,12 @@ The filter is what makes the averages right. The timing parameters ride only on
 Without it, the divisor is every event on the site and the averages collapse to
 a few milliseconds. Keep `Event count` in VALUES as the sample size.
 
+Turns that finish without any text still send `chat_answer_shown`, with
+`ms_to_first_token` set to `0`. They count in `Event count`, so they pull
+`Avg Time to First Token (s)` down: more no-text turns look like faster first
+tokens. `ms_to_done` is always set, so `Avg Time to Answer Complete (s)` is
+unaffected.
+
 The Total row is a true average: GA4 divides the total time by the total count,
 not the row averages by the number of rows.
 
