@@ -36,7 +36,9 @@ uv sync
 # 1. Export Firestore (read-only). Needs a service-account key with Firestore read.
 uv run --extra export python -m schemes_analytics.export --creds ../prod-creds.json
 
-# 2. GA4: save report CSV exports into ~/schemes-analytics-data/ga/
+# 2. GA4: a browser agent pulls the tables from a signed-in Chrome page.
+#    Follow prompts/ga_pull.md (Chrome DevTools tools; the person signs in, the agent
+#    only reads reports). It writes 11 CSVs into ~/schemes-analytics-data/ga/.
 #    The Reach tab reads these names (columns as in the 2026 pull):
 #      channel_month.csv           Year month, Channel, Sessions, Total users, Engaged sessions
 #      channel_landing_month.csv   Year month, Channel, Landing group, Sessions
@@ -45,8 +47,10 @@ uv run --extra export python -m schemes_analytics.export --creds ../prod-creds.j
 #    Group page paths before saving; never save raw URLs (query strings can hold user input).
 #    Any other GA CSV still shows in the GA explorer tab.
 
-# 3. Labels (agent): list what still needs labels, then label with prompts/labels.md
-uv run python -m schemes_analytics.labels todo --task needs
+# 3. Labels (agents): export batches, label them with background agents as
+#    prompts/labels.md ("Running the agents") describes, then check each part file.
+uv run python -m schemes_analytics.labels todo --task needs --batch 300
+uv run python -m schemes_analytics.labels check --task needs
 
 # 4. Dashboard
 uv run streamlit run app.py
@@ -55,7 +59,7 @@ uv run streamlit run app.py
 Label tasks: `needs`, `chat_intent`, `unmet`, `agency_type`, `portal` (portal taxonomy for
 demand vs supply). When several agents label in parallel, give each its own scratch folder
 and output file (`<task>.p0.csv`, `<task>.p1.csv`, …): shared scratch files once attached
-labels to the wrong texts. Spot-check each part file against an existing task before use.
+labels to the wrong texts. Run `labels check --task <task>` before using new labels.
 
 January full-year re-run: repeat steps 1 to 4. Labels are cached by text hash, so only
 new texts need labelling. Edit `config/events.csv` for new outreach and releases. Upload
@@ -72,5 +76,6 @@ the refreshed data folder to the Drive location above.
 | `schemes_analytics/portal.py` | Demand vs supply and profile × scheme type |
 | `app.py` | Streamlit dashboard |
 | `config/` | Events, exclusions, place terms, portal taxonomy |
-| `prompts/labels.md` | Labelling prompts |
+| `prompts/labels.md` | Labelling prompts, agent run steps, checks |
+| `prompts/ga_pull.md` | GA4 pull steps for a browser agent |
 | `METHOD.md` | Method and caveats (also in the dashboard) |

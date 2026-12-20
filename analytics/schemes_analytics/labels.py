@@ -93,9 +93,53 @@ def agreement(data_dir: Path, task: str) -> str:
     return f"{task}: {main.mean() * 100:.0f}% agreement on main label (n={len(x)})"
 
 
+# Main NCSS need -> portal scheme-type groups that should appear when both labels are right.
+NEED_TO_TYPE = {
+    "Financial and material support": {"Financial assistance", "Food support", "Debt assistance"},
+    "Housing and shelter support": {"Housing and shelter"},
+    "Work and employment": {"Employment"},
+    "Caregiving support": {"Caregiver support"},
+    "Mental health": {"Mental health and counselling"},
+    "Counselling and crisis support": {"Mental health and counselling", "Protection from violence"},
+    "Education and learning": {"Education"},
+    "Family, parenting and relationships": {"Family and parenting"},
+    "Substance and behavioural addictions recovery": {"Addictions"},
+    "Disability support": {"Disability support"},
+    "Healthcare and well-being": {"Healthcare", "Chronic illness and palliative care"},
+}
+
+
+def check(data_dir: Path, task: str, cand: pd.DataFrame) -> list[str]:
+    """Per label part file: rows, duplicate and unknown hashes, invalid labels and,
+    for `portal`, how often its scheme types agree with the `needs` label.
+
+    A part file far below the others (2026: 32% vs 90-94%) has labels attached to the
+    wrong texts; delete it and relabel."""
+    from .portal import parse, taxonomy
+
+    folder = Path(data_dir).expanduser() / "labels"
+    parts = sorted(p for p in folder.glob(f"{task}*.csv") if p.stem.split(".")[0] == task and ".gold" not in p.stem)
+    known = set(cand.hash)
+    needs = load_labels(data_dir, "needs").set_index("hash").label.str.split("|").str[0] if task == "portal" else None
+    groups = taxonomy().groupby("field").group.agg(set) if task == "portal" else None
+    out = []
+    for p in parts:
+        x = pd.read_csv(p, dtype=str, keep_default_na=False)
+        line = f"{p.name}: {len(x)} rows, {x.hash.duplicated().sum()} duplicate, {(~x.hash.isin(known)).sum()} unknown hashes"
+        if task == "portal":
+            parsed = x.label.map(parse)
+            bad = sum(not (set(t) <= groups["type"] and set(w) <= groups["who"]) for t, w in parsed)
+            n = x.hash.map(needs)
+            m = n.isin(list(NEED_TO_TYPE))
+            hit = [bool(NEED_TO_TYPE[a] & set(t)) for a, (t, _) in zip(n[m], parsed[m], strict=True)]
+            line += f", {bad} invalid labels, agrees with needs {sum(hit) / max(len(hit), 1) * 100:.0f}% (n={len(hit)})"
+        out.append(line)
+    return out or [f"no label files for {task}"]
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("cmd", choices=["todo", "status", "sample", "agree"])
+    p.add_argument("cmd", choices=["todo", "status", "sample", "agree", "check"])
     p.add_argument("--task", choices=list(TASKS), required=True)
     p.add_argument("--data", default=str(Path.home() / "schemes-analytics-data"))
     p.add_argument("--batch", type=int, default=400)
@@ -112,6 +156,8 @@ def main() -> None:
         print("hand-label the `label` column, then save as", data / "labels" / f"{a.task}.gold.csv", "<-", out)
     if a.cmd == "agree":
         print(agreement(data, a.task))
+    if a.cmd == "check":
+        print("\n".join(check(data, a.task, cand)))
     if a.cmd == "todo" and len(todo):
         out = data / "labels" / "todo"
         out.mkdir(parents=True, exist_ok=True)

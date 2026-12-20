@@ -119,3 +119,17 @@ def test_portal_demand_supply_gap():
     assert g.loc["Financial assistance", "gap"] == -50
     assert g.gap.sum() == 0
     assert cooccurrence(dem, 2025).sessions.sum() == 2
+
+
+def test_label_check_flags_misaligned_part(tmp_path):
+    from schemes_analytics.labels import check
+
+    lab = tmp_path / "labels"
+    lab.mkdir()
+    hashes = [f"h{i}" for i in range(10)]
+    pd.DataFrame({"hash": hashes, "label": ["Financial and material support"] * 10}).to_csv(lab / "needs.csv", index=False)
+    pd.DataFrame({"hash": hashes, "label": ["type=Financial assistance;who=Low income"] * 10}).to_csv(lab / "portal.p0.csv", index=False)
+    pd.DataFrame({"hash": hashes, "label": ["type=Youth development;who=Bogus group"] * 10}).to_csv(lab / "portal.p1.csv", index=False)
+    out = check(tmp_path, "portal", pd.DataFrame({"hash": hashes}))
+    assert "portal.p0.csv: 10 rows, 0 duplicate, 0 unknown hashes, 0 invalid labels, agrees with needs 100%" in out[0]
+    assert "10 invalid labels, agrees with needs 0%" in out[1]

@@ -74,7 +74,40 @@ Classify each provider name once:
   group, social enterprise, foundation.
 - `unknown`: cannot tell.
 
+## Running the agents
+
+How the 2026 labels were made, in a Claude Code session:
+
+1. `uv run python -m schemes_analytics.labels todo --task <task> --batch 300` writes
+   `<data>/labels/todo/<task>_NNN.csv` (`hash,text`).
+2. Start one background agent per two batches (2026: 5 agents for 2,968 texts, Sonnet).
+   Each gets the prompt below with its own part number `<k>` and scratch folder.
+3. When all finish, run `uv run python -m schemes_analytics.labels check --task <task>` and
+   relabel any part file that stands out (see Validation).
+
+Agent prompt (fill `<task>`, `<files>`, `<k>`):
+
+> You are labelling anonymised search texts for a social-services usage analysis. Data is
+> private: never copy any text into your reply, the repo, or anywhere except the output file.
+> Use ONLY this scratch folder for intermediate files: `/private/tmp/claude-501/<task>-p<k>/`.
+> Keep each label tied to its hash (never rely on row position across files).
+> 1. Read the `## <task>` section of `analytics/prompts/labels.md`.
+> 2. Input: `<files>` (CSV `hash,text`; read with Python's csv module).
+> 3. Label every row yourself by reading the text, about 50 rows at a time; no keyword scripts.
+> 4. Write `<data>/labels/<task>.p<k>.csv` with header `hash,label`, one row per input row.
+> 5. Verify: row count, every hash once, only allowed label values; then spot-check 10
+>    random (text, label) pairs and fix any misalignment.
+> Reply only with counts and problems, no example texts.
+
+Lesson from 2026: agents that shared one scratch folder overwrote each other's files, and
+one part file came back with labels attached to the wrong texts. Private scratch folders
+and hash-keyed intermediates prevent it; `check` catches it.
+
 ## Validation
 
-For each task, the user hand-labels a random sample of 200 rows (needs and chat_intent),
-stored as `<data>/labels/<task>.gold.csv` (`hash,label`). The dashboard reports agreement.
+- `labels check --task <task>`: per part file, row and hash counts and invalid labels; for
+  `portal`, how often its scheme types agree with the `needs` label. 2026 parts agreed
+  90-94%; the misaligned part scored 32% and was relabelled.
+- Optional human check: `labels sample --task <task>` writes 200 random rows to
+  `<data>/labels/<task>.gold.todo.csv`; fill `label`, save as `<task>.gold.csv`, then
+  `labels agree --task <task>`. For 2026 the team accepted the agent labels without one.
