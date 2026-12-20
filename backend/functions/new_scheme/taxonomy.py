@@ -72,13 +72,25 @@ def translate_legacy(doc: Dict[str, Optional[List[str]]]) -> Dict[str, List[str]
     return {f: list(dict.fromkeys(v)) for f, v in out.items()}
 
 
+# A band is tagged only when the stated range covers at least this many of its years, so a range that merely touches a
+# band at one edge (12-25 vs Primary school children 7-12) does not pick it up. Partner A review, Dec 2026 (#491).
+MIN_BAND_OVERLAP_YEARS = 2
+
+
 def age_terms(age_min: Optional[int], age_max: Optional[int]) -> Optional[Set[str]]:
-    """Age-band terms whose band overlaps [age_min, age_max] (None bounds are open). None when no age is stated."""
+    """Age-band terms for [age_min, age_max] (inclusive; None bounds are open). None when no age is stated.
+
+    Bands that share at least MIN_BAND_OVERLAP_YEARS years with the range. A range too narrow to reach that in any band
+    (a single age, or one straddling a boundary such as 21-22) falls back to every band it touches.
+    """
     if age_min is None and age_max is None:
         return None
     lo = 0 if age_min is None else age_min
     hi = 200 if age_max is None else age_max
-    return {b["term"] for b in TAXONOMY["age_bands"] if lo <= b["max"] and hi >= b["min"]}
+    overlap = {b["term"]: min(hi, b["max"]) - max(lo, b["min"]) + 1 for b in TAXONOMY["age_bands"]}
+    return {t for t, years in overlap.items() if years >= MIN_BAND_OVERLAP_YEARS} or {
+        t for t, years in overlap.items() if years >= 1
+    }
 
 
 def apply_age_terms(who: Iterable[str], age_min: Optional[int], age_max: Optional[int]) -> List[str]:
