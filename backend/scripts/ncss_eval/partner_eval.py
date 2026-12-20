@@ -15,15 +15,18 @@ usage:
       Fixed dev/test halves of the scored rows.
   partner_eval.py fetch --env-file <functions .env> --project <FB_PROJECT_ID>
       READ-ONLY. Row -> scheme id (data/partner_a_ids.json) and tagger input (data/partner_a_sample.jsonl).
+      Names that differ from the catalogue: pin them in data/partner_a_ids_manual.json (row -> scheme id).
       Then: SAMPLE=data/partner_a_sample.jsonl RUN_TAG=-partner-a uv run python run_luna.py medium
-  partner_eval.py score [--gold ...] [--split-file ...] [--split dev|test|all] (--snapshot | --runs <dir> [<dir> ...])
-      Parent-level micro P/R/F1 per field. --snapshot scores the as-reviewed tags (the release the partner saw).
+  partner_eval.py score [--gold ...] [--split-file ...] [--split dev|test|all] (--snapshot | --catalogue <jsonl> | --runs <dir> ...)
+      Parent-level micro P/R/F1 per field. --snapshot scores the as-reviewed tags (the release the partner saw);
+      --catalogue <fetch .jsonl> scores the tags stored now.
       Several run dirs -> mean and spread across runs. Runs map to rows by data/partner_a_ids.json (row -> scheme id).
 """
 
 import argparse
 import glob
 import json
+import os
 import random
 import re
 import statistics
@@ -222,9 +225,14 @@ def cmd_fetch(a):
     by_name = defaultdict(list)
     for i, d in docs:
         by_name[_norm(d.get("scheme") or "")].append((i, d))
+    by_id = dict(docs)
+    manual = {int(k): v for k, v in json.load(open(a.manual_ids)).items()} if os.path.exists(a.manual_ids) else {}
     ids, picked, problems = {}, [], []
     for r in json.load(open(a.sheet)):
-        cands = by_name.get(_norm(r["programme"]), [])
+        if r["row"] in manual:
+            cands = [(manual[r["row"]], by_id[manual[r["row"]]])] if manual[r["row"]] in by_id else []
+        else:
+            cands = by_name.get(_norm(r["programme"]), [])
         if len(cands) > 1:
             cands = [c for c in cands if _norm(r["agency"]) in _norm(c[1].get("agency") or "")] or cands
         if len(cands) != 1:
@@ -282,7 +290,15 @@ def cmd_score(a):
     if a.snapshot:
         sheet = {r["row"]: r for r in json.load(open(a.sheet))}
         runs = [{g["row"]: _pred_from_tags(sheet[g["row"]]) for g in gold}]
+    elif a.catalogue:
+        stored = {r["row"]: r for r in map(json.loads, open(a.catalogue))}
+        missing = [g["row"] for g in gold if g["row"] not in stored]
+        if missing:
+            sys.exit(f"{a.catalogue}: no scheme for rows {missing}")
+        runs = [{g["row"]: _pred_from_tags(stored[g["row"]]) for g in gold}]
     else:
+        import common  # production tagger: runs hold raw model output, production normalises it and derives age bands
+
         ids = {int(k): v for k, v in json.load(open(a.ids)).items()}
         runs = []
         for d in a.runs:
@@ -290,7 +306,8 @@ def cmd_score(a):
             missing = [g["row"] for g in gold if ids.get(g["row"]) not in res]
             if missing:
                 sys.exit(f"{d}: no run for rows {missing}")
-            runs.append({g["row"]: _pred_from_tags(res[ids[g["row"]]]) for g in gold})
+            tags = {i: common.tagger.parse_tagging_response(json.dumps(r)) for i, r in res.items()}
+            runs.append({g["row"]: _pred_from_tags(tags[ids[g["row"]]]) for g in gold})
     scores = [score_once(gold, r) for r in runs]
     print(f"rows scored: {len(gold)} (split={a.split}); runs: {len(runs)}")
     for f in FIELDS:
@@ -332,6 +349,9 @@ def main():
     s.add_argument("--sheet", default="data/partner_a_sheet.json")
     s.add_argument("--ids", default="data/partner_a_ids.json")
     s.add_argument("--out", default="data/partner_a_sample.jsonl")
+    s.add_argument(
+        "--manual-ids", default="data/partner_a_ids_manual.json", help="row -> scheme id, wins over name match"
+    )
     s = sub.add_parser("score")
     s.add_argument("--gold", default="data/partner_a_gold.json")
     s.add_argument("--sheet", default="data/partner_a_sheet.json")
@@ -342,6 +362,7 @@ def main():
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--snapshot", action="store_true")
     g.add_argument("--runs", nargs="+")
+    g.add_argument("--catalogue", help="score the tags stored in the catalogue now (a fetch output .jsonl)")
     a = ap.parse_args()
     {
         "import-sheet": cmd_import_sheet,
