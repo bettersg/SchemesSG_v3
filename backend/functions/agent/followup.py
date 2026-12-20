@@ -25,6 +25,26 @@ NON_LATIN_SCRIPTS = {
     "Chinese": re.compile(r"[\u3400-\u9FFF\uF900-\uFAFF]"),
 }
 
+# Han is written without spaces, so each character counts as one word.
+_SCRIPT_WORDS = {
+    "Tamil": re.compile(r"[\u0B80-\u0BFF]+"),
+    "Chinese": NON_LATIN_SCRIPTS["Chinese"],
+}
+_LATIN_WORD = re.compile(r"[A-Za-z]+")
+
+
+def written_language(text: str) -> str | None:
+    """Tamil or Chinese when that script carries the message, None otherwise.
+
+    An English sentence quoting a Chinese or Tamil scheme name stays English:
+    the Latin words around the name outnumber it.
+    """
+    latin_words = len(_LATIN_WORD.findall(text))
+    for name, pattern in _SCRIPT_WORDS.items():
+        if len(pattern.findall(text)) > latin_words:
+            return name
+    return None
+
 
 def latest_user_message(state: RouterAgentState) -> str:
     """The user's most recent message, which sets the suggestions' language."""

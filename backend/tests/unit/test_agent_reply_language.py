@@ -32,7 +32,12 @@ def _router_prompt(messages):
 
 @pytest.mark.parametrize(
     ("latest", "language"),
-    [(TAMIL_QUESTION, "Tamil"), ("Household Support Scheme 的申请条件是什么？", "Chinese")],
+    [
+        (TAMIL_QUESTION, "Tamil"),
+        ("Household Support Scheme 的申请条件是什么？", "Chinese"),
+        ("你好", "Chinese"),
+        ("Support Scheme உதவி எப்படி பெறுவது?", "Tamil"),
+    ],
 )
 def test_tamil_or_chinese_message_ends_the_prompt_with_a_language_instruction(latest, language):
     messages = [
@@ -60,7 +65,16 @@ def test_an_explicit_language_request_overrides_the_instruction():
     assert "if the user asks for replies in a specific language" in prompt[0].content
 
 
-@pytest.mark.parametrize("latest", ["I need help with my mother's medical costs", "Saya perlukan bantuan", "hello"])
+@pytest.mark.parametrize(
+    "latest",
+    [
+        "I need help with my mother's medical costs",
+        "Saya perlukan bantuan",
+        "hello",
+        "Can I apply for 援助计划? I am 70.",
+        "Does the உதவித் திட்டம் cover my mother's hospital bills?",
+    ],
+)
 def test_latin_script_message_prompt_is_unchanged(latest):
     messages = [HumanMessage(content=latest)]
 

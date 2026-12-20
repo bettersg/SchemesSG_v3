@@ -15,7 +15,7 @@ from utils.logging_setup import setup_logging
 
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
-from .followup import NON_LATIN_SCRIPTS, FollowupSubgraph, latest_user_message
+from .followup import FollowupSubgraph, latest_user_message, written_language
 from .prompts.router import REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
@@ -117,8 +117,7 @@ class RouterAgentGraph:
                 stage = "answer_model_call"
                 break
         prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
-        latest = latest_user_message(state)
-        language = next((name for name, pattern in NON_LATIN_SCRIPTS.items() if pattern.search(latest)), None)
+        language = written_language(latest_user_message(state))
         if language:
             # Last in the prompt so it outweighs the history and tool results,
             # whose scheme data is often in another language.
