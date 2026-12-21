@@ -13,7 +13,7 @@ import { StatusStep } from "@/providers/chat-provider";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
 import { useReducedMotion } from "framer-motion";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 
 const SchemesSGAvatar = () => {
   const { t } = useLingui();
@@ -150,6 +150,13 @@ export default function ChatMessageList({
                   <ReactMarkdown>{msg.text}</ReactMarkdown>
                 </div>
               </div>
+              {msg.checkNumbers ? (
+                <p className="text-xs leading-relaxed text-(--schemes-muted)">
+                  <Trans comment="Note under a chat answer that gives a phone number">
+                    Check phone numbers on the official website before calling.
+                  </Trans>
+                </p>
+              ) : null}
               {i === latestBotMessageIndex && msg.schemeUpdateCount ? (
                 <SchemeUpdateNotice
                   count={msg.schemeUpdateCount}

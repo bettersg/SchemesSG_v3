@@ -16,7 +16,7 @@ def _function_decorators():
     for path in FUNCTIONS.rglob("*.py"):
         if SKIP_DIRS & set(path.relative_to(FUNCTIONS).parts):
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for dec in node.decorator_list:

@@ -26,6 +26,7 @@ from .tools import (
     search_schemes_tool,
 )
 from .tools.load_skill import CRISIS_LINES_TEXT
+from .unanswered_tool_calls import answer_unanswered_tool_calls
 
 
 logger = setup_logging()
@@ -107,7 +108,7 @@ class RouterAgentGraph:
 
     def call_chat_llm(self, state: RouterAgentState, config: RunnableConfig | None = None) -> dict[str, Any]:
         llm_with_tools = self._build_llm_with_tools()
-        all_messages = state.get("messages", [])
+        all_messages = answer_unanswered_tool_calls(state.get("messages", []))
         trace_id = (config or {}).get("configurable", {}).get("thread_id")
         stage = "routing_model_call"
         for message in reversed(all_messages):

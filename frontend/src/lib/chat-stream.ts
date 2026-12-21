@@ -50,8 +50,20 @@ export type ChatStreamEvent =
       };
     }
   | {
+      // The answer gives a phone number; ask the user to check it (#514).
+      type: "check_numbers";
+      data?: Record<string, never>;
+    }
+  | {
       type: "done";
       data?: Record<string, unknown>;
+    }
+  | {
+      // The server failed the turn; no done follows.
+      type: "error";
+      data: {
+        reason?: "timeout" | "error";
+      };
     }
   | {
       type: string;

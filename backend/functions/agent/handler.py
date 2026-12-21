@@ -18,6 +18,7 @@ from utils.runtime_secrets import RUNTIME_SECRETS
 
 from .engine import stream_chat_events
 from .event_type import AgentStreamEventType, StatusPhase
+from .telemetry import error_type
 
 
 logger = setup_logging()
@@ -112,6 +113,11 @@ def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
 
                         # Forward non-text events with explicit type/data for frontend handling.
                         yield f"data: {safe_json_dumps({'type': event_type, 'data': event_data})}\n\n"
+                except Exception as exc:
+                    # The response is already streaming, so a failed turn can only be reported in-band.
+                    logger.exception("Agent chat stream failed", exc)
+                    reason = "timeout" if error_type(exc) == "timeout" else "error"
+                    yield f"data: {safe_json_dumps({'type': AgentStreamEventType.ERROR, 'data': {'reason': reason}})}\n\n"
                 finally:
                     close = getattr(events, "close", None)
                     if close is not None:

@@ -307,6 +307,11 @@ msgstr "樟宜湾"
 msgid "Chat"
 msgstr "对话"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "拨打前，请在官方网站核对电话号码。"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "正在为您查看有哪些选择"
@@ -1022,6 +1027,11 @@ msgstr "有新的援助计划可用"
 msgid "Newton"
 msgstr "纽顿"
 
+#. Error card heading when the chat turn failed before any answer appeared
+#: src/components/chat/streaming-error-card.tsx
+msgid "No answer came through"
+msgstr "没有收到回答"
+
 #. Location filter option for schemes not tied to a planning area
 #: src/components/schemes/schemes-filter.tsx
 msgid "No location"
@@ -1554,6 +1564,11 @@ msgstr "感谢您的反馈。"
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "谢谢，我们已收到您的建议。义工会进行审核。"
 
+#. Chat error after the answer timed out, above a Try again button
+#: src/components/chat/chat-page.tsx
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "等待时间太长了。请重试，或换一个更简单的问题。"
+
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
 msgid "The answer stopped partway"
@@ -1605,7 +1620,9 @@ msgstr "换个关键词或分类试试"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "试着调整筛选条件，查看更多援助计划。"
 
+#. Button in the chat error card: send the same question again
 #. Button: load the What's new page again
+#: src/components/chat/streaming-error-card.tsx
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Try again"
 msgstr "重试"
