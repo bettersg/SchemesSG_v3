@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 from langgraph.graph.state import StateGraph, START
 from integrations.llm_manager import LLMManager, is_content_filter_error
 from .prompts.followup import (
+    DEFAULT_FOLLOWUP_KV,
     FOLLOWUP_SYSTEM_TEMPLATE,
     FOLLOWUP_PROMPT_TEMPLATE,
 )
@@ -16,6 +17,33 @@ DEFAULT_FOLLOWUP_MAX_COMPLETION_TOKENS = 400
 MODEL_TEMPERATURE = 0.7
 MODEL_NAME = "gpt-6-luna"
 BRACKETED_PLACEHOLDER_PATTERN = re.compile(r"\[([^\[\]]+)\]")
+
+# Writing systems the model must not drift into unless the user typed them.
+# Latin is left out: English and Malay share it, so the model judges those.
+NON_LATIN_SCRIPTS = {
+    "Tamil": re.compile(r"[\u0B80-\u0BFF]"),
+    "Chinese": re.compile(r"[\u3400-\u9FFF\uF900-\uFAFF]"),
+}
+
+# Han is written without spaces, so each character counts as one word.
+_SCRIPT_WORDS = {
+    "Tamil": re.compile(r"[\u0B80-\u0BFF]+"),
+    "Chinese": NON_LATIN_SCRIPTS["Chinese"],
+}
+_LATIN_WORD = re.compile(r"[A-Za-z]+")
+
+
+def written_language(text: str) -> str | None:
+    """Tamil or Chinese when that script carries the message, None otherwise.
+
+    An English sentence quoting a Chinese or Tamil scheme name stays English:
+    the Latin words around the name outnumber it.
+    """
+    latin_words = len(_LATIN_WORD.findall(text))
+    for name, pattern in _SCRIPT_WORDS.items():
+        if len(pattern.findall(text)) > latin_words:
+            return name
+    return None
 
 
 def latest_user_message(state: RouterAgentState) -> str:
@@ -151,7 +179,12 @@ class FollowupSubgraph:
                 raise
             logging.info("Content filter blocked follow-up generation; returning no suggestions")
             return {"messages": [AIMessage(content="{}")]}
-        response = replace_message_content(response, sanitize_followup_content(response.content))
+        content = sanitize_followup_content(response.content)
+        user_text = " ".join(str(msg.content) for msg in state["messages"] if msg.type == "human")
+        if any(p.search(str(response.content)) and not p.search(user_text) for p in NON_LATIN_SCRIPTS.values()):
+            logging.info("Follow-up suggestions used a script the user never typed; using defaults")
+            content = json.dumps(DEFAULT_FOLLOWUP_KV)
+        response = replace_message_content(response, content)
         return {
             "messages": [response]
         }

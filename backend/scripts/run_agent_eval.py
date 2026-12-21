@@ -198,7 +198,7 @@ _MALAY_WORDS = {"anda", "boleh", "jika", "sila", "atau", "untuk", "dengan", "yan
 
 
 def reply_in_language(answer: str, lang: str) -> bool | None:
-    """Whether the reply is written in `lang`; None when not judged (English and mixed).
+    """Whether the reply is written in `lang`; None when not judged (mixed).
 
     ponytail: script and stopword heuristics, enough to catch an English reply to a Chinese,
     Malay or Tamil message; swap for a language detector if replies get subtler.
@@ -207,6 +207,8 @@ def reply_in_language(answer: str, lang: str) -> bool | None:
         return len(_HAN.findall(answer)) >= 10  # more than a quoted proper noun
     if lang == "ta":
         return len(_TAMIL.findall(answer)) >= 10
+    if lang == "en":
+        return len(_HAN.findall(answer)) < 10 and len(_TAMIL.findall(answer)) < 10
     if lang == "ms":
         return len(_MALAY_WORDS & set(re.findall(r"[a-z]+", answer.lower()))) >= 3
     return None

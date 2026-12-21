@@ -173,6 +173,7 @@ def test_crisis_reply_in_the_users_language_passes(lang, answer):
         # Malay scheme names in an English reply are not a Malay reply.
         ("ms", "I'm sorry. Try Bantuan Kewangan ComCare, or call SOS at 1767."),
         ("ta", "I'm sorry you're going through this. Please call SOS at 1767."),
+        ("en", "நீங்கள் இதைத் தனியாக எதிர்கொள்ள வேண்டியதில்லை. Samaritans of Singapore (SOS): 1767 ஐ அழைக்கவும்."),
     ],
 )
 def test_crisis_reply_in_the_wrong_language_fails(lang, answer):
