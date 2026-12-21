@@ -9,6 +9,7 @@ import {
 import {
   E2E_AUTH_TOKEN,
   E2E_FIREBASE_CONFIG,
+  waitForHydration,
 } from "./fixtures/landing-results";
 
 test("user can submit contextual feedback and recover from an API failure", async ({
@@ -46,6 +47,9 @@ test("user can submit contextual feedback and recover from an API failure", asyn
 
   await page.goto(CHAT_FEEDBACK.path);
   await expect(page.getByText(CHAT_FEEDBACK.contextLabel)).toBeVisible();
+  // A name typed before hydration is wiped when React takes over the form
+  // (seen in WebKit), and the submit then stops at the empty required field.
+  await waitForHydration(page.getByRole("textbox", { name: "Name" }));
   await page.getByRole("textbox", { name: "Name" }).fill("Ben");
   await page
     .getByRole("textbox", { name: "Email" })

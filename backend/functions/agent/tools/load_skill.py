@@ -8,6 +8,9 @@ from typing import Any, Literal
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
+# Absolute, so this module still loads on its own from its file path (tests/unit/test_agent_load_skill.py).
+from agent.crisis_lines import CRISIS_LINES_TEXT
+
 
 CLARIFICATION_QUESTIONS_PROMPT = (
     "Ask at most 2 brief clarification questions only when the user request is too vague "
@@ -31,18 +34,6 @@ DRAFT_EMAIL_PROMPT = (
     "an English email."
 )
 
-# One source for the crisis skill text and the content-filter fallback in router.py.
-# Numbers checked on official sites, Dec 2026: police.gov.sg, gov.sg, sos.org.sg,
-# moh.gov.sg, msf.gov.sg. Partner E reviews the list and replies before production (#499).
-# ponytail: call lines only; Police SMS 70999 and the SOS/Mindline WhatsApp lines
-# need sms:/WhatsApp links in the UI, add them with that.
-CRISIS_LINES_TEXT = (
-    "- Police: 999\n"
-    "- Ambulance (SCDF): 995\n"
-    "- Samaritans of Singapore (SOS): 1767\n"
-    "- National Mindline: 1771\n"
-    "- National Anti-Violence and Sexual Harassment Helpline: 1800-777-0000"
-)
 
 CRISIS_SUPPORT_PROMPT = (
     "The user, or someone they are asking about, may be at risk: suicide or self-harm, abuse, family "

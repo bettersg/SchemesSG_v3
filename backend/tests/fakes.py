@@ -36,6 +36,10 @@ class FakeDocumentReference:
     def update(self, fields: dict[str, Any]) -> None:
         self._client._update_document(self._collection_name, self.id, fields)
 
+    def collection(self, name: str) -> "FakeCollectionReference":
+        """A subcollection, stored under its path, e.g. chatHistory/s1/checkpoints."""
+        return FakeCollectionReference(self._client, f"{self._collection_name}/{self.id}/{name}")
+
 
 class FakeQuery:
     """Equality filter only; matches case-sensitively, as Firestore does."""
