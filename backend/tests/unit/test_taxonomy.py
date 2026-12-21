@@ -106,6 +106,40 @@ def test_age_band_boundaries_are_inclusive(age_min, age_max, expected):
     assert tx.age_terms(age_min, age_max) == expected
 
 
+@pytest.mark.parametrize(
+    "age_min,age_max,expected",
+    [
+        # Partner A review: a youth range starting at 12 is not a primary-school or children programme.
+        (12, 25, {"Teenagers (13-17)", "Youth", "Adults"}),
+        (12, 21, {"Teenagers (13-17)", "Youth"}),
+        (17, 25, {"Youth", "Adults"}),
+        (6, 12, {"Primary school children (7-12)", "Children"}),
+        # Two shared years still count.
+        (11, 18, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        (10, 21, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        # Too narrow for two years in any band: every band touched.
+        (12, 12, {"Primary school children (7-12)", "Children"}),
+        (12, 13, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        (21, None, {"Adults", "Seniors"}),
+    ],
+)
+def test_one_year_edge_overlap_does_not_tag_a_band(age_min, age_max, expected):
+    assert tx.age_terms(age_min, age_max) == expected
+
+
+def test_apply_age_terms_drops_model_picked_edge_bands():
+    who = tx.apply_age_terms(["Children", "Primary school children (7-12)", "Youth", "Caregivers"], 12, 25)
+    assert who == ["Caregivers", "Teenagers (13-17)", "Youth", "Adults"]
+
+
+@pytest.mark.parametrize("age_min,age_max", [(12, 25), (17, 25), (12, 12), (21, 22), (0, 12), (60, None), (None, 6)])
+def test_every_copy_derives_the_same_age_bands(age_min, age_max):
+    sys.path.insert(0, str(BACKEND / "scripts/ncss_eval"))
+    import taxonomy as eval_tx  # scripts/ncss_eval copy (the eval gate)
+
+    assert fx_tx.age_terms(age_min, age_max) == tx.age_terms(age_min, age_max) == eval_tx.age_terms(age_min, age_max)
+
+
 def test_open_ended_adult_range_implies_seniors_only_if_model_chose_it():
     assert "Seniors" not in tx.apply_age_terms(["Adults"], 18, None)
     assert "Seniors" in tx.apply_age_terms(["Adults", "Seniors"], 18, None)
