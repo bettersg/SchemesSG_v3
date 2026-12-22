@@ -15,6 +15,14 @@ import pandas as pd
 from .pipeline import CONFIG
 
 
+# Same as NON_SEARCHABLE_STATUSES in backend/functions/utils/scheme_lifecycle.py.
+NON_SEARCHABLE_STATUSES = ("inactive", "retired")
+
+
+def active_schemes(schemes: pd.DataFrame) -> pd.DataFrame:
+    return schemes[~schemes.status.str.strip().str.lower().isin(NON_SEARCHABLE_STATUSES)]
+
+
 def taxonomy() -> pd.DataFrame:
     return pd.read_csv(CONFIG / "portal_taxonomy.csv")
 
@@ -41,7 +49,7 @@ def demand(sessions: pd.DataFrame, labels: pd.DataFrame) -> pd.DataFrame:
 def supply(schemes: pd.DataFrame) -> pd.DataFrame:
     """One row per (scheme, field, group) for active schemes; groups deduplicated per scheme."""
     tax = taxonomy()
-    active = schemes[schemes.status.str.lower() != "inactive"]
+    active = active_schemes(schemes)
     out = []
     for field, col in (("type", "scheme_type"), ("who", "who_is_it_for")):
         m = tax[tax.field == field].set_index("portal_value").group

@@ -237,11 +237,13 @@ def _funnel(s: pd.DataFrame, c: pd.DataFrame, sessions: pd.DataFrame) -> pd.Data
     return pd.DataFrame(rows, columns=["year", "step", "count"])
 
 
-def suppress(df: pd.DataFrame, col: str, k: int = 10) -> pd.DataFrame:
-    """Blank counts under k for anything that may leave the team."""
-    out = df.copy()
-    out[col] = out[col].where(out[col] >= k)
-    return out
+def tool_calls(tools: pd.Series) -> pd.Series:
+    """Total calls per tool from the exporter's `name:count|name:count` strings."""
+    calls = tools.fillna("").str.split("|").explode()
+    calls = calls[calls != ""].str.rsplit(":", n=1, expand=True)
+    if calls.empty:
+        return pd.Series(dtype=int)
+    return calls[1].astype(int).groupby(calls[0]).sum().sort_values(ascending=False)
 
 
 def _strip_copied(texts: list, query: str) -> list:

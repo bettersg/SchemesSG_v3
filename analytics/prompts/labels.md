@@ -79,7 +79,7 @@ Classify each provider name once:
 How the 2026 labels were made, in a Claude Code session:
 
 1. `uv run python -m schemes_analytics.labels todo --task <task> --batch 300` writes
-   `<data>/labels/todo/<task>_NNN.csv` (`hash,text`).
+   `<data>/labels/todo/<task>_NNN.csv` (`hash,text`), replacing that task's earlier batches.
 2. Start one background agent per two batches (2026: 5 agents for 2,968 texts, Sonnet).
    Each gets the prompt below with its own part number `<k>` and scratch folder.
 3. When all finish, run `uv run python -m schemes_analytics.labels check --task <task>` and

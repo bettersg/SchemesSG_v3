@@ -137,6 +137,19 @@ def check(data_dir: Path, task: str, cand: pd.DataFrame) -> list[str]:
     return out or [f"no label files for {task}"]
 
 
+def write_batches(folder: Path, task: str, todo: pd.DataFrame, size: int) -> list[Path]:
+    """Write <task>_NNN.csv batches, first removing this task's batches from an earlier run."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob(f"{task}_[0-9]*.csv"):
+        old.unlink()
+    paths = []
+    for i in range(0, len(todo), size):
+        path = folder / f"{task}_{i // size:03d}.csv"
+        todo.iloc[i : i + size].to_csv(path, index=False)
+        paths.append(path)
+    return paths
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=["todo", "status", "sample", "agree", "check"])
@@ -158,12 +171,8 @@ def main() -> None:
         print(agreement(data, a.task))
     if a.cmd == "check":
         print("\n".join(check(data, a.task, cand)))
-    if a.cmd == "todo" and len(todo):
-        out = data / "labels" / "todo"
-        out.mkdir(parents=True, exist_ok=True)
-        for i in range(0, len(todo), a.batch):
-            path = out / f"{a.task}_{i // a.batch:03d}.csv"
-            todo.iloc[i : i + a.batch].to_csv(path, index=False)
+    if a.cmd == "todo":
+        for path in write_batches(data / "labels" / "todo", a.task, todo, a.batch):
             print("batch", path)
 
 

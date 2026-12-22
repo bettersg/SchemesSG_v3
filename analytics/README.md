@@ -7,8 +7,13 @@ Not part of the app build or CI. **No data lives in this folder.**
 
 - Exports hold free-text queries. Keep them in `~/schemes-analytics-data/` (outside the
   repo); the exporter refuses to write inside it.
-- The dashboard runs locally only. It shows aggregates, never query or chat text.
-- Public mode hides counts under 10. Use it for anything shared outside the team.
+- The dashboard runs locally only: `.streamlit/config.toml` binds it to 127.0.0.1, and the app
+  refuses to load on any other address. Start it from `analytics/`. It shows aggregates, never
+  query or chat text.
+- Public mode blanks counts from 1 to 9, the percentages that rest on them, and the next
+  smallest count where a total would give a blanked one back. Use it for anything shared
+  outside the team. Limits: zeros and catalogue counts (schemes per type) stay visible, and it
+  does not protect against someone combining several tables, so look over what you share.
 
 ## Latest data
 
@@ -31,7 +36,7 @@ With that folder in place, skip steps 1 to 3 and run the dashboard (step 4).
 
 ```bash
 cd analytics
-uv sync
+uv sync --locked
 
 # 1. Export Firestore (read-only). Needs a service-account key with Firestore read.
 uv run --extra export python -m schemes_analytics.export --creds ../prod-creds.json
@@ -74,6 +79,7 @@ the refreshed data folder to the Drive location above.
 | `schemes_analytics/labels.py` | Label batches and cache |
 | `schemes_analytics/ga.py` | GA4 CSV reader |
 | `schemes_analytics/portal.py` | Demand vs supply and profile × scheme type |
+| `schemes_analytics/privacy.py` | Public mode: hiding small counts |
 | `app.py` | Streamlit dashboard |
 | `config/` | Events, exclusions, place terms, portal taxonomy |
 | `prompts/labels.md` | Labelling prompts, agent run steps, checks |

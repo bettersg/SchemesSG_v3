@@ -18,8 +18,16 @@ import streamlit as st
 
 from schemes_analytics.ga import load_ga_dir, monthly, parse_dates, read_ga_csv
 from schemes_analytics.labels import followups, load_labels, low_score_sessions
-from schemes_analytics.pipeline import build, suppress
-from schemes_analytics.portal import cooccurrence, demand, gap, supply
+from schemes_analytics.pipeline import CONFIG, build, tool_calls
+from schemes_analytics.portal import active_schemes, cooccurrence, demand, gap, supply
+from schemes_analytics.privacy import (
+    count_text,
+    note_text,
+    suppress,
+    suppress_funnel,
+    suppress_ga,
+    suppress_share,
+)
 
 # Reference categorical palette (dataviz skill, validated light-surface order).
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -31,6 +39,11 @@ YOY_MONTHS = [f"{m:02d}" for m in range(5, 13)]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 st.set_page_config(page_title="Schemes.sg usage 2026", layout="wide")
+
+# .streamlit/config.toml binds to this machine, but Streamlit only reads it from the folder it is started in.
+if st.get_option("server.address") not in ("127.0.0.1", "localhost", "::1"):
+    st.error("Start the dashboard from the analytics/ folder: it must listen on 127.0.0.1 only.")
+    st.stop()
 
 
 def style(fig: go.Figure, height: int = 360) -> go.Figure:
@@ -77,8 +90,22 @@ uploads = st.sidebar.file_uploader(
 public = st.sidebar.toggle("Public mode (hide counts under 10)", value=False)
 
 
+def guard(df: pd.DataFrame, col: str, by: str | None = None, derived: tuple[str, ...] = ()) -> pd.DataFrame:
+    """In public mode, blank small counts and the figures derived from them. Every count shown goes through here
+    or one of the other privacy helpers."""
+    return suppress(df, col, by, derived) if public else df
+
+
+def guard_share(df: pd.DataFrame) -> pd.DataFrame:
+    return suppress_share(df) if public else df
+
+
+def num(n: int) -> str:
+    return count_text(int(n), public)
+
+
 @st.cache_data(show_spinner="Building tables…")
-def load_tables(path: str, stamp: float, uploaded: tuple[tuple[str, bytes], ...]):
+def load_tables(path: str, stamp: tuple[tuple[str, float], ...], uploaded: tuple[tuple[str, bytes], ...]):
     names = {"searches": "searches", "recommendations": "recs", "chats": "chats", "schemes": "schemes"}
     raw, ga = {}, {}
     for name, blob in uploaded:
@@ -98,7 +125,10 @@ def load_tables(path: str, stamp: float, uploaded: tuple[tuple[str, bytes], ...]
     return build(raw), ga
 
 
-stamp = max((f.stat().st_mtime for f in (data_dir / "raw").glob("*.csv")), default=0.0)
+# Names and times of every file load_tables reads, so adding, replacing or removing one rebuilds the tables.
+stamp = tuple(
+    (str(f), f.stat().st_mtime) for d in (data_dir / "raw", data_dir / "ga", CONFIG) for f in sorted(d.glob("*.csv"))
+)
 tables, ga = load_tables(str(data_dir), stamp, tuple((u.name, u.getvalue()) for u in uploads or []))
 if tables is None:
     st.warning("No export found. Run the exporter (see README) or upload the four CSV files.")
@@ -123,29 +153,32 @@ with tabs[0]:
     yoy26 = s26[s26.month.str[5:].isin(YOY_MONTHS)]
     last = sessions.ts.max()
     c = st.columns(4)
-    c[0].metric("Sessions 2025", f"{len(s25):,}")
-    c[1].metric(f"Sessions 2026 (to {last:%d %b})", f"{len(s26):,}")
+    c[0].metric("Sessions 2025", num(len(s25)))
+    c[1].metric(f"Sessions 2026 (to {last:%d %b})", num(len(s26)))
     c[2].metric(
         "May to Dec, 2026 vs 2025",
-        f"{len(yoy26):,}",
-        f"{(len(yoy26) / max(len(yoy25), 1) - 1) * 100:+.0f}%",
+        num(len(yoy26)),
+        None if public and min(len(yoy25), len(yoy26)) < 10 else f"{(len(yoy26) / max(len(yoy25), 1) - 1) * 100:+.0f}%",
         help="Same months in both years. December 2026 is partial.",
     )
+    fy = guard_share(share(sessions, ["year"], "has_followup")).set_index("year").percent.reindex([2025, 2026])
     c[3].metric(
         "Sessions with a follow-up, 2026",
-        f"{s26.has_followup.mean() * 100:.0f}%",
-        f"{(s26.has_followup.mean() - s25.has_followup.mean()) * 100:+.0f} pts vs 2025",
+        "hidden" if pd.isna(fy[2026]) else f"{fy[2026]:.0f}%",
+        None if fy.isna().any() else f"{fy[2026] - fy[2025]:+.0f} pts vs 2025",
     )
     st.subheader("Funnel")
-    f = tables.funnel.pivot(index="step", columns="year", values="count").reindex(tables.funnel.step.unique())
+    fn = suppress_funnel(tables.funnel) if public else tables.funnel
+    f = fn.pivot(index="step", columns="year", values="count").reindex(tables.funnel.step.unique())
     st.dataframe(f, width="stretch")
     for n in tables.notes:
-        st.info(n)
+        st.info(note_text(n, public))
 
 # ---------------------------------------------------------------- reach
 with tabs[1]:
     kinds = st.multiselect("Mark events", ["outreach", "seo", "release", "data"], default=["outreach", "seo", "release"])
     weekly = sessions.set_index("ts").groupby("era").resample("W-MON").size().rename("sessions").reset_index()
+    weekly = guard(weekly, "sessions", "era")
     fig = px.line(weekly, x="ts", y="sessions", color="era", color_discrete_map=ERA_COLOR, title="Sessions per week")
     add_events(fig, events, kinds, weekly.ts.min(), weekly.ts.max())
     st.plotly_chart(style(fig, 420), width="stretch")
@@ -153,8 +186,7 @@ with tabs[1]:
     m = sessions[sessions.month.str[5:].isin(YOY_MONTHS)].groupby(["year", "month"]).size().rename("sessions").reset_index()
     m["month_name"] = pd.to_datetime(m.month).dt.strftime("%b")
     m["year"] = m.year.astype(str)
-    if public:
-        m = suppress(m, "sessions")
+    m = guard(m, "sessions", "year")
     fig = px.bar(
         m, x="month_name", y="sessions", color="year", barmode="group", color_discrete_map=YEAR_COLOR,
         title="Sessions by month, May to December",
@@ -166,7 +198,7 @@ with tabs[1]:
         ch = monthly(ga["channel_month"], "Sessions", "Channel")
         top = ["Organic Search", "Direct", "Referral"]
         ch["Channel"] = ch.Channel.where(ch.Channel.isin(top), "Other")
-        ch = ch.groupby(["month", "Channel"], as_index=False).Sessions.sum()
+        ch = guard(ch.groupby(["month", "Channel"], as_index=False).Sessions.sum(), "Sessions", "month")
         fig = px.line(ch, x="month", y="Sessions", color="Channel", category_orders={"Channel": top + ["Other"]}, color_discrete_sequence=SERIES, markers=True, title="Site sessions per month by channel")
         add_events(fig, events, kinds, ch.month.min(), ch.month.max())
         st.plotly_chart(style(fig, 420), width="stretch")
@@ -179,17 +211,18 @@ with tabs[1]:
         org = monthly(cl[cl.Channel == "Organic Search"], "Sessions", "Landing group")
         keep = ["scheme page", "catalog", "home"]
         org["Landing group"] = org["Landing group"].where(org["Landing group"].isin(keep), "other")
-        org = org.groupby(["month", "Landing group"], as_index=False).Sessions.sum()
+        org = guard(org.groupby(["month", "Landing group"], as_index=False).Sessions.sum(), "Sessions", "month")
         fig = px.bar(org, x="month", y="Sessions", color="Landing group", category_orders={"Landing group": keep + ["other"]}, color_discrete_sequence=SERIES, title="Organic search sessions by landing page")
         add_events(fig, events, ["seo"], org.month.min(), org.month.max())
         st.plotly_chart(style(fig, 400), width="stretch")
     if "scheme_landing_distinct" in ga:
-        dl = monthly(ga["scheme_landing_distinct"], "Distinct scheme pages landed on")
+        dl = guard(monthly(ga["scheme_landing_distinct"], "Distinct scheme pages landed on"), "Distinct scheme pages landed on")
         fig = px.line(dl, x="month", y="Distinct scheme pages landed on", markers=True, color_discrete_sequence=SERIES, title="Distinct scheme pages that started a visit, per month")
         st.plotly_chart(style(fig, 320), width="stretch")
     if "landing_behaviour" in ga:
         st.subheader("What people do after landing")
-        st.dataframe(ga["landing_behaviour"], hide_index=True)
+        lb = ga["landing_behaviour"]
+        st.dataframe(suppress_ga(lb) if public else lb, hide_index=True)
         st.caption(
             "Visitors who land on a scheme page mostly read that one page and leave: few open another scheme, "
             "search or chat. Catalog landers browse. Scheme pages are now the main entry point, so they should "
@@ -198,7 +231,7 @@ with tabs[1]:
     if "channel_month" in ga:
         site = monthly(ga["channel_month"], "Sessions").assign(source="Site sessions (GA4)")
         tool = sessions.groupby(sessions.ts.dt.tz_localize(None).dt.to_period("M").dt.to_timestamp()).size().rename("Sessions").rename_axis("month").reset_index().assign(source="Search or chat sessions (Firestore)")
-        both = pd.concat([site, tool])
+        both = guard(pd.concat([site, tool]), "Sessions", "source")
         both = both[both.month <= site.month.max()]
         fig = px.line(both, x="month", y="Sessions", color="source", markers=True, color_discrete_sequence=SERIES, title="Site visits vs tool use per month")
         add_events(fig, events, ["seo", "release"], both.month.min(), both.month.max())
@@ -211,13 +244,16 @@ with tabs[1]:
 with tabs[2]:
     year = st.radio("Year", [2025, 2026], index=1, horizontal=True)
     h = sessions[sessions.year == year].groupby(["weekday", "hour"]).size().rename("sessions").reset_index()
-    grid = h.pivot(index="weekday", columns="hour", values="sessions").reindex(WEEKDAYS).reindex(columns=range(24)).fillna(0)
+    h = guard(h, "sessions")
+    grid = h.pivot(index="weekday", columns="hour", values="sessions").reindex(WEEKDAYS).reindex(columns=range(24))
+    if not public:  # in public mode an empty cell may be zero or hidden
+        grid = grid.fillna(0)
     fig = go.Figure(go.Heatmap(z=grid.values, x=list(grid.columns), y=WEEKDAYS, colorscale=SEQ, hovertemplate="%{y} %{x}:00 · %{z} sessions<extra></extra>", xgap=2, ygap=2))
     fig.update_layout(title=f"Sessions by weekday and hour, {year}")
     st.plotly_chart(style(fig, 360), width="stretch")
     s = sessions.copy()
     s["office hours"] = s.weekday.isin(WEEKDAYS[:5]) & s.hour.between(9, 17)
-    st.dataframe(share(s, ["year"], "office hours")[["year", "n", "percent"]].rename(columns={"percent": "% weekday 9:00 to 17:59"}), hide_index=True)
+    st.dataframe(guard_share(share(s, ["year"], "office hours"))[["year", "n", "percent"]].rename(columns={"percent": "% weekday 9:00 to 17:59"}), hide_index=True)
 
 # ---------------------------------------------------------------- what
 with tabs[3]:
@@ -228,6 +264,7 @@ with tabs[3]:
         cov = len(lab) / len(sessions) * 100
         g = lab.groupby(["year", "need"]).size().rename("n").reset_index()
         g["percent"] = g.n / g.groupby("year").n.transform("sum") * 100
+        g = guard(g, "n", "year", ("percent",))
         g["year"] = g.year.astype(str)
         order = g[g.year == "2026"].sort_values("percent").need.tolist()
         fig = px.bar(g, y="need", x="percent", color="year", barmode="group", orientation="h", color_discrete_map=YEAR_COLOR, category_orders={"need": order[::-1]}, title=f"Main need (NCSS v1.1), share of sessions ({cov:.0f}% labelled)")
@@ -237,28 +274,31 @@ with tabs[3]:
 
     c1, c2 = st.columns(2)
     p = sessions.assign(any_place=sessions.place != "")
-    fig = px.line(share(p, ["month"], "any_place"), x="month", y="percent", title="Sessions naming a place (%)", color_discrete_sequence=SERIES)
+    fig = px.line(guard_share(share(p, ["month"], "any_place")), x="month", y="percent", title="Sessions naming a place (%)", color_discrete_sequence=SERIES)
     c1.plotly_chart(style(fig), width="stretch")
     pk = p[p.any_place].groupby(["year", "place"]).size().rename("n").reset_index()
+    pk = guard(pk, "n", "year")
     pk["year"] = pk.year.astype(str)
     fig = px.bar(pk, x="place", y="n", color="year", barmode="group", color_discrete_map=YEAR_COLOR, title="Kind of place mention")
     c2.plotly_chart(style(fig), width="stretch")
 
     c1, c2 = st.columns(2)
-    q = sessions.groupby("month").agg(median_words=("words", "median"), structured=("structured", "mean")).reset_index()
-    q["structured"] *= 100
+    q = sessions.groupby("month").agg(median_words=("words", "median"), percent=("structured", "mean"), n=("structured", "size")).reset_index()
+    q["percent"] *= 100
+    q = guard_share(q)
+    q["median_words"] = q.median_words.where(q.n.notna())
     fig = px.line(q, x="month", y="median_words", title="Median words in the first message", color_discrete_sequence=SERIES)
     add_events(fig, events, ["release"], pd.Timestamp(q.month.min()), pd.Timestamp(q.month.max()))
     c1.plotly_chart(style(fig), width="stretch")
-    fig = px.line(q, x="month", y="structured", title="Form-style queries ('I am … looking for …'), %", color_discrete_sequence=SERIES[1:])
+    fig = px.line(q, x="month", y="percent", title="Form-style queries ('I am … looking for …'), %", color_discrete_sequence=SERIES[1:])
     c2.plotly_chart(style(fig), width="stretch")
     lang = sessions.groupby(["year", "language"]).size().rename("n").reset_index()
     lang["percent"] = (lang.n / lang.groupby("year").n.transform("sum") * 100).round(2)
-    st.dataframe(suppress(lang, "n") if public else lang, hide_index=True)
+    st.dataframe(guard(lang, "n", "year", ("percent",)), hide_index=True)
 
 # ---------------------------------------------------------------- chat
 with tabs[4]:
-    fu = share(sessions, ["month"], "has_followup")
+    fu = guard_share(share(sessions, ["month"], "has_followup"))
     fig = px.line(fu, x="month", y="percent", title="Sessions with at least one follow-up question (%)", color_discrete_sequence=SERIES)
     add_events(fig, events, ["release"], pd.Timestamp(fu.month.min()), pd.Timestamp(fu.month.max()))
     st.plotly_chart(style(fig), width="stretch")
@@ -267,12 +307,13 @@ with tabs[4]:
     d["follow-ups"] = d.n_followups.clip(upper=5).map(lambda n: "5+" if n >= 5 else str(n))
     dd = d.groupby(["era", "follow-ups"]).size().rename("n").reset_index()
     dd["percent"] = dd.n / dd.groupby("era").n.transform("sum") * 100
+    dd = guard(dd, "n", "era", ("percent",))
     fig = px.bar(dd, x="follow-ups", y="percent", color="era", barmode="group", color_discrete_map=ERA_COLOR, title="Follow-up questions per session")
     c1.plotly_chart(style(fig), width="stretch")
     v4 = sessions[sessions.era.str.startswith("v4")].copy()
-    tools = v4.tools.fillna("").str.split("|").explode()
-    tools = tools[tools != ""].str.split(":").str[0]
-    t = (tools.value_counts() / len(v4) * 100).rename("per 100 sessions").rename_axis("tool").reset_index()
+    t = tool_calls(v4.tools).rename("calls").rename_axis("tool").reset_index()
+    t["per 100 sessions"] = t.calls / max(len(v4), 1) * 100
+    t = guard(t, "calls", derived=("per 100 sessions",))
     fig = px.bar(t, x="per 100 sessions", y="tool", orientation="h", title="Agent tool calls per 100 v4 sessions", color_discrete_sequence=SERIES[1:])
     c2.plotly_chart(style(fig), width="stretch")
 
@@ -282,7 +323,8 @@ with tabs[4]:
         x = f.merge(il, on="hash")
         g = x.groupby(["era", "label"]).size().rename("n").reset_index()
         g["percent"] = g.n / g.groupby("era").n.transform("sum") * 100
-        fig = px.bar(g, x="era", y="percent", color="label", color_discrete_sequence=SERIES, title=f"First follow-up intent ({len(x)} labelled). 2025 Notion baseline: 35% proper, 52% search-like, 13% irrelevant")
+        g = guard(g, "n", "era", ("percent",))
+        fig = px.bar(g, x="era", y="percent", color="label", color_discrete_sequence=SERIES, title=f"First follow-up intent ({num(len(x))} labelled). 2025 Notion baseline: 35% proper, 52% search-like, 13% irrelevant")
         st.plotly_chart(style(fig), width="stretch")
     else:
         st.info("Chat intent labels not yet produced (task `chat_intent`).")
@@ -291,12 +333,13 @@ with tabs[4]:
 with tabs[5]:
     r = tables.recs[tables.recs.valid.fillna(False) | (tables.recs.source == "llmQuery")].copy()
     r["year"] = r.ts.dt.year
-    active = tables.schemes[tables.schemes.status != "inactive"]
+    active = active_schemes(tables.schemes)
     cov = r.groupby("year").scheme_id.nunique().rename("schemes shown").reset_index()
     cov["active catalogue now"] = len(active)
-    st.dataframe(cov, hide_index=True)
+    st.dataframe(guard(guard(cov, "schemes shown"), "active catalogue now"), hide_index=True)
     top = r.groupby(["year", "agency"]).size().rename("n").reset_index()
     top["percent"] = top.n / top.groupby("year").n.transform("sum") * 100
+    top = guard(top, "n", "year", ("percent",))
     top = top.sort_values("percent", ascending=False).groupby("year").head(10)
     top["year"] = top.year.astype(str)
     fig = px.bar(top, y="agency", x="percent", color="year", barmode="group", orientation="h", color_discrete_map=YEAR_COLOR, title="Top agencies, share of top-5 recommendations")
@@ -309,6 +352,7 @@ with tabs[5]:
         x = r.merge(at, on="hash", how="left").fillna({"label": "unlabelled"})
         g = x.groupby(["year", "label"]).size().rename("n").reset_index()
         g["percent"] = g.n / g.groupby("year").n.transform("sum") * 100
+        g = guard(g, "n", "year", ("percent",))
         g["year"] = g.year.astype(str)
         fig = px.bar(g, x="year", y="percent", color="label", color_discrete_sequence=SERIES, title="Provider type of top-5 recommendations")
         st.plotly_chart(style(fig), width="stretch")
@@ -317,11 +361,11 @@ with tabs[5]:
         low = low_score_sessions(tables).merge(ul, on="hash")
         th = low.groupby("label").size().rename("sessions").sort_values(ascending=False).reset_index()
         st.subheader("Themes with weak matches (bottom 10% top-result score, legacy era)")
-        st.dataframe(suppress(th, "sessions") if public else th, hide_index=True)
+        st.dataframe(guard(th, "sessions"), hide_index=True)
     clicks = next((k for k in ga if "event" in k.lower()), None)
     if clicks:
         st.subheader(f"GA4 events ({clicks})")
-        st.dataframe(ga[clicks], hide_index=True)
+        st.dataframe(suppress_ga(ga[clicks]) if public else ga[clicks], hide_index=True)
 
 # ---------------------------------------------------------------- demand vs supply
 with tabs[6]:
@@ -335,12 +379,13 @@ with tabs[6]:
         no_type = n_lab - dem[dem.field == "type"].id.nunique()
         no_who = n_lab - dem[dem.field == "who"].id.nunique()
         st.caption(
-            f"{n_lab:,} sessions labelled with the portal's scheme types and profiles (groups in config/portal_taxonomy.csv). "
-            f"No scheme type: {no_type:,} · no profile: {no_who:,} · neither: {none:,} (left out of shares). "
+            f"{num(n_lab)} sessions labelled with the portal's scheme types and profiles (groups in config/portal_taxonomy.csv). "
+            f"No scheme type: {num(no_type)} · no profile: {num(no_who)} · neither: {num(none)} (left out of shares). "
             "Shares are tag shares: a text with two groups counts once in each. Same method as the 2025 analysis."
         )
         st.subheader("Demand-supply gap")
-        gp = gap(dem, sup, "type")
+        # Scheme counts per type stay visible: the catalogue itself is public.
+        gp = guard(gap(dem, sup, "type"), "demand_tags", "year", ("demand", "gap"))
         gp["year"] = gp.year.astype(int).astype(str)
         order = gp[gp.year == gp.year.max()].sort_values("gap").group.tolist()
         fig = px.bar(gp, y="group", x="gap", color="year", barmode="group", orientation="h", color_discrete_map=YEAR_COLOR, category_orders={"group": order[::-1]},
@@ -357,6 +402,7 @@ with tabs[6]:
         for col, field, title in ((c1, "who", "User profiles"), (c2, "type", "Scheme types asked for")):
             g = dem[dem.field == field].groupby(["year", "group"]).id.nunique().rename("sessions").reset_index()
             g["percent"] = g.sessions / g.year.map(dem.groupby("year").id.nunique()) * 100
+            g = guard(g, "sessions", "year", ("percent",))
             g["year"] = g.year.astype(str)
             order = g[g.year == g.year.max()].sort_values("percent").group.tolist()
             fig = px.bar(g, y="group", x="percent", color="year", barmode="group", orientation="h", color_discrete_map=YEAR_COLOR, category_orders={"group": order[::-1]}, title=f"{title}, % of labelled sessions")
@@ -364,9 +410,9 @@ with tabs[6]:
         yr = st.radio("Heatmap year", [2025, 2026], index=1, horizontal=True)
         co = cooccurrence(dem, yr)
         if len(co):
-            if public:
-                co = co[co.sessions >= 10]
-            grid = co.pivot(index="group_who", columns="group_type", values="sessions").fillna(0)
+            grid = guard(co, "sessions").pivot(index="group_who", columns="group_type", values="sessions")
+            if not public:  # in public mode an empty cell may be zero or hidden
+                grid = grid.fillna(0)
             grid = grid.loc[grid.sum(axis=1).sort_values(ascending=False).index, grid.sum().sort_values(ascending=False).index]
             fig = go.Figure(go.Heatmap(z=grid.values, x=list(grid.columns), y=list(grid.index), colorscale=SEQ, xgap=2, ygap=2, hovertemplate="%{y} × %{x}: %{z} sessions<extra></extra>"))
             fig.update_layout(title=f"Profile × scheme type, sessions with both, {yr}")
@@ -380,12 +426,12 @@ with tabs[7]:
         st.info("Put GA4 CSV exports in <data>/ga/ or upload them.")
     else:
         name = st.selectbox("Report", list(ga))
-        g = parse_dates(ga[name])
+        g = parse_dates(suppress_ga(ga[name]) if public else ga[name])
         st.dataframe(g, hide_index=True)
-        num = [c for c in g.columns if pd.api.types.is_numeric_dtype(g[c])]
-        if num:
+        numeric = [c for c in g.columns if pd.api.types.is_numeric_dtype(g[c])]
+        if numeric:
             x = st.selectbox("x", list(g.columns), index=0)
-            y = st.selectbox("y", num)
+            y = st.selectbox("y", numeric)
             kind = px.line if pd.api.types.is_datetime64_any_dtype(g[x]) else px.bar
             st.plotly_chart(style(kind(g.sort_values(x), x=x, y=y, color_discrete_sequence=SERIES)), width="stretch")
 

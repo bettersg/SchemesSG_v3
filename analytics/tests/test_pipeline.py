@@ -108,12 +108,12 @@ def test_portal_demand_supply_gap():
     sessions = pd.DataFrame({"id": ["a", "b"], "year": [2025, 2025], "hash": ["h1", "h2"]})
     labels = pd.DataFrame({"hash": ["h1", "h2"], "label": ["type=Food support;who=Seniors", "type=Housing and shelter;who=Seniors"]})
     schemes = pd.DataFrame({
-        "id": ["s1", "s2", "s3"], "status": ["active", "active", "inactive"],
-        "scheme_type": ["Food Support", "Financial Assistance|Low Income", "Housing/Shelter"],
-        "who_is_it_for": ["Seniors", "Low income", "Homeless"],
+        "id": ["s1", "s2", "s3", "s4"], "status": ["active", "active", "inactive", "retired"],
+        "scheme_type": ["Food Support", "Financial Assistance|Low Income", "Housing/Shelter", "Housing/Shelter"],
+        "who_is_it_for": ["Seniors", "Low income", "Homeless", "Homeless"],
     })
     dem, sup = demand(sessions, labels), supply(schemes)
-    assert set(sup[sup.field == "type"].group) == {"Food support", "Financial assistance"}  # inactive dropped, groups deduped
+    assert set(sup[sup.field == "type"].group) == {"Food support", "Financial assistance"}  # inactive and retired dropped, groups deduped
     g = gap(dem, sup).set_index("group")
     assert g.loc["Housing and shelter", "gap"] == 50  # 50% of demand, no active supply
     assert g.loc["Financial assistance", "gap"] == -50
@@ -133,3 +133,32 @@ def test_label_check_flags_misaligned_part(tmp_path):
     out = check(tmp_path, "portal", pd.DataFrame({"hash": hashes}))
     assert "portal.p0.csv: 10 rows, 0 duplicate, 0 unknown hashes, 0 invalid labels, agrees with needs 100%" in out[0]
     assert "10 invalid labels, agrees with needs 0%" in out[1]
+
+
+def test_tool_calls_sums_counts_not_sessions():
+    from schemes_analytics.pipeline import tool_calls
+
+    calls = tool_calls(pd.Series(["search_schemes:5|retrieve_schemes_by_ids:2", "search_schemes:1", "", None]))
+    assert calls.to_dict() == {"search_schemes": 6, "retrieve_schemes_by_ids": 2}
+    assert tool_calls(pd.Series(["", None])).empty
+
+
+def test_export_refuses_the_repo_root_and_below(tmp_path):
+    from schemes_analytics.export import inside_repo
+
+    root = tmp_path / "repo"
+    (root / "analytics").mkdir(parents=True)
+    assert inside_repo(root, root)
+    assert inside_repo(root / "analytics" / "..", root)
+    assert inside_repo(root / "analytics" / "out", root)
+    assert not inside_repo(tmp_path / "repo-data", root)
+
+
+def test_new_batches_replace_this_tasks_old_ones(tmp_path):
+    from schemes_analytics.labels import write_batches
+
+    todo = pd.DataFrame({"hash": list("abc"), "text": list("xyz")})
+    write_batches(tmp_path, "needs", todo, 1)
+    write_batches(tmp_path, "portal", todo, 1)
+    assert [p.name for p in write_batches(tmp_path, "needs", todo[:1], 1)] == ["needs_000.csv"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["needs_000.csv", "portal_000.csv", "portal_001.csv", "portal_002.csv"]

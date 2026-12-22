@@ -151,6 +151,14 @@ SCHEME_FIELDS = [
 ]
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def inside_repo(out: Path, root: Path = REPO_ROOT) -> bool:
+    """True for the repo root itself and anything under it."""
+    return out.expanduser().resolve().is_relative_to(root.resolve())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--creds", required=True, help="service-account JSON with Firestore read access")
@@ -159,7 +167,7 @@ def main() -> None:
     args = parser.parse_args()
 
     out = Path(args.out).expanduser()
-    if (Path(__file__).resolve().parents[2] / ".git").exists() and Path(__file__).resolve().parents[2] in out.resolve().parents:
+    if inside_repo(out):
         raise SystemExit("Refusing to write usage data inside the repository. Choose a folder outside it.")
 
     db = _client(args.creds, args.project)
