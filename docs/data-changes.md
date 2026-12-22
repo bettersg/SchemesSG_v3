@@ -31,7 +31,10 @@ What it guarantees:
 - `expect` guards skip a scheme that was already fixed or edited differently.
 - A `last_update_time` precondition skips a scheme edited between the read and the write.
 - Each write stamps `last_scraped_update`, so the partner API's `updated_at` / `updated_since` report it.
-- `--restore BACKUP --write` puts the old values back.
+- Dotted field names, and fields whose current value is not plain JSON (timestamps, vectors), are refused.
+- Any write error other than that precondition stops the run with a non-zero exit.
+- `--restore BACKUP --write` puts the old values back and removes fields the patch added. It skips and reports a
+  scheme whose patched fields were edited since, so check the `SKIP` lines and fix those by hand.
 
 Bulk re-tags go through `backend/scripts/ncss_eval/reclassify.py` instead (`snapshot` -> `classify` -> `apply`, with
 `restore`); it stamps `tags_updated_at`.

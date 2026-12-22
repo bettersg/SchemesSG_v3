@@ -10,6 +10,7 @@ Usage (from backend/functions):
 except the bulky ones (scraped_text, embedding) is printed. Long strings are cut to --max-chars.
 --where is equality on one field (repeatable; a value that parses as JSON is used as JSON, e.g. true, 3, null).
 --since keeps documents created at or after an ISO 8601 time (filtered here, on document create_time).
+--where and --since are refused together with document IDs.
 """
 
 import argparse
@@ -39,7 +40,10 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     p.add_argument("--limit", type=int, default=50, help="max documents printed (default 50)")
     p.add_argument("--max-chars", type=int, default=300, help="cut longer strings (0 = no cut)")
     p.add_argument("--count", action="store_true", help="print only the number of matching documents")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.doc_ids and (args.where or args.since):
+        p.error("--where and --since filter a query; they cannot be combined with document IDs")
+    return args
 
 
 def parse_where(raw: str):
@@ -94,7 +98,8 @@ def snapshots(db, args, fields: Optional[List[str]]):
             if snap.exists:
                 yield snap
             else:
-                print(json.dumps({"_id": doc_id, "_missing": True}))
+                # Under --count stdout holds only the number.
+                print(json.dumps({"_id": doc_id, "_missing": True}), file=sys.stderr if args.count else sys.stdout)
         return
     query = collection
     for field, value in map(parse_where, args.where):

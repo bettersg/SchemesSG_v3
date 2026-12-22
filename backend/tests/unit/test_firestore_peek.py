@@ -39,7 +39,9 @@ class FakeQuery:
         class Doc:
             def get(self, field_paths=None):
                 query.selected = field_paths
-                return next(s for s in query.snaps if s.id == doc_id)
+                missing = Snap(doc_id, None, None)
+                missing.exists = False
+                return next((s for s in query.snaps if s.id == doc_id), missing)
 
         return Doc()
 
@@ -111,3 +113,25 @@ def test_count_prints_only_the_number(peek):
     snaps = [Snap(str(i), {}, LATE) for i in range(3)]
     _, lines = peek(snaps, "dev", "schemes", "--count")
     assert lines == []
+
+
+@pytest.mark.parametrize("flags", [["--where", "status=active"], ["--since", "2026-11-01"]])
+def test_filters_are_refused_with_document_ids(flags, capsys):
+    with pytest.raises(SystemExit):
+        fp.parse_args(["dev", "schemes", "x", *flags])
+    assert "cannot be combined with document IDs" in capsys.readouterr().err
+
+
+def test_missing_ids_stay_out_of_the_count(monkeypatch, capsys):
+    query = FakeQuery([Snap("x", {}, LATE)])
+    monkeypatch.setattr(fp, "load_environment", lambda env: env)
+    monkeypatch.setattr(fp, "firestore_client", lambda _name: type("Db", (), {"collection": lambda self, n: query})())
+    fp.main(["dev", "schemes", "x", "gone", "--count"])
+    captured = capsys.readouterr()
+    assert captured.out == "1\n"
+    assert json.loads(captured.err) == {"_id": "gone", "_missing": True}
+
+
+def test_missing_ids_print_as_json_lines(peek):
+    _, lines = peek([], "dev", "schemes", "gone")
+    assert lines == [{"_id": "gone", "_missing": True}]

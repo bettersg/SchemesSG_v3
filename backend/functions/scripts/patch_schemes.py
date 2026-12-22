@@ -19,10 +19,14 @@ PATCH.json maps a scheme id to the fields to set, an optional label and an optio
 - `expect`: each field must currently contain that substring (or equal it, for non-strings). A scheme that fails
   its guard was already fixed or edited differently; it is reported and skipped.
 - who_is_it_for / what_it_gives / scheme_type values must be current taxonomy terms (new_scheme.taxonomy).
-- --write first saves the old values of every touched field to --backup-dir (default: the repo's gitignored data/
-  folder), then writes each scheme with a last_update_time precondition, so a scheme edited since the read is
-  skipped, not overwritten. Each write stamps last_scraped_update, as an approved edit does, so the partner API's
-  updated_at / updated_since report the change.
+- Field names are top-level only (no dotted paths). A field whose current value is not plain JSON (a timestamp, a
+  vector) is refused, because the backup could not put it back.
+- --write first saves the old and new values of every touched field to --backup-dir (default: the repo's gitignored
+  data/ folder), then writes each scheme with a last_update_time precondition, so a scheme edited since the read is
+  skipped, not overwritten, and dropped from the backup. Any other write error stops the run. Each write stamps
+  last_scraped_update, as an approved edit does, so the partner API's updated_at / updated_since report the change.
+- --restore puts the old values back (removing fields the scheme did not have), but skips and reports a scheme whose
+  patched fields no longer hold the patched values: someone edited it since.
 - Afterwards: re-embed (scripts/populate_embeddings.py) when text or tags changed, and see docs/data-changes.md
   for the prerendered-page refresh.
 """
@@ -41,7 +45,8 @@ from firestore_env import (  # noqa: E402  (puts backend/functions on sys.path)
     firestore_client,
     load_environment,
 )
-from google.cloud.firestore import SERVER_TIMESTAMP  # noqa: E402
+from google.api_core.exceptions import FailedPrecondition  # noqa: E402
+from google.cloud.firestore import DELETE_FIELD, SERVER_TIMESTAMP  # noqa: E402
 from new_scheme import taxonomy  # noqa: E402
 
 
@@ -73,6 +78,13 @@ def load_patch(path: str) -> Dict[str, Dict[str, Any]]:
         if not isinstance(entry, dict) or not isinstance(entry.get("set"), dict) or not entry["set"]:
             problems.append(f"{doc_id}: needs a non-empty 'set' object")
             continue
+        expect = entry.get("expect", {})
+        if not isinstance(expect, dict):
+            problems.append(f"{doc_id}: 'expect' must be an object")
+            continue
+        dotted = sorted(f for f in {*entry["set"], *expect} if "." in f)
+        if dotted:
+            problems.append(f"{doc_id}: dotted field paths are not supported: {dotted}")
         for field in taxonomy.FIELDS:
             if field in entry["set"]:
                 values = entry["set"][field]
@@ -97,9 +109,21 @@ def guard_failures(current: Dict[str, Any], expect: Dict[str, Any]) -> List[str]
     return failures
 
 
+def is_plain_json(value: Any) -> bool:
+    """True when a JSON backup gives the value back unchanged (not a timestamp, vector, reference, bytes...)."""
+    if isinstance(value, list):
+        return all(map(is_plain_json, value))
+    if isinstance(value, dict):
+        return all(map(is_plain_json, value.values()))
+    return value is None or isinstance(value, (str, bool, int, float))
+
+
 def plan(db, patch: Dict[str, Dict[str, Any]]) -> List[Tuple[Any, str, Dict[str, Any]]]:
-    """Read every scheme, print its diff, and return (snapshot, label, changed fields) for those to write."""
-    planned = []
+    """Read every scheme, print its diff, and return (snapshot, label, changed fields) for those to write.
+
+    Exits before any write when a field to change holds a value the backup cannot round-trip.
+    """
+    planned, refused = [], []
     for doc_id, entry in patch.items():
         label = entry.get("label") or doc_id
         snap = db.collection("schemes").document(doc_id).get()
@@ -116,16 +140,34 @@ def plan(db, patch: Dict[str, Dict[str, Any]]) -> List[Tuple[Any, str, Dict[str,
         for field, value in diff.items():
             print(f"  {field}:\n    old: {json.dumps(current.get(field), ensure_ascii=False, default=str)}")
             print(f"    new: {json.dumps(value, ensure_ascii=False)}")
+        refused += [
+            f"{doc_id}: {f} holds a {type(current[f]).__name__}" for f in diff if not is_plain_json(current.get(f))
+        ]
         if diff:
             planned.append((snap, label, diff))
+    if refused:
+        sys.exit("cannot back up these fields as JSON, so refusing to patch them:\n  " + "\n  ".join(refused))
     return planned
+
+
+def backup_entry(current: Dict[str, Any], diff: Dict[str, Any]) -> Dict[str, Any]:
+    """What restore needs: old values, fields that did not exist, and the new values it checks before reverting."""
+    return {
+        "old": {f: current[f] for f in diff if f in current},
+        "absent": [f for f in diff if f not in current],
+        "new": diff,
+    }
 
 
 def write(db, env: str, planned, backup_dir: Path) -> int:
     backup_dir.mkdir(parents=True, exist_ok=True)
     backup = backup_dir / f"backup-schemes-{env}-{time.strftime('%Y%m%d-%H%M%S')}.json"
-    old = {snap.id: {f: snap.to_dict().get(f) for f in [*diff, STAMP_FIELD]} for snap, _, diff in planned}
-    backup.write_text(json.dumps(old, default=str, ensure_ascii=False, indent=2))
+    entries = {snap.id: backup_entry(snap.to_dict(), diff) for snap, _, diff in planned}
+
+    def save_backup() -> None:
+        backup.write_text(json.dumps(entries, ensure_ascii=False, indent=2))
+
+    save_backup()
     print(f"\nbackup -> {backup}")
     written = 0
     for snap, label, diff in planned:
@@ -133,8 +175,10 @@ def write(db, env: str, planned, backup_dir: Path) -> int:
             snap.reference.update(
                 {**diff, STAMP_FIELD: SERVER_TIMESTAMP}, option=db.write_option(last_update_time=snap.update_time)
             )
-        except Exception as e:  # FailedPrecondition when the scheme changed after the read
-            print(f"SKIP {snap.id} {label}: {e}")
+        except FailedPrecondition as e:
+            print(f"SKIP {snap.id} {label}: edited since the read ({e})")
+            del entries[snap.id]
+            save_backup()
             continue
         written += 1
         print(f"wrote {snap.id} {label}")
@@ -142,18 +186,45 @@ def write(db, env: str, planned, backup_dir: Path) -> int:
     return written
 
 
-def restore(db, env: str, path: str, write_it: bool) -> None:
-    """Put a backup's field values back. The stamp is set to now, not restored, so partners resync the scheme."""
+def restore(db, env: str, path: str, write_it: bool) -> int:
+    """Put a backup's old values back, skipping schemes edited since the patch.
+
+    The stamp is set to now, not restored, so partners resync the scheme.
+    """
     backup = json.loads(Path(path).read_text())
-    for doc_id, fields in backup.items():
-        fields = {f: v for f, v in fields.items() if f != STAMP_FIELD}
+    malformed = [i for i, e in backup.items() if not isinstance(e, dict) or not {"old", "absent", "new"} <= e.keys()]
+    if malformed:
+        sys.exit(f"{path} has no patched values to check against (older backup format?): {malformed}")
+    restored = 0
+    for doc_id, entry in backup.items():
+        snap = db.collection("schemes").document(doc_id).get()
+        if not snap.exists:
+            print(f"SKIP {doc_id}: not found")
+            continue
+        current = snap.to_dict()
+        edited = sorted(f for f, v in entry["new"].items() if f not in current or current[f] != v)
+        if edited:
+            print(f"SKIP {doc_id}: {edited} no longer hold the patched values. Edited since, or already restored?")
+            continue
+        fields = {**entry["old"], **dict.fromkeys(entry["absent"], DELETE_FIELD)}
         if not write_it:
             print(f"would restore {doc_id}: {sorted(fields)}")
+            restored += 1
             continue
-        db.collection("schemes").document(doc_id).update({**fields, STAMP_FIELD: SERVER_TIMESTAMP})
+        try:
+            snap.reference.update(
+                {**fields, STAMP_FIELD: SERVER_TIMESTAMP}, option=db.write_option(last_update_time=snap.update_time)
+            )
+        except FailedPrecondition as e:
+            print(f"SKIP {doc_id}: edited since the read ({e})")
+            continue
+        restored += 1
         print(f"restored {doc_id}: {sorted(fields)}")
-    if not write_it:
-        print(f"dry run on {env} (add --write)")
+    if write_it:
+        print(f"restored {restored} of {len(backup)} schemes on {env}")
+    else:
+        print(f"dry run on {env}: {restored} of {len(backup)} scheme(s) would be restored (add --write)")
+    return restored
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

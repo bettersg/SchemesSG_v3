@@ -1,8 +1,10 @@
 """patch_schemes: vocabulary and guard checks, dry run writes nothing, --write backs up and writes with a precondition."""
 
 import json
+from datetime import datetime, timezone
 
 import pytest
+from google.api_core.exceptions import FailedPrecondition, PermissionDenied
 
 from scripts import patch_schemes as ps
 
@@ -10,7 +12,7 @@ from scripts import patch_schemes as ps
 class Snap:
     def __init__(self, doc_id, data, store):
         self.id, self._data, self.exists = doc_id, data, data is not None
-        self.update_time = "t0"
+        self.update_time = store.update_time
         self.reference = Ref(doc_id, store)
 
     def to_dict(self):
@@ -25,14 +27,16 @@ class Ref:
         return Snap(self.id, self.store.docs.get(self.id), self.store)
 
     def update(self, data, option=None):
-        if option is not None and self.store.fail_precondition:
-            raise RuntimeError("FailedPrecondition")
+        if self.store.error is not None:
+            raise self.store.error
         self.store.writes.append((self.id, data, option))
+        doc = {**self.store.docs[self.id], **data}
+        self.store.docs[self.id] = {f: v for f, v in doc.items() if v is not ps.DELETE_FIELD}
 
 
 class FakeDb:
-    def __init__(self, docs, fail_precondition=False):
-        self.docs, self.writes, self.fail_precondition = docs, [], fail_precondition
+    def __init__(self, docs, error=None):
+        self.docs, self.writes, self.error, self.update_time = dict(docs), [], error, "t0"
 
     def collection(self, name):
         assert name == "schemes"
@@ -52,8 +56,8 @@ HCG = {"summary": "Monthly cash grant", "llm_description": "up to $400 per month
 def run(monkeypatch, tmp_path):
     """Run main() against a FakeDb with a patch file; returns (db, backup dir)."""
 
-    def _run(patch, docs, *flags, fail_precondition=False):
-        db = FakeDb(docs, fail_precondition)
+    def _run(patch, docs, *flags, error=None):
+        db = FakeDb(docs, error)
         monkeypatch.setattr(ps, "load_environment", lambda env: env)
         monkeypatch.setattr(ps, "firestore_client", lambda _name: db)
         path = tmp_path / "patch.json"
@@ -62,6 +66,19 @@ def run(monkeypatch, tmp_path):
         return db, tmp_path / "backups"
 
     return _run
+
+
+@pytest.fixture
+def restore(monkeypatch):
+    """Run --restore with the one backup in a folder against the db that `run` patched."""
+
+    def _restore(db, backups, *flags):
+        db.writes.clear()
+        monkeypatch.setattr(ps, "firestore_client", lambda _name: db)
+        [backup] = backups.iterdir()
+        ps.main(["dev", "--restore", str(backup), *flags])
+
+    return _restore
 
 
 def patch_hcg(**overrides):
@@ -87,7 +104,13 @@ def test_write_backs_up_old_values_then_stamps_with_a_precondition(run):
     assert data[ps.STAMP_FIELD] is ps.SERVER_TIMESTAMP
     assert option == {"last_update_time": "t0"}
     [backup] = backups.iterdir()
-    assert json.loads(backup.read_text()) == {"hcg": {"summary": "Monthly cash grant", "last_scraped_update": "old"}}
+    assert json.loads(backup.read_text()) == {
+        "hcg": {
+            "old": {"summary": "Monthly cash grant"},
+            "absent": [],
+            "new": {"summary": "Monthly cash grant of $200 to $600"},
+        }
+    }
 
 
 def test_failed_guard_skips_the_scheme(run, capsys):
@@ -97,9 +120,31 @@ def test_failed_guard_skips_the_scheme(run, capsys):
 
 
 def test_scheme_edited_since_the_read_is_skipped_not_overwritten(run, capsys):
-    db, _ = run(patch_hcg(), {"hcg": HCG}, "--write", fail_precondition=True)
+    db, backups = run(patch_hcg(), {"hcg": HCG}, "--write", error=FailedPrecondition("changed"))
     assert db.writes == []
     assert "wrote 0 of 1" in capsys.readouterr().out
+    [backup] = backups.iterdir()
+    assert json.loads(backup.read_text()) == {}  # restoring it cannot revert the edit that caused the skip
+
+
+def test_other_write_errors_surface(run, tmp_path):
+    with pytest.raises(PermissionDenied):
+        run(patch_hcg(), {"hcg": HCG}, "--write", error=PermissionDenied("no"))
+    [backup] = (tmp_path / "backups").iterdir()
+    assert "hcg" in json.loads(backup.read_text())  # the write may have landed; restore checks before reverting
+
+
+@pytest.mark.parametrize("overrides", [{"set": {"meta.note": "x"}}, {"expect": {"meta.note": "x"}}])
+def test_dotted_fields_are_refused(run, overrides):
+    with pytest.raises(SystemExit, match="dotted"):
+        run(patch_hcg(**overrides), {"hcg": HCG}, "--write")
+
+
+@pytest.mark.parametrize("value", [datetime(2025, 8, 10, tzinfo=timezone.utc), {"at": [b"x"]}])
+def test_fields_json_cannot_round_trip_are_refused_before_any_write(run, tmp_path, value):
+    with pytest.raises(SystemExit, match="approved_at"):
+        run(patch_hcg(set={"approved_at": "2026-01-01"}), {"hcg": {**HCG, "approved_at": value}}, "--write")
+    assert not (tmp_path / "backups").exists()
 
 
 def test_unchanged_fields_are_not_written(run):
@@ -123,17 +168,44 @@ def test_prod_write_needs_the_project_confirmed():
     assert ps.parse_args(["prod", "patch.json", "--write", "--confirm-project", "schemessg"]).write
 
 
-def test_restore_puts_old_values_back_and_restamps(monkeypatch, tmp_path):
+def test_restore_puts_old_values_back_removes_added_fields_and_restamps(run, restore):
+    db, backups = run(patch_hcg(set={"summary": "New", "phone": "123"}), {"hcg": HCG}, "--write")
+    assert db.docs["hcg"]["phone"] == "123"
+    restore(db, backups)
+    assert db.writes == []  # dry run
+    restore(db, backups, "--write")
+    [(_, data, option)] = db.writes
+    assert data[ps.STAMP_FIELD] is ps.SERVER_TIMESTAMP
+    assert option == {"last_update_time": "t0"}
+    assert {**db.docs["hcg"], ps.STAMP_FIELD: "old"} == HCG  # phone is gone, not null
+
+
+def test_restore_skips_a_scheme_edited_since_the_patch(run, restore, capsys):
+    db, backups = run(patch_hcg(), {"hcg": HCG}, "--write")
+    db.docs["hcg"]["summary"] = "Approved suggestion"
+    restore(db, backups, "--write")
+    assert db.writes == []
+    assert db.docs["hcg"]["summary"] == "Approved suggestion"
+    out = capsys.readouterr().out
+    assert "SKIP hcg" in out and "restored 0 of 1" in out
+
+
+def test_restore_skips_a_scheme_edited_between_its_read_and_write(run, restore, capsys):
+    db, backups = run(patch_hcg(), {"hcg": HCG}, "--write")
+    db.error = FailedPrecondition("changed")
+    restore(db, backups, "--write")
+    assert "restored 0 of 1" in capsys.readouterr().out
+
+
+def test_restore_refuses_a_backup_without_patched_values(monkeypatch, tmp_path):
     db = FakeDb({"hcg": HCG})
     monkeypatch.setattr(ps, "load_environment", lambda env: env)
     monkeypatch.setattr(ps, "firestore_client", lambda _name: db)
     backup = tmp_path / "backup.json"
     backup.write_text(json.dumps({"hcg": {"summary": "Monthly cash grant", "last_scraped_update": "old"}}))
-    ps.main(["dev", "--restore", str(backup)])
+    with pytest.raises(SystemExit, match="older backup format"):
+        ps.main(["dev", "--restore", str(backup), "--write"])
     assert db.writes == []
-    ps.main(["dev", "--restore", str(backup), "--write"])
-    [(doc_id, data, _)] = db.writes
-    assert data == {"summary": "Monthly cash grant", ps.STAMP_FIELD: ps.SERVER_TIMESTAMP}
 
 
 def test_default_backups_land_in_the_gitignored_data_folder():
