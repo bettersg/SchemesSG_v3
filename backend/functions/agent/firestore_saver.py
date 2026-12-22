@@ -291,9 +291,12 @@ class FirestoreChatSaver(BaseCheckpointSaver):
         )
         ref.set(data)
 
-        # Also update a lightweight pointer on the root document for "latest" status
-        root_ref = self.client.collection(self.checkpoints_collection).document(thread_id)
-        root_ref.set({"latest_checkpoint_id": checkpoint_id, "last_updated": data["last_updated"]}, merge=True)
+        # Also update a lightweight pointer on the root document for "latest" status. Only the main
+        # graph's checkpoints are the session: the follow-up subgraph writes its own under a
+        # namespace, and a turn cut right after it left "latest" on one, breaking the chat (#528).
+        if not config["configurable"].get("checkpoint_ns"):
+            root_ref = self.client.collection(self.checkpoints_collection).document(thread_id)
+            root_ref.set({"latest_checkpoint_id": checkpoint_id, "last_updated": data["last_updated"]}, merge=True)
 
         return {
             "configurable": {"thread_id": thread_id, "checkpoint_ns": checkpoint_ns, "checkpoint_id": checkpoint_id}
@@ -405,8 +408,15 @@ class FirestoreChatSaver(BaseCheckpointSaver):
                         }
                     }
 
+                # A main-graph read gets the checkpoint's full config, which LangGraph indexes when the
+                # checkpoint came from a subgraph. Subgraph reads keep the caller's config, as before.
+                saved_config = (
+                    config
+                    if config["configurable"].get("checkpoint_ns")
+                    else {"configurable": {"thread_id": thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint_id}}
+                )
                 return CheckpointTuple(
-                    config=config,
+                    config=saved_config,
                     checkpoint=checkpoint,
                     metadata=metadata,
                     parent_config=parent_config,

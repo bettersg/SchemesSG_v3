@@ -18,6 +18,7 @@ from firebase_functions import https_fn, options
 from loguru import logger
 from utils.auth import verify_auth_token
 from utils.cors_config import get_cors_headers, handle_cors_preflight
+from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import retirement_validation_error
 
 
@@ -36,6 +37,7 @@ def is_local_dev() -> bool:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_2,  # Increased for pipeline processing in local dev
+    secrets=RUNTIME_SECRETS,
 )
 def update_scheme(req: https_fn.Request) -> https_fn.Response:
     """

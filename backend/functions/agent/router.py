@@ -1,8 +1,9 @@
 import json
+import re
 from time import perf_counter
 from typing import Annotated, Any, TypedDict
 
-from integrations import LLMManager
+from integrations import LLMManager, is_content_filter_error
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
@@ -14,8 +15,8 @@ from utils.logging_setup import setup_logging
 
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
-from .followup import FollowupSubgraph
-from .prompts.router import ROUTER_AGENT_SYSTEM_TEMPLATE
+from .followup import FollowupSubgraph, latest_user_message, written_language
+from .prompts.router import REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
     fetch_webpage_tool,
@@ -24,10 +25,12 @@ from .tools import (
     retrieve_schemes_by_ids_tool,
     search_schemes_tool,
 )
+from .tools.load_skill import CRISIS_LINES_TEXT
+from .unanswered_tool_calls import answer_unanswered_tool_calls
 
 
 logger = setup_logging()
-MODEL_NAME = "gpt-5.4-mini"
+MODEL_NAME = "gpt-6-luna"
 DEFAULT_TEMPERATURE = 0.7
 DEFAULT_MAX_COMPLETION_TOKENS = 1500
 
@@ -38,18 +41,32 @@ CONTENT_FILTER_REFUSAL = (
     "What kind of assistance are you looking for?"
 )
 
+# Shown instead of the refusal when the filter blocked self-harm or violence:
+# the person may be at risk, so they get crisis lines, not "I can't help".
+CRISIS_FILTER_REPLY = (
+    "It sounds like you may be going through something very hard, and you don't have to face it "
+    "alone. Please reach out to one of these lines:\n"
+    + CRISIS_LINES_TEXT
+    + "\n\nIf you or someone else is in immediate danger, call 999 or 995 now. "
+    "I'm also here to help you find support schemes whenever you're ready."
+)
+# Azure reports per-category results in the error body, e.g.
+# 'self_harm': {'filtered': True, 'severity': 'medium'}. Older openai clients put the body in the
+# message; newer ones (the deployed requirements.txt) only on err.body, so search both.
+_CRISIS_FILTER_PATTERN = re.compile(
+    r"""["'](?:self_harm|violence)["']\s*:\s*\{[^}]*["']filtered["']\s*:\s*true""",
+    re.IGNORECASE,
+)
 
-def _is_content_filter_error(err: Exception) -> bool:
-    """True when an LLM error is an Azure OpenAI content-policy block.
 
-    We match on the error's structure/text rather than importing the openai
-    exception class, since the error reaches us wrapped by LangChain and the
-    concrete type can vary across versions.
-    """
-    code = getattr(err, "code", None)
-    if code == "content_filter":
-        return True
-    return "content_filter" in str(err) or "ResponsibleAIPolicyViolation" in str(err)
+def _crisis_skill_loaded_this_turn(messages: list) -> bool:
+    """Whether load_skills returned crisis_support since the user's latest message."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if getattr(message, "name", None) == "load_skills" and "crisis_support" in str(message.content):
+            return True
+    return False
 
 
 class RouterAgentState(TypedDict):
@@ -91,7 +108,7 @@ class RouterAgentGraph:
 
     def call_chat_llm(self, state: RouterAgentState, config: RunnableConfig | None = None) -> dict[str, Any]:
         llm_with_tools = self._build_llm_with_tools()
-        all_messages = state.get("messages", [])
+        all_messages = answer_unanswered_tool_calls(state.get("messages", []))
         trace_id = (config or {}).get("configurable", {}).get("thread_id")
         stage = "routing_model_call"
         for message in reversed(all_messages):
@@ -100,14 +117,26 @@ class RouterAgentGraph:
             if getattr(message, "type", "") == "tool":
                 stage = "answer_model_call"
                 break
+        prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
+        language = written_language(latest_user_message(state))
+        if language:
+            # Last in the prompt so it outweighs the history and tool results,
+            # whose scheme data is often in another language.
+            prompt.append(SystemMessage(REPLY_LANGUAGE_REMINDER.format(language=language)))
         started_at = perf_counter()
         try:
-            response = llm_with_tools.invoke([SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages)
+            response = llm_with_tools.invoke(prompt)
         except Exception as err:
             # Azure OpenAI blocks disallowed prompts/responses (hate, sexual,
             # etc.) with a content_filter error. Turn that into a calm refusal
             # so the stream ends cleanly instead of hanging on an exception.
-            if _is_content_filter_error(err):
+            if is_content_filter_error(err):
+                # A blocked message about self-harm or violence, or a blocked answer on a turn
+                # already in crisis mode (Azure then names no category).
+                blocked = f"{err} {getattr(err, 'body', '')}"
+                if _CRISIS_FILTER_PATTERN.search(blocked) or _crisis_skill_loaded_this_turn(all_messages):
+                    logger.info("Content filter blocked self-harm or violence; returning crisis lines")
+                    return {"messages": [AIMessage(content=CRISIS_FILTER_REPLY)]}
                 logger.info("Content filter triggered; returning safe refusal")
                 return {"messages": [AIMessage(content=CONTENT_FILTER_REFUSAL)]}
             raise RuntimeError(f"LLM invocation failed: {err}") from err

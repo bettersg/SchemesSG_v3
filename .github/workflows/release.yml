@@ -42,3 +42,39 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx semantic-release
+
+  # Puts the new release on the site's What's new page now, instead of at the next
+  # daily run. A separate job: the release job runs npm packages, which must never
+  # see the production key.
+  refresh-whats-new:
+    needs: release
+    runs-on: ubuntu-latest
+    # Read the latest release tag; nothing else.
+    permissions:
+      contents: read
+    # The daily 10am run catches up if this fails, e.g. before the function first deploys.
+    continue-on-error: true
+    steps:
+      - name: Wait for the release to reach the releases feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          for attempt in $(seq 1 10); do
+            if curl -fsS "https://github.com/$GITHUB_REPOSITORY/releases.atom" | grep -q "/$tag</id>"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning::$tag is not in the releases feed yet; the daily run will pick it up"
+
+      - name: Run the What's new sync
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_PROD }}
+        run: |
+          key="$RUNNER_TEMP/gcloud.json"
+          printf '%s' "$SA_KEY" > "$key"
+          gcloud auth activate-service-account --key-file="$key" --quiet
+          rm -f "$key"
+          gcloud scheduler jobs run firebase-schedule-scheduled_whats_new_sync-asia-southeast1 \
+            --project schemessg --location asia-southeast1

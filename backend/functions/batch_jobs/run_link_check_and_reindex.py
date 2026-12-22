@@ -26,6 +26,7 @@ from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from utils.check_link import check_link_health, classify_link_result
 from utils.reindex_embeddings import reindex_embeddings
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from batch_jobs.slack_blocks import (
     build_link_check_error_message,
@@ -348,6 +349,7 @@ def run_link_check_and_reindex_core(db=None) -> Dict[str, Any]:
     memory=options.MemoryOption.GB_2,
     timeout_sec=540,  # 9 minutes max
     retry_count=1,
+    secrets=RUNTIME_SECRETS,
 )
 def scheduled_link_check_and_reindex(event: scheduler_fn.ScheduledEvent) -> None:
     """

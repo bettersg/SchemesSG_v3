@@ -66,8 +66,8 @@ User submits scheme (/contribute)
 | `functions/new_scheme/` | Firestore trigger + Slack approval workflow for new submissions |
 | `functions/scripts/` | Setup scripts (populate embeddings, test vector search) |
 | `functions/.env` | Local development (uses local scheme-processor) |
-| `functions/.env.dev` | Dev deployment credentials (`schemessg-v3-dev`) |
-| `functions/.env.prod` | Prod deployment credentials (`schemessg`) |
+| `functions/.env.dev` | Dev config for scripts and `scheme-processor/deploy.sh` (`schemessg-v3-dev`) |
+| `functions/.env.prod` | Prod config for scripts and `scheme-processor/deploy.sh` (`schemessg`) |
 | `scheme-processor/` | Cloud Run service (Python 3.11) - web scraping, LLM extraction |
 | `scripts/` | Data management scripts - see [scripts/README.md](scripts/README.md) |
 | `firestore.indexes.json` | Firestore indexes including vector search index |
@@ -101,17 +101,20 @@ backend/
 
 ### Environment Setup
 
-1. Get credentials from project maintainers:
-   ```bash
-   # Required files
-   functions/.env              # Dev credentials
-   functions/creds.json        # Firebase service account
-   ```
-
-2. Copy example and fill in values:
+1. Copy the example and fill in the config values (a maintainer can share them):
    ```bash
    cp functions/.env.example functions/.env
    ```
+
+2. Fill in the secrets from Secret Manager with your own gcloud login. You need dev
+   access: ask a maintainer to add you.
+   ```bash
+   gcloud auth login
+   uv run python scripts/pull_secrets.py dev   # writes functions/.env (and .env.dev if present)
+   ```
+   Re-run it after a secret is rotated. It never prints values.
+
+3. Get `functions/creds.json` (development Firebase service account) from a maintainer.
 
 ### Backend Development Compose
 
@@ -163,6 +166,7 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 | `/update_scheme` | POST | Submit new scheme or request edit |
 | `/feedback` | POST | Submit user feedback |
 | `/retrieve_search_queries/{session_id}` | GET | Get search history |
+| `/whats_new` | GET | Public: app updates, and schemes added in the last 30 days dated by the reindex that made them searchable |
 | `/slack_trigger_message` | POST | Trigger Slack review message |
 | `/slack_interactive` | POST | Handle Slack buttons/modals |
 | `/keep_endpoints_warm-0` | GET | Warmup function (scheduled) |
@@ -239,6 +243,22 @@ cd backend/functions
 uv run python -m scripts.run_link_check_and_reindex
 ```
 
+### scheduled_whats_new_sync
+**Schedule**: Daily (10am SGT), and right after every release: the `refresh-whats-new` job in
+`.github/workflows/release.yml` runs it once the new release is in the feed.
+
+**What it does**: reads the 10 latest GitHub releases from the repository's releases Atom feed,
+and for each release not yet in Firestore `whatsNew/{tag}` has the LLM rewrite its notes into
+plain-language entries in English, Chinese, Malay and Tamil. A release with nothing visitors would
+notice is stored with no entries, so it is not sent again. The `/whats_new` endpoint serves the
+stored entries to the frontend `/whats-new` page.
+
+**Manual trigger**:
+```bash
+cd backend/functions
+uv run python -c "from whats_new.whats_new import sync_whats_new_core; sync_whats_new_core()"
+```
+
 ## Scripts
 
 For detailed documentation on all scripts, see [scripts/README.md](scripts/README.md).
@@ -282,8 +302,8 @@ The deploy script:
 
 ### Credential Files
 - `functions/.env` - Local development (uses local scheme-processor)
-- `functions/.env.dev` - Dev deployment (GitHub Actions → `schemessg-v3-dev`)
-- `functions/.env.prod` - Prod deployment (GitHub Actions → `schemessg`)
+- `functions/.env.dev` - Dev config for scripts and `scheme-processor/deploy.sh`; secrets via `scripts/pull_secrets.py dev`
+- `functions/.env.prod` - Prod config for scripts and `scheme-processor/deploy.sh`; secrets via `scripts/pull_secrets.py prod` (project owners only)
 - `functions/creds.json` - Dev service account
 - `functions/creds.prod.json` - Prod service account
 
@@ -301,7 +321,8 @@ The deploy script:
 - `firestore-backup/`
 
 ### Environment Variables
-See `functions/.env.example` for required variables:
+Deployed, config comes from the `FUNCTIONS_ENV_VARS*` GitHub secrets and secrets from Secret Manager
+(see Secrets in `backend/AGENTS.md`). Locally, see `functions/.env.example` for required variables:
 - Firebase Admin SDK credentials (`FB_*`)
 - Azure OpenAI credentials
 - Slack tokens (bot token, signing secret)

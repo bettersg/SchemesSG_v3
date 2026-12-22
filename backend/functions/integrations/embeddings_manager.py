@@ -7,6 +7,7 @@ embedding client, and keeps Azure wiring out of retrieval code.
 
 import hashlib
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
@@ -22,7 +23,7 @@ load_dotenv()
 PRESET_EMBEDDING_CONFIGS = {
     "text-embedding-3-large": {
         "endpoint": os.getenv("AZURE_OPENAI_ENDPOINT_SEA"),
-        "api_key": os.getenv("AZURE_OPENAI_API_KEY_EMBEDDING"),
+        "api_key": os.getenv("AZURE_OPENAI_API_KEY_SEA"),
         "api_version": os.getenv("OPENAI_API_VERSION"),
         "dimensions": 2048,
     }
@@ -32,6 +33,7 @@ EMBEDDING_REQUEST_TIMEOUT_SECONDS = 6.0
 EMBEDDING_MAX_RETRIES = 1
 TOKENIZER_ASSET = Path(__file__).resolve().parents[1] / "assets" / "tiktoken" / "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
 TOKENIZER_SHA256 = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+_REPLACE_ATTEMPTS = 5
 
 
 def prepare_tokenizer_cache() -> None:
@@ -43,14 +45,28 @@ def prepare_tokenizer_cache() -> None:
     if hashlib.sha256(data).hexdigest() != TOKENIZER_SHA256:
         raise ValueError("Packaged cl100k_base tokenizer checksum mismatch")
     destination = cache_dir / TOKENIZER_ASSET.name
-    if destination.is_file() and destination.read_bytes() == data:
-        return
+    try:
+        if destination.is_file() and destination.read_bytes() == data:
+            return
+    except PermissionError:
+        # Windows refuses to open a file another initializer is replacing; the
+        # write below retries until it can.
+        pass
     cache_dir.mkdir(parents=True, exist_ok=True)
     # Atomic replacement lets concurrent initializers share the writable cache.
     with TemporaryDirectory(dir=cache_dir) as temporary_dir:
         temporary_file = Path(temporary_dir) / TOKENIZER_ASSET.name
         temporary_file.write_bytes(data)
-        temporary_file.replace(destination)
+        # Windows refuses to replace a file another initializer has open or is
+        # itself replacing, for a few milliseconds; Linux never refuses.
+        for attempt in range(_REPLACE_ATTEMPTS):
+            try:
+                temporary_file.replace(destination)
+                break
+            except PermissionError:
+                if attempt == _REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(0.05)
 
 
 @dataclass(frozen=True)

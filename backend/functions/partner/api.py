@@ -45,6 +45,7 @@ from utils.catalog_filtering import parse_updated_since
 from utils.catalog_pagination import is_valid_cursor
 from utils.json_utils import safe_json_dumps
 from utils.partner_auth import AuthError, check_and_increment_rate_limit, verify_partner_key
+from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES, RETIRED_STATUS
 
 from .routing import Route, RouteError, resolve_route
@@ -81,6 +82,7 @@ def create_firebase_manager() -> FirebaseManager:
     # the load. The lazy import is the half we control, and it starts paying off
     # the moment agent.handler defers its own import.
     memory=options.MemoryOption.GB_2,
+    secrets=RUNTIME_SECRETS,
 )
 def partner_api(req: https_fn.Request) -> https_fn.Response:
     """Handler for the partner API.

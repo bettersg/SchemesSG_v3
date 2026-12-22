@@ -29,6 +29,7 @@ from new_scheme.new_scheme_blocks import (
 )
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web import WebClient
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from slack_integration.block_kit import build_review_locked_message, build_review_message, build_review_modal
 from slack_integration.slack_utils import verify_slack_signature
@@ -58,6 +59,7 @@ def get_slack_client() -> WebClient:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
+    secrets=RUNTIME_SECRETS,
 )
 def slack_trigger_message(req: https_fn.Request) -> https_fn.Response:
     """
@@ -148,6 +150,7 @@ def slack_trigger_message(req: https_fn.Request) -> https_fn.Response:
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
     timeout_sec=540,  # 9 minutes max for batch processing
+    secrets=RUNTIME_SECRETS,
 )
 def slack_scan_and_notify(req: https_fn.Request) -> https_fn.Response:
     """
@@ -234,6 +237,7 @@ def slack_scan_and_notify(req: https_fn.Request) -> https_fn.Response:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
+    secrets=RUNTIME_SECRETS,
 )
 def slack_interactive(req: https_fn.Request) -> https_fn.Response:
     """

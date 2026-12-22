@@ -8,12 +8,17 @@ export type StatusStep = {
   label: string;
   message: string;
   phase?: string;
+  /** Stable step id from the backend tool, for translated wording. */
+  code?: string;
+  params?: Record<string, string | number>;
 };
 
 export type BotMessage = {
   type: "bot";
   text: string;
   schemeUpdateCount?: number;
+  /** The answer gives a phone number; ask the user to check it (#514). */
+  checkNumbers?: boolean;
   statusSteps?: StatusStep[];
   rating?: "up" | "down";
 };

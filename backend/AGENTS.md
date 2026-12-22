@@ -34,6 +34,31 @@ without the other silently diverges dev from deployed behavior.
 - Never commit `functions/.env*`, `functions/creds*.json`, or
   `prod_schemes_data.json` — see root `.gitignore`.
 
+## Secrets
+
+Config comes from `functions/.env` (the `FUNCTIONS_ENV_VARS*` GitHub secrets
+when deployed). Secrets come from Secret Manager, declared and given values in
+`bettersg/schemessg-infra`:
+
+- Functions: `RUNTIME_SECRETS` in `functions/utils/runtime_secrets.py`, which
+  every function lists in `secrets=[...]` (a unit test checks). Deployed, they
+  must not also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep
+  them in `functions/.env`: the emulator logs that it can't read Secret Manager
+  and uses the `.env` value. `uv run python scripts/pull_secrets.py dev` fills
+  them from Secret Manager with your gcloud login (needs dev access).
+- scheme-processor service and content check job: `SECRETS` in
+  `scheme-processor/deploy.sh`. It never passes a Secret Manager name from the
+  env file as a plain env var.
+- One secret per credential: every model is on the SEA resource, so
+  `AZURE_OPENAI_API_KEY_SEA` (with `AZURE_OPENAI_ENDPOINT_SEA`) is the app's only
+  Azure key, for chat, embeddings, extraction, tagging and the content check.
+
+To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
+list it as above, then remove it from `FUNCTIONS_ENV_VARS*`, in the order the
+runbook gives (the deploy fails until the name leaves `FUNCTIONS_ENV_VARS*`).
+Adding, rotating, moving and access: `docs/secrets-runbook.md` in
+`bettersg/schemessg-infra` (contributors only).
+
 ## Verification
 
 - Focused pytest file while developing, then `uv run --frozen pytest`

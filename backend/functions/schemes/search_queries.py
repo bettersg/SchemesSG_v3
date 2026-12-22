@@ -11,6 +11,7 @@ from loguru import logger
 from utils.auth import verify_auth_token
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 
 def create_firebase_manager() -> FirebaseManager:
@@ -22,6 +23,7 @@ def create_firebase_manager() -> FirebaseManager:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,  # Increases memory to 1GB
+    secrets=RUNTIME_SECRETS,
 )
 def retrieve_search_queries(req: https_fn.Request) -> https_fn.Response:
     """

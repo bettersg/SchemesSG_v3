@@ -109,6 +109,53 @@ describe("chat streaming", () => {
     });
   });
 
+  it("reports a stream that closes before the done marker as an error", async () => {
+    // #528: Cloud Run cuts the response at its timeout with no event at all.
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            'data: {"type":"status","data":{"phase":"session_started"}}\n\n',
+          ),
+        );
+        controller.close();
+      },
+    });
+    fetchWithAuth.mockResolvedValue(new Response(body));
+    const lifecycle: string[] = [];
+
+    await streamChat("help me", {
+      onEvent: (event) => lifecycle.push(event.type),
+      onError: () => lifecycle.push("error"),
+      onEnd: () => lifecycle.push("end"),
+    });
+
+    expect(lifecycle).toEqual(["status", "error", "end"]);
+  });
+
+  it("ends the stream on a server error event without a second error", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            'data: {"type":"error","data":{"reason":"timeout"}}\n\n',
+          ),
+        );
+        controller.close();
+      },
+    });
+    fetchWithAuth.mockResolvedValue(new Response(body));
+    const lifecycle: string[] = [];
+
+    await streamChat("help me", {
+      onEvent: (event) => lifecycle.push(`event:${event.type}`),
+      onError: () => lifecycle.push("onError"),
+      onEnd: () => lifecycle.push("end"),
+    });
+
+    expect(lifecycle).toEqual(["event:error", "end"]);
+  });
+
   it("treats cancellation as recovery instead of a stream error", async () => {
     fetchWithAuth.mockRejectedValue(
       new DOMException("The operation was aborted", "AbortError"),

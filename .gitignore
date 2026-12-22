@@ -168,6 +168,7 @@ tags
 # .lock
 *.lock
 !backend/uv.lock
+!backend/scheme-processor/uv.lock
 
 # DS_Store (MacOS)
 .DS_Store
@@ -182,6 +183,7 @@ backend/dev_schemes_data.json
 # Local benchmark artifacts may contain production-derived records.
 backend/scripts/benchmark_out/*
 !backend/scripts/benchmark_out/SEARCH_BENCHMARK_BRIEF.md
+!backend/scripts/benchmark_out/AGENT_CRISIS_EVAL_BRIEF.md
 backend/firestore-backup/
 backend/functions/reports/
 
@@ -313,3 +315,7 @@ frontend/.pr-shots/
 
 # Vendored by frontend/scripts/copy-lottie-wasm.mjs on postinstall.
 frontend/public/dotlottie-player.wasm
+
+# Lingui compiled catalogs
+frontend/src/locales/**/messages.ts
+frontend/src/locales/**/messages.js

@@ -5,6 +5,9 @@ export const SCHEMES_SG_LOGO_URL = `${SITE_URL}/logo.svg`;
 // Organization.logo for every crawler.
 export const SCHEMES_SG_LOGO_PNG_URL = `${SITE_URL}/icon.png`;
 export const SCHEMES_SG_OG_IMAGE_URL = `${SITE_URL}/opengraph-image.png`;
+// Last known catalogue size, rounded down to the hundred. Shown when the live
+// count can't be read; raise it when the catalogue passes the next hundred.
+export const FALLBACK_SCHEME_COUNT = 700;
 
 export const SEO_COPY = {
   productName: "Schemes.sg",
@@ -28,6 +31,9 @@ export const SEO_COPY = {
   termsTitle: "Terms of Service | Schemes.sg",
   termsDescription:
     "The terms that apply when you use Schemes.sg or access its scheme data.",
+  whatsNewTitle: "What's New | Schemes.sg",
+  whatsNewDescription:
+    "Schemes recently added to Schemes.sg, and the latest changes to the site.",
   schemeDescriptionFallback:
     "Access government and community schemes from agencies like MSF, MOH, HDB, CPF, and more, all in one searchable database.",
 };

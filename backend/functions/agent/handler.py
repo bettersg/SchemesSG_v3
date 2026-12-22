@@ -14,9 +14,11 @@ from utils.auth import verify_auth_token
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
 from utils.logging_setup import setup_logging
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 from .engine import stream_chat_events
 from .event_type import AgentStreamEventType, StatusPhase
+from .telemetry import error_type
 
 
 logger = setup_logging()
@@ -29,6 +31,7 @@ def stream_chat_events_sync(input_text: str, session_id: str):
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
+    secrets=RUNTIME_SECRETS,
 )
 def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
     """HTTP endpoint for runtime-based agent chat and streaming."""
@@ -110,6 +113,11 @@ def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
 
                         # Forward non-text events with explicit type/data for frontend handling.
                         yield f"data: {safe_json_dumps({'type': event_type, 'data': event_data})}\n\n"
+                except Exception as exc:
+                    # The response is already streaming, so a failed turn can only be reported in-band.
+                    logger.exception("Agent chat stream failed", exc)
+                    reason = "timeout" if error_type(exc) == "timeout" else "error"
+                    yield f"data: {safe_json_dumps({'type': AgentStreamEventType.ERROR, 'data': {'reason': reason}})}\n\n"
                 finally:
                     close = getattr(events, "close", None)
                     if close is not None:

@@ -11,6 +11,7 @@ from firebase_functions import https_fn, options
 from google.cloud import firestore
 from utils.auth import verify_auth_token
 from utils.cors_config import get_cors_headers, handle_cors_preflight
+from utils.runtime_secrets import RUNTIME_SECRETS
 
 
 def create_firebase_manager() -> FirebaseManager:
@@ -21,6 +22,7 @@ def create_firebase_manager() -> FirebaseManager:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
+    secrets=RUNTIME_SECRETS,
 )
 def feedback(req: https_fn.Request) -> https_fn.Response:
     """

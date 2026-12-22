@@ -25,4 +25,8 @@ export const handlers = [
       has_more: false,
     });
   }),
+  // The navbar asks returning visitors' browsers for this on every page.
+  http.get(`${TEST_API_URL}/whats_new`, () =>
+    HttpResponse.json({ updates: [], new_schemes: [] }),
+  ),
 ];

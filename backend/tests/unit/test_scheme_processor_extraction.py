@@ -49,8 +49,8 @@ def llm(monkeypatch):
     fake.completion = completion
     monkeypatch.setitem(sys.modules, "litellm", fake)
     monkeypatch.syspath_prepend(str(PROCESSOR_ROOT))
-    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "test-key")
-    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.invalid")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY_SEA", "test-key")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://example.invalid")
     for name in [n for n in sys.modules if n == "app" or n.startswith("app.")]:
         monkeypatch.delitem(sys.modules, name)
     module = importlib.import_module("app.services.llm_extractor")

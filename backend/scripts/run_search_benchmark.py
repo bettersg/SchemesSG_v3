@@ -89,7 +89,7 @@ def prod_db():
 def embedder():
     return AzureOpenAIEmbeddings(
         azure_endpoint=require_env("AZURE_OPENAI_EMBEDDING_ENDPOINT"),
-        api_key=require_env("AZURE_OPENAI_EMBEDDING_API_KEY"),
+        api_key=require_env("AZURE_OPENAI_API_KEY_SEA"),
         api_version=require_env("OPENAI_EMBEDDING_API_VERSION"),
         model=require_env("AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME"),
         dimensions=2048,

@@ -278,13 +278,18 @@ AGE_BAND_TERMS = [  # (term, lo, hi)
 AGE_TERM_NAMES = {t for t, _, _ in AGE_BAND_TERMS}
 
 
+MIN_BAND_OVERLAP_YEARS = 2  # same rule as scheme-processor app/taxonomy.py
+
+
 def age_terms(age_min, age_max):
-    """Terms whose band overlaps [age_min, age_max]; None bounds are open. Returns None if no age given."""
+    """Terms whose band shares >= MIN_BAND_OVERLAP_YEARS years with [age_min, age_max]; None bounds are open.
+    Falls back to any overlap when the range is too narrow for that. Returns None if no age given."""
     if age_min is None and age_max is None:
         return None
     lo = 0 if age_min is None else age_min
     hi = 200 if age_max is None else age_max
-    return {t for t, a, b in AGE_BAND_TERMS if lo <= b and hi >= a}
+    overlap = {t: min(hi, b) - max(lo, a) + 1 for t, a, b in AGE_BAND_TERMS}
+    return {t for t, y in overlap.items() if y >= MIN_BAND_OVERLAP_YEARS} or {t for t, y in overlap.items() if y >= 1}
 
 
 # ---------------------------------------------------------------- frontend category mapping (10 categories kept)
