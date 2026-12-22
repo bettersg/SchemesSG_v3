@@ -1,0 +1,3 @@
+# The dashboard is built from the production export and has no login: serve this machine only.
+[server]
+address = "127.0.0.1"
