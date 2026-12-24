@@ -321,16 +321,11 @@ The deploy script:
 - `firestore-backup/`
 
 ### Environment Variables
-Deployed Firebase config comes from `FUNCTIONS_ENV_VARS*`. Functions bind
-Secret Manager names from `functions/utils/runtime_secrets.py`. The
-scheme-processor service and job bind them in `scheme-processor/deploy.sh`.
-Declare and populate a new secret in `bettersg/schemessg-infra`, then follow
-that repository's `docs/secrets-runbook.md` when migrating an existing
-environment variable. A name must leave `FUNCTIONS_ENV_VARS*` before the
-deployment that binds it as a secret can succeed.
-
-For local development, fill `functions/.env` from `functions/.env.example`
-and run `uv run python scripts/pull_secrets.py dev` using development access.
+Deployed, config comes from the `FUNCTIONS_ENV_VARS*` GitHub secrets and secrets from Secret Manager
+(see Secrets in `backend/AGENTS.md`). Locally, see `functions/.env.example` for required variables:
+- Firebase Admin SDK credentials (`FB_*`)
+- Azure OpenAI credentials
+- Slack tokens (bot token, signing secret)
 
 ## Troubleshooting
 

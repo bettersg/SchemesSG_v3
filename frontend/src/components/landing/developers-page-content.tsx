@@ -5,7 +5,9 @@
  * pairing prose with a dark code panel), built from the existing landing
  * primitives and palette.
  *
- * The code panel's dark surface is documented in
+ * One deviation from DESIGN.md, which keeps dark surfaces to the landing CTA
+ * fold: the code panel is dark, because a reference page's defining element is
+ * the sample. It stays in palette via `--schemes-blue-900`. See
  * docs/adr/0004-dark-code-panel-on-the-developers-reference.md.
  */
 
