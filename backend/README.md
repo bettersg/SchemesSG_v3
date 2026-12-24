@@ -320,12 +320,23 @@ The deploy script:
 - `prod_schemes_data.json`
 - `firestore-backup/`
 
-### Environment Variables
-Deployed, config comes from the `FUNCTIONS_ENV_VARS*` GitHub secrets and secrets from Secret Manager
-(see Secrets in `backend/AGENTS.md`). Locally, see `functions/.env.example` for required variables:
-- Firebase Admin SDK credentials (`FB_*`)
-- Azure OpenAI credentials
-- Slack tokens (bot token, signing secret)
+### Runtime configuration and secrets
+
+Firebase configuration comes from the `FUNCTIONS_ENV_VARS*` GitHub secrets.
+Deployed credentials come from Secret Manager. Firebase Functions bind
+`RUNTIME_SECRETS` from `functions/utils/runtime_secrets.py`. The scheme-processor
+service and content-check job bind `SECRETS` in `scheme-processor/deploy.sh`.
+
+To migrate a credential, declare and populate it in `bettersg/schemessg-infra`,
+add the application binding, and remove that name from `FUNCTIONS_ENV_VARS*`
+before deploying. The infrastructure repository's `docs/secrets-runbook.md`
+describes the coordination and access steps.
+
+For local work, fill `functions/.env` from `functions/.env.example` and run
+`uv run python scripts/pull_secrets.py dev` with development access.
+Use the documented download-to-JSON and import workflow for an approved
+production export. The emulator is single-project, so run it as
+`schemessg-v3-dev` and import through the development configuration.
 
 ## Troubleshooting
 

@@ -77,6 +77,7 @@ addopts = '-ra --strict-config --strict-markers --cov=functions --cov-report=ter
 markers = [
     "unit: isolated tests with no external services",
     "integration: handler and component tests with external boundaries replaced",
+    "eval: deterministic agent and search evaluation replays through the backend runtime",
     "smoke: opt-in tests against explicitly configured non-production services",
 ]
 filterwarnings = [
