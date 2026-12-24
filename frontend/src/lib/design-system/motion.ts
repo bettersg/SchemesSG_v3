@@ -1,5 +1,3 @@
-// Motion tokens. Per DESIGN.md: 150–200ms for state, 400ms for entrance,
-// easeOut, and static reduced-motion fallbacks for persistent animations.
 // Durations and delays are seconds for Framer Motion unless suffixed with Ms.
 //
 // Usage:

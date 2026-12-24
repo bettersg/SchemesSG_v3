@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The original per-scope layout is recorded here. The current instruction entry points are checked by `scripts/test-harness.sh`.
 
 ## Date
 

@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-`DESIGN.md` sets a Flat-By-Default product register and keeps large dark fields to
+The original design specification set a flat product register and keeps large dark fields to
 the landing CTA fold: "the only large blue field". The `/developers` partner API
 reference breaks that shape, because its defining element is a code sample and a
 code sample on a warm off-white surface reads as prose rather than as something to
@@ -23,10 +23,10 @@ undocumented departure with a note attached.
 
 Two adjacent constraints also apply:
 
-- **The Wayfinding Rule** (`DESIGN.md:167`): "Color carries meaning or it doesn't
+- **The Wayfinding Rule** (original design specification): "Color carries meaning or it doesn't
   appear. ... Amber means 'pay attention' and is limited to alerts or rare strong
   CTAs. Anything else is neutral. No decorative color, anywhere."
-- **Amber** (`DESIGN.md:149`) is "Reserved for alerts, advisories, and rare strong
+- **Amber** (original design specification) is "Reserved for alerts, advisories, and rare strong
   CTAs ... Never decorative."
 
 An earlier revision of the code panel used `--schemes-amber-100` as the

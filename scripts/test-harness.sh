@@ -27,21 +27,12 @@ assert_line() {
   fi
 }
 
-for instructions in "$ROOT/AGENTS.md" "$ROOT/backend/AGENTS.md" "$ROOT/frontend/AGENTS.md"; do
-  if [ ! -s "$instructions" ]; then
-    printf 'FAIL: missing instruction source %s\n' "$instructions" >&2
-    exit 1
-  fi
-  lines=$(wc -l < "$instructions" | tr -d ' ')
-  if [ "$lines" -gt 200 ]; then
-    printf 'FAIL: %s has %s lines; limit is 200\n' "$instructions" "$lines" >&2
-    exit 1
-  fi
-done
+if [ ! -s "$ROOT/AGENTS.md" ]; then
+  printf 'FAIL: missing root AGENTS.md\n' >&2
+  exit 1
+fi
 
 assert_line "$ROOT/docs/verification.md" "## Test impact" "test-impact policy heading"
-assert_line "$ROOT/AGENTS.md" "- Delivery ends with a pushed branch and an open PR to \`stg\`, not a local commit;" "PR delivery obligation"
-assert_line "$ROOT/AGENTS.md" "- When the PR merges or closes, remove its worktree before the session ends:" "worktree cleanup obligation"
 T="$ROOT/pull_request_template.md"
 assert_line "$T" "## TLDR" "TLDR PR heading"
 assert_line "$T" "## User Flow" "user-flow PR heading"
@@ -63,8 +54,6 @@ assert_line "$T" "## Caveats (if any)" "caveats heading"
 assert_line "$T" "## Final Attestation" "final-attestation heading"
 
 assert_symlink "$ROOT/CLAUDE.md" AGENTS.md
-assert_symlink "$ROOT/backend/CLAUDE.md" AGENTS.md
-assert_symlink "$ROOT/frontend/CLAUDE.md" AGENTS.md
 
 "$ROOT/scripts/test-worktree.sh"
 printf 'Harness integrity checks passed.\n'

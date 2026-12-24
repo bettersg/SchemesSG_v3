@@ -94,10 +94,8 @@ export function CodeBlock({
 /**
  * Minimal tokenizer: quoted strings only, brightened rather than coloured.
  *
- * ponytail: deliberately not a real highlighter. Monochrome by design — DESIGN.md
- * reserves colour for wayfinding ("colour carries meaning or it doesn't appear"),
- * and amber specifically for alerts, so a syntax palette has no licence here.
- * Contrast does the same job: values sit at full white against dimmed scaffolding.
+ * Values sit at full white against dimmed scaffolding. See
+ * docs/adr/0004-dark-code-panel-on-the-developers-reference.md.
  * Reach for a proper grammar only if the samples grow beyond curl and JSON.
  */
 function highlight(code: string) {

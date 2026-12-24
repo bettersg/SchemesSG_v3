@@ -35,8 +35,8 @@ state while preserving the Axe assertion.
 
 ## Decision
 
-- `docs/verification.md` is the authoritative source for local test tiers,
-  change-scope evidence, and test-impact policy.
+- The PR Quality workflow defines the required check commands.
+  `docs/verification.md` records change-scope evidence and test-impact policy.
 - Frontend coverage keeps global floors of 70% statements, functions, and
   lines and 60% branches. Unit/integration coverage and PR Chromium remain
   independently bounded to 120 seconds.

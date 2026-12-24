@@ -11,7 +11,6 @@ Offline harness. Not deployed. Own uv env (`uv run python ...` in this dir). Sec
 - `score_suite.py -suite` — disability vs mental-health suite (NCSS parent roll-up). `category_coverage.py` — 10-category diff old vs v2.
 - `sample_dev.py`, `fetch_carecorner_prod.py`, `fetch_disability_suite.py` — data pulls. `run_jev.py`, `probe_luna.py` — Jev (dropped) / probe.
 - `partner_eval.py` — partner-labelled eval: import a partner review sheet, build gold at NCSS-parent level from transcribed edits, fixed dev/test split, read-only fetch of the rows' scheme text, parent-level P/R/F1 (`score --snapshot` scores the tags the partner reviewed; `score --runs d1 d2 d3` gives mean ± spread). Sheet, edits and gold stay in `data/`.
-- `prompt_preview.md` — rendered system prompt (regenerate after prompt/taxonomy edits; see task_plan.md).
 - data (untracked): `sample_dev_50.jsonl`, `gold_draft.json` (49, model-drafted, NOT yet user-reviewed), `gold_review.csv`, `split.json`, `probes*.json*`, `disability_suite_*`, `carecorner_prod.jsonl`, `runs*/`.
 
 ## Typical loop
