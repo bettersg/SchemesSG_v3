@@ -13,10 +13,13 @@ class AgentStreamEventType(_StringEnum):
     STATUS = "status"
     ACTION_MESSAGE = "action_message"
     TEXT = "text"
+    # The reply gives a phone number: the UI asks the user to check it (#514).
+    CHECK_NUMBERS = "check_numbers"
     SCHEMES_UPDATE = "schemes_update"
     SCHEMES = "schemes"
     FOLLOWUPS = "followups"
     DONE = "done"
+    ERROR = "error"
 
 
 class StatusPhase(_StringEnum):

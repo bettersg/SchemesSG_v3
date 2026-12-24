@@ -15,8 +15,8 @@ from utils.logging_setup import setup_logging
 
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
-from .followup import FollowupSubgraph
-from .prompts.router import ROUTER_AGENT_SYSTEM_TEMPLATE
+from .followup import FollowupSubgraph, latest_user_message, written_language
+from .prompts.router import REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
     fetch_webpage_tool,
@@ -26,6 +26,7 @@ from .tools import (
     search_schemes_tool,
 )
 from .tools.load_skill import CRISIS_LINES_TEXT
+from .unanswered_tool_calls import answer_unanswered_tool_calls
 
 
 logger = setup_logging()
@@ -107,7 +108,7 @@ class RouterAgentGraph:
 
     def call_chat_llm(self, state: RouterAgentState, config: RunnableConfig | None = None) -> dict[str, Any]:
         llm_with_tools = self._build_llm_with_tools()
-        all_messages = state.get("messages", [])
+        all_messages = answer_unanswered_tool_calls(state.get("messages", []))
         trace_id = (config or {}).get("configurable", {}).get("thread_id")
         stage = "routing_model_call"
         for message in reversed(all_messages):
@@ -116,9 +117,15 @@ class RouterAgentGraph:
             if getattr(message, "type", "") == "tool":
                 stage = "answer_model_call"
                 break
+        prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
+        language = written_language(latest_user_message(state))
+        if language:
+            # Last in the prompt so it outweighs the history and tool results,
+            # whose scheme data is often in another language.
+            prompt.append(SystemMessage(REPLY_LANGUAGE_REMINDER.format(language=language)))
         started_at = perf_counter()
         try:
-            response = llm_with_tools.invoke([SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages)
+            response = llm_with_tools.invoke(prompt)
         except Exception as err:
             # Azure OpenAI blocks disallowed prompts/responses (hate, sexual,
             # etc.) with a content_filter error. Turn that into a calm refusal

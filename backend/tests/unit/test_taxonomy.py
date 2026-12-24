@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+
 BACKEND = Path(__file__).resolve().parents[2]
 SP = BACKEND / "scheme-processor"
 sys.path.insert(0, str(SP))
@@ -22,6 +23,18 @@ def test_vendored_copies_are_identical():
 def test_json_matches_generator():
     result = subprocess.run([sys.executable, "export_taxonomy.py", "--check"], cwd=BACKEND / "scripts/ncss_eval")
     assert result.returncode == 0, "run scripts/ncss_eval/export_taxonomy.py to regenerate taxonomy_data.json"
+
+
+def test_source_table_term_names_match_the_vendored_copies():
+    """ncss_eval/taxonomy.py offers the same term_names lookup as the copies, so a vocabulary check works in either."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ncss_source_taxonomy", BACKEND / "scripts/ncss_eval/taxonomy.py")
+    source = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(source)
+    assert source.FIELDS == tx.FIELDS
+    for field in tx.FIELDS:
+        assert source.term_names(field) == tx.term_names(field)
 
 
 def test_every_alias_target_exists_and_no_alias_shadows_a_live_term():
@@ -104,6 +117,40 @@ def test_functions_copy_behaves_the_same():
 )
 def test_age_band_boundaries_are_inclusive(age_min, age_max, expected):
     assert tx.age_terms(age_min, age_max) == expected
+
+
+@pytest.mark.parametrize(
+    "age_min,age_max,expected",
+    [
+        # Partner A review: a youth range starting at 12 is not a primary-school or children programme.
+        (12, 25, {"Teenagers (13-17)", "Youth", "Adults"}),
+        (12, 21, {"Teenagers (13-17)", "Youth"}),
+        (17, 25, {"Youth", "Adults"}),
+        (6, 12, {"Primary school children (7-12)", "Children"}),
+        # Two shared years still count.
+        (11, 18, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        (10, 21, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        # Too narrow for two years in any band: every band touched.
+        (12, 12, {"Primary school children (7-12)", "Children"}),
+        (12, 13, {"Primary school children (7-12)", "Children", "Teenagers (13-17)", "Youth"}),
+        (21, None, {"Adults", "Seniors"}),
+    ],
+)
+def test_one_year_edge_overlap_does_not_tag_a_band(age_min, age_max, expected):
+    assert tx.age_terms(age_min, age_max) == expected
+
+
+def test_apply_age_terms_drops_model_picked_edge_bands():
+    who = tx.apply_age_terms(["Children", "Primary school children (7-12)", "Youth", "Caregivers"], 12, 25)
+    assert who == ["Caregivers", "Teenagers (13-17)", "Youth", "Adults"]
+
+
+@pytest.mark.parametrize("age_min,age_max", [(12, 25), (17, 25), (12, 12), (21, 22), (0, 12), (60, None), (None, 6)])
+def test_every_copy_derives_the_same_age_bands(age_min, age_max):
+    sys.path.insert(0, str(BACKEND / "scripts/ncss_eval"))
+    import taxonomy as eval_tx  # scripts/ncss_eval copy (the eval gate)
+
+    assert fx_tx.age_terms(age_min, age_max) == tx.age_terms(age_min, age_max) == eval_tx.age_terms(age_min, age_max)
 
 
 def test_open_ended_adult_range_implies_seniors_only_if_model_chose_it():

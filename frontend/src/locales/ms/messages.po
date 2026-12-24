@@ -307,6 +307,11 @@ msgstr "Teluk Changi"
 msgid "Chat"
 msgstr "Sembang"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "Semak nombor telefon di laman web rasmi sebelum menelefon."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "Menyemak apa yang tersedia untuk anda"
@@ -1022,6 +1027,11 @@ msgstr "Skim baharu kini tersedia"
 msgid "Newton"
 msgstr "Newton"
 
+#. Error card heading when the chat turn failed before any answer appeared
+#: src/components/chat/streaming-error-card.tsx
+msgid "No answer came through"
+msgstr "Tiada jawapan diterima"
+
 #. Location filter option for schemes not tied to a planning area
 #: src/components/schemes/schemes-filter.tsx
 msgid "No location"
@@ -1554,6 +1564,11 @@ msgstr "Terima kasih atas maklum balas anda."
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "Terima kasih, kami telah menerima cadangan anda. Seorang sukarelawan akan menyemaknya."
 
+#. Chat error after the answer timed out, above a Try again button
+#: src/components/chat/chat-page.tsx
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "Itu mengambil masa terlalu lama. Cuba lagi, atau tanya soalan yang lebih mudah."
+
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
 msgid "The answer stopped partway"
@@ -1605,7 +1620,9 @@ msgstr "Cuba carian atau kategori lain"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "Cuba laras pilihan penapis untuk meluaskan senarai."
 
+#. Button in the chat error card: send the same question again
 #. Button: load the What's new page again
+#: src/components/chat/streaming-error-card.tsx
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Try again"
 msgstr "Cuba lagi"

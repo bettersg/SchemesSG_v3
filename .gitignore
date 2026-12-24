@@ -169,6 +169,7 @@ tags
 *.lock
 !backend/uv.lock
 !backend/scheme-processor/uv.lock
+!analytics/uv.lock
 
 # DS_Store (MacOS)
 .DS_Store

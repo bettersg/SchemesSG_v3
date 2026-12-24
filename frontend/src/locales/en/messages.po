@@ -307,6 +307,11 @@ msgstr "Changi Bay"
 msgid "Chat"
 msgstr "Chat"
 
+#. Note under a chat answer that gives a phone number
+#: src/components/chat/chat-message-list.tsx
+msgid "Check phone numbers on the official website before calling."
+msgstr "Check phone numbers on the official website before calling."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "Checking what's out there for you"
@@ -1022,6 +1027,11 @@ msgstr "New schemes available"
 msgid "Newton"
 msgstr "Newton"
 
+#. Error card heading when the chat turn failed before any answer appeared
+#: src/components/chat/streaming-error-card.tsx
+msgid "No answer came through"
+msgstr "No answer came through"
+
 #. Location filter option for schemes not tied to a planning area
 #: src/components/schemes/schemes-filter.tsx
 msgid "No location"
@@ -1554,6 +1564,11 @@ msgstr "Thanks for your feedback."
 msgid "Thanks, we’ve received your suggestion. A volunteer will review it."
 msgstr "Thanks, we’ve received your suggestion. A volunteer will review it."
 
+#. Chat error after the answer timed out, above a Try again button
+#: src/components/chat/chat-page.tsx
+msgid "That took too long. Try again, or ask a simpler question."
+msgstr "That took too long. Try again, or ask a simpler question."
+
 #. Error card heading when the chat response fails
 #: src/components/chat/streaming-error-card.tsx
 msgid "The answer stopped partway"
@@ -1605,7 +1620,9 @@ msgstr "Try a different search or category"
 msgid "Try adjusting the filter options to broaden the list."
 msgstr "Try adjusting the filter options to broaden the list."
 
+#. Button in the chat error card: send the same question again
 #. Button: load the What's new page again
+#: src/components/chat/streaming-error-card.tsx
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Try again"
 msgstr "Try again"
