@@ -6,7 +6,17 @@ relevant answer).
 
 ## Run
 
-`run_search_benchmark.py` reads production Firestore without writing to it:
+Run the secretless agent and search fixture evals from `backend/`:
+
+```bash
+uv run --frozen pytest -m eval --no-cov
+```
+
+The required Backend tests job runs these evals through the real agent graph
+and search ranker with scripted model replies and synthetic scheme records.
+
+`run_search_benchmark.py` uses the legacy REST ranking for historical retrieval
+comparisons and reads production Firestore without writing to it:
 
 ```bash
 cd backend
@@ -76,9 +86,10 @@ request too.
 The agent harness does not write checkpoints, `llmQuery` documents, or rerank
 documents to production Firestore.
 
-The retrieval runner mirrors the live search path in `functions/search/retriever.py`
-and `functions/search/scorers.py`. Agent-search quality is evaluated
-end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval runner.
+The fixture eval exercises the current search path in `functions/search/retriever.py`
+and `functions/search/scorers.py`. The development `run_agent_eval.py` command
+exercises agent search end to end with the real models and index. Its scores
+are reviewed separately from the required fixture checks.
 
 ## File map
 

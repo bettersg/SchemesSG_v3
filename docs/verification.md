@@ -13,6 +13,7 @@ Install from lockfiles before validating a clean checkout: `npm ci` in
 | Harness | Repository instructions and control-file contracts | `./scripts/test-harness.sh` |
 | Backend unit | Isolated logic with no external services | `cd backend && uv run --frozen pytest -m unit --no-cov` |
 | Backend integration | Handlers and components with external boundaries replaced | `cd backend && uv run --frozen pytest -m "integration and not smoke" --no-cov` |
+| Agent and search evals | Curated turn and retrieval replays in the required Backend tests job | `cd backend && uv run --frozen pytest -m eval --no-cov` |
 | Backend canonical | Secretless unit/integration suite with independent coverage ratchets | `cd backend && uv run --frozen pytest && uv run --frozen coverage json -o - \| uv run --frozen python scripts/check_coverage.py` |
 | Scheme processor | Cloud Run scraper and content-check unit tests | `cd backend/scheme-processor && uv run --frozen pytest` |
 | Catalog freshness | Check the extraction against the four committed PO files | `cd frontend && npm run i18n:check` |
@@ -47,10 +48,14 @@ harness does not infer test impact from source-file and test-file diffs.
 |---|---|
 | Documentation or harness only | Link/symlink integrity, harness preflight tests, and a fresh-session instruction discovery check when instructions change. |
 | Backend only | Focused pytest file while developing, then the backend suite. Exercise the changed handler/service when it has an observable runtime path. |
+| Agent or search | Run the fixture evals and backend suite. For live model or retrieval behavior, record a development eval when access is available. |
 | Frontend only | Focused Vitest file while developing, then lint, typecheck, frontend tests, and build. Visually verify UI changes in a browser. |
 | Cross-boundary | Backend and frontend checks plus the credentialed development search smoke when the change affects real Firebase/search wiring. |
 
 A change is cross-boundary when it affects an API contract, authentication, streaming, environment/runtime wiring, Compose, or a user journey spanning frontend and backend.
+
+The [development agent eval](../backend/scripts/BENCHMARK_README.md) exercises
+live model decisions and retrieval. Its scores are review evidence.
 
 ## Evidence contract
 
