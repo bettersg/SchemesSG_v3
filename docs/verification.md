@@ -15,6 +15,8 @@ Install from lockfiles before validating a clean checkout: `npm ci` in
 | Backend integration | Handlers and components with external boundaries replaced | `cd backend && uv run --frozen pytest -m "integration and not smoke" --no-cov` |
 | Backend canonical | Secretless unit/integration suite with independent coverage ratchets | `cd backend && uv run --frozen pytest && uv run --frozen coverage json -o - \| uv run --frozen python scripts/check_coverage.py` |
 | Scheme processor | Cloud Run scraper and content-check unit tests | `cd backend/scheme-processor && uv run --frozen pytest` |
+| Catalog freshness | Check the extraction against the four committed PO files | `cd frontend && npm run i18n:check` |
+| Tracked paths | Reject reserved credential, export, and alternate lockfile paths | `python3 scripts/check-tracked-paths.py` |
 | Frontend unit/integration | Vitest, Testing Library, and enforced coverage | `cd frontend && npm run test:coverage` |
 | Frontend static/build | Lint, types, and validation build | `cd frontend && npm run lint && npm run typecheck && npm run build` |
 | Frontend public build | Anonymous static generation of catalog and scheme routes against a local fixture API | `cd frontend && npm run test:build-fixture && npm run build:public` |
