@@ -11,4 +11,5 @@ RUNTIME_SECRETS = [
     "SLACK_BOT_TOKEN",
     "SLACK_SIGNING_SECRET",
     "CURSOR_SECRET",
+    "GA4_API_SECRET",  # Measurement Protocol, for partner API events
 ]

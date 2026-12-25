@@ -186,6 +186,28 @@ automatically for the browser locale.
 **`select_content`** — an FAQ answer's link was followed. `item_id` is the
 destination, which is stable across languages and copy edits.
 
+## Partner API events
+
+Sent by the server with the Measurement Protocol
+(`backend/functions/utils/ga4.py`), not by the site, so they are not in
+`EventMap` or the counts under Status.
+
+**`partner_api_request`** — a partner search request was answered. Searches only
+for now; list and detail requests are not sent. Each page of results is one
+request. Rejected keys, rate-limited requests and smoke test keys are not
+counted.
+
+- `partner_id` (string) — the key name (`consumer`) on the partner's key
+- `endpoint` (`"search"`)
+- `status_code` (number)
+
+No search text and no filter values: see "No PII, ever" below. Each key name has
+its own `client_id`, so filter on the event name when reading these, and expect
+them in property-wide event and user totals.
+
+It needs the `GA4_API_SECRET` secret (runbook, "Partner API events"). Without it
+nothing is sent. Google does not report a bad secret or a dropped event.
+
 ## Custom definitions
 
 **Status: registered 2026-10-05** — all 12 dimensions and 5 metrics created as
@@ -436,5 +458,4 @@ server-side safety.
   ecommerce `items[]` shape instead.
 
 Considered and not planned: a consent banner (notification under PDPA s15A
-instead), BigQuery export, and server-side partner API metrics, which Firebase
-Analytics cannot reach.
+instead) and BigQuery export.

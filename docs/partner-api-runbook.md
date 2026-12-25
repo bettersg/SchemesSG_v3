@@ -359,6 +359,11 @@ gcloud firestore fields ttls list \
 Expect it to take several minutes — the command starts a Firestore field-index
 operation and polls until it completes. It is not hung.
 
+## Usage counts
+
+Searches per key name are sent to GA4: see `analytics.md`, "Partner API events".
+The `--consumer` value is what appears there.
+
 ## Monitoring
 
 A log-based metric and alert policy exist on production:

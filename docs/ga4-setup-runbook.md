@@ -787,6 +787,29 @@ There are no custom events in history, so every number starts from zero. Record
 values for **14 days** and set no thresholds. Any "below X% means act" rule
 written before that window is a guess wearing a number.
 
+## Partner API events
+
+Once per property, separately from the steps above. What is sent is in
+`analytics.md`, "Partner API events".
+
+1. **Admin → Data collection and modification → Data streams** → web stream →
+   **Measurement Protocol API secrets** → **Create**, named `partner-api`.
+2. Store the value as `GA4_API_SECRET` in Secret Manager for the matching
+   project, through `bettersg/schemessg-infra`. Do this before deploying the
+   functions: a declared secret with no value fails the deploy.
+3. **Admin → Data display → Custom definitions** → create three event-scoped
+   dimensions:
+
+   | Display name       | Event parameter |
+   | ------------------ | --------------- |
+   | Partner Key Name   | `partner_id`    |
+   | Partner Endpoint   | `endpoint`      |
+   | Partner Status     | `status_code`   |
+
+4. For searches per key name, make a free-form exploration: rows **Partner Key
+   Name**, value **Event count**, filter **Event name** exactly
+   `partner_api_request`. Add **Partner Status** as a column to separate errors.
+
 ## Sign-off
 
 This table is the only place progress is recorded. The steps above deliberately
