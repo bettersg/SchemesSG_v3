@@ -186,11 +186,58 @@ automatically for the browser locale.
 **`select_content`** — an FAQ answer's link was followed. `item_id` is the
 destination, which is stable across languages and copy edits.
 
+## Partner API events
+
+Sent by the server with the Measurement Protocol
+(`backend/functions/utils/ga4.py`), not by the site, so they are not in
+`EventMap` or the counts under Status.
+
+**`partner_api_request`** — a partner search request was answered. Searches only
+for now; list and detail requests are not sent. Each page of results is one
+request. Rejected keys, rate-limited requests and smoke test keys are not
+counted.
+
+- `partner_id` (string) — the key name (`consumer`) on the partner's key
+- `endpoint` (`"search"`)
+- `status_code` (number)
+
+No search text and no filter values: see "No PII, ever" below. Each key name has
+its own `client_id`, so filter on the event name when reading these, and expect
+them in property-wide event and user totals.
+
+It needs the `GA4_API_SECRET` secret (runbook, "Partner API events"). Without it
+nothing is sent. Google does not report a bad secret or a dropped event, so
+confirm in Realtime that events arrive after changing it.
+
+### Reading partner usage
+
+| Question | Where in GA4 |
+| --- | --- |
+| Are events arriving now? | **Reports → Realtime overview** → **Event count by Event name** → `partner_api_request` → `partner_id`. Last 30 minutes only. |
+| How many searches per partner? | **Explore**, rows **Partner Key Name** |
+| Is a partner's usage growing? | **Explore**, rows **Date**, columns **Partner Key Name** |
+| Which partners get errors? | **Explore**, rows **Partner Key Name**, columns **Partner Status** |
+
+The three explorations are tabs of one shared exploration, `Partner API usage`
+(**Explore** in the left menu). It exists on staging only so far; the runbook,
+"Partner API events", has the build steps and the production rollout.
+
+- Read **Event count**. Users and sessions mean nothing here.
+- Explorations can lag by a day or two. Use Realtime to check something you just
+  sent.
+- `(not set)` means the event was sent before the dimension was registered, is
+  still processing, or the `partner_api_request` filter is missing.
+- Status `400` is a request the partner got wrong; `500` is our failure.
+- Totals are searches answered, not all API traffic: see what is not counted
+  above.
+
 ## Custom definitions
 
 **Status: registered 2026-10-05** — all 12 dimensions and 5 metrics created as
 specified below. Registration is per property, so confirm both the staging and
 production properties are covered before relying on either.
+
+The three `Partner` dimensions were added later, on staging only (2026-12-25).
 
 Parameters are invisible in GA4 reports until registered. Registration is
 forward-only: data collected beforehand cannot be back-filled, and deleting a
@@ -199,7 +246,7 @@ will actually be filtered or segmented on.
 
 Names must match the code strings exactly.
 
-### Dimensions (scope: Event) — 12 of 50
+### Dimensions (scope: Event) — 15 of 50
 
 Display names are prefixed by surface so the console list groups sensibly when
 sorted, and so nobody has to guess that `section_id` belongs to the partner-API
@@ -224,6 +271,9 @@ changed later without losing data; the event parameter cannot.
 | Developer Docs Section               | `section_id`        | Developer docs (/developers) — which documentation section scrolled into view. Partner API audience, not scheme seekers.                                  | yes        |
 | Developer Docs Code Sample Operation | `operation`         | Developer docs (/developers) — which partner API operation a copied code sample demonstrates.                                                             | yes        |
 | Developer Docs Code Sample Language  | `code_language`     | Developer docs (/developers) — programming language of a copied code sample.                                                                              | yes        |
+| Partner Key Name                     | `partner_id`        | Partner API: name of the key that made the request.                                                                                                       | yes        |
+| Partner Endpoint                     | `endpoint`          | Partner API: which operation was called. Only search is sent today.                                                                                       | yes        |
+| Partner Status                       | `status_code`       | Partner API: HTTP status returned to the partner.                                                                                                         | yes        |
 
 > `code_language`, not `language`. GA4 automatically collects a `language`
 > parameter (browser language, surfaced as the built-in Language dimension), so
@@ -436,5 +486,4 @@ server-side safety.
   ecommerce `items[]` shape instead.
 
 Considered and not planned: a consent banner (notification under PDPA s15A
-instead), BigQuery export, and server-side partner API metrics, which Firebase
-Analytics cannot reach.
+instead) and BigQuery export.
