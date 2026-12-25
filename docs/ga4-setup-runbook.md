@@ -795,8 +795,10 @@ Once per property, separately from the steps above. What is sent is in
 1. **Admin → Data collection and modification → Data streams** → web stream →
    **Measurement Protocol API secrets** → **Create**, named `partner-api`.
 2. Store the value as `GA4_API_SECRET` in Secret Manager for the matching
-   project, through `bettersg/schemessg-infra`. Do this before deploying the
-   functions: a declared secret with no value fails the deploy.
+   project. `bettersg/schemessg-infra` creates the secret, so don't create it by
+   hand; only add the value, as its `docs/secrets-runbook.md` describes. Do this
+   before deploying the functions: a declared secret with no value fails the
+   deploy.
 3. **Admin → Data display → Custom definitions** → create three event-scoped
    dimensions:
 
@@ -806,9 +808,25 @@ Once per property, separately from the steps above. What is sent is in
    | Partner Endpoint   | `endpoint`      |
    | Partner Status     | `status_code`   |
 
-4. For searches per key name, make a free-form exploration: rows **Partner Key
-   Name**, value **Event count**, filter **Event name** exactly
-   `partner_api_request`. Add **Partner Status** as a column to separate errors.
+   Do this before the first real event: earlier events stay `(not set)`.
+4. After the functions deploy, send a search with a key whose name does not start
+   with `smoke-test`. Within a minute or so it should show in **Reports →
+   Realtime overview** → **Event count by Event name** → `partner_api_request` →
+   `partner_id`. DebugView stays empty: these events don't set `debug_mode`.
+5. Build one exploration named `Partner API usage`, with a tab per row below.
+   Step 10, "How the Explore UI works", explains the panels. Add `Event name`,
+   `Date` and the three `Partner` dimensions, and the metric `Event count`.
+
+   | Tab | ROWS | COLUMNS |
+   | --- | --- | --- |
+   | Searches per partner | `Partner Key Name` | none |
+   | Trend | `Date` | `Partner Key Name` |
+   | Errors | `Partner Key Name` | `Partner Status` |
+
+   In every tab, set VALUES to `Event count` and FILTERS to `Event name`
+   **exactly matches** `partner_api_request`. Filters are per tab.
+6. Share it as in step 11a. How to read the numbers is in `analytics.md`,
+   "Reading partner usage".
 
 ## Sign-off
 
@@ -832,6 +850,10 @@ tick inside a step would claim more than it can know.
 | 10 — Explorations | ☐ | ☐ |
 | 11 — Exploration shared, collection published | ☐ | ☐ |
 | 12 — Baseline started | ☐ | ☐ |
+| Partner API — secret value stored | ☑ | ☐ |
+| Partner API — 3 custom dimensions | ☑ | ☐ |
+| Partner API — deployed search seen in Realtime | ☐ | ☐ |
+| Partner API — exploration built and shared | ☐ | ☐ |
 
 Staging measurement ID confirmed: `G-________________`
 Production measurement ID confirmed: `G-________________`

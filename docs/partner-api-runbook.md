@@ -361,7 +361,7 @@ operation and polls until it completes. It is not hung.
 
 ## Usage counts
 
-Searches per key name are sent to GA4: see `analytics.md`, "Partner API events".
+Searches per key name are sent to GA4: see `analytics.md`, "Reading partner usage".
 The `--consumer` value is what appears there.
 
 ## Monitoring
