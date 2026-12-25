@@ -824,9 +824,60 @@ Once per property, separately from the steps above. What is sent is in
    | Errors | `Partner Key Name` | `Partner Status` |
 
    In every tab, set VALUES to `Event count` and FILTERS to `Event name`
-   **exactly matches** `partner_api_request`. Filters are per tab.
+   **exactly matches** `partner_api_request`. Filters are per tab, and
+   duplicating a finished tab (arrow beside its name) copies them. In `Trend`,
+   set SHOW ROWS to `50`, or most days of the range are cut off.
+
+   After switching tabs, the Settings panel can keep showing the previous tab's
+   rows and columns. Reload the page before correcting anything: the saved
+   settings are usually right. "No data" is expected until events are processed;
+   the default range also leaves out today.
 6. Share it as in step 11a. How to read the numbers is in `analytics.md`,
    "Reading partner usage".
+
+Staging has this exploration, built and shared on 2026-12-25. Use it as the
+model for production.
+
+### Production rollout, for the next agent
+
+Do this when the partner events change is about to go from `stg` to `main`. The
+steps above say how; this is the order and what differs in production. Get the
+owner's go before each production change.
+
+**Before merging to `main`**
+
+1. Confirm staging works end to end: a search through the deployed `partner_api`
+   shows in staging Realtime (step 4 above).
+2. Check how the production secret was made:
+
+   ```sh
+   gcloud secrets describe GA4_API_SECRET --project schemessg \
+     --format='yaml(labels,replication)'
+   gcloud secrets versions list GA4_API_SECRET --project schemessg
+   ```
+
+   It must have the label `goog-terraform-provisioned: 'true'` and an enabled
+   version. Without the label it was made by hand, and the `schemessg-infra`
+   apply fails because the secret already exists. Ask the owner before deleting
+   it. The value can be copied again from GA4.
+3. If it has no value, ask the owner to add one. It must come from the
+   production stream, `G-VBPLJL8GYV`: the staging secret does not work there,
+   and Google reports no error. Never print, paste or screenshot the value, and
+   don't open the API secrets panel with a browser tool that saves pages.
+4. In GA4, switch to the production property and confirm its web stream shows
+   `G-VBPLJL8GYV`. Create the three dimensions (step 3 above).
+5. Build and share `Partner API usage` (steps 5 and 6 above). It can be built
+   before any data exists.
+
+**After the production deploy**
+
+6. Ask the owner for a search with a real production key, or wait for partner
+   traffic. Find it in production Realtime. If nothing shows, look for
+   `GA4 partner event not sent` in the `partner_api` logs. No such line and no
+   event usually means a wrong secret.
+7. A day or two later, check that the exploration shows key names, not
+   `(not set)`.
+8. Tick the production column below in a PR to `stg`.
 
 ## Sign-off
 
@@ -853,7 +904,7 @@ tick inside a step would claim more than it can know.
 | Partner API — secret value stored | ☑ | ☐ |
 | Partner API — 3 custom dimensions | ☑ | ☐ |
 | Partner API — deployed search seen in Realtime | ☐ | ☐ |
-| Partner API — exploration built and shared | ☐ | ☐ |
+| Partner API — exploration built and shared | ☑ | ☐ |
 
 Staging measurement ID confirmed: `G-________________`
 Production measurement ID confirmed: `G-________________`

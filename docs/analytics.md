@@ -218,7 +218,9 @@ confirm in Realtime that events arrive after changing it.
 | Is a partner's usage growing? | **Explore**, rows **Date**, columns **Partner Key Name** |
 | Which partners get errors? | **Explore**, rows **Partner Key Name**, columns **Partner Status** |
 
-Build steps for the explorations are in the runbook, "Partner API events".
+The three explorations are tabs of one shared exploration, `Partner API usage`
+(**Explore** in the left menu). It exists on staging only so far; the runbook,
+"Partner API events", has the build steps and the production rollout.
 
 - Read **Event count**. Users and sessions mean nothing here.
 - Explorations can lag by a day or two. Use Realtime to check something you just
