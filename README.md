@@ -35,12 +35,16 @@ Assistance programmes in Singapore are spread across government agencies and com
 Copy this prompt into your coding agent.
 
 ```text
-Set up SchemesSG locally. If you need to clone the repository, use the stg branch at
+Run the full SchemesSG app locally with Docker. If you need to clone it, use the stg branch at
 https://github.com/bettersg/SchemesSG_v3
-Read AGENTS.md and follow the Docker steps in README.md.
+Read AGENTS.md and follow “Run the full app with Docker” in README.md.
 Check the required tools and tell me when I need to sign in or ask for development access.
-Pull the development config and start the stack once access is ready.
-Try a chat search at http://localhost:3000 and confirm it returns scheme cards.
+Pull the development config and start the Docker stack once access is ready.
+Open http://localhost:3000 and submit this test query.
+
+“A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?”
+
+Confirm that the app opens and the chat returns an answer with scheme cards.
 ```
 
 ### Clone the repository
