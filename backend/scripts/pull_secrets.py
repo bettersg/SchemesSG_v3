@@ -105,7 +105,7 @@ def read_config(project: str) -> tuple[dict[str, str], dict[str, str]]:
 def write_env(path: Path, text: str) -> None:
     fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        with os.fdopen(fd, "w") as file:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
             file.write(text)
         os.replace(temp_name, path)
     finally:
@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
         if not github_env:
             parser.error("--deploy frontend requires GITHUB_ENV")
         mask_ci_config(frontend)
-        with Path(github_env).open("a") as file:
+        with Path(github_env).open("a", encoding="utf-8") as file:
             file.writelines(f"{key}={value}\n" for key, value in frontend.items())
         return
 
@@ -183,10 +183,10 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{name}: not found, skipped")
             continue
         source = path if path.exists() else FUNCTIONS / ".env.example"
-        pending[path] = merge(source.read_text(), settings, remove=remove)
+        pending[path] = merge(source.read_text(encoding="utf-8"), settings, remove=remove)
     if frontend:
         path = FRONTEND / ".env.local"
-        pending[path] = merge(path.read_text() if path.exists() else "", frontend)
+        pending[path] = merge(path.read_text(encoding="utf-8") if path.exists() else "", frontend)
     for path, text in pending.items():
         write_env(path, text)
         print(f"{path.parent.name}/{path.name}: updated from Secret Manager")

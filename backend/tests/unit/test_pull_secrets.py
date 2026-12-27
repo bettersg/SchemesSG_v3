@@ -183,6 +183,24 @@ def test_failed_config_pull_keeps_existing_files(app_config, local_files, monkey
     assert all(path.read_text() == "KEEP=old\n" for path in paths)
 
 
+def test_escaped_surrogate_in_config_keeps_all_env_files(app_config, local_files, monkeypatch):
+    functions, frontend = local_files
+    paths = [functions / ".env", functions / ".env.dev", frontend / ".env.local"]
+    for path in paths:
+        path.write_text("KEEP=old\n")
+    app_config["frontend"]["NEXT_PUBLIC_FIREBASE_APP_ID"] = "example\ud800"
+    payload = json.dumps(app_config).encode()
+    monkeypatch.setattr(ps, "access_secret", lambda _, name: subprocess.CompletedProcess(
+        [], 0, payload if name == ps.APP_CONFIG_SECRET else b"example-credential", b"",
+    ))
+    monkeypatch.setattr(ps, "gcloud", lambda *_: "FB_PRIVATE_KEY\n")
+
+    with pytest.raises(SystemExit, match=r"frontend\.NEXT_PUBLIC_FIREBASE_APP_ID must be valid UTF-8"):
+        ps.main(["dev"])
+
+    assert all(path.read_text() == "KEEP=old\n" for path in paths)
+
+
 @pytest.mark.parametrize("consumer", ["functions", "frontend"])
 def test_ci_config_is_scoped_to_its_consumer(app_config, local_files, tmp_path, monkeypatch, consumer):
     functions, frontend = local_files

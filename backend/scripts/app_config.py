@@ -97,6 +97,10 @@ def validate_section(
             or any(char in value for char in "\n\r\0$")
         ):
             raise ValueError(f"{name}.{key} must be a single-line literal string")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError(f"{name}.{key} must be valid UTF-8") from None
         if key in URL_KEYS and value and not _is_http_url(value):
             raise ValueError(f"{name}.{key} must be an absolute HTTP(S) URL")
     return section
