@@ -316,9 +316,9 @@ The deploy script:
 - `firestore-backup/`
 
 ### Environment Variables
-Deployed dev Functions get config from `SCHEMES_APP_CONFIG` in Secret Manager.
-Prod Functions config still comes from `FUNCTIONS_ENV_VARS_PROD`. See Secrets in
-`backend/AGENTS.md` and `functions/.env.example` for the local settings.
+Deployed Functions get config from their project's `SCHEMES_APP_CONFIG` entry
+in Secret Manager. See Secrets in `backend/AGENTS.md` and
+`functions/.env.example` for the local settings.
 - Firebase Admin SDK credentials (`FB_*`)
 - Azure OpenAI credentials
 - Slack tokens (bot token, signing secret)

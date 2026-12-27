@@ -8,6 +8,8 @@ on:
             - main
         paths:
             - "frontend/**"
+            - "backend/scripts/app_config.py"
+            - "backend/scripts/pull_secrets.py"
             - ".github/workflows/firebase-hosting-prod.yml"
     workflow_dispatch:
 jobs:
@@ -32,25 +34,29 @@ jobs:
               with:
                   path: ${{ github.workspace }}/frontend/.next/cache
                   key: ${{ runner.os }}-nextjs-node24-${{ hashFiles('**/package-lock.json') }}
+            - name: Set up uv
+              uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+            - name: Authenticate to Google Cloud
+              id: config-auth
+              uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+              with:
+                  credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_PROD }}
+                  export_environment_variables: false
+            - name: Load frontend config
+              env:
+                  CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ${{ steps.config-auth.outputs.credentials_file_path }}
+              run: |
+                  cloudsdk_config="$(mktemp -d "$RUNNER_TEMP/schemessg-gcloud.XXXXXX")"
+                  trap 'rm -r -- "$cloudsdk_config"; unlink -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
+                  CLOUDSDK_CONFIG="$cloudsdk_config" uv run --no-project python backend/scripts/pull_secrets.py prod --deploy frontend
             - name: Install dependencies and build
               env:
                   APP_ENV: production
-                  NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}
-                  NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
-                  NEXT_PUBLIC_FB_API_KEY: ${{ vars.NEXT_PUBLIC_FB_API_KEY }}
-                  NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-                  NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
               run: |
                   cd frontend
                   npm ci
                   npm install sharp
                   npm run build
-            - name: Debug Variables
-              run: |
-                echo "Using vars context: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}"
-                echo "Current branch: ${{ github.ref_name }}"
-                echo "All environment variables:"
-                env
             - uses: FirebaseExtended/action-hosting-deploy@v0
               with:
                   repoToken: ${{ secrets.GITHUB_TOKEN }}
@@ -62,12 +68,5 @@ jobs:
                   entryPoint: ./frontend
               env:
                   FIREBASE_CLI_EXPERIMENTS: webframeworks
-                  # The webframeworks deploy rebuilds the app, so every build-time
-                  # variable has to be repeated here or the deployed bundle silently
-                  # falls back to next.config's default of "development".
+                  # The deploy rebuilds the app with the config loaded above.
                   APP_ENV: production
-                  NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}
-                  NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
-                  NEXT_PUBLIC_FB_API_KEY: ${{ vars.NEXT_PUBLIC_FB_API_KEY }}
-                  NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-                  NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}

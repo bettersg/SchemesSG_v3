@@ -3,7 +3,7 @@
     uv run python scripts/pull_secrets.py dev    # backend config and secrets, frontend config
     uv run python scripts/pull_secrets.py prod   # secrets in functions/.env.prod, project owners only
 
-CI uses --deploy to render one consumer's config and masks its values in GitHub Actions.
+CI uses --deploy with dev or prod to render one consumer's config and masks its values in GitHub Actions.
 """
 
 import argparse
@@ -121,12 +121,10 @@ def mask_ci_config(config: dict[str, str]) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Fill env files from Secret Manager.")
     parser.add_argument("env", choices=TARGETS)
-    parser.add_argument("--deploy", choices=("functions", "frontend"), help="render config for a dev deployment")
+    parser.add_argument("--deploy", choices=("functions", "frontend"), help="render config for a deployment")
     args = parser.parse_args(argv)
-    if args.deploy and args.env != "dev":
-        parser.error("--deploy is available for dev")
     project, files = TARGETS[args.env]
-    backend, frontend = read_config(project) if args.env == "dev" else ({}, {})
+    backend, frontend = read_config(project) if args.env == "dev" or args.deploy else ({}, {})
     if args.deploy == "functions":
         functions = {key: value for key, value in backend.items() if key not in PROCESSOR_ONLY}
         mask_ci_config(functions)

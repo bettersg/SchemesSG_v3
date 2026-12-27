@@ -38,8 +38,8 @@ without the other silently diverges dev from deployed behavior.
 
 Dev config comes from the `SCHEMES_APP_CONFIG` Secret Manager entry.
 `uv run python scripts/pull_secrets.py dev` fills local backend config and
-secrets and writes `frontend/.env.local`. The dev deploy workflows read config
-from the same entry. Prod Functions still use `FUNCTIONS_ENV_VARS_PROD` for config.
+secrets and writes `frontend/.env.local`. Each deploy workflow reads config from
+its project's `SCHEMES_APP_CONFIG` entry.
 
 Individual credentials are declared in `bettersg/schemessg-infra`.
 
@@ -57,8 +57,8 @@ Individual credentials are declared in `bettersg/schemessg-infra`.
   Azure key, for chat, embeddings, extraction, tagging and the content check.
 
 To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
-list it as above, then remove it from `FUNCTIONS_ENV_VARS*`, in the order the
-runbook gives (the deploy fails until the name leaves `FUNCTIONS_ENV_VARS*`).
+list it as above, then remove it from the app config allowlist and payload in the
+order the runbook gives.
 Adding, rotating, moving and access: `docs/secrets-runbook.md` in
 `bettersg/schemessg-infra` (contributors only).
 

@@ -201,16 +201,24 @@ def test_escaped_surrogate_in_config_keeps_all_env_files(app_config, local_files
     assert all(path.read_text() == "KEEP=old\n" for path in paths)
 
 
+@pytest.mark.parametrize(("environment", "project"), [("dev", DEV_PROJECT), ("prod", "schemessg")])
 @pytest.mark.parametrize("consumer", ["functions", "frontend"])
-def test_ci_config_is_scoped_to_its_consumer(app_config, local_files, tmp_path, monkeypatch, consumer):
+def test_ci_config_is_scoped_to_its_consumer(
+    app_config, local_files, tmp_path, monkeypatch, consumer, environment, project,
+):
     functions, frontend = local_files
     github_env = tmp_path / "github-env"
+    app_config["backend"]["FB_PROJECT_ID"] = project
+    app_config["frontend"]["NEXT_PUBLIC_FIREBASE_PROJECT_ID"] = project
     monkeypatch.setenv("GITHUB_ENV", str(github_env))
-    monkeypatch.setattr(ps, "access_secret", lambda *_: subprocess.CompletedProcess(
-        [], 0, json.dumps(app_config).encode(), b"",
-    ))
 
-    ps.main(["dev", "--deploy", consumer])
+    def access(requested_project, secret):
+        assert (requested_project, secret) == (project, ps.APP_CONFIG_SECRET)
+        return subprocess.CompletedProcess([], 0, json.dumps(app_config).encode(), b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+
+    ps.main([environment, "--deploy", consumer])
 
     if consumer == "functions":
         assert dotenv_values(functions / ".env") == {
@@ -220,4 +228,23 @@ def test_ci_config_is_scoped_to_its_consumer(app_config, local_files, tmp_path, 
     else:
         assert dotenv_values(github_env) == {**app_config["frontend"], "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": ""}
         assert not (functions / ".env").exists()
+    assert not (frontend / ".env.local").exists()
+
+
+def test_local_prod_pull_updates_only_runtime_credentials(local_files, monkeypatch):
+    functions, frontend = local_files
+    local_env = functions / ".env.prod"
+    local_env.write_text("FB_PROJECT_ID=schemessg\nFB_PRIVATE_KEY=old\n")
+
+    def access(project, name):
+        assert (project, name) == ("schemessg", "FB_PRIVATE_KEY")
+        return subprocess.CompletedProcess([], 0, b"example-credential", b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+    monkeypatch.setattr(ps, "gcloud", lambda *_: f"{ps.APP_CONFIG_SECRET}\nFB_PRIVATE_KEY\n")
+
+    ps.main(["prod"])
+
+    assert dotenv_values(local_env) == {"FB_PROJECT_ID": "schemessg", "FB_PRIVATE_KEY": "example-credential"}
+    assert not (functions / ".env").exists()
     assert not (frontend / ".env.local").exists()
