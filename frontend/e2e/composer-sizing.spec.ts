@@ -10,7 +10,7 @@ test("landing composer grows steadily while typing across the wrap point", async
   const height = () => input.evaluate((element) => element.parentElement!.offsetHeight);
   const initial = await height();
   let previous = initial;
-  const prompt = "My mother needs help bathing and dressing. What support is available for her care at home in Singapore?";
+  const prompt = "A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?";
   for (const character of prompt) {
     await input.pressSequentially(character);
     const current = await height();
@@ -20,6 +20,6 @@ test("landing composer grows steadily while typing across the wrap point", async
   }
   expect(previous).toBeGreaterThan(initial);
 
-  await input.fill("Home care");
+  await input.fill("Financial help");
   await expect.poll(height).toBeLessThan(previous);
 });

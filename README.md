@@ -6,17 +6,17 @@ SchemesSG is a free, open-source app that brings government and community assist
 
 **[Try SchemesSG](https://schemes.sg/)** · [Browse schemes](https://schemes.sg/catalog) · [Get started](#get-started) · [How it works](#how-it-works) · [Contributing](#contributing)
 
-https://github.com/user-attachments/assets/05bdcf2a-eb1b-42e0-b010-ed7a372d38e5
+https://github.com/user-attachments/assets/30b08677-a5e2-4e59-b446-487e61ca62ae
 
 ## Try the chat
 
 Start with the same question as the desktop demo. [Open SchemesSG](https://schemes.sg/)
 
-> My mother needs help bathing and dressing. What support is available for her care at home in Singapore? Keep it brief.
+> A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?
 
 Then ask a follow-up in the same conversation.
 
-> Which two schemes should I look at first if I need help paying for home care? Show only those two cards.
+> Which two schemes should he look at first? Show only those two cards.
 
 Look for the two scheme cards beside the chat. Open **How I found these** to see how the assistant narrowed the results.
 
