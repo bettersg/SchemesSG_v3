@@ -183,6 +183,47 @@ def test_failed_config_pull_keeps_existing_files(app_config, local_files, monkey
     assert all(path.read_text() == "KEEP=old\n" for path in paths)
 
 
+@pytest.mark.parametrize("key_readable", [True, False])
+def test_dev_docker_setup_generates_credentials_from_secret_manager(
+    app_config, local_files, monkeypatch, capsys, key_readable,
+):
+    functions, frontend = local_files
+    app_config["backend"]["FB_TYPE"] = "service_account"
+    key = b"example-private-key\\n"
+    credential_path = functions / "creds.json"
+    credential_path.write_text("previous")
+
+    def access(project, name):
+        assert project == DEV_PROJECT
+        if name == ps.APP_CONFIG_SECRET:
+            return subprocess.CompletedProcess([], 0, json.dumps(app_config).encode(), b"")
+        if name == "FB_PRIVATE_KEY" and not key_readable:
+            return subprocess.CompletedProcess([], 1, b"", b"PERMISSION_DENIED")
+        return subprocess.CompletedProcess([], 0, key, b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+    monkeypatch.setattr(ps, "gcloud", lambda *_: "FB_PRIVATE_KEY\nSLACK_BOT_TOKEN\n")
+
+    if not key_readable:
+        with pytest.raises(SystemExit, match="Docker setup requires"):
+            ps.main(["dev", "--docker"])
+        assert credential_path.read_text() == "previous"
+        assert not (functions / ".env").exists()
+        assert not (frontend / ".env.local").exists()
+        return
+
+    ps.main(["dev", "--docker"])
+
+    credential = json.loads(credential_path.read_text())
+    assert credential["project_id"] == DEV_PROJECT
+    assert credential["type"] == "service_account"
+    assert credential["private_key"] == "example-private-key\n"
+    assert credential["client_email"] == app_config["backend"]["FB_CLIENT_EMAIL"]
+    assert "api_key" not in credential
+    assert stat.S_IMODE(credential_path.stat().st_mode) == 0o600
+    assert "example-private-key" not in capsys.readouterr().out
+
+
 def test_escaped_surrogate_in_config_keeps_all_env_files(app_config, local_files, monkeypatch):
     functions, frontend = local_files
     paths = [functions / ".env", functions / ".env.dev", frontend / ".env.local"]

@@ -6,7 +6,7 @@ SchemesSG is a free, open-source app that brings government and community assist
 
 **[Try SchemesSG](https://schemes.sg/)** · [Browse schemes](https://schemes.sg/catalog) · [Get started](#get-started) · [How it works](#how-it-works) · [Contributing](#contributing)
 
-https://github.com/user-attachments/assets/d1e4b669-e0b8-4749-bd82-376ad3c9d8fb
+https://github.com/user-attachments/assets/b9a70943-6608-475f-9cb4-bded87237e52
 
 ## Try the chat
 
@@ -30,59 +30,43 @@ Assistance programmes in Singapore are spread across government agencies and com
 
 ## Get started
 
-### Run the frontend
-
-Install Git and Node.js 24. [Download Node.js](https://nodejs.org/)
+Clone the repository.
 
 ```sh
 git clone --branch stg https://github.com/bettersg/SchemesSG_v3.git schemes-sg
-cd schemes-sg/frontend
+cd schemes-sg
+```
+
+### Run the frontend
+
+Install Node.js 24. [Download Node.js](https://nodejs.org/)
+
+```sh
+cd frontend
 npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
 Open the landing page to work on the interface without cloud credentials. [localhost:3000](http://localhost:3000/)
 
-### Verify a chat search locally
+From `frontend/`, run `npm test`. The verification guide covers browser and backend tests. [Verification guide](docs/verification.md)
 
-From `frontend/`, run the browser test below. It starts its own local app and checks that a chat search streams a reply and shows two scheme cards using sample data. It runs without cloud credentials.
+### Run the full app with Docker
 
-```sh
-npm run test:e2e:install
-npm run test:e2e -- --project=chromium e2e/landing-results.spec.ts
-```
-
-### Run tests
-
-From `frontend/`, run `npm test` for Vitest unit and integration tests. To run the Python backend suite, install uv and run these commands from the repository root. Both suites use fixtures and run without cloud credentials. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Verification guide](docs/verification.md)
-
-```sh
-cd backend
-uv sync --locked
-uv run --frozen pytest
-```
-
-### Connect to live development data
-
-To work on live chat, search, or the catalogue, install uv, Docker Compose, and the Google Cloud CLI. Ask a maintainer for access to the development project and for the development Firebase service account file. Save it as `backend/functions/creds.json` in your primary checkout. From the root of that checkout, sign in and load the development configuration and runtime secrets. [Development setup](docs/smoke-testing.md)
+Install Docker with Compose and Buildx, uv, and the Google Cloud CLI. Ask a maintainer to add you to `schemessg-dev@better.sg` and confirm you can list secrets in the development project. Project Viewer includes that permission. Run the setup once from the repository root.
 
 ```sh
 gcloud auth login
-(cd backend && uv run python scripts/pull_secrets.py dev)
+(cd backend && uv run --no-project python scripts/pull_secrets.py dev --docker)
 ```
 
-In the checkout you are testing, run `npm ci` and `npm run test:e2e:install` from `frontend/`. Then run this command from the repository root to start the app stack and check that search returns real development results.
+The setup generates the config and Firebase credential Docker needs. Start the frontend, Functions, and scheme processor together.
 
 ```sh
-./scripts/smoke-dev-search.sh
+docker compose -f compose.dev-smoke.yml up --build --wait
 ```
 
-For an interactive backend session with hot reload, start Docker Compose from `backend/` in the checkout with the development config. Run the frontend in a second terminal from the same checkout. [Backend setup](backend/README.md#getting-started)
-
-```sh
-cd backend
-docker compose -f docker-compose-firebase.yml up --build
-```
+Open the app at [localhost:3000](http://localhost:3000/). Stop the stack with `docker compose -f compose.dev-smoke.yml down`. [Development smoke test](docs/smoke-testing.md)
 
 ## How it works
 

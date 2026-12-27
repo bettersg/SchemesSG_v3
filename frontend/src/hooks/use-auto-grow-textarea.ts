@@ -1,5 +1,5 @@
 "use client";
-import { RefObject, useCallback, useLayoutEffect, useState } from "react";
+import { RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 interface UseAutoGrowTextareaOptions {
   /** Height of a single line (px) — content taller than this is "multiline". */
@@ -32,11 +32,19 @@ export function useAutoGrowTextarea(
   const [expanded, setExpanded] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const [multiline, setMultiline] = useState(false);
+  const inlineLayout = useRef<{ widthInset: number; paddingRight: string } | null>(null);
 
   const resize = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const cap = expanded ? expandedMaxHeight : collapsedMaxHeight;
+    const composerWidth = el.parentElement?.getBoundingClientRect().width;
+    if (!multiline && composerWidth) {
+      inlineLayout.current = {
+        widthInset: composerWidth - el.getBoundingClientRect().width,
+        paddingRight: getComputedStyle(el).paddingRight,
+      };
+    }
     // Measure the true height of the actual VALUE. Two things would otherwise
     // inflate scrollHeight and wrongly flag the composer as multi-line:
     //   - a CSS min-height (reads as an extra line on some high-DPR mobile);
@@ -48,10 +56,22 @@ export function useAutoGrowTextarea(
     el.style.minHeight = "0px";
     el.style.height = "0px";
     const natural = el.scrollHeight;
+    let needsMultiline = natural > lineHeight + 1;
+    // In the stacked layout the controls move below the textarea, which gives
+    // the text more room. Test whether it would fit beside the controls before
+    // returning to the inline layout, so typing never flips between the two.
+    if (!needsMultiline && multiline && composerWidth && inlineLayout.current) {
+      const { width, paddingRight } = el.style;
+      el.style.width = `${composerWidth - inlineLayout.current.widthInset}px`;
+      el.style.paddingRight = inlineLayout.current.paddingRight;
+      needsMultiline = el.scrollHeight > lineHeight + 1;
+      el.style.width = width;
+      el.style.paddingRight = paddingRight;
+    }
     el.style.height = Math.min(natural, cap) + "px";
     el.style.minHeight = prevMinHeight;
     el.placeholder = placeholder;
-    setMultiline(natural > lineHeight + 1);
+    setMultiline(needsMultiline);
     // The expand affordance is only meaningful once content exceeds the
     // collapsed cap (i.e. there's more to reveal than the collapsed view shows).
     const overflows = natural > collapsedMaxHeight + 1;
@@ -60,9 +80,11 @@ export function useAutoGrowTextarea(
     // expand, so drop expanded state — otherwise its toggle lingers and
     // overlaps the inline submit button on the single-line pill.
     if (!overflows) setExpanded(false);
-  }, [ref, expanded, lineHeight, collapsedMaxHeight, expandedMaxHeight]);
+  }, [ref, expanded, multiline, lineHeight, collapsedMaxHeight, expandedMaxHeight]);
 
   useLayoutEffect(() => {
+    // Measure the rendered textarea and place its controls before painting.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     resize();
   }, [value, resize]);
 

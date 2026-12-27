@@ -9,7 +9,7 @@ Run from a task worktree:
 The runner locates the primary checkout and mounts its ignored development inputs read-only:
 
 - `backend/functions/.env`
-- `backend/functions/creds.json`
+- `backend/functions/creds.json` from the dev config pull with `--docker`
 - `frontend/.env.local` from the dev config pull, with `frontend/.env.staging` supported for older checkouts
 
 Override `SCHEMESSG_DEV_CONFIG_DIR` or `SCHEMESSG_FRONTEND_ENV` when those files live elsewhere. The runner refuses configurations whose Firebase project is not `schemessg-v3-dev`.
