@@ -1,44 +1,56 @@
 # SchemesSG
 
-SchemesSG is a free, open-source app for finding government and community assistance in Singapore. Tell the chat assistant what you need help with, then explore relevant schemes, check who qualifies, and find out how to apply.
+**Find help in Singapore by describing your situation.**
 
-[Try SchemesSG](https://schemes.sg/) · [How it works](#how-it-works) · [Get started](#get-started) · [Contributing](#contributing)
+SchemesSG is a free, open-source app that brings government and community assistance into one catalogue. Compare schemes in chat and find the provider’s instructions for applying.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/schemes-demo-still.png">
-  <img src="docs/images/schemes-demo.gif" alt="Desktop chat about home care with two shortlisted scheme cards and application steps from the provider">
-</picture>
+**[Try SchemesSG](https://schemes.sg/)** · [Browse schemes](https://schemes.sg/catalog) · [Get started](#get-started) · [How it works](#how-it-works) · [Contributing](#contributing)
 
-In this example, a caregiver asks about help paying for care at home. The assistant searches the catalogue, narrows the results to two options on request, and checks the provider's website for how to apply. [Open the full-size demo](docs/images/schemes-demo.gif)
+https://github.com/user-attachments/assets/d1e4b669-e0b8-4749-bd82-376ad3c9d8fb
+
+## Try the chat
+
+Start with the same question as the desktop demo. [Open SchemesSG](https://schemes.sg/)
+
+> My mother needs help bathing and dressing. What support is available for her care at home in Singapore? Keep it brief.
+
+Then ask a follow-up in the same conversation.
+
+> Which two schemes should I look at first if I need help paying for home care? Show only those two cards.
+
+Look for the two scheme cards beside the chat. Open **How I found these** to see how the assistant narrowed the results.
 
 ## What SchemesSG does
 
-Assistance programmes in Singapore are spread across government agencies and community organisations. It can be hard to know where to look or which terms to search for. SchemesSG brings those programmes into one place for people looking for help and for family members, social workers, and volunteers helping someone else.
+Assistance programmes in Singapore are spread across government agencies and community organisations. SchemesSG helps people find options for themselves and gives family members, social workers, and volunteers a place to look up and share schemes.
 
-- **Search by describing your situation.** Ask in your own words. The assistant can ask for more detail when it needs it, find relevant schemes, and show matching cards beside the conversation.
-- **Compare options and check the next step.** Ask a follow-up about which scheme to start with, who qualifies, or how to apply. The assistant uses the conversation so far, can open provider pages for details, and links to its sources. Check the provider's page for current requirements and to apply.
-- **Browse the catalogue.** Explore schemes by category or area and open individual listings to see benefits, eligibility, and application details. [Browse schemes](https://schemes.sg/catalog/)
-
-## How it works
-
-- **Chat agent.** The assistant decides when to search, look up a scheme, or read a provider's page. The app shows its search steps and streams the answer. You can ask it to refine the results in the same conversation. [Chat agent](backend/functions/agent/) · [Chat interface](frontend/src/components/chat/)
-- **Search.** Firestore vector search and keyword ranking help match both everyday descriptions and specific terms such as a scheme or agency name. [Search code](backend/functions/search/)
-- **Catalogue maintenance.** When someone suggests a scheme, the catalogue processor extracts details from the provider's page. A volunteer reviews the draft before it goes live. A scheduled job checks for broken links and refreshes the search index. [Catalogue processor](backend/scheme-processor/) · [Data maintenance guide](docs/data-changes.md)
+- **Ask in your own words.** Describe a need such as paying for home care or finding employment support. The assistant can ask for more detail and uses the conversation to refine its suggestions.
+- **Work out which scheme fits.** Compare what each scheme covers, who qualifies, and how to apply. Check the linked provider page for current requirements and to apply.
+- **Browse by category or area.** Open a scheme to read its benefits, eligibility, and application details in one place. [Browse schemes](https://schemes.sg/catalog)
 
 ## Get started
 
 ### Run the frontend
 
-Install Git and Node.js 24. Copy the clone URL from the **Code** menu on GitHub and use it in place of `YOUR_CLONE_URL`. Use a fork's URL if you plan to open a pull request. [Download Node.js](https://nodejs.org/)
+Install Git and Node.js 24. [Download Node.js](https://nodejs.org/)
 
 ```sh
-git clone --branch stg YOUR_CLONE_URL schemes-sg
+git clone --branch stg https://github.com/bettersg/SchemesSG_v3.git schemes-sg
 cd schemes-sg/frontend
 npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [localhost:3000](http://localhost:3000/) for frontend work. The app shell and fixture-based tests work without cloud credentials. Live chat and catalogue data require the development setup below.
+Open the landing page to work on the interface without cloud credentials. [localhost:3000](http://localhost:3000/)
+
+### Verify a chat search locally
+
+From `frontend/`, run the browser test below. It starts its own local app and checks that a chat search streams a reply and shows two scheme cards using sample data. It runs without cloud credentials.
+
+```sh
+npm run test:e2e:install
+npm run test:e2e -- --project=chromium e2e/landing-results.spec.ts
+```
 
 ### Run tests
 
@@ -72,7 +84,13 @@ cd backend
 docker compose -f docker-compose-firebase.yml up --build
 ```
 
-## Project structure
+## How it works
+
+The Next.js app streams the chat response and updates the scheme cards. The chat agent runs in Firebase Functions and can search the catalogue, retrieve scheme details, or open a provider’s page. Search combines Firestore vector search with keyword ranking to match both a description of someone's needs and a specific scheme or agency name. [Chat agent](backend/functions/agent/) · [Search code](backend/functions/search/)
+
+When someone suggests a scheme, the catalogue processor reads the provider’s page and extracts details for a volunteer to review before publication. A scheduled job checks for broken links and refreshes the search index. [Data maintenance guide](docs/data-changes.md)
+
+### Project structure
 
 | Directory | What you will find |
 | --- | --- |
@@ -82,15 +100,19 @@ docker compose -f docker-compose-firebase.yml up --build
 | [`backend/scripts/`](backend/scripts/) | Scripts for maintaining scheme data and loading environment configuration. |
 | [`docs/`](docs/) | Notes on verification, data changes, and architectural decisions. |
 
+### Environments
+
 Merging into `stg` deploys the development environment. Maintainers promote `stg` to `main` to deploy production. [Development site](https://schemessg-v3-dev.web.app/) · [Production site](https://schemes.sg/) · [Configuration and secrets](backend/AGENTS.md#secrets)
 
 ## Contributing
 
-- **Improve the app.** Search the issues for work on chat, search, accessibility, and translations. If you report a bug, include what you tried, what happened, and what you expected. [Open issues](https://github.com/bettersg/SchemesSG_v3/issues)
-- **Help keep scheme information current.** Suggest a missing scheme with a link to its provider. For a correction, use the feedback link on the relevant scheme page. [Suggest a scheme](https://schemes.sg/contribute/)
+SchemesSG is built by volunteers with better.sg. [About better.sg](https://better.sg/)
 
-For code changes, fork the repository with `stg` included, branch from `stg`, and open your pull request against `stg`. Describe what someone can now do and how you verified it. [Fork on GitHub](https://github.com/bettersg/SchemesSG_v3/fork) · [Pull request template](pull_request_template.md) · [Verification guide](docs/verification.md)
+- **Add or correct a scheme.** Send a missing scheme with a link to its provider. For a correction, use the feedback link on the scheme page. [Suggest a scheme](https://schemes.sg/contribute/)
+- **Improve the app.** Browse issues for chat, search, accessibility, or translation work. For a bug report, tell us what you tried, what happened, and what you expected. [Open issues](https://github.com/bettersg/SchemesSG_v3/issues)
+
+For code changes, fork the repository with `stg` included. Branch from `stg`, push to your fork, and open a pull request against `stg`. Describe what changed and how you verified it. [Fork on GitHub](https://github.com/bettersg/SchemesSG_v3/fork) · [Pull request template](pull_request_template.md) · [Verification guide](docs/verification.md)
 
 ## Licence
 
-Built by volunteers with better.sg and released under the MIT licence. [better.sg](https://better.sg/) · [MIT licence](LICENSE)
+Released under the MIT licence. [MIT licence](LICENSE)
