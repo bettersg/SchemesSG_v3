@@ -43,6 +43,7 @@ from schemes.catalog import (
 )
 from utils.catalog_filtering import parse_updated_since
 from utils.catalog_pagination import is_valid_cursor
+from utils.ga4 import track_partner_request
 from utils.json_utils import safe_json_dumps
 from utils.partner_auth import AuthError, check_and_increment_rate_limit, verify_partner_key
 from utils.runtime_secrets import RUNTIME_SECRETS
@@ -125,6 +126,17 @@ def partner_api(req: https_fn.Request) -> https_fn.Response:
     if isinstance(route, RouteError):
         return _error(route.code, route.message, route.status, headers=rate_headers)
 
+    response = _serve(route, req, db, rate_headers, identity.consumer)
+    # Searches only for now: the counts wanted are searches per key name.
+    if route.kind == "search":
+        track_partner_request(identity.consumer, route.kind, response.status_code)
+    return response
+
+
+def _serve(
+    route: Route, req: https_fn.Request, db: Any, rate_headers: dict[str, str], consumer: str
+) -> https_fn.Response:
+    """Run a routed request, turning failures into the partner error envelope."""
     try:
         return _dispatch(route, req, db, rate_headers)
     except PartnerRequestError as exc:
@@ -133,7 +145,7 @@ def partner_api(req: https_fn.Request) -> https_fn.Response:
         # Firestore, pandas or the shared catalog helpers.
         return _error("invalid_request", exc.client_message, 400, headers=rate_headers)
     except Exception:  # noqa: BLE001 - partner-facing 5xx must not leak internals
-        logger.exception(f"partner_api failed for consumer={identity.consumer} path={req.path}")
+        logger.exception(f"partner_api failed for consumer={consumer} path={req.path}")
         return _error("internal_error", "Internal server error", 500, headers=rate_headers)
 
 
