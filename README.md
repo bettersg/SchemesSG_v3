@@ -30,7 +30,20 @@ Assistance programmes in Singapore are spread across government agencies and com
 
 ## Get started
 
-Clone the repository.
+### Set up with a coding agent
+
+Copy this prompt into your coding agent.
+
+```text
+Set up SchemesSG locally. If you need to clone the repository, use the stg branch at
+https://github.com/bettersg/SchemesSG_v3
+Read AGENTS.md and follow the Docker steps in README.md.
+Check the required tools and tell me when I need to sign in or ask for development access.
+Pull the development config and start the stack once access is ready.
+Try a chat search at http://localhost:3000 and confirm it returns scheme cards.
+```
+
+### Clone the repository
 
 ```sh
 git clone --branch stg https://github.com/bettersg/SchemesSG_v3.git schemes-sg
@@ -60,13 +73,13 @@ gcloud auth login
 (cd backend && uv run --no-project python scripts/pull_secrets.py dev --docker)
 ```
 
-The setup generates the config and Firebase credential Docker needs. Start the frontend, Functions, and scheme processor together.
+The setup generates the config and Firebase credential Docker needs. The startup command checks they belong to the development project before it starts the stack.
 
 ```sh
-docker compose -f compose.dev-smoke.yml up --build --wait
+uv run --no-project python scripts/dev-stack.py up
 ```
 
-Open the app at [localhost:3000](http://localhost:3000/). Stop the stack with `docker compose -f compose.dev-smoke.yml down`. [Development smoke test](docs/smoke-testing.md)
+Open the app at [localhost:3000](http://localhost:3000/). Stop the stack with `uv run --no-project python scripts/dev-stack.py down`. [Development smoke test](docs/smoke-testing.md)
 
 ## How it works
 
