@@ -30,7 +30,7 @@ Before we dive in, make sure you've got:
    npm is the only supported frontend package manager. Commit changes to
    `package-lock.json`; do not replace it with another lockfile.
 
-   > 🔑 **Important**: Download the environment files (.env.*) from [Google Drive](https://drive.google.com/drive/u/2/folders/1RtqR8vZtjMrgqIGa-uQEZJa9x4dL3z4U) and place them in the frontend root directory before running the app or creating a deployable build. Unit tests, integration tests, and validation builds do not need these files.
+   For live dev config, run `uv run python scripts/pull_secrets.py dev` from `backend/` to create `frontend/.env.local`. Unit tests, integration tests, and validation builds do not need this file.
 
 2. **Frontend-only development**
    ```bash
@@ -152,7 +152,7 @@ Note: Production deployment will be configured in the future. Stay tuned for upd
 
 - 🌍 `APP_ENV`: Set to `development`, `staging`, or `production`
 - ⚙️ Configure in `next.config.mjs` and set in npm scripts
-- Download the environment files (.env.*) from [Google Drive](https://drive.google.com/drive/u/2/folders/1RtqR8vZtjMrgqIGa-uQEZJa9x4dL3z4U) and place them in the frontend root directory before proceeding.
+- Local dev and staging deploys load the same frontend config from Secret Manager. The production workflow uses its GitHub environment variables.
 
 ## URLs
 

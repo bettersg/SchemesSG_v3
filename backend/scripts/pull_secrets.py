@@ -1,10 +1,9 @@
-"""Fill the secret lines of your local env files from Secret Manager, with your own gcloud login.
+"""Fill local env files from Secret Manager, with your own gcloud login.
 
-    uv run python scripts/pull_secrets.py dev    # functions/.env (created from .env.example) and .env.dev
-    uv run python scripts/pull_secrets.py prod   # functions/.env.prod, project owners only
+    uv run python scripts/pull_secrets.py dev    # backend config and secrets, frontend config
+    uv run python scripts/pull_secrets.py prod   # secrets in functions/.env.prod, project owners only
 
-bettersg/schemessg-infra declares the secrets and holds their values; this only reads them. It writes
-every secret in the project and keeps every other line as it is. It never prints a value.
+CI uses --deploy to render one consumer's config and masks its values in GitHub Actions.
 """
 
 import argparse
@@ -13,10 +12,14 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Set
 from pathlib import Path
+
+from app_config import APP_CONFIG_SECRET, FUNCTIONS_OPTIONAL, PROCESSOR_ONLY, parse_app_config
 
 
 FUNCTIONS = Path(__file__).resolve().parents[1] / "functions"
+FRONTEND = FUNCTIONS.parents[1] / "frontend"
 TARGETS = {"dev": ("schemessg-v3-dev", [".env", ".env.dev"]), "prod": ("schemessg", [".env.prod"])}
 KEY_LINE = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)")
 
@@ -39,9 +42,8 @@ def _closes(text: str, q: str) -> bool:
     return False
 
 
-def merge(text: str, secrets: dict[str, str]) -> str:
-    """Set each secret's line, drop repeats and append missing ones. A multi-line quoted value is one
-    assignment: a secret's is replaced whole, any other's is kept verbatim, KEY= lines inside it included."""
+def merge(text: str, secrets: dict[str, str], *, remove: Set[str] = frozenset()) -> str:
+    """Set managed values and drop obsolete keys. Treat multiline quoted values as one assignment."""
     lines, out, written, i = text.split("\n"), [], set(), 0
     if lines and lines[-1] == "":
         lines.pop()
@@ -60,7 +62,8 @@ def merge(text: str, secrets: dict[str, str]) -> str:
                 if _closes(block[-1], value[0]):
                     break
         if name not in secrets:
-            out += block
+            if name not in remove:
+                out += block
             continue
         if name not in written:
             out.append(f"{name}={quote(secrets[name])}")
@@ -82,21 +85,72 @@ def gcloud(*args: str) -> str:
     return r.stdout
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Fill local env files from Secret Manager.")
-    parser.add_argument("env", choices=TARGETS)
-    project, files = TARGETS[parser.parse_args().env]
+def access_secret(project: str, name: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        ["gcloud", "secrets", "versions", "access", "latest", "--secret", name, "--project", project],
+        capture_output=True,  # bytes: text mode would turn CR and CRLF into LF
+    )
 
-    names = gcloud("secrets", "list", "--project", project, "--format=value(name)").split()
+
+def read_config(project: str) -> tuple[dict[str, str], dict[str, str]]:
+    result = access_secret(project, APP_CONFIG_SECRET)
+    if result.returncode:
+        sys.exit(f"Could not read {APP_CONFIG_SECRET} in {project}; check access and the enabled version.")
+    try:
+        return parse_app_config(result.stdout, project)
+    except ValueError as error:
+        sys.exit(f"Invalid {APP_CONFIG_SECRET} in {project}: {error}")
+
+
+def write_env(path: Path, text: str) -> None:
+    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(text)
+        os.replace(temp_name, path)
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
+
+
+def mask_ci_config(config: dict[str, str]) -> None:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for value in sorted(set(config.values()) - {""}):
+            print("::add-mask::" + value.replace("%", "%25"))
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Fill env files from Secret Manager.")
+    parser.add_argument("env", choices=TARGETS)
+    parser.add_argument("--deploy", choices=("functions", "frontend"), help="render config for a dev deployment")
+    args = parser.parse_args(argv)
+    if args.deploy and args.env != "dev":
+        parser.error("--deploy is available for dev")
+    project, files = TARGETS[args.env]
+    backend, frontend = read_config(project) if args.env == "dev" else ({}, {})
+    if args.deploy == "functions":
+        functions = {key: value for key, value in backend.items() if key not in PROCESSOR_ONLY}
+        mask_ci_config(functions)
+        write_env(FUNCTIONS / ".env", merge("", functions))
+        return
+    if args.deploy == "frontend":
+        github_env = os.environ.get("GITHUB_ENV")
+        if not github_env:
+            parser.error("--deploy frontend requires GITHUB_ENV")
+        mask_ci_config(frontend)
+        with Path(github_env).open("a", encoding="utf-8") as file:
+            file.writelines(f"{key}={value}\n" for key, value in frontend.items())
+        return
+
+    names = [
+        name for name in gcloud("secrets", "list", "--project", project, "--format=value(name)").split()
+        if name != APP_CONFIG_SECRET
+    ]
     if not names:
         sys.exit(f"No Secret Manager secrets found in {project}")
     # Read everything before writing anything, so a failure leaves every file untouched.
     secrets, skipped, unsafe = {}, [], []
     for n in names:
-        r = subprocess.run(
-            ["gcloud", "secrets", "versions", "access", "latest", "--secret", n, "--project", project],
-            capture_output=True,  # bytes: text mode would turn CR and CRLF into LF
-        )
+        r = access_secret(project, n)
         err = r.stderr.decode(errors="replace")
         if r.returncode == 0:
             value = r.stdout.decode()
@@ -117,18 +171,25 @@ def main() -> None:
     if not secrets:
         sys.exit(f"You can't read any secret in {project}; no file changed")
 
+    settings = backend | secrets
+    remove = {APP_CONFIG_SECRET}
+    if args.env == "dev":
+        remove.update(FUNCTIONS_OPTIONAL - settings.keys())
+
+    pending = {}
     for name in files:
         path = FUNCTIONS / name
         if not path.exists() and name != ".env":
             print(f"{name}: not found, skipped")
             continue
-        text = merge((path if path.exists() else FUNCTIONS / ".env.example").read_text(), secrets)
-        fd, tmp = tempfile.mkstemp(dir=FUNCTIONS, prefix=f".{name}.")  # mode 600
-        with os.fdopen(fd, "w") as f:
-            f.write(text)
-        os.replace(tmp, path)
-        written = sorted(n for n in names if n in secrets)  # names only, never values
-        print(f"{name}: wrote {len(written)} secrets ({', '.join(written)})")
+        source = path if path.exists() else FUNCTIONS / ".env.example"
+        pending[path] = merge(source.read_text(encoding="utf-8"), settings, remove=remove)
+    if frontend:
+        path = FRONTEND / ".env.local"
+        pending[path] = merge(path.read_text(encoding="utf-8") if path.exists() else "", frontend)
+    for path, text in pending.items():
+        write_env(path, text)
+        print(f"{path.parent.name}/{path.name}: updated from Secret Manager")
 
 
 if __name__ == "__main__":

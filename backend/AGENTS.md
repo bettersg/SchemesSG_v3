@@ -36,13 +36,16 @@ without the other silently diverges dev from deployed behavior.
 
 ## Secrets
 
-Config comes from `functions/.env` (the `FUNCTIONS_ENV_VARS*` GitHub secrets
-when deployed). Secrets come from Secret Manager, declared and given values in
-`bettersg/schemessg-infra`:
+Dev config comes from the `SCHEMES_APP_CONFIG` Secret Manager entry.
+`uv run python scripts/pull_secrets.py dev` fills local backend config and
+secrets and writes `frontend/.env.local`. The dev deploy workflows read config
+from the same entry. Prod Functions still use `FUNCTIONS_ENV_VARS_PROD` for config.
+
+Individual credentials are declared in `bettersg/schemessg-infra`.
 
 - Functions: `RUNTIME_SECRETS` in `functions/utils/runtime_secrets.py`, which
   every function lists in `secrets=[...]` (a unit test checks). Deployed, they
-  must not also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep
+  must be omitted from the config-only payload, or the deploy fails. Locally, keep
   them in `functions/.env`: the emulator logs that it can't read Secret Manager
   and uses the `.env` value. `uv run python scripts/pull_secrets.py dev` fills
   them from Secret Manager with your gcloud login (needs dev access).
