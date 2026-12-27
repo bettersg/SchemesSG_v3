@@ -14,36 +14,10 @@ export DEV_SMOKE_BACKEND_PORT=${DEV_SMOKE_BACKEND_PORT:-15001}
 compose() {
   docker compose -f "$ROOT/compose.dev-smoke.yml" "$@"
 }
+uv run --no-project python "$ROOT/scripts/dev-stack.py" check
+
 logs="$ROOT/.smoke-logs"
 mkdir -p "$logs"
-
-for required in "$SCHEMESSG_DEV_CONFIG_DIR/.env" "$SCHEMESSG_DEV_CONFIG_DIR/creds.json" "$SCHEMESSG_FRONTEND_ENV"; do
-  [ -s "$required" ] || { printf 'Missing dev smoke prerequisite: %s\n' "$required" >&2; exit 1; }
-done
-
-# Check the effective container settings using Compose's env-file parser.
-compose config --format json | node -e '
-  const { readFileSync } = require("node:fs");
-  let config;
-  try {
-    config = JSON.parse(readFileSync(0, "utf8"));
-  } catch {
-    console.error("Could not read the resolved Compose config; refusing smoke.");
-    process.exit(1);
-  }
-
-  const devProject = "schemessg-v3-dev";
-  for (const [service, key] of [
-    ["backend", "FB_PROJECT_ID"],
-    ["scheme-processor", "FB_PROJECT_ID"],
-    ["frontend", "NEXT_PUBLIC_FIREBASE_PROJECT_ID"],
-  ]) {
-    if (config?.services?.[service]?.environment?.[key] !== devProject) {
-      console.error(`${service} config is not for ${devProject}; refusing smoke.`);
-      process.exit(1);
-    }
-  }
-'
 
 cleanup() {
   status=$?

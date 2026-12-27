@@ -1,12 +1,14 @@
 """Fill local env files from Secret Manager, with your own gcloud login.
 
     uv run python scripts/pull_secrets.py dev    # backend config and secrets, frontend config
+    uv run python scripts/pull_secrets.py dev --docker  # also prepare the local Firebase credential
     uv run python scripts/pull_secrets.py prod   # secrets in functions/.env.prod, project owners only
 
 CI uses --deploy with dev or prod to render one consumer's config and masks its values in GitHub Actions.
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -102,7 +104,7 @@ def read_config(project: str) -> tuple[dict[str, str], dict[str, str]]:
         sys.exit(f"Invalid {APP_CONFIG_SECRET} in {project}: {error}")
 
 
-def write_env(path: Path, text: str) -> None:
+def write_private_file(path: Path, text: str) -> None:
     fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -122,13 +124,16 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Fill env files from Secret Manager.")
     parser.add_argument("env", choices=TARGETS)
     parser.add_argument("--deploy", choices=("functions", "frontend"), help="render config for a deployment")
+    parser.add_argument("--docker", action="store_true", help="also generate the local development Firebase credential")
     args = parser.parse_args(argv)
+    if args.docker and (args.env != "dev" or args.deploy):
+        parser.error("--docker is only for local dev")
     project, files = TARGETS[args.env]
     backend, frontend = read_config(project) if args.env == "dev" or args.deploy else ({}, {})
     if args.deploy == "functions":
         functions = {key: value for key, value in backend.items() if key not in PROCESSOR_ONLY}
         mask_ci_config(functions)
-        write_env(FUNCTIONS / ".env", merge("", functions))
+        write_private_file(FUNCTIONS / ".env", merge("", functions))
         return
     if args.deploy == "frontend":
         github_env = os.environ.get("GITHUB_ENV")
@@ -175,6 +180,19 @@ def main(argv: list[str] | None = None) -> None:
         remove.update(FUNCTIONS_OPTIONAL - settings.keys())
 
     pending = {}
+    if args.docker:
+        if backend["FB_TYPE"] != "service_account" or not secrets.get("FB_PRIVATE_KEY"):
+            sys.exit("Docker setup requires a readable development Firebase service account key.")
+        credential = {
+            field.lower(): backend[f"FB_{field}"]
+            for field in (
+                "TYPE", "PROJECT_ID", "PRIVATE_KEY_ID", "CLIENT_EMAIL", "CLIENT_ID",
+                "AUTH_URI", "TOKEN_URI", "AUTH_PROVIDER_X509_CERT_URL",
+                "CLIENT_X509_CERT_URL", "UNIVERSE_DOMAIN",
+            )
+        }
+        credential["private_key"] = secrets["FB_PRIVATE_KEY"].replace("\\n", "\n")
+        pending[FUNCTIONS / "creds.json"] = json.dumps(credential, indent=2) + "\n"
     for name in files:
         path = FUNCTIONS / name
         if not path.exists() and name != ".env":
@@ -186,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
         path = FRONTEND / ".env.local"
         pending[path] = merge(path.read_text(encoding="utf-8") if path.exists() else "", frontend)
     for path, text in pending.items():
-        write_env(path, text)
+        write_private_file(path, text)
         print(f"{path.parent.name}/{path.name}: updated from Secret Manager")
 
 

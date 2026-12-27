@@ -1,131 +1,119 @@
-# Schemes Reimagined
+# SchemesSG
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Fschemes.sg)](https://schemes.sg)
-[![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](https://www.python.org/downloads/)
-[![Node](https://img.shields.io/badge/node-%3E%3D%2014.0.0-brightgreen)](https://nodejs.org/)
-[![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg)](https://github.com/bettersg/SchemesSG_v3/issues)
-[![better.sg](https://img.shields.io/badge/Built%20by-better.sg-blue)](https://better.sg)
+**Find help in Singapore by describing your situation.**
 
-**Schemesv3** is a modern reimagining of Singapore's social support system search, built using Firebase Cloud Functions and Next.js. The system leverages Azure OpenAI's GPT models to provide intelligent scheme recommendations and natural language interactions.
+SchemesSG is a free, open-source app that brings government and community assistance into one catalogue. Compare schemes in chat and find the provider’s instructions for applying.
 
-The core functionality is powered by a sophisticated search system that combines:
-- **Natural Language Search**: Users can describe their situation in everyday language and receive relevant scheme recommendations
-- **Intelligent Chat Interface**: Contextual conversations powered by Azure OpenAI to help users understand scheme eligibility and application processes
-- **Hybrid Search**: Combines BM25 keyword matching with Firestore Vector Search for accurate scheme recommendations
-- **Serverless Architecture**: Firebase Cloud Functions with Python runtime for scalable, maintainable backend operations
-- **Modern Web Interface**: Responsive Next.js frontend with TypeScript for a seamless user experience
+**[Try SchemesSG](https://schemes.sg/)** · [Browse schemes](https://schemes.sg/catalog) · [Get started](#get-started) · [How it works](#how-it-works) · [Contributing](#contributing)
 
-## Prerequisites
+https://github.com/user-attachments/assets/30b08677-a5e2-4e59-b446-487e61ca62ae
 
-Ensure you have the following installed:
-- **Node.js** (v20.19 or later): [Download Node.js](https://nodejs.org/)
-- **npm**: Comes with Node.js
-- **Python** (v3.10–3.12): [Download Python](https://www.python.org/downloads/)
-- **uv**: [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
-- **Docker**: [Install Docker](https://docs.docker.com/get-docker/)
-- **Docker Compose**: Included with Docker Desktop
+## Try the chat
 
-## Key branches
-- **main** branch contains frontend and backend code - push to Schemes prod
-- **stg** branch contains frontend and backend code - push to Schemes dev
-- **telegram_bot** branch contains telegram bot code - push to GCP
-- **dataset-workflow** branch contains files to update dataset and do webscraping adhoc
-- **v3-archive-021224** contains mix of old and prototype scheemes code for reference
+Start with the same question as the desktop demo. [Open SchemesSG](https://schemes.sg/)
 
-### Required Files Setup
+> A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?
 
-From `backend/`, run `uv run python scripts/pull_secrets.py dev` with a gcloud login that has dev access. This writes `backend/functions/.env` and `frontend/.env.local` for `schemessg-v3-dev` and refreshes `backend/functions/.env.dev` if it exists.
+Then ask a follow-up in the same conversation.
 
-Get `backend/functions/creds.json` (the development Firebase service account) from a maintainer. See Secrets in `backend/AGENTS.md` for deployment configuration.
+> Which two schemes should he look at first? Show only those two cards.
 
-These files contain sensitive Firebase, Azure OpenAI, and Slack configuration. Never commit or copy them into task worktrees. The smoke runner locates them in the primary checkout and mounts them read-only.
+Look for the two scheme cards beside the chat. Open **How I found these** to see how the assistant narrowed the results.
 
-## Project Structure
+## What SchemesSG does
 
-| Directory | Description |
-|-----------|-------------|
-| `frontend/` | Next.js application with TypeScript - see [frontend/README.md](frontend/README.md) |
-| `backend/` | Firebase Functions + Cloud Run services - see [backend/README.md](backend/README.md) |
-| `backend/functions/` | Firebase Functions (Python 3.10) - API endpoints, triggers, Slack handlers |
-| `backend/scheme-processor/` | Cloud Run service (Python 3.11) - web scraping, LLM extraction |
-| `backend/scripts/` | Data management scripts - see [backend/scripts/README.md](backend/scripts/README.md) |
-| `.github/workflows/` | GitHub Actions for CI/CD deployment |
+Assistance programmes in Singapore are spread across government agencies and community organisations. SchemesSG helps people find options for themselves and gives family members, social workers, and volunteers a place to look up and share schemes.
 
-### URLs
+- **Ask in your own words.** Describe a need such as paying for home care or finding employment support. The assistant can ask for more detail and uses the conversation to refine its suggestions.
+- **Work out which scheme fits.** Compare what each scheme covers, who qualifies, and how to apply. Check the linked provider page for current requirements and to apply.
+- **Browse by category or area.** Open a scheme to read its benefits, eligibility, and application details in one place. [Browse schemes](https://schemes.sg/catalog)
 
-| Environment | Frontend | Backend |
-|-------------|----------|---------|
-| Production | https://schemes.sg | https://asia-southeast1-schemessg.cloudfunctions.net/ |
-| Development | https://schemessg-v3-dev.web.app/ | https://asia-southeast1-schemessg-v3-dev.cloudfunctions.net/ |
+## Get started
 
-## Local Development and Verification
+### Set up with a coding agent
 
-Choose the smallest runtime that covers the change:
+Copy this prompt into your coding agent.
 
-| Need | Runtime | Command |
-|---|---|---|
-| Frontend-only development | Next.js on the host; use deterministic tests for API behavior | `cd frontend && npm run dev` |
-| Backend pipeline development (Functions, triggers, scraping, Slack, scheme-processor) | Backend development Compose stack | `cd backend && docker compose -f docker-compose-firebase.yml up --build` |
-| Real frontend-to-search verification | Root credentialed development smoke against `schemessg-v3-dev` | `./scripts/smoke-dev-search.sh` |
+```text
+Run the full SchemesSG app locally with Docker. If you need to clone it, use the stg branch at
+https://github.com/bettersg/SchemesSG_v3
+Read AGENTS.md and follow “Run the full app with Docker” in README.md.
+Check the required tools and tell me when I need to sign in or ask for development access.
+Pull the development config and start the Docker stack once access is ready.
+Open http://localhost:3000 and submit this test query.
 
-Keep `backend/docker-compose-firebase.yml`: it includes `scheme-processor`, hot reload, and backend ports needed for backend-only work. The root `compose.dev-smoke.yml` is the cross-boundary acceptance stack: it starts `scheme-processor`, waits for its health check, starts Functions, waits for Functions health, starts the frontend, and executes a real browser search against development Firestore. See `docs/smoke-testing.md` for credentials, safety, limitations, and evidence.
+“A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?”
 
-Normal changes branch from `stg` and open a PR to `stg`. Merging `stg` deploys the development environment. Production promotion is a separate `stg` → `main` PR; merging `main` deploys production.
-
-## Link Check & Reindex
-
-A scheduled batch job runs monthly (1st of each month at 9am) to:
-1. Check all scheme links for dead links
-2. Mark dead links as inactive in Firestore
-3. Post summary to Slack
-4. Reindex Firestore embeddings (excluding inactive schemes)
-
-To trigger manually:
-
-**Option 1: Run locally**
-```bash
-cd backend/functions
-uv run python -c "from batch_jobs.run_link_check_and_reindex import run_link_check_and_reindex_core; run_link_check_and_reindex_core()"
+Confirm that the app opens and the chat returns an answer with scheme cards.
 ```
 
-**Option 2: Trigger from Google Cloud Console**
-1. Go to [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler)
-2. Select the appropriate project (`schemessg-v3-dev` or `schemessg`)
-3. Find the job: `firebase-schedule-scheduled_link_check_and_reindex-asia-southeast1`
-4. Click **"Run Now"**
+### Clone the repository
+
+```sh
+git clone --branch stg https://github.com/bettersg/SchemesSG_v3.git schemes-sg
+cd schemes-sg
+```
+
+### Run the frontend
+
+Install Node.js 24. [Download Node.js](https://nodejs.org/)
+
+```sh
+cd frontend
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+
+Open the landing page to work on the interface without cloud credentials. [localhost:3000](http://localhost:3000/)
+
+From `frontend/`, run `npm test`. The verification guide covers browser and backend tests. [Verification guide](docs/verification.md)
+
+### Run the full app with Docker
+
+Install Docker with Compose and Buildx, uv, and the Google Cloud CLI. Ask a maintainer to add you to [schemessg-dev@better.sg](https://groups.google.com/a/better.sg/g/schemessg-dev) and confirm you can list secrets in the development project. Project Viewer includes that permission. Run the setup once from the repository root.
+
+```sh
+gcloud auth login
+(cd backend && uv run --no-project python scripts/pull_secrets.py dev --docker)
+```
+
+The setup generates the config and Firebase credential Docker needs. The startup command checks they belong to the development project before it starts the stack.
+
+```sh
+uv run --no-project python scripts/dev-stack.py up
+```
+
+Open the app at [localhost:3000](http://localhost:3000/). Stop the stack with `uv run --no-project python scripts/dev-stack.py down`. [Development smoke test](docs/smoke-testing.md)
+
+## How it works
+
+The Next.js app streams the chat response and updates the scheme cards. The chat agent runs in Firebase Functions and can search the catalogue, retrieve scheme details, or open a provider’s page. Search combines Firestore vector search with keyword ranking to match both a description of someone's needs and a specific scheme or agency name. [Chat agent](backend/functions/agent/) · [Search code](backend/functions/search/)
+
+When someone suggests a scheme, the catalogue processor reads the provider’s page and extracts details for a volunteer to review before publication. A scheduled job checks for broken links and refreshes the search index. [Data maintenance guide](docs/data-changes.md)
+
+### Project structure
+
+| Directory | What you will find |
+| --- | --- |
+| [`frontend/`](frontend/) | Next.js pages, the chat interface, the catalogue, and browser tests. |
+| [`backend/functions/`](backend/functions/) | Python Firebase Functions for chat, search, feedback, and scheduled jobs. The chat agent uses Azure OpenAI and LangGraph. |
+| [`backend/scheme-processor/`](backend/scheme-processor/) | Cloud Run service that reads provider pages and extracts scheme details for review. |
+| [`backend/scripts/`](backend/scripts/) | Scripts for maintaining scheme data and loading environment configuration. |
+| [`docs/`](docs/) | Notes on verification, data changes, and architectural decisions. |
+
+### Environments
+
+Merging into `stg` deploys the development environment. Maintainers promote `stg` to `main` to deploy production. [Development site](https://schemessg-v3-dev.web.app/) · [Production site](https://schemes.sg/) · [Configuration and secrets](backend/AGENTS.md#secrets)
 
 ## Contributing
 
-We welcome contributions from the community! Here's how you can help:
+SchemesSG is built by volunteers with better.sg. [About better.sg](https://better.sg/)
 
-1. **Report Issues**: Create issues for bugs or feature requests
-2. **Submit Pull Requests**: 
-   - Fork the repository
-   - Create a feature branch from `stg`
-   - Make your changes
-   - Submit a pull request to `stg`
-   - Once approved and merged to `stg`, create another PR to merge into `main`
+- **Add or correct a scheme.** Send a missing scheme with a link to its provider. For a correction, use the feedback link on the scheme page. [Suggest a scheme](https://schemes.sg/contribute/)
+- **Improve the app.** Browse issues for chat, search, accessibility, or translation work. For a bug report, tell us what you tried, what happened, and what you expected. [Open issues](https://github.com/bettersg/SchemesSG_v3/issues)
 
-Please ensure your PR:
-- Follows the existing code style
-- Includes appropriate tests
-- Updates documentation as needed
-- Describes the changes made
+For code changes, fork the repository with `stg` included. Branch from `stg`, push to your fork, and open a pull request against `stg`. Describe what changed and how you verified it. [Fork on GitHub](https://github.com/bettersg/SchemesSG_v3/fork) · [Pull request template](pull_request_template.md) · [Verification guide](docs/verification.md)
 
-## Community
+## Licence
 
-- **Website**: [https://schemes.sg](https://schemes.sg)
-- **Issues**: Please report bugs and feature requests through GitHub issues
-- **Discussions**: Feel free to start discussions in the GitHub Discussions tab
-- **Contact**: For other inquiries, reach out to the maintainers through GitHub
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Acknowledgments
-
-- Built with support from better.sg
-- Powered by Azure OpenAI
-- Special thanks to all contributors and maintainers
+Released under the MIT licence. [MIT licence](LICENSE)

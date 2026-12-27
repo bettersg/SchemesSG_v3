@@ -27,6 +27,45 @@ test("user can search from the landing page and receive streamed results", async
     "I'm a single parent looking for financial assistance…",
   );
   await waitForHydration(searchInput);
+  const searchTab = page.getByRole("tab", { name: "Search schemes" });
+  await expect(searchTab).toHaveAttribute("aria-selected", "true");
+  await expect(searchTab).toHaveCSS("background-color", "rgb(250, 204, 21)");
+  await expect(page.getByRole("tab", { name: "Catalogue" })).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await page.evaluate(() => document.fonts.ready);
+
+  // Sample the rendered composer in the browser while typing, so the check
+  // catches a collapse between keystrokes without a Playwright call per character.
+  const composer = await searchInput.evaluateHandle((element) => {
+    const surface = element.parentElement!;
+    const heights = [surface.offsetHeight];
+    const observer = new MutationObserver(() => heights.push(surface.offsetHeight));
+    observer.observe(surface, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+      subtree: true,
+    });
+    return { heights, observer };
+  });
+  await searchInput.pressSequentially(
+    "A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?",
+    { delay: 10 },
+  );
+  const heights = await composer.evaluate(({ heights, observer }) => {
+    observer.disconnect();
+    return heights;
+  });
+  await composer.dispose();
+  const expandedHeight = heights[heights.length - 1];
+  expect(expandedHeight).toBeGreaterThan(heights[0]);
+  expect(heights).toEqual([...heights].sort((left, right) => left - right));
+
+  await searchInput.fill("Financial help");
+  await expect.poll(() => searchInput.evaluate((element) => element.parentElement!.offsetHeight))
+    .toBeLessThan(expandedHeight);
+
   await searchInput.fill(LANDING_QUERY);
   await page.getByRole("button", { name: "Search" }).click();
 
