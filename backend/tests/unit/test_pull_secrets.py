@@ -1,13 +1,18 @@
 import io
+import json
+import stat
+import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from dotenv import dotenv_values
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import pull_secrets as ps  # noqa: E402
+from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, PROCESSOR_ONLY, URL_KEYS, parse_app_config  # noqa: E402
 
 
 def test_replaces_secret_lines_and_keeps_everything_else():
@@ -59,3 +64,187 @@ def test_keeps_another_keys_multi_line_value_verbatim():
 def test_carriage_returns_round_trip():
     values = {"CRLF": "line1\r\nline2", "CR": "a\rb"}
     assert dotenv_values(stream=io.StringIO(ps.merge("", values))) == values
+
+
+DEV_PROJECT = "schemessg-v3-dev"
+
+
+@pytest.fixture
+def app_config():
+    return {
+        "backend": {
+            **dict.fromkeys(FUNCTIONS_REQUIRED | PROCESSOR_ONLY, "example"),
+            **dict.fromkeys(FUNCTIONS_REQUIRED & URL_KEYS, "https://example.test"),
+            "FB_PROJECT_ID": DEV_PROJECT,
+        },
+        "frontend": {
+            **dict.fromkeys(FRONTEND_REQUIRED, "example"),
+            "NEXT_PUBLIC_FIREBASE_PROJECT_ID": DEV_PROJECT,
+            "NEXT_PUBLIC_API_BASE_URL": "https://example.test/functions?a=b",
+        },
+    }
+
+
+@pytest.fixture
+def local_files(tmp_path, monkeypatch):
+    functions = tmp_path / "functions"
+    frontend = tmp_path / "frontend"
+    for directory in (functions, frontend):
+        directory.mkdir()
+    (functions / ".env.example").write_text("# example\nFB_PROJECT_ID=\nLOCAL_OPTION=keep\n")
+    monkeypatch.setattr(ps, "FUNCTIONS", functions)
+    monkeypatch.setattr(ps, "FRONTEND", frontend)
+    return functions, frontend
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value", "diagnostic"),
+    [
+        ("backend", "FB_PRIVATE_KEY", "secret-value", "unsupported keys"),
+        ("frontend", "NEXT_PUBLIC_UNAPPROVED", "private-value", "unsupported keys"),
+        ("frontend", "NEXT_PUBLIC_FIREBASE_PROJECT_ID", "another-project", "does not match"),
+        ("backend", "OPENAI_API_VERSION", "bad\nvalue", "single-line literal"),
+        ("frontend", "NEXT_PUBLIC_FB_API_KEY", 42, "single-line literal"),
+        ("frontend", "NEXT_PUBLIC_API_BASE_URL", "", "single-line literal"),
+        ("frontend", "NEXT_PUBLIC_API_BASE_URL", "api.example.test/functions", "absolute HTTP"),
+        ("backend", "AZURE_OPENAI_ENDPOINT_SEA", "https://example.test:wrong", "absolute HTTP"),
+        ("backend", "LANGFUSE_BASE_URL", "ftp://example.test", "absolute HTTP"),
+    ],
+)
+def test_rejects_invalid_config_without_printing_values(app_config, section, key, value, diagnostic):
+    app_config[section][key] = value
+    with pytest.raises(ValueError, match=diagnostic) as error:
+        parse_app_config(json.dumps(app_config).encode(), DEV_PROJECT)
+    if value:
+        assert str(value) not in str(error.value)
+
+
+def test_rejects_duplicate_keys():
+    with pytest.raises(ValueError, match="duplicate key"):
+        parse_app_config(b'{"backend": {}, "frontend": {}, "backend": {}}', DEV_PROJECT)
+
+
+def test_local_pull_combines_config_and_runtime_credentials(
+    app_config, local_files, monkeypatch, capsys,
+):
+    functions, frontend = local_files
+    (functions / ".env.dev").write_text(
+        "LOCAL_BACKEND_OPTION=keep\n"
+        "LANGFUSE_BASE_URL=https://old.example.test\n"
+        "SCHEMES_APP_CONFIG=old-blob\n"
+    )
+    (frontend / ".env.local").write_text(
+        "LOCAL_FRONTEND_OPTION=keep\n"
+        "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=old-measurement-id\n"
+    )
+    reads = []
+
+    def access(project, name):
+        assert project == DEV_PROJECT
+        reads.append(name)
+        value = json.dumps(app_config).encode() if name == ps.APP_CONFIG_SECRET else b"example-credential"
+        return subprocess.CompletedProcess([], 0, value, b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+    monkeypatch.setattr(ps, "gcloud", lambda *_: f"{ps.APP_CONFIG_SECRET}\nFB_PRIVATE_KEY\n")
+
+    ps.main(["dev"])
+
+    assert reads == [ps.APP_CONFIG_SECRET, "FB_PRIVATE_KEY"]
+    assert dotenv_values(functions / ".env") == {
+        **app_config["backend"], "FB_PRIVATE_KEY": "example-credential", "LOCAL_OPTION": "keep",
+    }
+    assert dotenv_values(functions / ".env.dev") == {
+        **app_config["backend"], "FB_PRIVATE_KEY": "example-credential", "LOCAL_BACKEND_OPTION": "keep",
+    }
+    assert dotenv_values(frontend / ".env.local") == {
+        **app_config["frontend"],
+        "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": "",
+        "LOCAL_FRONTEND_OPTION": "keep",
+    }
+    for path in (functions / ".env", functions / ".env.dev", frontend / ".env.local"):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert "example-credential" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_failed_config_pull_keeps_existing_files(app_config, local_files, monkeypatch, readable):
+    functions, frontend = local_files
+    paths = [functions / ".env", frontend / ".env.local"]
+    for path in paths:
+        path.write_text("KEEP=old\n")
+    del app_config["backend"]["FB_CLIENT_EMAIL"]
+    result = subprocess.CompletedProcess([], 0 if readable else 1, json.dumps(app_config).encode(), b"")
+    monkeypatch.setattr(ps, "access_secret", lambda *_: result)
+
+    with pytest.raises(SystemExit, match="FB_CLIENT_EMAIL" if readable else "Could not read SCHEMES_APP_CONFIG"):
+        ps.main(["dev"])
+
+    assert all(path.read_text() == "KEEP=old\n" for path in paths)
+
+
+def test_escaped_surrogate_in_config_keeps_all_env_files(app_config, local_files, monkeypatch):
+    functions, frontend = local_files
+    paths = [functions / ".env", functions / ".env.dev", frontend / ".env.local"]
+    for path in paths:
+        path.write_text("KEEP=old\n")
+    app_config["frontend"]["NEXT_PUBLIC_FIREBASE_APP_ID"] = "example\ud800"
+    payload = json.dumps(app_config).encode()
+    monkeypatch.setattr(ps, "access_secret", lambda _, name: subprocess.CompletedProcess(
+        [], 0, payload if name == ps.APP_CONFIG_SECRET else b"example-credential", b"",
+    ))
+    monkeypatch.setattr(ps, "gcloud", lambda *_: "FB_PRIVATE_KEY\n")
+
+    with pytest.raises(SystemExit, match=r"frontend\.NEXT_PUBLIC_FIREBASE_APP_ID must be valid UTF-8"):
+        ps.main(["dev"])
+
+    assert all(path.read_text() == "KEEP=old\n" for path in paths)
+
+
+@pytest.mark.parametrize(("environment", "project"), [("dev", DEV_PROJECT), ("prod", "schemessg")])
+@pytest.mark.parametrize("consumer", ["functions", "frontend"])
+def test_ci_config_is_scoped_to_its_consumer(
+    app_config, local_files, tmp_path, monkeypatch, consumer, environment, project,
+):
+    functions, frontend = local_files
+    github_env = tmp_path / "github-env"
+    app_config["backend"]["FB_PROJECT_ID"] = project
+    app_config["frontend"]["NEXT_PUBLIC_FIREBASE_PROJECT_ID"] = project
+    monkeypatch.setenv("GITHUB_ENV", str(github_env))
+
+    def access(requested_project, secret):
+        assert (requested_project, secret) == (project, ps.APP_CONFIG_SECRET)
+        return subprocess.CompletedProcess([], 0, json.dumps(app_config).encode(), b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+
+    ps.main([environment, "--deploy", consumer])
+
+    if consumer == "functions":
+        assert dotenv_values(functions / ".env") == {
+            key: value for key, value in app_config["backend"].items() if key not in PROCESSOR_ONLY
+        }
+        assert not github_env.exists()
+    else:
+        assert dotenv_values(github_env) == {**app_config["frontend"], "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": ""}
+        assert not (functions / ".env").exists()
+    assert not (frontend / ".env.local").exists()
+
+
+def test_local_prod_pull_updates_only_runtime_credentials(local_files, monkeypatch):
+    functions, frontend = local_files
+    local_env = functions / ".env.prod"
+    local_env.write_text("FB_PROJECT_ID=schemessg\nFB_PRIVATE_KEY=old\n")
+
+    def access(project, name):
+        assert (project, name) == ("schemessg", "FB_PRIVATE_KEY")
+        return subprocess.CompletedProcess([], 0, b"example-credential", b"")
+
+    monkeypatch.setattr(ps, "access_secret", access)
+    monkeypatch.setattr(ps, "gcloud", lambda *_: f"{ps.APP_CONFIG_SECRET}\nFB_PRIVATE_KEY\n")
+
+    ps.main(["prod"])
+
+    assert dotenv_values(local_env) == {"FB_PROJECT_ID": "schemessg", "FB_PRIVATE_KEY": "example-credential"}
+    assert not (functions / ".env").exists()
+    assert not (frontend / ".env.local").exists()

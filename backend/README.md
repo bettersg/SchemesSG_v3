@@ -101,20 +101,15 @@ backend/
 
 ### Environment Setup
 
-1. Copy the example and fill in the config values (a maintainer can share them):
-   ```bash
-   cp functions/.env.example functions/.env
-   ```
-
-2. Fill in the secrets from Secret Manager with your own gcloud login. You need dev
-   access: ask a maintainer to add you.
+1. Fill in config and secrets from Secret Manager with your own gcloud login.
+   Ask a maintainer for dev access.
    ```bash
    gcloud auth login
-   uv run python scripts/pull_secrets.py dev   # writes functions/.env (and .env.dev if present)
+   uv run python scripts/pull_secrets.py dev   # writes functions/.env and ../frontend/.env.local
    ```
-   Re-run it after a secret is rotated. It never prints values.
+   It refreshes `functions/.env.dev` when present. Run it again after a config change or credential rotation.
 
-3. Get `functions/creds.json` (development Firebase service account) from a maintainer.
+2. Get `functions/creds.json` (development Firebase service account) from a maintainer.
 
 ### Backend Development Compose
 
@@ -302,7 +297,7 @@ The deploy script:
 
 ### Credential Files
 - `functions/.env` - Local development (uses local scheme-processor)
-- `functions/.env.dev` - Dev config for scripts and `scheme-processor/deploy.sh`; secrets via `scripts/pull_secrets.py dev`
+- `functions/.env.dev` - Dev config for scripts and `scheme-processor/deploy.sh`. Create the file and run `scripts/pull_secrets.py dev` to populate it.
 - `functions/.env.prod` - Prod config for scripts and `scheme-processor/deploy.sh`; secrets via `scripts/pull_secrets.py prod` (project owners only)
 - `functions/creds.json` - Dev service account
 - `functions/creds.prod.json` - Prod service account
@@ -321,8 +316,9 @@ The deploy script:
 - `firestore-backup/`
 
 ### Environment Variables
-Deployed, config comes from the `FUNCTIONS_ENV_VARS*` GitHub secrets and secrets from Secret Manager
-(see Secrets in `backend/AGENTS.md`). Locally, see `functions/.env.example` for required variables:
+Deployed Functions get config from their project's `SCHEMES_APP_CONFIG` entry
+in Secret Manager. See Secrets in `backend/AGENTS.md` and
+`functions/.env.example` for the local settings.
 - Firebase Admin SDK credentials (`FB_*`)
 - Azure OpenAI credentials
 - Slack tokens (bot token, signing secret)

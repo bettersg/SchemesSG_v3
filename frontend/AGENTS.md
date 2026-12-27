@@ -13,8 +13,8 @@ commit `package-lock.json`.
 - Next.js App Router under `src/app`, path alias `@/*` → `src/*`.
 - TypeScript strict mode (`tsconfig.json`); `npm run typecheck` before
   handoff on any `.ts`/`.tsx` change.
-- Env files (`.env.*`) come from the team's shared drive (see `README.md`);
-  never commit them. Unit tests, integration tests, and validation builds
+- Generate the local dev env with `uv run python scripts/pull_secrets.py dev`
+  from `backend/`. Never commit env files. Unit tests, integration tests, and validation builds
   (`npm run build` without env vars) do not need them.
 
 ## Verification

@@ -35,14 +35,9 @@ Ensure you have the following installed:
 
 ### Required Files Setup
 
-Download the required ignored configuration from the maintainers:
+From `backend/`, run `uv run python scripts/pull_secrets.py dev` with a gcloud login that has dev access. This writes `backend/functions/.env` and `frontend/.env.local` for `schemessg-v3-dev` and refreshes `backend/functions/.env.dev` if it exists.
 
-- `backend/functions/.env` — local Functions and scheme-processor configuration for `schemessg-v3-dev`
-- `backend/functions/creds.json` — development Firebase service account
-- `frontend/.env.staging` — frontend configuration for `schemessg-v3-dev`
-- `.env.dev` / `.env.prod` — deployment-only configuration where documented
-
-Secret values in the backend files come from Secret Manager, not from maintainers: copy `backend/functions/.env.example` to `.env`, fill the config by hand, then run `uv run python scripts/pull_secrets.py dev` from `backend/` (needs dev access; ask a maintainer). See Secrets in `backend/AGENTS.md`.
+Get `backend/functions/creds.json` (the development Firebase service account) from a maintainer. See Secrets in `backend/AGENTS.md` for deployment configuration.
 
 These files contain sensitive Firebase, Azure OpenAI, and Slack configuration. Never commit or copy them into task worktrees. The smoke runner locates them in the primary checkout and mounts them read-only.
 

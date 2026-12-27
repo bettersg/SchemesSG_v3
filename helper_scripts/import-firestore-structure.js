@@ -1,21 +1,10 @@
-const admin = require('firebase-admin');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { pipeline } = require('node:stream/promises');
+const { parseArgs } = require('node:util');
 const csv = require('csv-parser');
-
-// Initialize Firebase Admin with prod credentials
-const serviceAccount = require('../prod-creds.json');
-// const serviceAccount = require('../dev-creds.json');
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
-});
-
-// Get Firestore instance
-const db = admin.firestore();
-db.settings({
-  ignoreUndefinedProperties: true,
-  timestampsInSnapshots: true,
-});
+const { readPublishedExport } = require('./export-snapshot-store');
 
 // Collections to import: name, CSV file, and fields that need JSON.parse()
 const COLLECTIONS = [
@@ -60,21 +49,18 @@ function parseField(value, isJson) {
   }
 }
 
-function readCsv(filePath) {
-  return new Promise((resolve, reject) => {
-    const rows = [];
-    fs.createReadStream(filePath)
-      .pipe(csv())
-      .on('data', (row) => rows.push(row))
-      .on('end', () => resolve(rows))
-      .on('error', (err) => reject(err));
+async function readCsv(filePath) {
+  const rows = [];
+  await pipeline(fs.createReadStream(filePath), csv(), async parsed => {
+    for await (const row of parsed) rows.push(row);
   });
+  return rows;
 }
 
-async function importCollection({ collectionName, csvFile, jsonFields }) {
+async function importCollection(db, { collectionName, csvFile, jsonFields, filePath, documentCount }) {
   console.log(`\n--- Collection: ${collectionName} ---`);
 
-  // Existence check
+  // Check again in case data was added after preflight.
   const countSnap = await db.collection(collectionName).count().get();
   const existingCount = countSnap.data().count;
   if (existingCount > 0) {
@@ -83,8 +69,10 @@ async function importCollection({ collectionName, csvFile, jsonFields }) {
   }
   console.log(`  Collection empty, proceeding with import.`);
 
-  const filePath = path.join(__dirname, csvFile);
   const rows = await readCsv(filePath);
+  if (documentCount !== undefined && rows.length !== documentCount) {
+    throw new Error(`${csvFile} has ${rows.length} rows, expected ${documentCount}.`);
+  }
   console.log(`  Read ${rows.length} rows from ${csvFile}`);
 
   const jsonFieldSet = new Set(jsonFields);
@@ -125,21 +113,70 @@ async function importCollection({ collectionName, csvFile, jsonFields }) {
   console.log(`  Done. Imported ${totalImported} documents into '${collectionName}'.`);
 }
 
-async function importAllCollections() {
+async function importAllCollections(db, { directory, manifest }) {
   console.log('Starting production Firestore import...');
   console.log('NOTE: Ensure the Firestore database has been re-enabled before running this script.\n');
 
+  const pending = [];
   for (const config of COLLECTIONS) {
+    const { collectionName, csvFile } = config;
+    // A collection absent from the completed source snapshot has no rows to restore.
+    if (manifest && !Object.hasOwn(manifest, collectionName)) continue;
+
+    const count = await db.collection(collectionName).count().get();
+    const existingCount = count.data().count;
+    if (existingCount > 0) {
+      console.log(`  ${existingCount} documents found in '${collectionName}', skipping import.`);
+      continue;
+    }
+
+    const documentCount = manifest?.[collectionName]?.documentCount;
+    if (manifest && (!Number.isSafeInteger(documentCount) || documentCount < 0)) {
+      throw new Error(`The export manifest has an invalid count for '${collectionName}'.`);
+    }
+    const filePath = path.join(directory, csvFile);
+    if (!(await fsp.stat(filePath)).isFile()) {
+      throw new Error(`Expected a CSV file at ${filePath}.`);
+    }
+    await fsp.access(filePath, fs.constants.R_OK);
+    pending.push({ ...config, filePath, documentCount });
+  }
+
+  for (const job of pending) {
     try {
-      await importCollection(config);
+      await importCollection(db, job);
     } catch (err) {
-      console.error(`  ERROR importing '${config.collectionName}':`, err);
-      process.exit(1);
+      throw new Error(`Could not import '${job.collectionName}'.`, { cause: err });
     }
   }
 
   console.log('\nAll collections imported successfully.');
-  process.exit(0);
 }
 
-importAllCollections();
+async function main() {
+  const { values } = parseArgs({ options: { 'export-dir': { type: 'string' } } });
+  const source = values['export-dir'] === undefined
+    ? await readPublishedExport()
+    : { directory: path.resolve(values['export-dir']) };
+  console.log(`Reading Firestore export from ${source.directory}`);
+
+  const admin = require('firebase-admin');
+  const serviceAccount = require('../prod-creds.json');
+  const app = admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  try {
+    const db = admin.firestore(app);
+    db.settings({ ignoreUndefinedProperties: true, timestampsInSnapshots: true });
+    await importAllCollections(db, source);
+  } finally {
+    await app.delete();
+  }
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error('Import failed:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { importAllCollections };
