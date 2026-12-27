@@ -8,7 +8,7 @@ import pytest
 import requests
 from partner import api
 from utils import ga4
-from utils.partner_auth import PartnerIdentity
+from utils.partner_auth import PARTNER_KEYS_COLLECTION, PartnerIdentity, hash_key
 
 
 @pytest.fixture
@@ -18,16 +18,18 @@ def post(mocker, monkeypatch):
     return mocker.patch.object(ga4.requests, "post")
 
 
-def test_event_carries_the_key_name_endpoint_and_status(post):
-    ga4.track_partner_request("partner-a", "search", 200)
+@pytest.mark.parametrize("consumer", ["partner-a", "smoke-test-partner"])
+def test_event_carries_the_key_name_endpoint_and_status(post, consumer):
+    ga4.track_partner_request(consumer, "search", 200)
 
+    post.assert_called_once()
     sent = post.call_args.kwargs
     assert sent["params"] == {"measurement_id": "G-QXYGFZZ7X6", "api_secret": "test-secret"}
     assert re.fullmatch(r"\d+\.\d+", sent["json"]["client_id"])
     assert sent["json"]["events"] == [
         {
             "name": "partner_api_request",
-            "params": {"partner_id": "partner-a", "endpoint": "search", "status_code": 200},
+            "params": {"partner_id": consumer, "endpoint": "search", "status_code": 200},
         }
     ]
     assert sent["timeout"] == ga4.TIMEOUT_SECONDS
@@ -39,7 +41,6 @@ def test_event_carries_the_key_name_endpoint_and_status(post):
         ("GA4_API_SECRET", "", "partner-a"),
         ("FB_PROJECT_ID", "another-project", "partner-a"),
         ("GA4_API_SECRET", "test-secret", "smoke-test"),
-        ("GA4_API_SECRET", "test-secret", "smoke-test-throttle"),
     ],
 )
 def test_nothing_is_sent_when_unconfigured_or_for_smoke_keys(post, monkeypatch, env, value, consumer):
@@ -74,16 +75,43 @@ def _request(method, path, body=None):
     return req
 
 
-def test_a_search_is_tracked_with_the_status_the_partner_got(partner, mocker):
+@pytest.fixture
+def search_results(mocker):
     # Stands in for partner.search, so the ranking stack is never imported.
     search = MagicMock()
     search.handle_search.return_value = {"data": []}
     mocker.patch.dict(sys.modules, {"partner.search": search})
 
+
+def test_a_search_is_tracked_with_the_status_the_partner_got(partner, search_results):
     response = api.partner_api.__wrapped__(_request("POST", "/v1/schemes/search", {"query": "rent"}))
 
     assert response.status_code == 200
     partner.assert_called_once_with("partner-a", "search", 200)
+
+
+@pytest.mark.parametrize(
+    "key_fields",
+    [{}, {"consumer": None}, {"consumer": 42}, {"consumer": ""}, {"consumer": " \t"}],
+    ids=["missing", "null", "number", "empty", "whitespace"],
+)
+def test_search_with_invalid_partner_name_still_returns_results(
+    key_fields, fake_firebase_manager, mocker, post, search_results
+):
+    raw_key = "test-partner-key"
+    fake_firebase_manager.firestore_client.seed(
+        PARTNER_KEYS_COLLECTION, hash_key(raw_key), {"active": True, **key_fields}
+    )
+    mocker.patch.object(api, "create_firebase_manager", return_value=fake_firebase_manager)
+    mocker.patch.object(api, "check_and_increment_rate_limit", return_value=(True, 599))
+    req = _request("POST", "/v1/schemes/search", {"query": "rent"})
+    req.headers = {"X-API-Key": raw_key}
+
+    response = api.partner_api.__wrapped__(req)
+
+    assert response.status_code == 200
+    assert response.get_json() == {"data": []}
+    post.assert_not_called()
 
 
 def test_a_rejected_search_is_tracked_with_its_status(partner):

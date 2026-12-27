@@ -16,33 +16,35 @@ COLLECT_URL = "https://www.google-analytics.com/mp/collect"
 # The website's own web streams (docs/analytics.md). Public: they ship in every page.
 MEASUREMENT_IDS = {"schemessg": "G-VBPLJL8GYV", "schemessg-v3-dev": "G-QXYGFZZ7X6"}
 
-# Key names that scripts/smoke_partner_api.py seeds.
-SMOKE_CONSUMER_PREFIX = "smoke-test"
+# Search key seeded by scripts/smoke_partner_api.py.
+SMOKE_CONSUMER = "smoke-test"
 
 # The send blocks the partner's response: Cloud Functions may freeze background work once it returns.
 TIMEOUT_SECONDS = 1
 
 
-def track_partner_request(consumer: str, endpoint: str, status_code: int) -> None:
+def track_partner_request(consumer: object, endpoint: str, status_code: int) -> None:
     """Send one ``partner_api_request`` event. Never raises.
 
-    Does nothing without ``GA4_API_SECRET`` or a known project, and for smoke test keys.
+    Requires ``GA4_API_SECRET`` and a known project. Skips invalid names and the smoke key.
 
     Args:
         consumer: Key name from the partner's ``partner_keys`` document.
         endpoint: Partner API operation, e.g. ``search``.
         status_code: HTTP status returned to the partner.
     """
-    api_secret = os.getenv("GA4_API_SECRET")
-    measurement_id = MEASUREMENT_IDS.get(os.getenv("FB_PROJECT_ID", ""))
-    if not api_secret or not measurement_id or consumer.startswith(SMOKE_CONSUMER_PREFIX):
+    if not isinstance(consumer, str) or not consumer.strip() or consumer == SMOKE_CONSUMER:
         return
 
-    # GA4 requires a client_id shaped <number>.<number>. One per key name, so a partner is one "user".
-    digest = hashlib.sha256(consumer.encode()).hexdigest()
-    client_id = f"{int(digest[:8], 16)}.{int(digest[8:16], 16)}"
+    api_secret = os.getenv("GA4_API_SECRET")
+    measurement_id = MEASUREMENT_IDS.get(os.getenv("FB_PROJECT_ID", ""))
+    if not api_secret or not measurement_id:
+        return
 
     try:
+        # GA4 requires a numeric client ID. Use a stable ID per partner name.
+        digest = hashlib.sha256(consumer.encode()).hexdigest()
+        client_id = f"{int(digest[:8], 16)}.{int(digest[8:16], 16)}"
         requests.post(
             COLLECT_URL,
             params={"measurement_id": measurement_id, "api_secret": api_secret},

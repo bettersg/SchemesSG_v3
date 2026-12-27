@@ -192,10 +192,9 @@ Sent by the server with the Measurement Protocol
 (`backend/functions/utils/ga4.py`), not by the site, so they are not in
 `EventMap` or the counts under Status.
 
-**`partner_api_request`** — a partner search request was answered. Searches only
-for now; list and detail requests are not sent. Each page of results is one
-request. Rejected keys, rate-limited requests and smoke test keys are not
-counted.
+**`partner_api_request`** — a partner search request was answered. Each page of
+search results counts as one request. Analytics skips rejected keys, rate-limited
+requests, the `smoke-test` key, and keys with missing or invalid names.
 
 - `partner_id` (string) — the key name (`consumer`) on the partner's key
 - `endpoint` (`"search"`)

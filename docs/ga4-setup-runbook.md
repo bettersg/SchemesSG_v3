@@ -794,11 +794,11 @@ Once per property, separately from the steps above. What is sent is in
 
 1. **Admin → Data collection and modification → Data streams** → web stream →
    **Measurement Protocol API secrets** → **Create**, named `partner-api`.
-2. Store the value as `GA4_API_SECRET` in Secret Manager for the matching
-   project. `bettersg/schemessg-infra` creates the secret, so don't create it by
-   hand; only add the value, as its `docs/secrets-runbook.md` describes. Do this
-   before deploying the functions: a declared secret with no value fails the
-   deploy.
+2. Add the value to the `GA4_API_SECRET` entry that `bettersg/schemessg-infra`
+   manages in the matching project. Follow its `docs/secrets-runbook.md` before
+   deploying the functions, which require an enabled secret version. Keep the
+   credential in its own Secret Manager entry. `SCHEMES_APP_CONFIG` holds only
+   configuration.
 3. **Admin → Data display → Custom definitions** → create three event-scoped
    dimensions:
 
@@ -809,8 +809,8 @@ Once per property, separately from the steps above. What is sent is in
    | Partner Status     | `status_code`   |
 
    Do this before the first real event: earlier events stay `(not set)`.
-4. After the functions deploy, send a search with a key whose name does not start
-   with `smoke-test`. Within a minute or so it should show in **Reports →
+4. After the functions deploy, send a search with a dedicated analytics test key
+   such as `ga4-check`. Within a minute or so it should show in **Reports →
    Realtime overview** → **Event count by Event name** → `partner_api_request` →
    `partner_id`. DebugView stays empty: these events don't set `debug_mode`.
 5. Build one exploration named `Partner API usage`, with a tab per row below.
@@ -838,7 +838,7 @@ Once per property, separately from the steps above. What is sent is in
 Staging has this exploration, built and shared on 2026-12-25. Use it as the
 model for production.
 
-### Production rollout, for the next agent
+### Production rollout
 
 Do this when the partner events change is about to go from `stg` to `main`. The
 steps above say how; this is the order and what differs in production. Get the
@@ -848,22 +848,19 @@ owner's go before each production change.
 
 1. Confirm staging works end to end: a search through the deployed `partner_api`
    shows in staging Realtime (step 4 above).
-2. Check how the production secret was made:
+2. Confirm that the production secret still has an enabled version. The
+   production apply for `bettersg/schemessg-infra#63` imported the existing
+   secret, preserved its version, and granted the Functions runtime read access.
 
    ```sh
-   gcloud secrets describe GA4_API_SECRET --project schemessg \
-     --format='yaml(labels,replication)'
-   gcloud secrets versions list GA4_API_SECRET --project schemessg
+   gcloud secrets versions list GA4_API_SECRET --project schemessg \
+     --filter='state=ENABLED'
    ```
 
-   It must have the label `goog-terraform-provisioned: 'true'` and an enabled
-   version. Without the label it was made by hand, and the `schemessg-infra`
-   apply fails because the secret already exists. Ask the owner before deleting
-   it. The value can be copied again from GA4.
-3. If it has no value, ask the owner to add one. It must come from the
-   production stream, `G-VBPLJL8GYV`: the staging secret does not work there,
-   and Google reports no error. Never print, paste or screenshot the value, and
-   don't open the API secrets panel with a browser tool that saves pages.
+3. Ask the owner to confirm that the enabled version belongs to the production
+   stream `G-VBPLJL8GYV`. If the version is missing or from the wrong stream,
+   ask the owner to add a version from the production stream. Keep the value
+   out of logs and screenshots.
 4. In GA4, switch to the production property and confirm its web stream shows
    `G-VBPLJL8GYV`. Create the three dimensions (step 3 above).
 5. Build and share `Partner API usage` (steps 5 and 6 above). It can be built

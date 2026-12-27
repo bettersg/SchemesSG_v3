@@ -1,6 +1,7 @@
 """Secrets every Function gets from Secret Manager. bettersg/schemessg-infra declares them and holds the values.
 
-Deployed, they come from Secret Manager, so they must not also be in FUNCTIONS_ENV_VARS*, or the deploy fails.
+Deployed functions read these from Secret Manager. Keep credentials out of the
+config-only SCHEMES_APP_CONFIG payload so deployment can bind them as secrets.
 In the emulator they come from functions/.env, after it logs that it can't read Secret Manager.
 Every Function lists all of them: each one runs main.py, which imports every module.
 """
