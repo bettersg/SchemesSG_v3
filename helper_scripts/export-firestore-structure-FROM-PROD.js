@@ -1,25 +1,12 @@
-const admin = require('firebase-admin');
-const fs = require('fs');
-const fsp = require('fs/promises');
-const path = require('path');
-const readline = require('readline');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const readline = require('node:readline');
+const { pipeline } = require('node:stream/promises');
+const { CURRENT_EXPORT, EXPORT_ROOT, MANIFEST_NAME } = require('./export-snapshot-store');
 
-// Initialize Firebase Admin with prod credentials
-const serviceAccount = require('../prod-creds.json');
-
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-  // databaseURL: "https://schemessg-v3-dev.firebaseio.com"
-});
-
-const db = admin.firestore();
-
-// Write a line to a stream, awaiting 'drain' when the buffer is full so memory
-// stays bounded regardless of collection size.
-function writeLine(stream, line) {
-  if (stream.write(line)) return Promise.resolve();
-  return new Promise(resolve => stream.once('drain', resolve));
-}
+const PRIVATE_STREAM = { encoding: 'utf8', flags: 'wx', mode: 0o600 };
+const PRIVATE_FILE = { flag: 'wx', mode: 0o600 };
 
 // CSV-escape a single field value.
 function csvEscape(value) {
@@ -58,30 +45,22 @@ async function getCollectionStructure(collection) {
 // and unbounded heap growth that a single JSON.stringify of the whole
 // collection would hit.
 async function streamCollectionToNdjson(collection, ndjsonPath) {
-  const out = fs.createWriteStream(ndjsonPath, { encoding: 'utf8' });
   const headers = new Set(['id']);
   let count = 0;
 
-  await new Promise((resolve, reject) => {
-    const stream = collection.stream();
-    stream.on('data', async (doc) => {
-      stream.pause();
-      try {
+  await pipeline(
+    collection.stream(),
+    async function* (documents) {
+      for await (const doc of documents) {
         const data = doc.data();
         Object.keys(data).forEach(k => headers.add(k));
-        await writeLine(out, JSON.stringify({ id: doc.id, data }) + '\n');
+        yield JSON.stringify({ id: doc.id, data }) + '\n';
         count++;
         if (count % 5000 === 0) console.log(`    ...${count} docs`);
-        stream.resume();
-      } catch (e) {
-        reject(e);
       }
-    });
-    stream.on('end', resolve);
-    stream.on('error', reject);
-  });
-
-  await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
+    },
+    fs.createWriteStream(ndjsonPath, PRIVATE_STREAM),
+  );
   return { count, headers };
 }
 
@@ -93,27 +72,33 @@ async function ndjsonToCsv(ndjsonPath, csvPath, headersSet) {
     return a.localeCompare(b);
   });
 
-  const out = fs.createWriteStream(csvPath, { encoding: 'utf8' });
-  await writeLine(out, headers.map(csvEscape).join(',') + '\n');
-
-  const rl = readline.createInterface({
-    input: fs.createReadStream(ndjsonPath, { encoding: 'utf8' }),
-    crlfDelay: Infinity,
-  });
-  for await (const line of rl) {
-    if (!line) continue;
-    const { id, data } = JSON.parse(line);
-    const row = { id, ...data };
-    await writeLine(out, headers.map(h => csvEscape(row[h])).join(',') + '\n');
-  }
-  await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
+  await pipeline(
+    fs.createReadStream(ndjsonPath, { encoding: 'utf8' }),
+    async function* (input) {
+      yield headers.map(csvEscape).join(',') + '\n';
+      const lines = readline.createInterface({ input, crlfDelay: Infinity });
+      try {
+        for await (const line of lines) {
+          if (!line) continue;
+          const { id, data } = JSON.parse(line);
+          const row = { id, ...data };
+          yield headers.map(h => Object.hasOwn(row, h) ? csvEscape(row[h]) : '').join(',') + '\n';
+        }
+      } finally {
+        lines.close();
+      }
+    },
+    fs.createWriteStream(csvPath, PRIVATE_STREAM),
+  );
   return headers.length;
 }
 
-async function exportStructure() {
+async function exportStructure(db, root = EXPORT_ROOT) {
+  await fsp.mkdir(root, { recursive: true, mode: 0o700 });
+  const directory = await fsp.mkdtemp(path.join(root, 'snapshot-'));
   try {
     const collections = await db.listCollections();
-    const manifest = {};
+    const manifest = Object.create(null);
 
     for (const collection of collections) {
       const id = collection.id;
@@ -121,34 +106,54 @@ async function exportStructure() {
 
       // Sample-based structure (small).
       const structure = await getCollectionStructure(collection);
-      const structurePath = path.join(__dirname, `firestore-${id}-prod-structure.json`);
-      await fsp.writeFile(structurePath, JSON.stringify(structure, null, 2));
+      const structurePath = path.join(directory, `firestore-${id}-prod-structure.json`);
+      await fsp.writeFile(structurePath, JSON.stringify(structure, null, 2), PRIVATE_FILE);
 
       // Full data → NDJSON (memory-safe, no string-length cap).
-      const ndjsonPath = path.join(__dirname, `firestore-${id}-prod.ndjson`);
+      const ndjsonPath = path.join(directory, `firestore-${id}-prod.ndjson`);
       const { count, headers } = await streamCollectionToNdjson(collection, ndjsonPath);
       console.log(`  ${count} docs -> ${ndjsonPath}`);
 
       // CSV derived from the NDJSON.
-      let csvCols = 0;
-      if (count > 0) {
-        const csvPath = path.join(__dirname, `firestore-${id}-prod.csv`);
-        csvCols = await ndjsonToCsv(ndjsonPath, csvPath, headers);
-        console.log(`  ${count} rows -> ${csvPath}`);
-      }
+      const csvPath = path.join(directory, `firestore-${id}-prod.csv`);
+      const csvCols = await ndjsonToCsv(ndjsonPath, csvPath, headers);
+      console.log(`  ${count} rows -> ${csvPath}`);
 
       manifest[id] = { documentCount: count, columns: csvCols };
     }
 
-    const manifestPath = path.join(__dirname, 'firestore-prod-manifest.json');
-    await fsp.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
-    console.log(`\nManifest written to ${manifestPath}`);
-    console.log('Done.');
-    process.exit(0);
+    await fsp.writeFile(path.join(directory, MANIFEST_NAME), JSON.stringify(manifest, null, 2), PRIVATE_FILE);
+
+    // Switch readers to the new snapshot only after every file is closed.
+    const pointer = path.join(directory, CURRENT_EXPORT);
+    await fsp.writeFile(pointer, path.basename(directory) + '\n', PRIVATE_FILE);
+    await fsp.rename(pointer, path.join(root, CURRENT_EXPORT));
   } catch (error) {
-    console.error('Export failed:', error);
-    process.exit(1);
+    await fsp.rm(directory, { recursive: true, force: true }).catch(cleanup => {
+      console.error('Could not remove the incomplete export:', cleanup.message);
+    });
+    throw error;
+  }
+  return directory;
+}
+
+async function main() {
+  const admin = require('firebase-admin');
+  const serviceAccount = require('../prod-creds.json');
+  const app = admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  try {
+    const directory = await exportStructure(admin.firestore(app));
+    console.log(`\nPublished Firestore export at ${directory}`);
+  } finally {
+    await app.delete();
   }
 }
 
-exportStructure();
+if (require.main === module) {
+  main().catch(error => {
+    console.error('Export failed:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { exportStructure };
