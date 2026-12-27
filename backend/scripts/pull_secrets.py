@@ -12,9 +12,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Set
 from pathlib import Path
 
-from app_config import APP_CONFIG_SECRET, PROCESSOR_ONLY, parse_app_config
+from app_config import APP_CONFIG_SECRET, FUNCTIONS_OPTIONAL, PROCESSOR_ONLY, parse_app_config
 
 
 FUNCTIONS = Path(__file__).resolve().parents[1] / "functions"
@@ -41,9 +42,8 @@ def _closes(text: str, q: str) -> bool:
     return False
 
 
-def merge(text: str, secrets: dict[str, str]) -> str:
-    """Set each secret's line, drop repeats and append missing ones. A multi-line quoted value is one
-    assignment: a secret's is replaced whole, any other's is kept verbatim, KEY= lines inside it included."""
+def merge(text: str, secrets: dict[str, str], *, remove: Set[str] = frozenset()) -> str:
+    """Set managed values and drop obsolete keys. Treat multiline quoted values as one assignment."""
     lines, out, written, i = text.split("\n"), [], set(), 0
     if lines and lines[-1] == "":
         lines.pop()
@@ -62,7 +62,8 @@ def merge(text: str, secrets: dict[str, str]) -> str:
                 if _closes(block[-1], value[0]):
                     break
         if name not in secrets:
-            out += block
+            if name not in remove:
+                out += block
             continue
         if name not in written:
             out.append(f"{name}={quote(secrets[name])}")
@@ -170,13 +171,19 @@ def main(argv: list[str] | None = None) -> None:
     if not secrets:
         sys.exit(f"You can't read any secret in {project}; no file changed")
 
+    settings = backend | secrets
+    remove = {APP_CONFIG_SECRET}
+    if args.env == "dev":
+        remove.update(FUNCTIONS_OPTIONAL - settings.keys())
+
     pending = {}
     for name in files:
         path = FUNCTIONS / name
         if not path.exists() and name != ".env":
             print(f"{name}: not found, skipped")
             continue
-        pending[path] = merge((path if path.exists() else FUNCTIONS / ".env.example").read_text(), backend | secrets)
+        source = path if path.exists() else FUNCTIONS / ".env.example"
+        pending[path] = merge(source.read_text(), settings, remove=remove)
     if frontend:
         path = FRONTEND / ".env.local"
         pending[path] = merge(path.read_text() if path.exists() else "", frontend)

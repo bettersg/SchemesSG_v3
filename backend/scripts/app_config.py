@@ -1,6 +1,7 @@
 """Validate the config-only payload shared by local setup and CI."""
 
 import json
+from urllib.parse import urlsplit
 
 
 APP_CONFIG_SECRET = "SCHEMES_APP_CONFIG"
@@ -40,6 +41,20 @@ FRONTEND_REQUIRED = frozenset({
     "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
 })
 FRONTEND_OPTIONAL = frozenset({"NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID"})
+URL_KEYS = frozenset({
+    "AZURE_OPENAI_EMBEDDING_ENDPOINT",
+    "AZURE_OPENAI_ENDPOINT",
+    "AZURE_OPENAI_ENDPOINT_EASTUS2",
+    "AZURE_OPENAI_ENDPOINT_JAPANEAST",
+    "AZURE_OPENAI_ENDPOINT_SEA",
+    "FB_AUTH_PROVIDER_X509_CERT_URL",
+    "FB_AUTH_URI",
+    "FB_CLIENT_X509_CERT_URL",
+    "FB_TOKEN_URI",
+    "LANGFUSE_BASE_URL",
+    "NEXT_PUBLIC_API_BASE_URL",
+    "PROCESSOR_SERVICE_URL",
+})
 
 
 def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -49,6 +64,19 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
             raise ValueError("JSON contains a duplicate key")
         result[key] = value
     return result
+
+
+def _is_http_url(value: str) -> bool:
+    try:
+        url = urlsplit(value)
+        return (
+            url.scheme in {"http", "https"}
+            and bool(url.hostname)
+            and url.port != 0
+            and not any(char.isspace() for char in value)
+        )
+    except ValueError:
+        return False
 
 
 def validate_section(
@@ -69,6 +97,8 @@ def validate_section(
             or any(char in value for char in "\n\r\0$")
         ):
             raise ValueError(f"{name}.{key} must be a single-line literal string")
+        if key in URL_KEYS and value and not _is_http_url(value):
+            raise ValueError(f"{name}.{key} must be an absolute HTTP(S) URL")
     return section
 
 
@@ -85,4 +115,5 @@ def parse_app_config(payload: bytes, project: str) -> tuple[dict[str, str], dict
     for section, key in ((backend, "FB_PROJECT_ID"), (frontend, "NEXT_PUBLIC_FIREBASE_PROJECT_ID")):
         if section[key] != project:
             raise ValueError(f"{key} does not match the requested project")
-    return backend, frontend
+    # An empty measurement ID takes precedence over legacy values in .env.
+    return backend, dict.fromkeys(FRONTEND_OPTIONAL, "") | frontend

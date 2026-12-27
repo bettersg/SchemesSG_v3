@@ -43,8 +43,9 @@ jobs:
               env:
                   CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ${{ steps.config-auth.outputs.credentials_file_path }}
               run: |
-                  trap 'unlink "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
-                  uv run --no-project python backend/scripts/pull_secrets.py dev --deploy frontend
+                  cloudsdk_config="$(mktemp -d "$RUNNER_TEMP/schemessg-gcloud.XXXXXX")"
+                  trap 'rm -r -- "$cloudsdk_config"; unlink -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
+                  CLOUDSDK_CONFIG="$cloudsdk_config" uv run --no-project python backend/scripts/pull_secrets.py dev --deploy frontend
             - name: Install dependencies and build
               env:
                   APP_ENV: staging

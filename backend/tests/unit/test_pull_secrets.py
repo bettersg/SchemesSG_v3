@@ -12,7 +12,7 @@ from dotenv import dotenv_values
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import pull_secrets as ps  # noqa: E402
-from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, PROCESSOR_ONLY, parse_app_config  # noqa: E402
+from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, PROCESSOR_ONLY, URL_KEYS, parse_app_config  # noqa: E402
 
 
 def test_replaces_secret_lines_and_keeps_everything_else():
@@ -74,6 +74,7 @@ def app_config():
     return {
         "backend": {
             **dict.fromkeys(FUNCTIONS_REQUIRED | PROCESSOR_ONLY, "example"),
+            **dict.fromkeys(FUNCTIONS_REQUIRED & URL_KEYS, "https://example.test"),
             "FB_PROJECT_ID": DEV_PROJECT,
         },
         "frontend": {
@@ -105,6 +106,9 @@ def local_files(tmp_path, monkeypatch):
         ("backend", "OPENAI_API_VERSION", "bad\nvalue", "single-line literal"),
         ("frontend", "NEXT_PUBLIC_FB_API_KEY", 42, "single-line literal"),
         ("frontend", "NEXT_PUBLIC_API_BASE_URL", "", "single-line literal"),
+        ("frontend", "NEXT_PUBLIC_API_BASE_URL", "api.example.test/functions", "absolute HTTP"),
+        ("backend", "AZURE_OPENAI_ENDPOINT_SEA", "https://example.test:wrong", "absolute HTTP"),
+        ("backend", "LANGFUSE_BASE_URL", "ftp://example.test", "absolute HTTP"),
     ],
 )
 def test_rejects_invalid_config_without_printing_values(app_config, section, key, value, diagnostic):
@@ -124,8 +128,15 @@ def test_local_pull_combines_config_and_runtime_credentials(
     app_config, local_files, monkeypatch, capsys,
 ):
     functions, frontend = local_files
-    (functions / ".env.dev").write_text("LOCAL_BACKEND_OPTION=keep\n")
-    (frontend / ".env.local").write_text("LOCAL_FRONTEND_OPTION=keep\n")
+    (functions / ".env.dev").write_text(
+        "LOCAL_BACKEND_OPTION=keep\n"
+        "LANGFUSE_BASE_URL=https://old.example.test\n"
+        "SCHEMES_APP_CONFIG=old-blob\n"
+    )
+    (frontend / ".env.local").write_text(
+        "LOCAL_FRONTEND_OPTION=keep\n"
+        "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=old-measurement-id\n"
+    )
     reads = []
 
     def access(project, name):
@@ -146,7 +157,11 @@ def test_local_pull_combines_config_and_runtime_credentials(
     assert dotenv_values(functions / ".env.dev") == {
         **app_config["backend"], "FB_PRIVATE_KEY": "example-credential", "LOCAL_BACKEND_OPTION": "keep",
     }
-    assert dotenv_values(frontend / ".env.local") == {**app_config["frontend"], "LOCAL_FRONTEND_OPTION": "keep"}
+    assert dotenv_values(frontend / ".env.local") == {
+        **app_config["frontend"],
+        "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": "",
+        "LOCAL_FRONTEND_OPTION": "keep",
+    }
     for path in (functions / ".env", functions / ".env.dev", frontend / ".env.local"):
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert "example-credential" not in capsys.readouterr().out
@@ -185,6 +200,6 @@ def test_ci_config_is_scoped_to_its_consumer(app_config, local_files, tmp_path, 
         }
         assert not github_env.exists()
     else:
-        assert dotenv_values(github_env) == app_config["frontend"]
+        assert dotenv_values(github_env) == {**app_config["frontend"], "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": ""}
         assert not (functions / ".env").exists()
     assert not (frontend / ".env.local").exists()
