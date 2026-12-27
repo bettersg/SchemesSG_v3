@@ -787,6 +787,95 @@ There are no custom events in history, so every number starts from zero. Record
 values for **14 days** and set no thresholds. Any "below X% means act" rule
 written before that window is a guess wearing a number.
 
+## Partner API events
+
+Once per property, separately from the steps above. What is sent is in
+`analytics.md`, "Partner API events".
+
+1. **Admin → Data collection and modification → Data streams** → web stream →
+   **Measurement Protocol API secrets** → **Create**, named `partner-api`.
+2. Add the value to the `GA4_API_SECRET` entry that `bettersg/schemessg-infra`
+   manages in the matching project. Follow its `docs/secrets-runbook.md` before
+   deploying the functions, which require an enabled secret version. Keep the
+   credential in its own Secret Manager entry. `SCHEMES_APP_CONFIG` holds only
+   configuration.
+3. **Admin → Data display → Custom definitions** → create three event-scoped
+   dimensions:
+
+   | Display name       | Event parameter |
+   | ------------------ | --------------- |
+   | Partner Key Name   | `partner_id`    |
+   | Partner Endpoint   | `endpoint`      |
+   | Partner Status     | `status_code`   |
+
+   Do this before the first real event: earlier events stay `(not set)`.
+4. After the functions deploy, send a search with a dedicated analytics test key
+   such as `ga4-check`. Within a minute or so it should show in **Reports →
+   Realtime overview** → **Event count by Event name** → `partner_api_request` →
+   `partner_id`. DebugView stays empty: these events don't set `debug_mode`.
+5. Build one exploration named `Partner API usage`, with a tab per row below.
+   Step 10, "How the Explore UI works", explains the panels. Add `Event name`,
+   `Date` and the three `Partner` dimensions, and the metric `Event count`.
+
+   | Tab | ROWS | COLUMNS |
+   | --- | --- | --- |
+   | Searches per partner | `Partner Key Name` | none |
+   | Trend | `Date` | `Partner Key Name` |
+   | Errors | `Partner Key Name` | `Partner Status` |
+
+   In every tab, set VALUES to `Event count` and FILTERS to `Event name`
+   **exactly matches** `partner_api_request`. Filters are per tab, and
+   duplicating a finished tab (arrow beside its name) copies them. In `Trend`,
+   set SHOW ROWS to `50`, or most days of the range are cut off.
+
+   After switching tabs, the Settings panel can keep showing the previous tab's
+   rows and columns. Reload the page before correcting anything: the saved
+   settings are usually right. "No data" is expected until events are processed;
+   the default range also leaves out today.
+6. Share it as in step 11a. How to read the numbers is in `analytics.md`,
+   "Reading partner usage".
+
+Staging has this exploration, built and shared on 2026-12-25. Use it as the
+model for production.
+
+### Production rollout
+
+Do this when the partner events change is about to go from `stg` to `main`. The
+steps above say how; this is the order and what differs in production. Get the
+owner's go before each production change.
+
+**Before merging to `main`**
+
+1. Confirm staging works end to end: a search through the deployed `partner_api`
+   shows in staging Realtime (step 4 above).
+2. Confirm that the production secret still has an enabled version. The
+   production apply for `bettersg/schemessg-infra#63` imported the existing
+   secret, preserved its version, and granted the Functions runtime read access.
+
+   ```sh
+   gcloud secrets versions list GA4_API_SECRET --project schemessg \
+     --filter='state=ENABLED'
+   ```
+
+3. Ask the owner to confirm that the enabled version belongs to the production
+   stream `G-VBPLJL8GYV`. If the version is missing or from the wrong stream,
+   ask the owner to add a version from the production stream. Keep the value
+   out of logs and screenshots.
+4. In GA4, switch to the production property and confirm its web stream shows
+   `G-VBPLJL8GYV`. Create the three dimensions (step 3 above).
+5. Build and share `Partner API usage` (steps 5 and 6 above). It can be built
+   before any data exists.
+
+**After the production deploy**
+
+6. Ask the owner for a search with a real production key, or wait for partner
+   traffic. Find it in production Realtime. If nothing shows, look for
+   `GA4 partner event not sent` in the `partner_api` logs. No such line and no
+   event usually means a wrong secret.
+7. A day or two later, check that the exploration shows key names, not
+   `(not set)`.
+8. Tick the production column below in a PR to `stg`.
+
 ## Sign-off
 
 This table is the only place progress is recorded. The steps above deliberately
@@ -809,6 +898,10 @@ tick inside a step would claim more than it can know.
 | 10 — Explorations | ☐ | ☐ |
 | 11 — Exploration shared, collection published | ☐ | ☐ |
 | 12 — Baseline started | ☐ | ☐ |
+| Partner API — secret value stored | ☑ | ☐ |
+| Partner API — 3 custom dimensions | ☑ | ☐ |
+| Partner API — deployed search seen in Realtime | ☐ | ☐ |
+| Partner API — exploration built and shared | ☑ | ☐ |
 
 Staging measurement ID confirmed: `G-________________`
 Production measurement ID confirmed: `G-________________`
