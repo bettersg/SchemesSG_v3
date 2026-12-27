@@ -111,7 +111,8 @@ backend/
    ignored `functions/creds.json` used by Docker. It refreshes
    `functions/.env.dev` when present. Run it again after a config change or
    credential rotation. Access requires membership in
-   `schemessg-dev@better.sg` and permission to list secrets in the dev project.
+   [schemessg-dev@better.sg](https://groups.google.com/a/better.sg/g/schemessg-dev)
+   and permission to list secrets in the dev project.
 
 ### Backend Development Compose
 

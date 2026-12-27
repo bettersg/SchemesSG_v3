@@ -6,7 +6,7 @@ SchemesSG is a free, open-source app that brings government and community assist
 
 **[Try SchemesSG](https://schemes.sg/)** · [Browse schemes](https://schemes.sg/catalog) · [Get started](#get-started) · [How it works](#how-it-works) · [Contributing](#contributing)
 
-https://github.com/user-attachments/assets/b9a70943-6608-475f-9cb4-bded87237e52
+https://github.com/user-attachments/assets/05bdcf2a-eb1b-42e0-b010-ed7a372d38e5
 
 ## Try the chat
 
@@ -53,7 +53,7 @@ From `frontend/`, run `npm test`. The verification guide covers browser and back
 
 ### Run the full app with Docker
 
-Install Docker with Compose and Buildx, uv, and the Google Cloud CLI. Ask a maintainer to add you to `schemessg-dev@better.sg` and confirm you can list secrets in the development project. Project Viewer includes that permission. Run the setup once from the repository root.
+Install Docker with Compose and Buildx, uv, and the Google Cloud CLI. Ask a maintainer to add you to [schemessg-dev@better.sg](https://groups.google.com/a/better.sg/g/schemessg-dev) and confirm you can list secrets in the development project. Project Viewer includes that permission. Run the setup once from the repository root.
 
 ```sh
 gcloud auth login
