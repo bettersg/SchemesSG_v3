@@ -152,7 +152,7 @@ Note: Production deployment will be configured in the future. Stay tuned for upd
 
 - 🌍 `APP_ENV`: Set to `development`, `staging`, or `production`
 - ⚙️ Configure in `next.config.mjs` and set in npm scripts
-- Local dev and staging deploys load the same frontend config from Secret Manager. The production workflow uses its GitHub environment variables.
+- Local dev and staging deploys load frontend config from the dev Secret Manager entry. Production deploys load it from the production entry.
 
 ## URLs
 
