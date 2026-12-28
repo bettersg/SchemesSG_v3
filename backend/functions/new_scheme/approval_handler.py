@@ -123,6 +123,7 @@ def handle_new_scheme_approval(
                 "link": approved_data.get("scheme_url"),
                 "scheme": approved_data.get("scheme_name"),
                 "description": approved_data.get("llm_description", ""),
+                "llm_description": approved_data.get("llm_description", ""),
                 "scraped_text": original_data.get("scraped_text", ""),
                 "who_is_it_for": approved_data.get("who_is_it_for", []),
                 "what_it_gives": approved_data.get("what_it_gives", []),
