@@ -43,13 +43,9 @@ test("mobile scheme details remain accessible and actionable", async ({
   await expect(
     page.getByRole("heading", { name: "Similar schemes" }),
   ).toBeInViewport();
-});
 
-test("mobile scheme details leave the screen to the text", async ({ page }) => {
-  await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
+  // Bars and footer leave the screen to the text.
   const footer = page.locator("main footer");
-  await expect(footer).toBeAttached();
-
   const { footerShare, barShare } = await page.evaluate(() => {
     const share = (selector: string) =>
       document.querySelector(selector)!.getBoundingClientRect().height /

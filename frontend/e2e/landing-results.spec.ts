@@ -27,6 +27,9 @@ test("user can search from the landing page and receive streamed results", async
     "I'm a single parent looking for financial assistance…",
   );
   await waitForHydration(searchInput);
+  // Links from scheme pages rely on this: an empty box, and nothing sent yet.
+  await expect(searchInput).toHaveValue("");
+  expect(network.chatRequests).toEqual([]);
   const searchTab = page.getByRole("tab", { name: "Search schemes" });
   await expect(searchTab).toHaveAttribute("aria-selected", "true");
   await expect(searchTab).toHaveCSS("background-color", "rgb(250, 204, 21)");
