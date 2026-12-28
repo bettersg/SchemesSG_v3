@@ -80,32 +80,43 @@ The retrieval runner mirrors the live search path in `functions/search/retriever
 and `functions/search/scorers.py`. Agent-search quality is evaluated
 end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval runner.
 
-## Retest the 2025 search and chat complaints
+## Search and chat case files
 
-The [#566 retest](https://github.com/bettersg/SchemesSG_v3/issues/566) uses
-`feedback_retest_cases.json` as its synthetic queries and pass conditions.
-Set up `functions/.env` for development with
-`uv run --frozen python scripts/pull_secrets.py dev`, then run from `backend/`.
+Use the same runner for any case file. From `backend/`, set up
+`functions/.env` with `uv run --frozen python scripts/pull_secrets.py dev`.
+This example uses the [#566 suite](https://github.com/bettersg/SchemesSG_v3/issues/566).
 
 ```bash
-uv run --frozen python scripts/retest_2025_feedback.py capture scripts/benchmark_out/feedback-retest-566.json &&
-  uv run --no-project --isolated --python 3.12 --with ragas==0.4.4 python scripts/retest_2025_feedback.py score scripts/benchmark_out/feedback-retest-566.json
+uv run --frozen python scripts/run_search_chat_eval.py capture \
+  scripts/benchmark_out/feedback-retest-566.json \
+  --cases scripts/eval_cases/2025_search_chat_feedback.json
+
+uv run --no-project --isolated --python 3.12 --with ragas==0.4.4 \
+  python scripts/run_search_chat_eval.py score scripts/benchmark_out/feedback-retest-566.json \
+  --cases scripts/eval_cases/2025_search_chat_feedback.json
 ```
+
+Add queries to a JSON file in `eval_cases/`. Each entry needs a unique
+`id`, a synthetic `query`, and a written `pass_condition`.
+
+- Use a shared `case_id` when several queries test one outcome. Otherwise,
+  the query's `id` identifies its case.
+- For an exact check, set `required_phone` to digits or set `required_card`
+  to an object with the target `scheme_id` and a `max_rank` from 1 to 5.
+- Set `crisis_first` with a `required_phone` when the pass condition judges
+  crisis answer order. Capture also records whether the configured contact
+  appeared before the first nonempty card update.
+- Use `distinct_top_five` on a grouped query when each variant must produce
+  a different set of scheme cards.
 
 Capture sends each query once through the checked-out agent stream against
 development. Checkpoints and search results stay in memory. The ignored
 JSON holds the Git SHA, UTC date, agent model, answer, and first five final
-scheme cards. Scoring reads that capture and writes a sibling `-scored.json`.
-It checks exact hotline details and uses one Ragas pass/fail judgment per
-remaining query. Every variant in a case must pass. Turn errors count as
-failures and judge errors are reported separately. Scoring exits nonzero if
-a case fails or a judge error leaves a case incomplete.
-Case 7 also requires different scheme sets in the first five cards for the
-respite and training queries.
-
-The crisis case reports whether the answer leads with the police contact.
-The capture also records whether the contact arrived before the first
-nonempty card update.
+scheme cards. Score checks that the capture matches the selected queries and
+criteria and writes a sibling `-scored.json`. It uses one Ragas pass/fail
+judgment per query that clears the exact checks. Every variant in a case must
+pass. Turn errors count as failures and judge errors are reported separately.
+Scoring exits nonzero if a case fails or is incomplete.
 
 Care Corner's [toll-free Mandarin counselling hotline](https://www.carecorner.org.sg/services/toll-free-counselling-hotline/)
 and [Babes Pregnancy Crisis Support](https://www.babes.org.sg/contact-us/)
@@ -122,6 +133,8 @@ and the displayed cards. Ragas documents this pattern in its
 | `run_search_benchmark_legacy.py` | Historical FAISS comparator used by the A/B table; reads torch/FAISS artifacts from `functions/ml_logic/`, which are untracked and survive the package's removal only in checkouts that already had them |
 | `agent_eval_queries.py` | Agent tool-use and response test cases |
 | `run_agent_eval.py` | Phase 1: run the agent and save in-memory-backed traces |
+| `run_search_chat_eval.py` | Capture and score synthetic queries from a selected case file |
+| `eval_cases/2025_search_chat_feedback.json` | The synthetic queries and expectations for #566 |
 | `score_ragas_from_traces.py` | Phase 2: score faithfulness and response relevancy |
 | `score_pairwise_from_traces.py` | Compare two configs' traces with an order-swapped pairwise judge |
 | `benchmark_out/SEARCH_BENCHMARK_BRIEF.md` | Reviewed baseline results safe to commit |
