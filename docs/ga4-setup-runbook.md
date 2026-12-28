@@ -29,8 +29,9 @@ needs a deploy, because it needs 14 days of genuine user traffic.
 immutable, so if instrumentation changes any of those three names, the audience
 has to be rebuilt and the original archived.
 
-Production: **nothing done.** Access is staging only at present. Note step 4's
-production filter is the one box in steps 1 to 7 still unticked.
+Production (2026-12-28): the "Partner API events" setup is done up to the
+deploy. The 12 custom dimensions of step 5 are also registered. Nothing else has
+been checked, and step 4's production filter is still outstanding.
 
 ### Prerequisites
 
@@ -835,8 +836,7 @@ Once per property, separately from the steps above. What is sent is in
 6. Share it as in step 11a. How to read the numbers is in `analytics.md`,
    "Reading partner usage".
 
-Staging has this exploration, built and shared on 2026-12-25. Use it as the
-model for production.
+Built and shared on staging on 2026-12-25 and in production on 2026-12-28.
 
 ### Production rollout
 
@@ -848,33 +848,29 @@ owner's go before each production change.
 
 1. Confirm staging works end to end: a search through the deployed `partner_api`
    shows in staging Realtime (step 4 above).
-2. Confirm that the production secret still has an enabled version. The
-   production apply for `bettersg/schemessg-infra#63` imported the existing
-   secret, preserved its version, and granted the Functions runtime read access.
+2. Done 2026-12-28: `GA4_API_SECRET` was recreated in `schemessg` by the
+   owner, using the production stream (`G-VBPLJL8GYV`) value. The production
+   apply restored the Functions runtime's read access. Confirm it still has an enabled version:
 
    ```sh
    gcloud secrets versions list GA4_API_SECRET --project schemessg \
      --filter='state=ENABLED'
    ```
 
-3. Ask the owner to confirm that the enabled version belongs to the production
-   stream `G-VBPLJL8GYV`. If the version is missing or from the wrong stream,
-   ask the owner to add a version from the production stream. Keep the value
-   out of logs and screenshots.
-4. In GA4, switch to the production property and confirm its web stream shows
-   `G-VBPLJL8GYV`. Create the three dimensions (step 3 above).
-5. Build and share `Partner API usage` (steps 5 and 6 above). It can be built
-   before any data exists.
+   Don't delete the secret to change its value; add a version instead. Deleting
+   it also removes the read access, and the functions deploy fails without it.
+3. Done 2026-12-28: the three dimensions (step 3 above), and `Partner API usage`
+   built and shared (steps 5 and 6 above). It shows no data until the deploy.
 
 **After the production deploy**
 
-6. Ask the owner for a search with a real production key, or wait for partner
+4. Ask the owner for a search with a real production key, or wait for partner
    traffic. Find it in production Realtime. If nothing shows, look for
    `GA4 partner event not sent` in the `partner_api` logs. No such line and no
    event usually means a wrong secret.
-7. A day or two later, check that the exploration shows key names, not
+5. A day or two later, check that the exploration shows key names, not
    `(not set)`.
-8. Tick the production column below in a PR to `stg`.
+6. Tick the production column below in a PR to `stg`.
 
 ## Sign-off
 
@@ -890,7 +886,7 @@ tick inside a step would claim more than it can know.
 | 3 — Enhanced Measurement | ☑ | ☐ |
 | 4 — Internal traffic rule | ☑ | ☐ |
 | 4 — Filter state | ☑ Testing | ☐ Active |
-| 5 — 12 custom dimensions | ☑ | ☐ |
+| 5 — 12 custom dimensions | ☑ | ☑ |
 | 6 — 5 custom metrics | ☑ | ☐ |
 | 7 — Audiences | ☑ | ☐ |
 | 8 — Events fired, DebugView verified | ☑ | n/a |
@@ -898,10 +894,10 @@ tick inside a step would claim more than it can know.
 | 10 — Explorations | ☐ | ☐ |
 | 11 — Exploration shared, collection published | ☐ | ☐ |
 | 12 — Baseline started | ☐ | ☐ |
-| Partner API — secret value stored | ☑ | ☐ |
-| Partner API — 3 custom dimensions | ☑ | ☐ |
+| Partner API — secret value stored | ☑ | ☑ |
+| Partner API — 3 custom dimensions | ☑ | ☑ |
 | Partner API — deployed search seen in Realtime | ☐ | ☐ |
-| Partner API — exploration built and shared | ☑ | ☐ |
+| Partner API — exploration built and shared | ☑ | ☑ |
 
 Staging measurement ID confirmed: `G-________________`
 Production measurement ID confirmed: `G-________________`

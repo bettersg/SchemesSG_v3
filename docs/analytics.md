@@ -218,8 +218,9 @@ confirm in Realtime that events arrive after changing it.
 | Which partners get errors? | **Explore**, rows **Partner Key Name**, columns **Partner Status** |
 
 The three explorations are tabs of one shared exploration, `Partner API usage`
-(**Explore** in the left menu). It exists on staging only so far; the runbook,
-"Partner API events", has the build steps and the production rollout.
+(**Explore** in the left menu). Staging and production each have one; the
+runbook, "Partner API events", has the build steps and what is left to do in
+production.
 
 - Read **Event count**. Users and sessions mean nothing here.
 - Explorations can lag by a day or two. Use Realtime to check something you just
@@ -236,7 +237,8 @@ The three explorations are tabs of one shared exploration, `Partner API usage`
 specified below. Registration is per property, so confirm both the staging and
 production properties are covered before relying on either.
 
-The three `Partner` dimensions were added later, on staging only (2026-12-25).
+The three `Partner` dimensions were added later: staging on 2026-12-25,
+production on 2026-12-28.
 
 Parameters are invisible in GA4 reports until registered. Registration is
 forward-only: data collected beforehand cannot be back-filled, and deleting a
