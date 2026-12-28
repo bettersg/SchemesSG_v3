@@ -58,6 +58,18 @@ test("filters the catalog for server-rendered category pages", async () => {
   );
 });
 
+test("filters the catalog by audience", async () => {
+  const response = await fetch(
+    `${baseUrl}/catalog?limit=20&audience=Families%20with%20children`,
+  );
+  const payload = await response.json();
+
+  assert.deepEqual(
+    payload.data.map((item) => item.scheme_id),
+    ["bright-start-support", "family-care-fund"],
+  );
+});
+
 test("rejects unsupported fixture routes", async () => {
   const response = await fetch(`${baseUrl}/agent_chat_message`);
 

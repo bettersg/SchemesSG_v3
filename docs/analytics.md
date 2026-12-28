@@ -25,10 +25,9 @@ start reporting into one property.
 
 ## Status
 
-15 events are defined in `src/lib/analytics.ts`; 12 are instrumented today.
+15 events are defined in `src/lib/analytics.ts`; 13 are instrumented today.
 
-`select_item` and `filter_apply` are defined here but get their call sites with
-the catalog work, because those changes share the same files.
+`filter_apply` is defined here but gets its call site with the catalog work.
 
 `search` has no call site at all: the catalog keyword search it would measure is
 still commented out, and its `result_count` overlaps
@@ -41,16 +40,16 @@ still commented out, and its `result_count` overlaps
 | `chat_turn_aborted`    | custom      | yes          | `chat-page.tsx` → `handleStopGenerating` |
 | `chat_turn_failed`     | custom      | yes          | `chat-page.tsx` → `handleStreamError`    |
 | `chat_turn_abandoned`  | custom      | yes          | `chat-page.tsx` → `visibilitychange`     |
-| `agency_contact_click` | custom      | yes          | `agency-contact-card.tsx`                |
+| `agency_contact_click` | custom      | yes          | `scheme-detail.tsx` → contact rows       |
 | `scheme_shared`        | custom      | yes          | `scheme-detail.tsx` → `handleShare`      |
 | `search`               | recommended | no           | see Status                               |
-| `select_item`          | recommended | no           | lands with the catalog work              |
+| `select_item`          | recommended | yes          | `scheme-card.tsx`, `similar-schemes.tsx` |
 | `view_item`            | recommended | yes          | `scheme-detail.tsx`, on mount per scheme |
 | `filter_apply`         | custom      | no           | lands with the catalog work              |
 | `docs_section_view`    | custom      | yes          | `developers-page-content.tsx`            |
 | `code_sample_copy`     | custom      | yes          | `developers/code-block.tsx`              |
 | `generate_lead`        | recommended | yes          | `developers-page-content.tsx`            |
-| `select_content`       | recommended | yes          | `sections/faq-section.tsx`               |
+| `select_content`       | recommended | yes          | `faq-section.tsx`, `scheme-detail.tsx`   |
 
 ## Event reference
 
@@ -137,11 +136,15 @@ clipboard write, not a link click. `dismissed` is the native share sheet being
 cancelled, which otherwise leaves no trace, because the handler returns without
 showing a status flash. `failed` covers a clipboard write that threw.
 
-**`view_item`** — scheme detail viewed.
+**`view_item`** — scheme detail viewed. Once per scheme per page view.
 
 - `items` (`SchemeItem[]`)
 
-**`select_item`** — scheme opened from a list. `item_list_id` is `catalog` or `chat_results`, so the two surfaces can be compared.
+Until the scheme page redesign (#577) this fired again on every render, for
+example while scrolling. Counts from before that release are inflated and do not
+compare with later ones.
+
+**`select_item`** — scheme opened from a list. `item_list_id` is `catalog`, `chat_results`, or `similar_schemes` (the row at the end of a scheme page), so the surfaces can be compared.
 
 - `item_list_id` (string), `items` (`SchemeItem[]`)
 
@@ -182,6 +185,11 @@ id where the sample belongs to one, otherwise the section it sits in.
 automatically for the browser locale.
 
 **`generate_lead`** — "Request access" was selected on `/developers`.
+
+**`select_content`** with `content_type: "scheme_search_entry"` — the search box
+at the end of a scheme page was opened. `item_id` is the scheme. With
+`select_item` / `similar_schemes` it gives the two next steps in #556 as separate
+numbers.
 
 **`select_content`** — an FAQ answer's link was followed. `item_id` is the
 destination, which is stable across languages and copy edits.

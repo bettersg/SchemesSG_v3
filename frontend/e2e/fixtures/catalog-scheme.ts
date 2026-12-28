@@ -52,7 +52,7 @@ export const CATALOG_SCHEMES: RawSchemeData[] = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    scheme_type: ["Financial Assistance", "Family & Children"],
+    scheme_type: ["Financial Assistance", "Family"],
     summary: "Practical support for households with ongoing care needs.",
     link: "https://support.example.test/family-care",
   },

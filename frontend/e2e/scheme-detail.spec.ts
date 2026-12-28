@@ -39,7 +39,7 @@ test("user can open a catalog scheme and continue to its official website", asyn
   ).toBeVisible();
   await expect(schemePage.getByText(SCHEME_DETAIL.summary!)).toBeVisible();
   await expect(
-    schemePage.getByRole("heading", { name: "Who qualifies" }),
+    schemePage.getByRole("heading", { name: "Who can apply" }),
   ).toBeVisible();
   await expect(
     schemePage.getByRole("heading", { name: "How to apply" }),
@@ -137,4 +137,87 @@ test("scheme detail page shows a breadcrumb to catalog and category", async ({
     "href",
     `/catalog/${expectedCategory}`,
   );
+});
+
+test("a scheme page always leaves a way on: one button, similar schemes, search", async ({
+  context,
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  await interceptCatalogSchemeJourney(page);
+  await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
+  const similar = page.getByRole("region", { name: "Similar schemes" });
+  await expect(similar.getByRole("link", { name: /Family Care Fund/ })).toHaveAttribute(
+    "href",
+    "/schemes/family-care-fund",
+  );
+
+  // Links that search engines and people without JavaScript rely on.
+  const html = await (await request.get(`/schemes/${SCHEME_DETAIL_ID}`)).text();
+  expect(html).toContain('href="/schemes/family-care-fund"');
+  expect(html).toContain('href="/catalog/legal-safety"');
+
+  // Wherever they have scrolled to, exactly one "Visit website" is on screen,
+  // and what is pinned stays under a fifth of it.
+  const scroller = page.locator("main > div").first();
+  const { height, viewport } = await scroller.evaluate((el) => ({
+    height: el.scrollHeight,
+    viewport: window.innerHeight,
+  }));
+  for (let top = 0; top <= height; top += viewport / 2) {
+    await scroller.evaluate((el, y) => el.scrollTo({ top: y, behavior: "instant" }), top);
+    await expect
+      .poll(() =>
+        page.getByRole("link", { name: "Visit website" }).evaluateAll(
+          (links) =>
+            links.filter((link) => {
+              const box = link.getBoundingClientRect();
+              return box.height > 0 && box.bottom > 70 && box.top < window.innerHeight;
+            }).length,
+        ),
+      )
+      .toBe(1);
+  }
+  // The pinned strip comes first in the page; the header's own button is off screen.
+  const strip = page.getByRole("link", { name: "Visit website" }).first();
+  const stripBottom = await strip.evaluate(
+    (link) => link.parentElement!.parentElement!.getBoundingClientRect().bottom,
+  );
+  expect(stripBottom / viewport).toBeLessThanOrEqual(0.2);
+
+  const accessibilityScan = await new AxeBuilder({ page })
+    .include("main")
+    .analyze();
+  expect(accessibilityScan.violations).toEqual([]);
+
+  // Search opens an empty box in a new tab and sends nothing.
+  const popup = context.waitForEvent("page");
+  await page.getByRole("link", { name: /Describe your situation/ }).click();
+  const home = await popup;
+  const chatRequests: string[] = [];
+  home.on("request", (sent) => {
+    if (sent.method() === "POST" && /chat/.test(sent.url())) chatRequests.push(sent.url());
+  });
+  await expect(home).toHaveURL("/");
+  await expect(home.getByRole("textbox").first()).toHaveValue("");
+  expect(chatRequests).toEqual([]);
+
+  // A similar scheme opens in place, at the top.
+  await similar.getByRole("link", { name: /Family Care Fund/ }).click();
+  await expect(page).toHaveURL("/schemes/family-care-fund", { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Family Care Fund" })).toBeInViewport();
+});
+
+test("an audience tag opens the catalogue for that audience", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
+
+  await page
+    .getByRole("link", { name: /^Families with children ?, 2 schemes$/ }).click();
+
+  await expect(page).toHaveURL("/catalog?audience=Families+with+children", { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Families with children (2)" })).toBeVisible();
+  await page.getByRole("link", { name: "Remove filter: Families with children" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "All schemes (4)" })).toBeVisible();
 });

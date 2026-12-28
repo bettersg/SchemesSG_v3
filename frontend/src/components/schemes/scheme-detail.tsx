@@ -650,23 +650,25 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         </div>
       </section>
 
-      <CompactFooter
-        className="max-md:pb-16"
-        note={
-          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-            <p>
-              <Trans comment="Disclaimer at the end of a scheme page">
-                Scheme details can change, so check the agency’s website before you apply.
-              </Trans>
-            </p>
-            <FeedbackPrompt
-              variant="correction"
-              schemeId={scheme.schemeId}
-              schemeName={scheme.schemeName}
-            />
-          </div>
-        }
-      />
+      <div
+        className={cn(
+          shell,
+          "flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 text-sm text-(--schemes-muted)",
+        )}
+      >
+        <p>
+          <Trans comment="Disclaimer at the end of a scheme page">
+            Scheme details can change, so check the agency’s website before you apply.
+          </Trans>
+        </p>
+        <FeedbackPrompt
+          variant="correction"
+          schemeId={scheme.schemeId}
+          schemeName={scheme.schemeName}
+        />
+      </div>
+
+      <CompactFooter className="max-md:pb-16" />
 
       {/* 53px, so with the navbar it stays under a fifth of an 844px screen. */}
       <div className="fixed inset-x-0 bottom-0 z-30 flex justify-end gap-2 border-t border-(--schemes-ink)/15 bg-white px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 md:hidden">

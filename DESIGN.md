@@ -152,6 +152,14 @@ A warm-neutral catalog with one civic-blue accent and a 10-category wayfinding p
 Ten semantic categories, each defined as a `bg / border / text` triplet:
 `Financial Assistance`, `Family & Children`, `Health & Wellbeing`, `Housing & Food`, `Education`, `Employment & Training`, `Seniors & Caregiving`, `Disability & Transport`, `Legal & Safety`, and `Community Support`. Applied via the `getSchemeCategoryChipClassName()` utility on `<CategoryTag>` and `<Tag>`. Specific backend scheme types retain their original labels while borrowing the mapped category color. These are wayfinding labels, not brand colors. They never appear as page backgrounds, gradients, or large fields.
 
+### Logo Tint: one exception for scheme pages
+A scheme page takes its header color from the agency's logo, so 800 pages built from one template are easy to tell apart. `getLogoLook()` finds the hue most of the logo uses and `logoTint()` turns it into three values, set on an element as CSS variables:
+- `--tint-band`: the pale header strip and the search block that closes the page.
+- `--tint-strong`: the half round behind a cover on the similar schemes shelf, and hover.
+- `--tint-text`: small text and icons on the other two.
+
+**The Our-Lightness Rule.** Only the hue comes from the logo. Lightness and strength are fixed, so text contrast never depends on the artwork (a unit test checks every hue against 4.5:1). Reds get less strength because they read as an alarm first. Black, grey, missing and unreadable logos use the Schemes.sg blue. The tint is identity, not meaning: the kind of help is still said in words, and category colors stay on chips.
+
 ### Neutral
 - **Page Background** (`#fafafa`, `--schemes-bg`): Warm off-white. The page itself.
 - **Surface** (`#ffffff`, `--schemes-surface`): Cards, inputs, popovers, elevated surfaces.
@@ -164,7 +172,7 @@ Ten semantic categories, each defined as a `bg / border / text` triplet:
 
 ### Named Rules
 
-**The Wayfinding Rule.** Color carries meaning or it doesn't appear. Civic Blue means "default primary action / link / focus." The category palette means "what kind of help this is." Amber means "pay attention" and is limited to alerts or rare strong CTAs. Anything else is neutral. No decorative color, anywhere.
+**The Wayfinding Rule.** Color carries meaning or it doesn't appear. Civic Blue means "default primary action / link / focus." The category palette means "what kind of help this is." The logo tint means "this agency" and appears only on scheme pages. Amber means "pay attention" and is limited to alerts or rare strong CTAs. Anything else is neutral. No decorative color, anywhere.
 
 **The One Accent Rule.** Civic Blue (`--schemes-blue-600`) is the default working accent on product surfaces. It carries primary buttons, link text, focus rings, and interactive markers. It should occupy ≤10% of any product screen at rest. Amber is an exception for alerts and rare strong CTAs; category chips remain wayfinding rather than general accent.
 
@@ -252,6 +260,15 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **Internal Padding:** `p-4` (1rem). Card content uses `gap-2` between elements for the default tight rhythm.
 - **Anatomy:** Title (Title role, Lexend 600 1.125rem), description (Body, capped to 2-3 lines), category chip row at the bottom.
 
+### Scheme Page
+One column of plain text on white, after Libby's title page. No panels, tabs or section menu.
+- **Header:** a slim strip in the logo tint: breadcrumb, name (Headline), agency (Body). The summary opens the page below it at 18px, never cut off.
+- **Facts table:** a muted 14px label on the left, the answer on the right, stacked on phones. Contacts follow a rule. Nothing is hidden behind "read more". When details are missing, one "Not listed yet" row says which and points to the agency.
+- **Beside it (desktop):** the logo tile, then "Visit website" (Solid Amber, the only filled button) with an outlined share icon button, then tags. Phones get the button and share in a pinned bottom bar. On desktop a 56px strip with the name and button takes over once the header's own button has scrolled away, so exactly one is always on screen.
+- **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar" alone uses the logo tint, because it moves within the page. "&" is drawn as Newsreader Italic's ampersand.
+- **Similar schemes:** one row of equal covers with arrows, swiped on phones. Equal, because a larger cover reads as a recommendation. One scheme per agency, so no logo repeats.
+- **Footer:** `CompactFooter`, pale and at most a quarter of a desktop screen. Other pages keep the full footer.
+
 ### Inputs / Fields
 - **Style:** White surface, 10px radius, full 1px border in `--schemes-border`, padding `0.625rem 1rem`.
 - **Focus:** Border shifts to `--schemes-blue-400`, plus a 2px focus ring in the same color at 30% opacity. No glow, no animation longer than 150ms.
@@ -291,7 +308,7 @@ The results pane carries per-dimension filter chips (location, agency) that refi
 Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px, on 32px (≥mobile-target) hit areas, muted ink with a blue-tint hover. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
 
 ### Signature Component: BulletItem
-A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in scheme detail pages for eligibility lists, supporting documents, next-step lists. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.
+A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in the landing page's scheme preview. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.
 
 ## 6. Brand / Landing Register
 

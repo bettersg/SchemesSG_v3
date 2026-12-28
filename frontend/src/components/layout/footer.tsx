@@ -130,13 +130,7 @@ function useFooterLinks() {
  * footer in a fraction of the height. Category links stay in the HTML at every
  * width for search engines (#447); phones fold them away.
  */
-export function CompactFooter({
-  note,
-  className,
-}: {
-  note?: React.ReactNode;
-  className?: string;
-}) {
+export function CompactFooter({ className }: { className?: string }) {
   const { t } = useLingui();
   const { schemesLinks, productLinks, resourceLinks, legalLinks } =
     useFooterLinks();
@@ -166,9 +160,8 @@ export function CompactFooter({
     <footer
       className={cn("bg-(--schemes-surface) text-sm text-(--schemes-muted)", className)}
     >
-      <div className="mx-auto w-full max-w-[68rem] px-5 py-5 sm:px-8 md:py-6">
-        {note}
-        <div className="mt-4 border-t border-(--schemes-ink)/15 pt-1 md:pt-3">
+      <div className="mx-auto w-full max-w-[68rem] px-5 pb-5 sm:px-8 md:pb-6">
+        <div className="border-t border-(--schemes-ink)/15 pt-1 md:pt-3">
           <details className="group md:hidden">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-(--schemes-ink) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) [&::-webkit-details-marker]:hidden">
               {categoriesLabel}

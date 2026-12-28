@@ -43,7 +43,8 @@ export default function SchemeLogo({
   );
   // A logo that loads or fails before hydration never reaches onError.
   const settle = (img: HTMLImageElement | null) => {
-    if (!img?.complete) return;
+    // Firefox reports no width for a good SVG that states no size.
+    if (!img?.complete || /\.svg(?:\?|$)/i.test(img.src)) return;
     if (img.naturalWidth === 0) return setImageError(true);
     // A favicon stretched to a large tile is a blur, so none grows past twice its size.
     img.style.maxWidth = `${img.naturalWidth * 2}px`;

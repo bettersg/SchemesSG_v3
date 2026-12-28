@@ -57,7 +57,11 @@ const e2eSchemes = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    scheme_type: ["Financial Assistance", "Family & Children"],
+    // Shares a specific Need, an Audience and an Intervention with Bright Start
+    // Support, so each lists the other as similar.
+    scheme_type: ["Financial Assistance", "Family"],
+    who_is_it_for: ["Families with children"],
+    what_it_gives: ["Monthly essentials grant"],
     summary: "Practical support for households with ongoing care needs.",
     link: "https://support.example.test/family-care",
     status: "active",
@@ -140,11 +144,13 @@ export function createPublicBuildFixtureServer() {
         });
       }
       const category = url.searchParams.get("category")?.toLowerCase();
-      const matchingSchemes = category
-        ? schemes.filter((item) =>
-            item.scheme_type.some((type) => type.toLowerCase() === category),
-          )
-        : schemes;
+      const audience = url.searchParams.get("audience");
+      const matchingSchemes = schemes.filter(
+        (item) =>
+          (!category ||
+            item.scheme_type.some((type) => type.toLowerCase() === category)) &&
+          (!audience || item.who_is_it_for?.includes(audience)),
+      );
       return sendJson(response, 200, {
         data: matchingSchemes,
         total_count: matchingSchemes.length,
