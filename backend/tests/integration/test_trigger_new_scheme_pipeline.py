@@ -289,3 +289,6 @@ def test_503_after_review_card_still_warns_about_shared_link(mocker, update_data
     warning = slack_client.chat_postMessage.call_args.kwargs
     assert warning["thread_ts"] == "171.1"
     assert "scheme-other" in warning["text"]
+    # Two programmes can share a page, so the reply must say when to approve, not only when to reject.
+    assert "Different programmes on one page: approve" in warning["text"]
+    assert "Same programme: reject this, then retire `scheme-abc`" in warning["text"]
