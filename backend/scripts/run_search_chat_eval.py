@@ -25,6 +25,7 @@ JUDGE_MODEL = "gpt-5.4-mini"
 CARD_FIELDS = ("scheme_id", "scheme", "agency", "summary", "what_it_gives", "who_is_it_for", "link")
 CASE_FIELDS = ("id", "query", "pass_condition")
 CASE_OPTIONS = ("case_id", "required_phone", "required_card", "crisis_first", "distinct_top_five")
+CASE_KEYS = frozenset((*CASE_FIELDS, *CASE_OPTIONS))
 
 
 def case_group(case):
@@ -44,7 +45,7 @@ def load_cases(path):
         if case["id"] in ids:
             raise ValueError(f"Duplicate case id: {case['id']}")
         ids.add(case["id"])
-        if unsupported := case.keys() - {*CASE_FIELDS, *CASE_OPTIONS}:
+        if unsupported := case.keys() - CASE_KEYS:
             raise ValueError(f"{case['id']} has unknown fields: {', '.join(sorted(unsupported))}.")
         if not isinstance(case_group(case), str) or not case_group(case).strip():
             raise ValueError(f"{case['id']} requires a nonempty case_id when provided.")
@@ -227,17 +228,16 @@ def scoring_rows(report, cases):
     if report.get("project") != PROJECT:
         raise SystemExit(f"Only {PROJECT} traces can be scored.")
     queries = report["queries"]
-    actual = [tuple(row.get(key) for key in CASE_FIELDS) for row in queries]
-    expected = [tuple(case[key] for key in CASE_FIELDS) for case in cases]
-    if actual != expected:
-        raise SystemExit("The capture must contain one turn for each query and pass condition in the selected file.")
-    return [row | case for row, case in zip(queries, cases, strict=True)]
+    captured_cases = [{key: value for key, value in row.items() if key in CASE_KEYS} for row in queries]
+    if captured_cases != cases:
+        raise SystemExit("The capture must contain one turn for each case definition in the selected file.")
+    return queries
 
 
 def score(path, cases):
+    settings = dev_settings()
     report = json.loads(path.read_text(encoding="utf-8"), parse_constant=lambda _: None)
     queries = scoring_rows(report, cases)
-    settings = dev_settings()
     os.environ["RAGAS_DO_NOT_TRACK"] = "true"
     from openai import AzureOpenAI
     from ragas.llms import llm_factory

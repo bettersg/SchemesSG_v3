@@ -109,11 +109,15 @@ Add queries to a JSON file in `eval_cases/`. Each entry needs a unique
 - Use `distinct_top_five` on a grouped query when each variant must produce
   a different set of scheme cards.
 
+Use the case fields listed above. The runner reports unknown top-level fields
+before making model calls.
+
 Capture sends each query once through the checked-out agent stream against
 development. Checkpoints and search results stay in memory. The ignored
 JSON holds the Git SHA, UTC date, agent model, answer, and first five final
-scheme cards. Score checks that the capture matches the selected queries and
-criteria and writes a sibling `-scored.json`. It uses one Ragas pass/fail
+scheme cards. Score checks that the capture matches every case definition in
+the selected file, including exact checks and grouping, and writes a sibling
+`-scored.json`. It uses one Ragas pass/fail
 judgment per query that clears the exact checks. Every variant in a case must
 pass. Turn errors count as failures and judge errors are reported separately.
 Scoring exits nonzero if a case fails or is incomplete.

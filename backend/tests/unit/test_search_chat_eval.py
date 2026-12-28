@@ -122,3 +122,34 @@ def test_case_file_rejects_duplicate_ids(tmp_path):
 
     with pytest.raises(ValueError, match="Duplicate case id"):
         runner.load_cases(path)
+
+
+def test_case_file_rejects_captured_output_as_input(tmp_path):
+    path = tmp_path / "cases.json"
+    case = {"id": "support", "query": "Who can help?", "pass_condition": "Names a service."}
+    path.write_text(json.dumps([case | {"answer": "An expected answer"}]))
+
+    with pytest.raises(ValueError, match="unknown fields: answer"):
+        runner.load_cases(path)
+
+
+def test_score_rejects_changed_exact_checks():
+    case = {
+        "id": "support",
+        "query": "Who can help?",
+        "pass_condition": "Names a service.",
+        "required_card": {"scheme_id": "help-centre", "max_rank": 3},
+    }
+    report = {"project": runner.PROJECT, "queries": [case | {"answer": "Help Centre."}]}
+    changed = case | {"required_card": {"scheme_id": "help-centre", "max_rank": 5}}
+
+    assert runner.scoring_rows(report, [case]) == report["queries"]
+    with pytest.raises(SystemExit, match="selected file"):
+        runner.scoring_rows(report, [changed])
+
+
+def test_score_checks_development_config_before_opening_capture(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "FUNCTIONS", tmp_path)
+
+    with pytest.raises(SystemExit, match="Load development config"):
+        runner.score(tmp_path / "missing-capture.json", [])
