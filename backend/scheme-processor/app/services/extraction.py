@@ -19,17 +19,19 @@ GENERIC_EMAIL_PREFIXES = {"user@", "example@", "test@", "name@", "email@", "your
 ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".ico", ".pdf")
 
 # URLs and SVG path data carry digits that read as phone numbers.
-URL_OR_SVG_PATH = re.compile(r"https?://[^\s\"'<>)]+|\sd=\"[^\"]*\"|\sd='[^']*'")
+URL_OR_SVG_PATH = re.compile(
+    r"https?://[^\s\"'<>)]+|//[\w-]+\.[^\s\"'<>)]+|\sd\s*=\s*\"[^\"]*\"|\sd\s*=\s*'[^']*'"
+)
+PHONE_IN_LINK = re.compile(r"(?<=phone=)\d+|\+65\d{8}")  # WhatsApp phone=, t.me/+65...
 # A number touching a letter, digit, underscore, dash or decimal is part of an ID (data-w-id="92150578-1b67-..."),
 # and one followed by a file extension is a file name.
 NOT_IN_ID_BEFORE = r"(?<!\w)(?<!\w-)(?<!\d\.)"
 NOT_IN_ID_AFTER = r"(?!-?\w)(?!(?i:" + "|".join(map(re.escape, ASSET_EXTENSIONS)) + r")\b)"
 
 
-def _drop_unless_phone_link(match: re.Match) -> str:
-    """Keep links that hold a real number (WhatsApp phone=, t.me/+65...); blank out the rest."""
-    text = match.group()
-    return text if "phone=" in text or "+65" in text else " "
+def _phones_in_link(match: re.Match) -> str:
+    """Replace a URL with only the numbers it exists to share, if any."""
+    return f" {' '.join(PHONE_IN_LINK.findall(match.group()))} "
 
 
 def is_generic_email(email: str) -> bool:
@@ -93,7 +95,7 @@ def extract_contacts(text: str, max_text_length: int = 100000) -> ContactInfo:
         NOT_IN_ID_BEFORE + r"1800[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Toll-free 1800
         NOT_IN_ID_BEFORE + r"1900[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Premium 1900
     ]
-    phone_text = URL_OR_SVG_PATH.sub(_drop_unless_phone_link, text)
+    phone_text = URL_OR_SVG_PATH.sub(_phones_in_link, text)
     phones = []
     for pattern in phone_patterns:
         matches = re.findall(pattern, phone_text)
