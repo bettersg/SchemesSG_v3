@@ -39,6 +39,15 @@ exception; see `skills/README.md`.
   issues, syncing or tidying the "What to work on first" page, or asking what
   shipped.
 
+### Matt Pocock’s skills
+
+Codex loads these from `.agents/skills/matt-pocock/`. Read the relevant setup
+notes when a skill needs them:
+
+- [Issue tracker](docs/agents/issue-tracker.md) for GitHub Issues.
+- [Triage labels](docs/agents/triage-labels.md) for issue status.
+- [Domain docs](docs/agents/domain.md) for the glossary and ADRs.
+
 ## Task isolation and delivery
 
 Repository changes require a dedicated worktree and branch; read-only research

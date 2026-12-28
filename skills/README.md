@@ -39,3 +39,17 @@ right playbook. `.claude/skills/` links to them for Claude Code. They only run
 when someone types them: each sets `disable-model-invocation: true` and, for
 Codex, `allow_implicit_invocation: false`. Keep the steps in the playbook, not
 the command.
+
+## Matt Pocock’s skills
+
+Codex discovers the project’s copy of Matt Pocock’s engineering and productivity
+skills in [`.agents/skills/matt-pocock/`](../.agents/skills/matt-pocock/).
+Type `$ask-matt` in Codex to choose a workflow. The skills use this repo’s
+[GitHub Issues](../docs/agents/issue-tracker.md),
+[triage labels](../docs/agents/triage-labels.md), and
+[domain docs](../docs/agents/domain.md).
+
+The bundle contains the 27 skills listed in the upstream release manifest,
+including their references and invocation settings. It is pinned to
+[`v1.3.2` (`d1478fcb`)](https://github.com/mattpocock/skills/tree/d1478fcb140db0b93c0c8df17bcfd311844749d0)
+and includes the [MIT license](../.agents/skills/matt-pocock/LICENSE).
