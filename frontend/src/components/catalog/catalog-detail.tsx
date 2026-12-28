@@ -19,6 +19,7 @@ import { useLingui } from "@lingui/react/macro";
 import {
   type CatalogFilterState,
   catalogFilterKey,
+  getCatalogFilterHref,
   getSelectedCategories,
   parseCatalogQuery,
 } from "@/lib/catalog-filters";
@@ -30,7 +31,7 @@ import {
 } from "@/lib/design-system/product-styles";
 import EmptyState from "@/components/feedback/empty-state";
 import { StatusTextShimmer } from "@/components/chat/status-text-shimmer";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Footer } from "@/components/layout/footer";
 
 type CatalogLoadState =
@@ -41,9 +42,14 @@ type CatalogPageClientProps = {
   initialData?: CatalogPageData;
 };
 
-const NO_EXTRA_FILTERS: CatalogFilterState = { categories: [], areas: [] };
+const NO_EXTRA_FILTERS: CatalogFilterState = {
+  categories: [],
+  areas: [],
+  audiences: [],
+  agencies: [],
+};
 
-// Reads `?category=` / `?area=` on the client. Its own Suspense boundary keeps
+// Reads the filters in the query string on the client. Its own Suspense boundary keeps
 // the statically rendered page (and its first page of schemes) out of the
 // client-only bailout that useSearchParams triggers on a prerendered route.
 function CatalogQueryReader({
@@ -106,7 +112,7 @@ export default function CatalogPageClient({
     () => getSelectedCategories(activeCategory, extraFilters.categories),
     [activeCategory, extraFilters.categories],
   );
-  const selectedAreas = extraFilters.areas;
+  const { areas: selectedAreas, audiences, agencies } = extraFilters;
   // Lower-cased as the catalog has always been requested; the API ignores case.
   const requestCategories = useMemo(
     () => selectedCategories.map((category) => category.toLowerCase()),
@@ -115,14 +121,14 @@ export default function CatalogPageClient({
   // The route's server read covers only the route's own category; anything in
   // the query string needs a client read.
   const hasExtraFilters =
-    extraFilters.categories.length > 0 || selectedAreas.length > 0;
-  const filterKey = catalogFilterKey(selectedCategories, selectedAreas);
+    catalogFilterKey(extraFilters) !== catalogFilterKey(NO_EXTRA_FILTERS);
+  const filterKey = catalogFilterKey({
+    ...extraFilters,
+    categories: selectedCategories,
+  });
   const handleQueryChange = useCallback((next: CatalogFilterState) => {
     setExtraFilters((prev) =>
-      catalogFilterKey(prev.categories, prev.areas) ===
-      catalogFilterKey(next.categories, next.areas)
-        ? prev
-        : next,
+      catalogFilterKey(prev) === catalogFilterKey(next) ? prev : next,
     );
   }, []);
   // The route hands over its server read, so hydration can render the first
@@ -168,7 +174,7 @@ export default function CatalogPageClient({
     setLoadState("loadingMore");
 
     getCatalogSchemes(
-      { categories: requestCategories, areas: selectedAreas },
+      { categories: requestCategories, areas: selectedAreas, audiences, agencies },
       cursor,
     )
       .then((r) => {
@@ -185,6 +191,8 @@ export default function CatalogPageClient({
   }, [
     requestCategories,
     selectedAreas,
+    audiences,
+    agencies,
     loadState,
     // searchQuery
   ]);
@@ -253,6 +261,8 @@ export default function CatalogPageClient({
     getCatalogSchemes({
       categories: requestCategories,
       areas: selectedAreas,
+      audiences,
+      agencies,
     }).then((r) => {
       if (requestIdRef.current !== requestId) return;
       setSchemes(r.schemes);
@@ -260,18 +270,41 @@ export default function CatalogPageClient({
       cursorRef.current = r.nextCursor;
       setLoadState(r.nextCursor ? "ready" : "exhausted");
     });
-    // filterKey stands for selectedCategories and selectedAreas, which are
-    // fresh arrays on every query change.
+    // filterKey stands for every selected filter; those are fresh arrays on
+    // every query change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey, hasInitialData, initialData]);
 
   const shownCount = schemes.length;
   // The keys stay English for requests and URLs; the heading shows their labels.
-  const categoriesLabel = selectedCategories.length
-    ? selectedCategories
-        .map((category) => i18n._(CATEGORY_LABELS[category]))
-        .join(", ")
-    : t`All schemes`;
+  const categoriesLabel =
+    [
+      ...selectedCategories.map((category) =>
+        i18n._(CATEGORY_LABELS[category]),
+      ),
+      ...audiences,
+      ...agencies,
+    ].join(", ") || t`All schemes`;
+  // Set by links from scheme pages. There is no picker for them, so each shows
+  // as a filter the visitor can take off.
+  const linkedFilters = [
+    ...audiences.map((value) => ({
+      value,
+      label: t({
+        message: "Who it’s for",
+        comment: "Row label on a scheme page and filter label in the catalogue: the groups a scheme helps",
+      }),
+      without: { audiences: audiences.filter((a) => a !== value), agencies },
+    })),
+    ...agencies.map((value) => ({
+      value,
+      label: t({
+        message: "Agency",
+        comment: "Filter label in the catalogue: the organisation that runs the schemes",
+      }),
+      without: { audiences, agencies: agencies.filter((a) => a !== value) },
+    })),
+  ];
   const areasLabel = selectedAreas
     .map((area) => planningAreaLabel(i18n, area))
     .join(", ");
@@ -279,7 +312,7 @@ export default function CatalogPageClient({
     ? t({
         message: `${categoriesLabel} in ${areasLabel}`,
         comment:
-          "Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to",
+          "Catalogue heading: selected categories, audiences and agencies (or All schemes), then the planning areas they are filtered to",
       })
     : categoriesLabel;
 
@@ -355,8 +388,7 @@ export default function CatalogPageClient({
               <h1 className="order-2 font-(--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
                 {isLoadingInitial ? (
                   <StatusTextShimmer>
-                    {selectedCategories.length === 0 &&
-                    selectedAreas.length === 0
+                    {filterKey === catalogFilterKey(NO_EXTRA_FILTERS)
                       ? t`Finding schemes across all categories…`
                       : t({
                           message: `Finding ${heading} schemes…`,
@@ -400,6 +432,7 @@ export default function CatalogPageClient({
                 <CatalogCategorySelect
                   selectedCategories={selectedCategories}
                   selectedAreas={selectedAreas}
+                  otherFilters={{ audiences, agencies }}
                   className="col-span-2 w-full min-w-0 sm:w-auto sm:max-w-64"
                 />
                 {/* The map pin names this dimension, so it needs no label. */}
@@ -407,6 +440,7 @@ export default function CatalogPageClient({
                   kind="area"
                   selectedCategories={selectedCategories}
                   selectedAreas={selectedAreas}
+                  otherFilters={{ audiences, agencies }}
                   className="w-full min-w-0 sm:w-auto sm:max-w-64"
                 />
                 <Link
@@ -419,6 +453,34 @@ export default function CatalogPageClient({
                 </Link>
               </div>
             </div>
+            {linkedFilters.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {linkedFilters.map(({ value, label, without }) => (
+                  <li key={`${label}:${value}`}>
+                    <Link
+                      href={getCatalogFilterHref({
+                        categories: selectedCategories,
+                        areas: selectedAreas,
+                        ...without,
+                      })}
+                      aria-label={t({
+                        message: `Remove filter: ${value}`,
+                        comment: "Catalogue: link that removes one filter; value is an audience or agency name",
+                      })}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--schemes-blue-100) bg-(--schemes-blue-50) px-4 py-2 text-sm font-semibold text-(--schemes-blue-900) no-underline transition-colors hover:bg-(--schemes-blue-100) hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400)"
+                    >
+                      <span>
+                        <span className="font-normal text-(--schemes-muted)">
+                          {label}:
+                        </span>{" "}
+                        <span lang="en">{value}</span>
+                      </span>
+                      <X size={16} strokeWidth={2} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {isLoadingInitial ? (
             <CatalogGridSkeleton />

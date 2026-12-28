@@ -17,6 +17,7 @@ import {
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { planningAreaLabel } from "@/lib/planning-area-labels";
 import {
+  type CatalogFilterState,
   PLANNING_AREAS,
   getCatalogFilterHref,
   toggleValue,
@@ -24,12 +25,18 @@ import {
 
 type CatalogFilterKind = "category" | "area";
 
+/** Filters this control does not edit but must keep in the links it builds. */
+type OtherFilters = Partial<
+  Pick<CatalogFilterState, "audiences" | "agencies">
+>;
+
 type CatalogCategorySelectProps = {
   /** Which list this control picks from. */
   kind?: CatalogFilterKind;
   /** Every selected category, the route's first; empty means all. */
   selectedCategories: SchemeCategory[];
   selectedAreas: string[];
+  otherFilters?: OtherFilters;
   className?: string;
 };
 
@@ -107,12 +114,14 @@ function FilterList({
   kind,
   selectedCategories,
   selectedAreas,
+  otherFilters,
   onNavigate,
   size,
 }: {
   kind: CatalogFilterKind;
   selectedCategories: SchemeCategory[];
   selectedAreas: string[];
+  otherFilters?: OtherFilters;
   onNavigate: () => void;
   size: "sm" | "lg";
 }) {
@@ -153,10 +162,12 @@ function FilterList({
                 ? selectedCategories.length === 0
                 : selectedCategories.includes(cat)
             }
-            href={getCatalogFilterHref(
-              cat === "All" ? [] : toggleValue(selectedCategories, cat),
-              selectedAreas,
-            )}
+            href={getCatalogFilterHref({
+              ...otherFilters,
+              categories:
+                cat === "All" ? [] : toggleValue(selectedCategories, cat),
+              areas: selectedAreas,
+            })}
             // A category change can change the route, which remounts the page.
             onNavigate={onNavigate}
           />
@@ -170,7 +181,10 @@ function FilterList({
               comment: "Catalogue filter option: no planning area filter",
             })}
             isSelected={areas.length === 0}
-            href={getCatalogFilterHref(selectedCategories, [])}
+            href={getCatalogFilterHref({
+              ...otherFilters,
+              categories: selectedCategories,
+            })}
             onNavigate={() => setAreas([])}
           />
           {/* Area rows keep the panel open: the route stays the same, so
@@ -181,10 +195,11 @@ function FilterList({
               lg={lg}
               label={planningAreaLabel(i18n, area)}
               isSelected={areas.includes(area)}
-              href={getCatalogFilterHref(
-                selectedCategories,
-                toggleValue(areas, area),
-              )}
+              href={getCatalogFilterHref({
+                ...otherFilters,
+                categories: selectedCategories,
+                areas: toggleValue(areas, area),
+              })}
               onNavigate={() => setAreas(toggleValue(areas, area))}
             />
           ))}
@@ -201,6 +216,7 @@ function CatalogCategorySelect({
   kind = "category",
   selectedCategories,
   selectedAreas,
+  otherFilters,
   className,
 }: CatalogCategorySelectProps) {
   const { t, i18n } = useLingui();
@@ -287,6 +303,7 @@ function CatalogCategorySelect({
       kind={kind}
       selectedCategories={selectedCategories}
       selectedAreas={selectedAreas}
+      otherFilters={otherFilters}
       onNavigate={close}
       size={size}
     />

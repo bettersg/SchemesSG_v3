@@ -68,10 +68,13 @@ export const PLANNING_AREAS = [
   "YISHUN",
 ] as const;
 
-/** Categories and areas selected on top of the route's category. */
+/** Filters selected on top of the route's category. */
 export type CatalogFilterState = {
   categories: SchemeCategory[];
   areas: string[];
+  /** Audience names as stored on schemes, e.g. "Caregivers". */
+  audiences: string[];
+  agencies: string[];
 };
 
 const CATEGORY_BY_LOWER = new Map(
@@ -101,8 +104,8 @@ export function getSelectedCategories(
 }
 
 /**
- * Read `?category=` and `?area=` (each repeatable). Unknown categories are
- * ignored, and the route's own category is not repeated.
+ * Read `?category=`, `?area=`, `?audience=` and `?agency=` (each repeatable).
+ * Unknown categories are ignored, and the route's own category is not repeated.
  */
 export function parseCatalogQuery(
   params: Pick<URLSearchParams, "getAll">,
@@ -119,26 +122,40 @@ export function parseCatalogQuery(
     .getAll("area")
     .map((value) => value.trim().toUpperCase())
     .filter(Boolean);
+  const read = (name: string) => [
+    ...new Set(
+      params
+        .getAll(name)
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
   return {
     categories: [...new Set(categories)],
     areas: [...new Set(areas)],
+    audiences: read("audience"),
+    agencies: read("agency"),
   };
 }
 
 /**
  * The catalog URL for a selection. The first category keeps its static,
- * prerendered route; extra categories and areas ride in the query string, so
- * existing category links and their search-engine standing stay unchanged.
+ * prerendered route; everything else rides in the query string, so existing
+ * category links and their search-engine standing stay unchanged.
  */
-export function getCatalogFilterHref(
-  categories: SchemeCategory[],
-  areas: string[],
-): string {
+export function getCatalogFilterHref({
+  categories = [],
+  areas = [],
+  audiences = [],
+  agencies = [],
+}: Partial<CatalogFilterState>): string {
   const [first, ...rest] = categories;
   const path = getCatalogCategoryPath(first ?? CATALOG_CATEGORY_OPTIONS[0]);
   const params = new URLSearchParams();
   rest.forEach((category) => params.append("category", category));
   areas.forEach((area) => params.append("area", area));
+  audiences.forEach((audience) => params.append("audience", audience));
+  agencies.forEach((agency) => params.append("agency", agency));
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }
@@ -150,6 +167,11 @@ export function toggleValue<T>(values: T[], value: T): T[] {
 }
 
 /** Stable identity for a selection, to key fetches on. */
-export function catalogFilterKey(categories: string[], areas: string[]) {
-  return JSON.stringify([categories, areas]);
+export function catalogFilterKey({
+  categories,
+  areas,
+  audiences,
+  agencies,
+}: CatalogFilterState) {
+  return JSON.stringify([categories, areas, audiences, agencies]);
 }
