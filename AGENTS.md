@@ -35,6 +35,11 @@ see `skills/README.md`.
 - `translation/find-unwrapped-strings`: auditing translation coverage before a
   release.
 
+The `skills/scheme-review/SKILL.md` playbook is for operations, not copy: read it
+only when asked to review, approve, update or reject pending schemes in the
+Slack review channel. It reads production Firestore and submits forms in the
+reviewer's Slack app.
+
 ## Task isolation and delivery
 
 Repository changes require a dedicated worktree and branch; read-only research

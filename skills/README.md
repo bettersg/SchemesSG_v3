@@ -1,11 +1,14 @@
 # Agent skills
 
 Skills that every contributor's coding agent should follow when working on
-Schemes.sg copy and translations. Each skill folder holds a `SKILL.md`, any
-reference files it points to, and the upstream `LICENSE`.
+Schemes.sg copy, translations and scheme review. Each skill folder holds a
+`SKILL.md` and any reference files it points to; vendored skills also keep the
+upstream `LICENSE`.
 
 - `sgds-writing/`: English copy style.
 - `translation/`: translating the frontend with Lingui.
+- `scheme-review/`: clearing the Slack scheme review queue with DeskDive (ours,
+  not vendored).
 
 ## Vendored skills
 
@@ -24,6 +27,6 @@ diff, and update the commit below.
 
 These skills are read on demand, not loaded automatically. `AGENTS.md` tells
 agents to open the matching `SKILL.md` only when the task is writing, reviewing,
-or translating copy. Don't link this folder into an agent's own skills
-directory (`.claude/skills/`, `.agents/skills/`): that lets the agent apply them
-to unrelated work.
+or translating copy, or reviewing the scheme queue. Don't link this folder into
+an agent's own skills directory (`.claude/skills/`, `.agents/skills/`): that
+lets the agent apply them to unrelated work.
