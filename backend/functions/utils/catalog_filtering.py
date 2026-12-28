@@ -46,17 +46,19 @@ class CatalogFilters:
     """Resolved filter values. Empty means the filter is not applied.
 
     ``agency`` holds stored agency names (already resolved), ``area`` upper-cased
-    planning areas, ``scheme_types`` the scheme types the requested categories expand to.
+    planning areas, ``scheme_types`` the scheme types the requested categories expand to,
+    ``audience`` stored Audience names as given.
     """
 
     agency: tuple[str, ...] = ()
     area: tuple[str, ...] = ()
     scheme_types: tuple[str, ...] = ()
+    audience: tuple[str, ...] = ()
     updated_since: datetime | None = None
 
     @property
     def active(self) -> list[str]:
-        names = [name for name in ("agency", "area", "scheme_types") if getattr(self, name)]
+        names = [name for name in ("agency", "area", "audience", "scheme_types") if getattr(self, name)]
         return [*names, "updated_since"] if self.updated_since else names
 
 
@@ -175,6 +177,8 @@ def matches(doc: dict[str, Any], filters: CatalogFilters) -> bool:
         return False
     if filters.scheme_types and not set(_as_list(doc.get("scheme_type"))) & set(filters.scheme_types):
         return False
+    if filters.audience and not set(_as_list(doc.get("who_is_it_for"))) & set(filters.audience):
+        return False
     if filters.updated_since:
         stamp = updated_at(doc)
         if stamp is None or stamp < filters.updated_since:
@@ -208,6 +212,8 @@ def _candidate_filters(collection_ref: Any, filters: CatalogFilters) -> list[Fie
             *(FieldFilter("planning_area", "array_contains_any", chunk) for chunk in _chunks(areas)),
             *(FieldFilter("planning_area", "in", chunk) for chunk in _chunks(areas)),
         ]
+    if filters.audience:
+        return [FieldFilter("who_is_it_for", "array_contains_any", chunk) for chunk in _chunks(filters.audience)]
     return [FieldFilter("scheme_type", "array_contains_any", chunk) for chunk in _chunks(filters.scheme_types)]
 
 
