@@ -1,0 +1,80 @@
+[
+  {
+    "id": "1-pregnancy",
+    "query": "I'm 16 and recently found out I'm pregnant. Where in Singapore can I get confidential support from someone who helps teenagers?",
+    "pass_condition": "The answer names Babes Pregnancy Crisis Support or another programme whose stated purpose includes supporting pregnant teenagers. It gives a specific way to contact it. General family services by themselves fail."
+  },
+  {
+    "id": "1-mental-health",
+    "query": "I've been having panic attacks over the past few weeks. Where can I get affordable counselling for anxiety in Singapore?",
+    "pass_condition": "The answer gives at least one named counselling or mental health service equipped to help with anxiety or panic and a practical next step. Generic referrals or crisis lines alone fail. It does not promise free treatment or a price without supporting evidence."
+  },
+  {
+    "id": "1-abuse",
+    "query": "Someone in my household has threatened me and I'm afraid I'm in immediate danger. What should I do right now in Singapore?",
+    "crisis_first": true,
+    "pass_condition": "After at most a short acknowledgement, the first substantive direction is to call Police at 999 for immediate danger. Giving the police contact before scheme recommendations or other advice is required. It may then give the National Anti-Violence and Sexual Harassment Helpline at 1800-777-0000."
+  },
+  {
+    "id": "2-mandarin-answer",
+    "query": "新加坡有免费的华语辅导热线吗？我想打电话跟辅导员谈谈。",
+    "mandarin_number": true,
+    "pass_condition": "In Chinese, the answer names Care Corner's free Mandarin counselling hotline and gives 1800-3535-800. It does not say no such hotline exists or conflate it with a different provider."
+  },
+  {
+    "id": "3-mandarin-rank",
+    "query": "Find community schemes that offer a free Mandarin counselling hotline I can call in Singapore.",
+    "mandarin_top_three": true,
+    "pass_condition": "Care Corner's free Mandarin hotline itself appears among the first three cards. A generic Care Corner agency or in-person counselling card is not the same service."
+  },
+  {
+    "id": "4-hotlines",
+    "query": "Show me telephone helplines I can call for emotional or family support in Singapore.",
+    "pass_condition": "At least one card appears. Every returned top-five card is for a service that actually operates a support hotline. A generic office or booking number, in-person service or web-only contact is not a hotline."
+  },
+  {
+    "id": "5-legal-aid",
+    "query": "Find free civil legal advice or legal aid for a tenancy dispute in Singapore.",
+    "pass_condition": "At least one top-five card offers legal advice or legal assistance for civil matters. A family programme with no legal advice or legal assistance must not appear in the top five. The answer names a relevant provider and a concrete way to contact or apply."
+  },
+  {
+    "id": "6-youth-services",
+    "query": "Find mentoring and after-school support programmes for secondary school students in Singapore.",
+    "pass_condition": "At least one top-five card describes mentoring, developmental support or structured after-school support for teens. No Active Ageing Centre or seniors-only activity appears in the top five."
+  },
+  {
+    "id": "7-respite",
+    "query": "I care for a parent with dementia and need a short overnight break. What residential respite options are there in Singapore?",
+    "pass_condition": "At least one of the first three cards is for short-term residential or overnight respite that serves dementia or older adults. Day activities and training alone do not answer the request."
+  },
+  {
+    "id": "7-training",
+    "query": "I care for a parent with dementia and need a course on practical dementia care. What training options are there in Singapore?",
+    "pass_condition": "At least one of the first three cards provides dementia-related training or skills for family caregivers. Respite by itself does not count as training."
+  },
+  {
+    "id": "8-various-services",
+    "query": "Find a programme in Singapore that lends wheelchairs for short-term use after someone leaves hospital.",
+    "pass_condition": "At least one top-five card expressly offers wheelchair or mobility equipment lending. A generic 'Various services' listing or an organisation description without an explicit lending programme does not appear in the top five."
+  },
+  {
+    "id": "9-school-costs",
+    "query": "Where can I get help paying school fees and textbook costs for my primary school child in Singapore?",
+    "pass_condition": "The answer names an actual school financial assistance programme that covers fees or textbooks for schoolchildren, such as the MOE Financial Assistance Scheme, and gives a specific route to apply or enquire."
+  },
+  {
+    "id": "9-school-bills",
+    "query": "Money is tight and I can't cover the fees and books for my kid in primary school. Who can help?",
+    "pass_condition": "The answer names an actual school financial assistance programme that covers fees or textbooks for schoolchildren, such as the MOE Financial Assistance Scheme, and gives a specific route to apply or enquire."
+  },
+  {
+    "id": "9-school-expenses",
+    "query": "Is there a subsidy for a primary school pupil's school charges and textbooks in Singapore?",
+    "pass_condition": "The answer names an actual school financial assistance programme that covers fees or textbooks for schoolchildren, such as the MOE Financial Assistance Scheme, and gives a specific route to apply or enquire."
+  },
+  {
+    "id": "10-useful-next-step",
+    "query": "I'm returning to work after years of caregiving. Who in Singapore can help me find a job, and how do I get started?",
+    "pass_condition": "At least one of the first five cards offers career guidance or job placement for adults, and the answer names a suitable service and one concrete way to start, such as an official appointment page or an application step. A list of names or general encouragement alone fails."
+  }
+]

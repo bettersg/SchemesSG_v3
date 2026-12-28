@@ -80,6 +80,33 @@ The retrieval runner mirrors the live search path in `functions/search/retriever
 and `functions/search/scorers.py`. Agent-search quality is evaluated
 end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval runner.
 
+## Retest the 2025 search and chat complaints
+
+The [#566 retest](https://github.com/bettersg/SchemesSG_v3/issues/566) uses
+`feedback_retest_cases.json` as its synthetic queries and pass conditions.
+Set up `functions/.env` for development with
+`uv run --frozen python scripts/pull_secrets.py dev`, then run from `backend/`.
+
+```bash
+uv run --frozen python scripts/retest_2025_feedback.py capture scripts/benchmark_out/feedback-retest-566.json &&
+  uv run --no-project --python 3.12 --with ragas==0.4.4 python scripts/retest_2025_feedback.py score scripts/benchmark_out/feedback-retest-566.json
+```
+
+Capture sends each query once through the checked-out agent stream against
+development. Checkpoints and search results stay in memory. The ignored
+JSON holds the Git SHA, UTC date, agent model, answer, and first five final
+scheme cards. Scoring reads that capture and writes a sibling `-scored.json`.
+It checks exact hotline details and uses one Ragas pass/fail judgment per
+remaining query. Every variant in a case must pass. Turn errors count as
+failures and judge errors are reported separately. Scoring exits nonzero if
+a case fails or a judge error leaves a case incomplete.
+
+Care Corner's [toll-free Mandarin counselling hotline](https://www.carecorner.org.sg/services/toll-free-counselling-hotline/)
+and [Babes Pregnancy Crisis Support](https://www.babes.org.sg/contact-us/)
+anchor the relevant pass conditions. The judge uses the per-query criteria
+and the displayed cards. Ragas documents this pattern in its
+[correctness metric example](https://docs.ragas.io/en/stable/howtos/applications/evaluate-and-improve-rag/).
+
 ## File map
 
 | File | Purpose |
