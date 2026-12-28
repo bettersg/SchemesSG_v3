@@ -10,6 +10,7 @@ import type {
 } from "../types/types";
 import { mapCatalogScheme, mapToFullScheme } from "./scheme-mappers";
 import { hasIndexableContent } from "./scheme-indexing";
+import { isListed } from "./scheme-relations";
 import { FALLBACK_SCHEME_COUNT } from "./seo";
 
 type CatalogResponse = {
@@ -194,8 +195,6 @@ async function getAllCatalogSchemesUncached(): Promise<Scheme[]> {
 
 export const getAllCatalogSchemes = cache(getAllCatalogSchemesUncached);
 
-const PUBLIC_BUILD_EXCLUDED_STATUSES = new Set(["inactive", "retired"]);
-
 async function enrichSchemeForSitemap(scheme: Scheme): Promise<Scheme | null> {
   if (scheme.description) return scheme;
 
@@ -225,10 +224,7 @@ async function processInBatches<T, R>(
 // schemes still get a page; they are noindexed there, not dropped.
 export const getSchemesForSitemap = cache(
   async (): Promise<Scheme[]> =>
-    (await getAllCatalogSchemes()).filter(
-      (scheme) =>
-        !scheme.status || !PUBLIC_BUILD_EXCLUDED_STATUSES.has(scheme.status),
-    ),
+    (await getAllCatalogSchemes()).filter(isListed),
 );
 
 // The subset worth listing in the sitemap, decided on full records because the

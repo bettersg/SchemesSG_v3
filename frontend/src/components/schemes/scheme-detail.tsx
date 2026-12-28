@@ -40,7 +40,12 @@ import { capitalize, cn } from "@/lib/utils";
 import type { BranchContact, Scheme } from "@/types/types";
 
 const shell = "mx-auto w-full max-w-[68rem] px-5 sm:px-8";
+/** Text on the left, the logo and what to do next on the right. The header uses it too, so a long name stops before the logo. */
+const columns =
+  "md:grid md:grid-cols-[minmax(0,40rem)_15rem] md:justify-between md:gap-x-12 lg:grid-cols-[minmax(0,40rem)_17rem]";
 const rule = "border-t border-(--schemes-ink)/15";
+/** For English scheme data: its own size, so the larger Chinese and Tamil minimum around it does not apply. */
+const englishText = "text-base leading-relaxed";
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600)";
 
@@ -196,12 +201,12 @@ function VisitWebsiteButton({ href, className }: { href: string; className?: str
   );
 }
 
-/** One row of the facts table: a quiet label, then the answer. */
 function Fact({ id, label, children }: { id?: string; label: ReactNode; children: ReactNode }) {
   return (
     <section
       id={id}
-      className="scroll-mt-20 py-3 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-6"
+      // Tamil labels are long single words.
+      className="scroll-mt-20 py-3 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-6 sm:[&:lang(ta)]:grid-cols-[12.5rem_minmax(0,1fr)]"
     >
       <h2 className="mb-1 text-sm leading-relaxed text-(--schemes-muted) sm:mb-0">
         {label}
@@ -216,10 +221,9 @@ function Fact({ id, label, children }: { id?: string; label: ReactNode; children
 // Tags are stored capitalised. In a sentence only names keep the capital.
 const PROPER_NOUN = /^(?:[A-Z]{2}|Chinese|Eurasian|Indian|Malay|Sikh)/;
 
-/** "Low income, families" from a list of tags. */
 function TagSentence({ tags }: { tags: string[] }) {
   return (
-    <span lang="en">
+    <span lang="en" className={englishText}>
       {tags
         .map((tag, index) =>
           index === 0 || PROPER_NOUN.test(tag)
@@ -244,10 +248,12 @@ function ContactLink({
 }) {
   return (
     <a
+      lang="en"
       href={href}
       onClick={onClick}
       {...(external && { target: "_blank", rel: "noopener noreferrer" })}
       className={cn(
+        englishText,
         "flex min-h-11 items-center justify-between gap-4 font-semibold wrap-anywhere text-(--schemes-ink) no-underline transition-colors hover:text-(--schemes-blue-600) hover:no-underline sm:mb-2 sm:min-h-0 sm:last:mb-0",
         focusRing,
       )}
@@ -258,28 +264,24 @@ function ContactLink({
   );
 }
 
-function PhoneLinks({ contact }: { contact: BranchContact }) {
-  return contact.phones?.map((phone) => (
-    <ContactLink
-      key={phone}
-      href={`tel:${phone}`}
-      onClick={() => track("agency_contact_click", { contact_method: "phone" })}
-    >
-      {phone}
-    </ContactLink>
-  ));
-}
-
-function EmailLinks({ contact }: { contact: BranchContact }) {
-  return contact.emails?.map((email) => (
-    <ContactLink
-      key={email}
-      href={`mailto:${email}`}
-      onClick={() => track("agency_contact_click", { contact_method: "email" })}
-    >
-      {email}
-    </ContactLink>
-  ));
+function PhoneAndEmailLinks({ contact, only }: { contact: BranchContact; only?: "phone" | "email" }) {
+  const ways = [
+    { method: "phone", scheme: "tel", values: contact.phones },
+    { method: "email", scheme: "mailto", values: contact.emails },
+  ] as const;
+  return ways
+    .filter(({ method }) => !only || method === only)
+    .flatMap(({ method, scheme, values }) =>
+      (values ?? []).map((value) => (
+        <ContactLink
+          key={value}
+          href={`${scheme}:${value}`}
+          onClick={() => track("agency_contact_click", { contact_method: method })}
+        >
+          {value}
+        </ContactLink>
+      )),
+    );
 }
 
 /** No track() call: Enhanced Measurement already counts https clicks. */
@@ -307,7 +309,7 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
     .filter((contact) => !isReachable(contact))
     .map(areaOf)
     .filter(Boolean);
-  if (scheme.contact.length === 0 && !scheme.serviceArea) return null;
+  if (!reachable.length && !areas.length && !scheme.serviceArea) return null;
 
   return (
     <div className={cn(rule, "mt-5 pt-3")}>
@@ -315,12 +317,12 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
         <>
           {reachable[0].phones?.length ? (
             <Fact label={<Trans comment="Row label on a scheme page: phone numbers">Phone</Trans>}>
-              <PhoneLinks contact={reachable[0]} />
+              <PhoneAndEmailLinks contact={reachable[0]} only="phone" />
             </Fact>
           ) : null}
           {reachable[0].emails?.length ? (
             <Fact label={<Trans comment="Row label on a scheme page: email addresses">Email</Trans>}>
-              <EmailLinks contact={reachable[0]} />
+              <PhoneAndEmailLinks contact={reachable[0]} only="email" />
             </Fact>
           ) : null}
           {reachable[0].address && (
@@ -344,20 +346,19 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
               )
             }
           >
-            <PhoneLinks contact={contact} />
-            <EmailLinks contact={contact} />
+            <PhoneAndEmailLinks contact={contact} />
             <AddressLink contact={contact} schemeName={scheme.schemeName} />
           </Fact>
         ))
       )}
       {areas.length > 0 && (
         <Fact label={<Trans comment="Row label on a scheme page: planning areas the scheme is in">Location</Trans>}>
-          <span lang="en">{areas.join(", ")}</span>
+          <span lang="en" className={englishText}>{areas.join(", ")}</span>
         </Fact>
       )}
       {scheme.serviceArea && (
         <Fact label={<Trans comment="Section label: geographic coverage">Service area</Trans>}>
-          <span lang="en">{scheme.serviceArea}</span>
+          <span lang="en" className={englishText}>{scheme.serviceArea}</span>
         </Fact>
       )}
     </div>
@@ -376,7 +377,7 @@ function MissingFacts({ scheme }: { scheme: Scheme }) {
       t({ message: "contact details", comment: "Item in the list of details a scheme page is missing, after the label 'Not listed yet'" }),
   ].filter((item) => item !== false);
   if (missing.length === 0) return null;
-  const joined = new Intl.ListFormat(i18n.locale === "en" ? "en-GB" : i18n.locale).format(missing);
+  const joined = new Intl.ListFormat(i18n.locale).format(missing);
   const list = joined.charAt(0).toLocaleUpperCase(i18n.locale) + joined.slice(1);
 
   return (
@@ -501,7 +502,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               message: "Breadcrumb",
               comment: "Aria label for the breadcrumb navigation at the top of the scheme page",
             })}
-            className="flex items-center gap-1 text-sm text-(--tint-text) md:pt-3"
+            className="flex items-center gap-1 pt-1 text-sm text-(--tint-text) md:pt-3"
           >
             <Link href="/catalog" className={crumb}>
               <Trans comment="Breadcrumb: link to the main catalog page">
@@ -517,12 +518,12 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               </>
             )}
           </nav>
-          <div className="flex items-start justify-between gap-4 pb-5 pt-1 md:max-w-[40rem] md:pb-6 md:pt-9">
+          <div className={cn("flex items-start justify-between gap-4 pb-5 pt-1 md:pb-6 md:pt-9", columns)}>
             <div lang="en" className="min-w-0">
-              <h1 className="font-(family-name:--font-head) text-2xl font-semibold leading-tight text-pretty text-(--schemes-blue-900)">
+              <h1 className="font-(family-name:--font-head) text-2xl font-semibold leading-tight text-pretty wrap-break-word text-(--schemes-blue-900)">
                 {hasName ? scheme.schemeName : scheme.agency}
               </h1>
-              {hasName && scheme.agency !== scheme.schemeName && (
+              {hasName && scheme.agency && scheme.agency !== scheme.schemeName && (
                 <p className="mt-1.5 text-base text-(--tint-text)">
                   {scheme.agency}
                 </p>
@@ -540,10 +541,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
       </header>
 
       <div
-        className={cn(
-          shell,
-          "flex flex-col md:grid md:grid-cols-[minmax(0,40rem)_15rem] md:justify-between md:gap-x-12 lg:grid-cols-[minmax(0,40rem)_17rem]",
-        )}
+        className={cn(shell, "flex flex-col", columns)}
       >
         {/* On phones only the tags are left of this column, and they come first. */}
         <aside className="md:col-start-2 md:row-start-1 md:-mt-24">

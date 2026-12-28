@@ -7,10 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: ta\n"
 
-#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'. Always 2 or more
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'
+#. placeholder {0}: tag.count
 #: src/components/schemes/scheme-tags.tsx
-msgid ", {count} schemes"
-msgstr ", {count} திட்டங்கள்"
+msgid ", {0, plural, one {# scheme} other {# schemes}}"
+msgstr ", {0, plural, one {# திட்டம்} other {# திட்டங்கள்}}"
 
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
@@ -1113,7 +1114,7 @@ msgstr "பயனுள்ளதாக இல்லை"
 #. Row label on a scheme page: details we do not have for this scheme
 #: src/components/schemes/scheme-detail.tsx
 msgid "Not listed yet"
-msgstr "இன்னும் பட்டியலிடப்படவில்லை"
+msgstr "இன்னும் விவரம் இல்லை"
 
 #. Heading above the search box at the end of a scheme page, for people this scheme does not suit
 #: src/components/schemes/scheme-detail.tsx
@@ -1432,11 +1433,6 @@ msgstr "சேவைப் பகுதி"
 #: src/app/(main)/feedback/page.tsx
 msgid "Share feedback"
 msgstr "கருத்துத் தெரிவிப்பைப் பகிரவும்"
-
-#. Link button to open general feedback form
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Share general feedback"
-msgstr "பொதுவான கருத்துத் தெரிவிப்பைப் பகிரவும்"
 
 #. Button on the demo scheme page
 #. Button: share this scheme page

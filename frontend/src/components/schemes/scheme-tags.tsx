@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { ArrowDown } from "lucide-react";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
-import type { SchemeCategory } from "@/lib/design-system/categories";
 import type { SchemeTag } from "@/lib/scheme-relations";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ export default function SchemeTags({
         comment: "Aria label for the list of tags on a scheme page. Each tag opens a list of schemes",
       })}
       // relative: the visually hidden counts must not escape the swipe row.
-      className={cn("no-scrollbar relative flex gap-2", className)}
+      className={cn("no-scrollbar relative flex gap-2 max-md:pb-1", className)}
     >
       {hasSimilar && (
         <li className="shrink-0">
@@ -82,32 +82,33 @@ export default function SchemeTags({
           </a>
         </li>
       )}
-      {tags.map(({ kind, value, href, count }) => (
-        <li key={href} className="max-md:shrink-0 md:min-w-0">
+      {tags.map((tag) => (
+        <li key={tag.href} className="max-md:shrink-0 md:min-w-0">
           <Link
-            href={href}
+            href={tag.href}
             className={cn(
               tagStyle,
               "bg-(--schemes-tag-bg) text-(--schemes-ink) hover:bg-(--schemes-blue-50)",
             )}
           >
-            {kind === "category" ? (
+            {tag.kind === "category" ? (
               <span>
-                <TagText text={i18n._(CATEGORY_LABELS[value as SchemeCategory])} />
+                <TagText text={i18n._(CATEGORY_LABELS[tag.value])} />
               </span>
             ) : (
-              // Audience and agency names are scheme data, which is English.
-              <span lang="en">
-                <TagText text={value} drawAnd={kind === "audience"} />
+              // Scheme data, which is English. The size sits here too, so the
+              // larger Chinese and Tamil minimum does not reach it.
+              <span lang="en" className="text-sm leading-snug">
+                <TagText text={tag.value} drawAnd={tag.kind === "audience"} />
               </span>
             )}
-            {count !== undefined && (
+            {tag.count !== undefined && (
               <span className="font-normal text-(--schemes-muted)">
-                <span aria-hidden="true">{count}</span>
+                <span aria-hidden="true">{tag.count}</span>
                 <span className="sr-only">
                   {t({
-                    message: `, ${count} schemes`,
-                    comment: "Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'. Always 2 or more",
+                    message: `, ${plural(tag.count, { one: "# scheme", other: "# schemes" })}`,
+                    comment: "Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'",
                   })}
                 </span>
               </span>

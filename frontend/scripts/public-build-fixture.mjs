@@ -91,7 +91,11 @@ export const PUBLIC_FIXTURE_SCHEME_IDS = schemes.map(
 );
 
 const sendJson = (response, status, payload) => {
-  response.writeHead(status, { "Content-Type": "application/json" });
+  response.writeHead(status, {
+    "Content-Type": "application/json",
+    // The real API allows our pages to read it, and filtered catalog views do.
+    "Access-Control-Allow-Origin": "*",
+  });
   response.end(JSON.stringify(payload));
 };
 

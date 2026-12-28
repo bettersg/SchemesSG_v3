@@ -27,9 +27,6 @@ export const productCardPadded = cn(productCard, "p-6");
 export const productCardHeading =
   "mb-4 text-base font-semibold text-(--schemes-blue-900)";
 
-export const productCardHeadingLg =
-  "mb-4 text-lg font-semibold text-(--schemes-blue-900)";
-
 const productButtonBase =
   "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-[background-color,border-color,color,opacity] disabled:cursor-not-allowed disabled:opacity-45";
 

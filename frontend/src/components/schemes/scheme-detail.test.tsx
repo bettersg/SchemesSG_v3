@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeScheme } from "@/test/fixtures/scheme";
+import type { SchemeTag } from "@/lib/scheme-relations";
 import SchemeDetail from "./scheme-detail";
 import { AppProviders } from "@/providers";
 import { LanguageProvider, useLanguage } from "@/lib/landing-i18n";
@@ -58,9 +59,9 @@ const similar = [
   { schemeId: "cancer", schemeName: "Cancer Care Fund", agency: "Singapore Cancer Society", image: "", summary: "", look: { hue: 25, onDark: false } },
 ];
 
-const tags = [
-  { kind: "category" as const, value: "Health & Wellbeing", href: "/catalog/health-wellbeing", count: 241 },
-  { kind: "audience" as const, value: "Low income", href: "/catalog?audience=Low+income", count: 109 },
+const tags: SchemeTag[] = [
+  { kind: "category", value: "Health & Wellbeing", href: "/catalog/health-wellbeing", count: 241 },
+  { kind: "audience", value: "Low income", href: "/catalog?audience=Low+income", count: 109 },
 ];
 
 function page(props: Partial<ComponentProps<typeof SchemeDetail>> = {}) {

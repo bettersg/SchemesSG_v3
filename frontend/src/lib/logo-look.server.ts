@@ -1,6 +1,13 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import sharp from "sharp";
+
+// Scheme pages refresh inside a 512 MiB function. libvips would otherwise keep
+// decoded images and start a thread per core.
+sharp.cache(false);
+sharp.concurrency(1);
 
 /** What a scheme page takes from an agency's logo. */
 export type LogoLook = {
@@ -12,9 +19,10 @@ export type LogoLook = {
 
 const NO_LOOK: LogoLook = { hue: null, onDark: false };
 const SAMPLE_PX = 64;
-const MAX_BYTES = 5_000_000;
-const TIMEOUT_MS = 5_000;
-const WEEK_SECONDS = 604_800;
+const MAX_BYTES = 2_000_000;
+const MAX_PIXELS = 16_000_000;
+const TIMEOUT_MS = 4_000;
+const MONTH_SECONDS = 2_592_000;
 /** Hue is counted in 10 degree steps, then averaged over the winner and its neighbours. */
 const BINS = 36;
 
@@ -101,43 +109,90 @@ function readPixels(rgba: Buffer): LogoLook {
   };
 }
 
-async function readLogo(url: string): Promise<LogoLook> {
-  const response = await fetch(url, {
-    headers: { accept: "image/*" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    next: { revalidate: WEEK_SECONDS },
-  });
-  if (!response.ok) throw new Error(`Logo fetch failed: ${response.status}`);
-  if (Number(response.headers.get("content-length")) > MAX_BYTES) {
-    throw new Error("Logo is too large");
+/** Null as soon as the body passes the limit: a size header can be absent or wrong. */
+async function readBody(response: Response): Promise<Buffer | null> {
+  if (Number(response.headers.get("content-length")) > MAX_BYTES) return null;
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const chunk = await reader?.read();
+    if (!chunk?.value) return Buffer.concat(chunks);
+    size += chunk.value.byteLength;
+    if (size > MAX_BYTES) {
+      await reader?.cancel();
+      return null;
+    }
+    chunks.push(chunk.value);
   }
-  const { data } = await sharp(await response.arrayBuffer(), {
-    limitInputPixels: 50_000_000,
-  })
+}
+
+function toPixels(image: Buffer): Promise<Buffer> {
+  return sharp(image, { limitInputPixels: MAX_PIXELS })
     .resize(SAMPLE_PX, SAMPLE_PX, { fit: "inside" })
     .toColourspace("srgb")
     .ensureAlpha()
     .raw()
-    .toBuffer({ resolveWithObject: true });
-  return readPixels(data);
+    .toBuffer();
 }
 
-// One logo appears on its own pages and in many similar-scheme lists, so each
-// server works it out once. Failures are dropped so the next page tries again.
+/**
+ * One logo at a time per server, download included. A page needs up to
+ * thirteen, and several pages refreshing together ran the 512 MiB function out
+ * of memory when their images waited side by side. Builds have the memory, and
+ * each page only has a minute.
+ */
+const queues: Promise<unknown>[] = Array.from(
+  { length: process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD ? 6 : 1 },
+  () => Promise.resolve(),
+);
+let turn = 0;
+function inTurn<T>(read: () => Promise<T>): Promise<T> {
+  turn = (turn + 1) % queues.length;
+  const next = queues[turn].then(read);
+  queues[turn] = next.catch(() => undefined);
+  return next;
+}
+
+/**
+ * Worked out at build time and deployed with the server, because Next's data
+ * cache ships with it. A page that refreshes finds its answers there, and only
+ * a new logo is read live. The images are never cached: hundreds of them would
+ * sit in memory.
+ */
+const readLogo = unstable_cache(
+  (url: string): Promise<LogoLook> =>
+    inTurn(async () => {
+      const response = await fetch(url, {
+        cache: "no-store",
+        headers: { accept: "image/*" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      // Thrown answers are not cached, so a busy website is asked again by the
+      // next server. A missing or broken logo is an answer.
+      if (response.status === 429 || response.status >= 500) {
+        throw new Error(`Logo fetch failed: ${response.status}`);
+      }
+      const image = response.ok ? await readBody(response) : null;
+      if (!image) return NO_LOOK;
+      const pixels = await toPixels(image).catch(() => null);
+      return pixels ? readPixels(pixels) : NO_LOOK;
+    }),
+  ["logo-look"],
+  { revalidate: MONTH_SECONDS },
+);
+
+// A logo appears on its own pages and in many similar-scheme lists. Failures
+// stay too, or one dead website would hold up every page that shows it.
 const looks = new Map<string, Promise<LogoLook>>();
 
 /** Never throws: a page without its logo's colour is still a complete page. */
-export async function getLogoLook(url: string): Promise<LogoLook> {
-  if (!isFetchable(url)) return NO_LOOK;
+export function getLogoLook(url: string): Promise<LogoLook> {
+  if (!isFetchable(url)) return Promise.resolve(NO_LOOK);
   let look = looks.get(url);
   if (!look) {
-    look = readLogo(url);
+    look = readLogo(url).catch(() => NO_LOOK);
     looks.set(url, look);
   }
-  try {
-    return await look;
-  } catch {
-    looks.delete(url);
-    return NO_LOOK;
-  }
+  return look;
 }

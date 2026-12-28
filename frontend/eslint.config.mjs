@@ -20,7 +20,6 @@ export default defineConfig([
       "src/components/chat/chat-message-list.tsx",
       "src/components/layout/navbar.tsx",
       "src/hooks/use-hide-on-scroll.ts",
-      "src/hooks/use-scheme-detail-navigation.ts",
     ],
     rules: {
       "react-hooks/set-state-in-effect": "warn",

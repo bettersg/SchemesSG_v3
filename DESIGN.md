@@ -235,7 +235,7 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **Solid Amber:** `productButtonSolidAmber`. `bg --schemes-amber-400`, `text --schemes-ink`. Used only for alerts or rare strong CTAs, including form submission and deliberate flow entry.
 - **Outline Blue:** `productButtonOutlineBlue`. White surface, blue border and text. The standard secondary action.
 - **Outline Neutral:** `productButtonOutlineNeutral`. White surface, neutral border and ink. Used for cancel, clear, and low-emphasis utility actions.
-- **Focus:** Visible 2px ring in `--schemes-blue-400`, offset 2px. Always present, never `outline: none`.
+- **Focus:** Visible 2px ring in `--schemes-blue-400`, offset 2px. Always present, never `outline: none`. Scheme pages use `--schemes-blue-600`, because the ring also has to show on the logo tint.
 - **Touch Target:** Every interactive button and icon control is at least 44px high and wide on mobile.
 - **Sizes:** `productButtonCompact` (44px), `productButtonDefault` (minimum 44px), and `productButtonProminent` (minimum 48px). Names describe hierarchy and use, not arbitrary small/medium/large tiers.
 - **Responsive Labels:** Dense toolbars may use an icon-only control on mobile and reveal its text label from `sm` upward. Icon-only controls require an accessible name.
@@ -247,9 +247,9 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **State Independence:** Motion may attract attention but cannot be the sole carrier of loading, completion, or notification state.
 
 ### Chips: Category Tags
-- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem` for `CategoryTag`, `0.125rem 0.625rem` for the larger detail-page `Tag`).
+- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem`).
 - **Color:** Triplet tokens per category — `bg`, `border`, `text` from the `--schemes-category-{name}-*` family. Resolved via `getSchemeCategoryChipClassName()`.
-- **Typography:** `text-[10px]` (CategoryTag) or `text-[11px]` (Tag), `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
+- **Typography:** `text-[10px]`, `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
 - **State:** Single-state. Categories don't toggle on the chip itself; selection lives in the filter UI.
 
 ### Cards: SchemeCard
@@ -337,7 +337,8 @@ gentle movement — still restrained, never SaaS-hype, but allowed to have prese
 
 **The Serif-Is-Brand-Only Rule.** DM Serif Display lives exclusively on landing
 display headings. It never appears in the product app shell, the catalog, or the
-chat. If you see a serif inside the reading room, it's a leak — remove it.
+chat. If you see a serif inside the reading room, it's a leak — remove it. The one exception is the
+ampersand in scheme page tags: a single drawn character, never a font.
 
 ### Texture & Atmosphere (brand only)
 

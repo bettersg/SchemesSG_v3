@@ -121,7 +121,7 @@ links, so `tel:` and `mailto:` are invisible to it. Contacting a human is the
 strongest observable evidence that someone actually got help, which is why this
 exists as a custom event.
 
-The Google Maps link on the same card is deliberately **not** tracked: it is
+The Google Maps link beside them is deliberately **not** tracked: it is
 `https`, so Enhanced Measurement already reports it as an outbound click and a
 custom event would double-count permanently.
 
@@ -308,7 +308,9 @@ GA4 offers no scope choice for custom metrics; they are always event-scoped.
 
 - `items`, `item_id`, `item_name`, `item_category`, `item_list_id`, `index` —
   GA4 ecommerce built-ins on the item-scoped budget.
-- `method`, `content_type` — single-valued, nothing to segment.
+- `method` — single-valued, nothing to segment.
+- `content_type` — two values from two different pages, so the page already
+  tells them apart.
 - Anything resembling a user or session identifier. Google's guidance is
   explicit: never use a custom dimension as a per-user identifier.
 

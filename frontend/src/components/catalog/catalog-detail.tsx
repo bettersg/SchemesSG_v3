@@ -122,10 +122,8 @@ export default function CatalogPageClient({
   // the query string needs a client read.
   const hasExtraFilters =
     catalogFilterKey(extraFilters) !== catalogFilterKey(NO_EXTRA_FILTERS);
-  const filterKey = catalogFilterKey({
-    ...extraFilters,
-    categories: selectedCategories,
-  });
+  const selection = { ...extraFilters, categories: selectedCategories };
+  const filterKey = catalogFilterKey(selection);
   const handleQueryChange = useCallback((next: CatalogFilterState) => {
     setExtraFilters((prev) =>
       catalogFilterKey(prev) === catalogFilterKey(next) ? prev : next,
@@ -294,7 +292,7 @@ export default function CatalogPageClient({
         message: "Who it’s for",
         comment: "Row label on a scheme page and filter label in the catalogue: the groups a scheme helps",
       }),
-      without: { audiences: audiences.filter((a) => a !== value), agencies },
+      without: { audiences: audiences.filter((a) => a !== value) },
     })),
     ...agencies.map((value) => ({
       value,
@@ -302,7 +300,7 @@ export default function CatalogPageClient({
         message: "Agency",
         comment: "Filter label in the catalogue: the organisation that runs the schemes",
       }),
-      without: { audiences, agencies: agencies.filter((a) => a !== value) },
+      without: { agencies: agencies.filter((a) => a !== value) },
     })),
   ];
   const areasLabel = selectedAreas
@@ -385,7 +383,15 @@ export default function CatalogPageClient({
                 long picker values leave a 640-1000px heading a few words wide
                 and push Search out of view. */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-              <h1 className="order-2 font-(family-name:--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
+              <h1
+                // Audience and agency names are scheme data, which is English.
+                lang={
+                  linkedFilters.length > 0 &&
+                  selectedCategories.length + selectedAreas.length === 0
+                    ? "en"
+                    : undefined
+                }
+                className="order-2 font-(family-name:--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
                 {isLoadingInitial ? (
                   <StatusTextShimmer>
                     {filterKey === catalogFilterKey(NO_EXTRA_FILTERS)
@@ -430,17 +436,13 @@ export default function CatalogPageClient({
                   />
                 </Suspense>
                 <CatalogCategorySelect
-                  selectedCategories={selectedCategories}
-                  selectedAreas={selectedAreas}
-                  otherFilters={{ audiences, agencies }}
+                  selection={selection}
                   className="col-span-2 w-full min-w-0 sm:w-auto sm:max-w-64"
                 />
                 {/* The map pin names this dimension, so it needs no label. */}
                 <CatalogCategorySelect
                   kind="area"
-                  selectedCategories={selectedCategories}
-                  selectedAreas={selectedAreas}
-                  otherFilters={{ audiences, agencies }}
+                  selection={selection}
                   className="w-full min-w-0 sm:w-auto sm:max-w-64"
                 />
                 <Link
@@ -458,11 +460,7 @@ export default function CatalogPageClient({
                 {linkedFilters.map(({ value, label, without }) => (
                   <li key={`${label}:${value}`}>
                     <Link
-                      href={getCatalogFilterHref({
-                        categories: selectedCategories,
-                        areas: selectedAreas,
-                        ...without,
-                      })}
+                      href={getCatalogFilterHref({ ...selection, ...without })}
                       aria-label={t({
                         message: `Remove filter: ${value}`,
                         comment: "Catalogue: link that removes one filter; value is an audience or agency name",

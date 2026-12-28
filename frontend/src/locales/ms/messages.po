@@ -7,10 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: ms\n"
 
-#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'. Always 2 or more
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'
+#. placeholder {0}: tag.count
 #: src/components/schemes/scheme-tags.tsx
-msgid ", {count} schemes"
-msgstr ", {count} skim"
+msgid ", {0, plural, one {# scheme} other {# schemes}}"
+msgstr ", {0, plural, other {# skim}}"
 
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
@@ -1432,11 +1433,6 @@ msgstr "Kawasan perkhidmatan"
 #: src/app/(main)/feedback/page.tsx
 msgid "Share feedback"
 msgstr "Kongsi maklum balas"
-
-#. Link button to open general feedback form
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Share general feedback"
-msgstr "Kongsi maklum balas umum"
 
 #. Button on the demo scheme page
 #. Button: share this scheme page

@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeScheme } from "@/test/fixtures/scheme";
+
+const reads = vi.hoisted(() => ({
+  getAllCatalogSchemes: vi.fn(),
+  getCatalogData: vi.fn(),
+}));
+vi.mock("@/lib/schemes.server", () => reads);
+vi.mock("next/cache", () => ({ unstable_cache: <T>(read: T) => read }));
+
+const carers = { schemeType: ["Caregiver Support"], benefits: ["Respite care"], targetAudience: ["Caregivers"] };
+const scheme = makeScheme({ schemeId: "a", schemeName: "A", agency: "Agency A", link: "https://a.example", ...carers });
+const other = makeScheme({ schemeId: "b", schemeName: "B", agency: "Agency B", link: "https://b.example", description: "Long text", ...carers });
+const HOUR = 3_600_000;
+
+/** A fresh module each time: the catalogue is kept for the life of the server. */
+const load = async () => (await import("./scheme-page.server")).getSchemePageData;
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  reads.getAllCatalogSchemes.mockReset().mockResolvedValue([scheme, other]);
+  reads.getCatalogData.mockReset().mockResolvedValue({ schemes: [], total: 131, nextCursor: "" });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("getSchemePageData", () => {
+  it("gives a page its similar schemes and tag counts, reading the catalogue once for many pages", async () => {
+    const getSchemePageData = await load();
+
+    const page = await getSchemePageData(scheme);
+    await getSchemePageData(other);
+
+    expect(page.similar.map((s) => s.schemeId)).toEqual(["b"]);
+    expect(page.tags.map(({ value, count }) => [value, count])).toEqual([["Seniors & Caregiving", 131], ["Caregivers", 2]]);
+    expect(reads.getAllCatalogSchemes).toHaveBeenCalledTimes(1);
+  });
+
+  it("still builds the page when the catalogue cannot be read, and tries again next time", async () => {
+    const getSchemePageData = await load();
+    reads.getAllCatalogSchemes.mockRejectedValueOnce(new Error("down"));
+    reads.getCatalogData.mockRejectedValueOnce(new Error("down"));
+
+    expect(await getSchemePageData(scheme)).toMatchObject({
+      similar: [],
+      tags: [{ value: "Seniors & Caregiving", count: undefined }],
+    });
+    expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
+  });
+
+  it("keeps the last good catalogue when a later read fails", async () => {
+    const getSchemePageData = await load();
+    await getSchemePageData(scheme);
+    vi.advanceTimersByTime(HOUR + 1);
+    reads.getAllCatalogSchemes.mockRejectedValueOnce(new Error("down"));
+
+    expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
+  });
+});

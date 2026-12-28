@@ -97,7 +97,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
       )}
       <ul
         ref={shelfRef}
-        className="no-scrollbar -mx-5 mt-6 flex snap-x scroll-px-5 gap-5 overflow-x-auto px-5 pb-2 sm:-mx-1 sm:scroll-px-1 sm:gap-8 sm:px-1"
+        className="no-scrollbar -mx-5 mt-5 flex snap-x scroll-px-5 gap-5 overflow-x-auto px-5 pb-2 pt-1 sm:-mx-1 sm:scroll-px-1 sm:gap-8 sm:px-1"
       >
         {schemes.map(({ schemeId, schemeName, agency, image, summary, look }, index) => (
           <li
@@ -121,7 +121,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
                 aria-hidden="true"
                 className="relative flex h-36 items-end justify-center pb-3 sm:h-40"
               >
-                <span className="absolute inset-x-0 bottom-0 h-[58%] rounded-[4.75rem_4.75rem_0.5rem_0.5rem] bg-(--tint-strong)/65 sm:rounded-[5.5rem_5.5rem_0.5rem_0.5rem]" />
+                <span className="absolute inset-x-0 bottom-0 h-[58%] rounded-[4.75rem_4.75rem_0.5rem_0.5rem] bg-[color-mix(in_oklab,var(--tint-strong)_65%,white)] sm:rounded-[5.5rem_5.5rem_0.5rem_0.5rem]" />
                 <SchemeLogo
                   agency={agency}
                   image={image}
@@ -134,9 +134,11 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
                 <span className="line-clamp-3 text-base font-semibold leading-snug text-(--schemes-blue-900) group-hover:underline">
                   {schemeName}
                 </span>
-                <span className="mt-1 line-clamp-2 text-sm leading-snug text-(--schemes-ink)">
-                  {agency}
-                </span>
+                {agency && (
+                  <span className="mt-1 line-clamp-2 text-sm leading-snug text-(--schemes-ink)">
+                    {agency}
+                  </span>
+                )}
                 {summary && (
                   <span className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-(--schemes-muted)">
                     {summary}

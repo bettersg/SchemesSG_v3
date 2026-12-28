@@ -13,9 +13,9 @@ type LogoTint = CSSProperties &
 export function logoTint(hue: number | null): LogoTint {
   if (hue === null) {
     return {
-      "--tint-band": "#d5e7f9",
-      "--tint-strong": "#b5d4f4",
-      "--tint-text": "#0c447c",
+      "--tint-band": "oklch(0.921 0.032 250)",
+      "--tint-strong": "var(--schemes-blue-100)",
+      "--tint-text": "var(--schemes-blue-800)",
     };
   }
   const fromRed = Math.abs(((hue - 25 + 540) % 360) - 180);

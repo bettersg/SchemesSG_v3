@@ -2,6 +2,11 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLogoLook } from "./logo-look.server";
 
+// Outside a Next server there is no store to cache in.
+vi.mock("next/cache", () => ({
+  unstable_cache: <T extends (...args: never[]) => unknown>(read: T) => read,
+}));
+
 let logoNumber = 0;
 /** A fresh address each time, because a logo is read once per server. */
 const nextUrl = () => `https://agency.test/logo-${(logoNumber += 1)}.png`;
@@ -86,12 +91,14 @@ describe("getLogoLook", () => {
 
   it.each([
     ["is missing", () => serve(null, { status: 404 })],
+    ["is on a website that is busy", () => serve(null, { status: 503 })],
     ["is not an image", () => serve(Buffer.from("<html>blocked</html>"))],
     ["cannot be reached", () => vi.mocked(fetch).mockRejectedValue(new TypeError("fetch failed"))],
     [
-      "is larger than we will read",
+      "says it is larger than we will read",
       () => serve(Buffer.alloc(10), { headers: { "content-length": "9000000" } }),
     ],
+    ["turns out larger than we will read", () => serve(Buffer.alloc(2_000_001))],
   ])("falls back to no colour when the logo %s", async (_, arrange) => {
     arrange();
 
@@ -106,14 +113,15 @@ describe("getLogoLook", () => {
     },
   );
 
-  it("reads a logo once, but tries again after a failure", async () => {
-    const url = nextUrl();
-    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("fetch failed"));
-    expect((await getLogoLook(url)).hue).toBeNull();
-
+  it("reads each logo once, even one that fails, so a dead website cannot slow every page", async () => {
+    const [working, dead] = [nextUrl(), nextUrl()];
     serve(await logo(WHITE, { colour: [30, 90, 200], width: 80 }));
-    expect((await getLogoLook(url)).hue).toBeGreaterThan(240);
-    await getLogoLook(url);
+    await getLogoLook(working);
+    expect((await getLogoLook(working)).hue).toBeGreaterThan(240);
+
+    vi.mocked(fetch).mockRejectedValue(new TypeError("fetch failed"));
+    await getLogoLook(dead);
+    await getLogoLook(dead);
 
     expect(fetch).toHaveBeenCalledTimes(2);
   });

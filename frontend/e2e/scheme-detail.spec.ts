@@ -217,7 +217,7 @@ test("an audience tag opens the catalogue for that audience", async ({ page }) =
     .getByRole("link", { name: /^Families with children ?, 2 schemes$/ }).click();
 
   await expect(page).toHaveURL("/catalog?audience=Families+with+children", { timeout: 20_000 });
-  await expect(page.getByRole("heading", { level: 1, name: "Families with children (2)" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Families with children ?\(2\)$/ })).toBeVisible();
   await page.getByRole("link", { name: "Remove filter: Families with children" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "All schemes (4)" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^All schemes ?\(4\)$/ })).toBeVisible();
 });

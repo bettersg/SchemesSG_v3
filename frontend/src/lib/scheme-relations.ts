@@ -16,10 +16,25 @@ const BROAD_NEEDS = new Set([
 const MAX_SIMILAR = 12;
 const MAX_AUDIENCE_TAGS = 3;
 /** Tuned by reading results for the 28 Dec 2026 catalogue: below this, matches share a tag but not a problem. */
-const MIN_SIMILARITY = 0.45;
+const MIN_SIMILARITY = 0.38;
 
-const isListed = (scheme: Scheme) =>
-  scheme.status !== "inactive" && scheme.status !== "retired";
+/** The parts of a scheme that decide a match or appear on a cover. */
+export type SchemeSummary = Pick<
+  Scheme,
+  | "schemeId"
+  | "schemeName"
+  | "agency"
+  | "image"
+  | "summary"
+  | "link"
+  | "status"
+  | "schemeType"
+  | "benefits"
+  | "targetAudience"
+>;
+
+export const isListed = ({ status }: Pick<Scheme, "status">) =>
+  status !== "inactive" && status !== "retired";
 
 /**
  * "TOUCH Community Services" and "Touch Community Services (TCS)" are one agency.
@@ -34,7 +49,7 @@ const agencyKey = (name: string) =>
 type Weights = Map<string, number>;
 
 /** Need counts most, then what you get, then who it is for. */
-const tagsOf = (scheme: Scheme): Weights =>
+const tagsOf = (scheme: SchemeSummary): Weights =>
   new Map([
     ...scheme.schemeType.map((tag) => [`need:${tag}`, 3] as const),
     ...scheme.benefits.map((tag) => [`intervention:${tag}`, 2] as const),
@@ -42,10 +57,13 @@ const tagsOf = (scheme: Scheme): Weights =>
   ]);
 
 // Every scheme page of one build compares against the same catalogue array.
-const vectorsByCatalogue = new WeakMap<Scheme[], (scheme: Scheme) => Weights>();
+const vectorsByCatalogue = new WeakMap<
+  SchemeSummary[],
+  (scheme: SchemeSummary) => Weights
+>();
 
 /** Tags weighted by kind and rarity, scaled so a scheme with many tags gains nothing from having them. */
-function getVectorizer(catalogue: Scheme[]) {
+function getVectorizer(catalogue: SchemeSummary[]) {
   const known = vectorsByCatalogue.get(catalogue);
   if (known) return known;
   const uses = new Map<string, number>();
@@ -54,8 +72,8 @@ function getVectorizer(catalogue: Scheme[]) {
       uses.set(tag, (uses.get(tag) ?? 0) + 1);
     }
   }
-  const cache = new WeakMap<Scheme, Weights>();
-  const vectorize = (scheme: Scheme): Weights => {
+  const cache = new WeakMap<SchemeSummary, Weights>();
+  const vectorize = (scheme: SchemeSummary): Weights => {
     let vector = cache.get(scheme);
     if (!vector) {
       const weighted = [...tagsOf(scheme)].map(
@@ -72,7 +90,7 @@ function getVectorizer(catalogue: Scheme[]) {
   return vectorize;
 }
 
-function sharesNeed(a: Scheme, b: Scheme) {
+function sharesNeed(a: SchemeSummary, b: SchemeSummary) {
   const needs = b.schemeType.filter((need) => a.schemeType.includes(need));
   if (needs.some((need) => !BROAD_NEEDS.has(need))) return true;
   return (
@@ -88,13 +106,13 @@ function sharesNeed(a: Scheme, b: Scheme) {
  * from the scheme's own, so no logo repeats. Short or empty rather than padded.
  */
 export function pickSimilarSchemes(
-  scheme: Scheme,
-  catalogue: Scheme[],
-): Scheme[] {
+  scheme: SchemeSummary,
+  catalogue: SchemeSummary[],
+): SchemeSummary[] {
   const vectorize = getVectorizer(catalogue);
   const target = vectorize(scheme);
   const seenAgencies = new Set([agencyKey(scheme.agency)]);
-  const listing = (s: Scheme) => `${s.schemeName}|${s.agency}`.toLowerCase();
+  const listing = (s: SchemeSummary) => `${s.schemeName}|${s.agency}`.toLowerCase();
   const seenListings = new Set([scheme.link, listing(scheme)]);
 
   return catalogue
@@ -130,9 +148,10 @@ export function pickSimilarSchemes(
     .slice(0, MAX_SIMILAR);
 }
 
-export type SchemeTag = {
-  kind: "category" | "audience" | "agency";
-  value: string;
+export type SchemeTag = (
+  | { kind: "category"; value: SchemeCategory }
+  | { kind: "audience" | "agency"; value: string }
+) & {
   href: string;
   /** Size of the list the tag opens. Missing when we could not read it. */
   count?: number;
@@ -140,8 +159,8 @@ export type SchemeTag = {
 
 /** Ways into the catalogue from a scheme. Tags that would only lead back to this scheme are left out. */
 export function getSchemeTags(
-  scheme: Scheme,
-  catalogue: Scheme[],
+  scheme: SchemeSummary,
+  catalogue: SchemeSummary[],
   categoryTotals: Partial<Record<SchemeCategory, number>>,
 ): SchemeTag[] {
   const listed = catalogue.filter(isListed);

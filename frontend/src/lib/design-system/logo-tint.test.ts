@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { logoTint } from "./logo-tint";
 
+/** The two theme colours a page without a logo colour uses, from globals.css. */
+const THEME: Record<string, string> = {
+  "var(--schemes-blue-100)": "#b5d4f4",
+  "var(--schemes-blue-800)": "#0c447c",
+};
+
 /** Relative luminance of an `oklch(L C H)` or hex colour, from the published OKLab and WCAG formulas. */
-function luminance(colour: string) {
+function luminance(token: string) {
+  const colour = THEME[token] ?? token;
   if (colour.startsWith("#")) {
     const [r, g, b] = [1, 3, 5].map((i) => {
       const c = parseInt(colour.slice(i, i + 2), 16) / 255;
