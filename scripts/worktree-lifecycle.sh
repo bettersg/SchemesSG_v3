@@ -16,6 +16,12 @@ This script never forces removal, prunes metadata, or deletes branches.
 EOF
 }
 
+quote_path() {
+  printf "'"
+  printf '%s' "$1" | sed "s/'/'\\\\''/g"
+  printf "'"
+}
+
 command=${1:-}
 case "$command" in
   --help|-h) usage; exit 0 ;;
@@ -27,23 +33,27 @@ case "$command" in
     # Which trees are finished. Silent without gh, or without a GitHub remote to
     # ask: a missing pull request is not a reason to fail a diagnostic.
     if command -v gh >/dev/null 2>&1; then
-      git -C "$root" worktree list --porcelain |
-        awk '/^worktree /{path=$2} /^branch /{sub(/^refs\/heads\//, "", $2); print path "\t" $2}' |
-        while IFS="$(printf '\t')" read -r wt branch; do
+      git -c core.quotePath=false -C "$root" worktree list --porcelain |
+        while IFS= read -r record; do
+          case "$record" in
+            'worktree '*) wt=${record#worktree }; continue ;;
+            'branch refs/heads/'*) branch=${record#branch refs/heads/} ;;
+            *) continue ;;
+          esac
           case "$branch" in stg | main) continue ;; esac
           state=$(gh pr list --head "$branch" --state all --limit 1 \
             --json state,number --jq '.[0] | "\(.state) #\(.number)"' 2>/dev/null) || continue
           case "$state" in
             MERGED* | CLOSED*)
               printf 'Finished: %s is %s — remove it: scripts/worktree-lifecycle.sh remove %s\n' \
-                "$branch" "$state" "$wt"
+                "$branch" "$state" "$(quote_path "$wt")"
               ;;
             OPEN*) printf 'In review: %s is %s — keep %s\n' "$branch" "$state" "$wt" ;;
           esac
         done
     fi
     if [ "$#" -eq 1 ]; then
-      printf 'Moved worktree repair (review before running): git worktree repair %s\n' "$1"
+      printf 'Moved worktree repair (review before running): git worktree repair %s\n' "$(quote_path "$1")"
     elif [ "$#" -gt 1 ]; then
       usage >&2
       exit 2

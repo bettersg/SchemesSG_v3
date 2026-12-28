@@ -1,11 +1,15 @@
 # Agent skills
 
-Skills that every contributor's coding agent should follow when working on
-Schemes.sg copy and translations. Each skill folder holds a `SKILL.md`, any
-reference files it points to, and the upstream `LICENSE`.
+Open the relevant playbook for user-facing copy or translation work.
 
-- `sgds-writing/`: English copy style.
-- `translation/`: translating the frontend with Lingui.
+- [SGDS writing](sgds-writing/SKILL.md) for English labels, errors, FAQ or page copy.
+  Vetted copy and legal markdown take precedence. Flag wording conflicts.
+- [Lingui](translation/lingui-best-practices/SKILL.md) when adding, changing or
+  moving translatable strings. The catalogs live in `frontend/src/locales/`.
+- [Translator context](translation/enhanced-message-context/SKILL.md) for new
+  or ambiguous messages.
+- [Translation coverage](translation/find-unwrapped-strings/SKILL.md) when
+  auditing for untranslated strings before release.
 
 ## Vendored skills
 
@@ -22,8 +26,5 @@ diff, and update the commit below.
 
 ## How agents use them
 
-These skills are read on demand, not loaded automatically. `AGENTS.md` tells
-agents to open the matching `SKILL.md` only when the task is writing, reviewing,
-or translating copy. Don't link this folder into an agent's own skills
-directory (`.claude/skills/`, `.agents/skills/`): that lets the agent apply them
-to unrelated work.
+Keep these skills in the repository and open them on demand. Installing them
+in a personal skills directory would extend their scope to unrelated work.

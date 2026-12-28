@@ -318,13 +318,26 @@ The deploy script:
 - `prod_schemes_data.json`
 - `firestore-backup/`
 
-### Environment Variables
-Deployed Functions get config from their project's `SCHEMES_APP_CONFIG` entry
-in Secret Manager. See Secrets in `backend/AGENTS.md` and
-`functions/.env.example` for the local settings.
-- Firebase Admin SDK credentials (`FB_*`)
-- Azure OpenAI credentials
-- Slack tokens (bot token, signing secret)
+### Runtime configuration and secrets
+
+The Functions and Hosting deploy workflows load configuration from their
+project's `SCHEMES_APP_CONFIG` entry in Secret Manager. The
+[environment setup](#environment-setup) uses the same source for local development.
+
+Deployed credentials each have their own Secret Manager entry. Firebase Functions
+bind the names in [`RUNTIME_SECRETS`](functions/utils/runtime_secrets.py).
+Keep those names out of the app config payload so Firebase can bind them.
+The scheme-processor service and content-check job bind the names in
+[`SECRETS`](scheme-processor/deploy.sh). All Azure models on the SEA resource
+share `AZURE_OPENAI_API_KEY_SEA`.
+
+To add or move a credential, follow the private infrastructure runbook for
+Secret Manager, the application binding, and the app config allowlist.
+[Secrets runbook](https://github.com/bettersg/schemessg-infra/blob/main/docs/secrets-runbook.md)
+
+For approved production exports, use the download-to-JSON and import workflow
+in the [data changes guide](../docs/data-changes.md#files-from-prod). Run the
+single-project emulator as `schemessg-v3-dev` when loading an approved export.
 
 ## Troubleshooting
 

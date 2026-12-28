@@ -1,5 +1,11 @@
 # Product
 
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
 ## Users
 
 **Primary: Singaporeans looking for help.** Often in a stressful moment (job loss, medical bills, eldercare, housing, caregiving). Frequently mobile, varied digital fluency, varied English fluency. They want a clear answer about what schemes apply to their situation and what to do next, not a catalog to browse.

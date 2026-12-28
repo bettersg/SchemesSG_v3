@@ -16,12 +16,9 @@ every console step below has to be done twice.
 | Production  | `schemes.sg`               | `G-VBPLJL8GYV` |
 | Staging     | `schemessg-v3-dev.web.app` | `G-QXYGFZZ7X6` |
 
-Both come from `vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`, scoped by the
-`environment:` key in `firebase-hosting-prod.yml` and
-`firebase-hosting-staging.yml`. GitHub environment variables override
-repository variables of the same name — if an environment ever loses its
-variable it silently falls back to the repo-level value and both environments
-start reporting into one property.
+The Hosting workflows read `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` from the
+`frontend` section of `SCHEMES_APP_CONFIG` in Secret Manager. Staging reads from
+`schemessg-v3-dev` and production reads from `schemessg`.
 
 ## Status
 

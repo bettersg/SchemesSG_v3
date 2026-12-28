@@ -9,7 +9,7 @@ export default defineConfig({
   },
   catalogs: [
     {
-      path: "<rootDir>/src/locales/{locale}/messages",
+      path: process.env.SCHEMESSG_CATALOG_CHECK_PATH ?? "<rootDir>/src/locales/{locale}/messages",
       include: ["src"],
       exclude: ["**/*.test.*", "src/test/**"],
     },
