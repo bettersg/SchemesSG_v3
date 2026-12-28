@@ -8,7 +8,7 @@
 uv run --script skills/feedback-and-priorities/scripts/website_feedback.py <last import date, YYYY-MM-DD>
 ```
 
-It only reads. It never asks for names or emails, and masks contact details in the text. If Google login has expired, ask the user to run `gcloud auth login` themselves.
+It only reads. It never asks for names or emails, and masks contact details in the text. If it reports a login or access problem, tell the user what it says (`setup.md` has the details). They can still paste feedback, or ask a maintainer to run the import.
 
 **From anything else.** Use what they pasted, attached or linked. If the date or who it's from is unclear and you can't work it out, ask once.
 

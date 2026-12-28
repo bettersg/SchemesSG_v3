@@ -21,11 +21,12 @@ Fetch a page to find its databases, then fetch a database for its current proper
 | Import or add feedback, or shared something a user or partner said | `references/add-feedback.md` |
 | Sync the page, or know what shipped or who to tell | `references/sync.md` |
 | Review, tidy up, or fix stale pages | `references/clean-up.md`, after a sync |
+| Get set up, or something they need is missing | `references/setup.md` |
 | "Do everything" or a regular catch-up | all three, in that order |
 
 If they only ask a question, answer it and change nothing. People don't expect a question to edit a shared page. Offer the update instead.
 
-You need Notion tools with access to both pages, and `gh` signed in for anything about issues. If one is missing, say which and stop, because half an update leaves the pages wrong.
+You need Notion tools with access to both pages, and `gh` signed in for anything about issues. If something is missing or a script reports a setup problem, open `references/setup.md`, tell the user the exact step to take, and stop until it's fixed, because half an update leaves the pages wrong.
 
 ## Where each fact lives
 

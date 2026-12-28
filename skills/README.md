@@ -7,8 +7,8 @@ points to. Vendored skills also keep the upstream `LICENSE`.
 - `sgds-writing/`: English copy style.
 - `translation/`: translating the frontend with Lingui.
 - `feedback-and-priorities/`: adding feedback to Notion, and keeping the "What to
-  work on first" page in step with GitHub. Written here, not vendored. Needs
-  access to the team's Notion.
+  work on first" page in step with GitHub. Written here, not vendored. First
+  time? See `feedback-and-priorities/references/setup.md`.
 
 ## Vendored skills
 

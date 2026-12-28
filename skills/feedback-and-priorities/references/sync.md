@@ -26,7 +26,7 @@ Fetch "What to work on first" and note the "Last synced with GitHub" date. Query
 This only reads GitHub. From the repository root:
 
 ```bash
-uv run --no-project skills/feedback-and-priorities/scripts/plan.py <folder>/rows.json --since <last synced date, YYYY-MM-DD>
+uv run --script skills/feedback-and-priorities/scripts/plan.py <folder>/rows.json --since <last synced date, YYYY-MM-DD>
 ```
 
 It reads "Closes #123" in pull request text because pull requests here merge to `stg`, and GitHub only links issues for the default branch.

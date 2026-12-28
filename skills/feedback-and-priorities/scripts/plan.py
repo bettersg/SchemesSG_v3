@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["tzdata; sys_platform == 'win32'"]
+# ///
 """Compare the Notion Priorities rows with GitHub and print what should change. Read-only.
 
-Usage: uv run --no-project plan.py rows.json --since YYYY-MM-DD [--github github.json]
-       uv run --no-project plan.py --self-check
+Usage: uv run --script plan.py rows.json --since YYYY-MM-DD [--github github.json]
+       uv run --script plan.py --self-check
 github.json ({"issues": [...], "prs": [...]}, gh JSON fields) replaces the live GitHub read, for evals.
 rows.json: list of rows with url, issue_url, title, status, assigned, closed_on, bad, who, effort, feedback_count,
 last_feedback, in_grid
@@ -9,7 +13,9 @@ last_feedback, in_grid
 import argparse
 import json
 import re
+import shutil
 import subprocess
+import sys
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -18,10 +24,21 @@ BAD = {"Could harm someone": 4, "Stops people": 3, "Makes it harder": 2, "Minor"
 WHO = {"Most visitors": 3, "Search and chat users": 2, "A small group": 1}
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:bettersg/SchemesSG_v3)?#(\d+)", re.I)
 LEVELS = {"priority: high", "priority: medium", "priority: low", "priority: good-to-have"}
+LIMIT = 2000
 
 
-def gh(*args):
-    return json.loads(subprocess.run(["gh", *args, "--repo", REPO], check=True, capture_output=True, text=True).stdout)
+def gh(kind, fields):
+    exe = shutil.which("gh")
+    if not exe:
+        sys.exit("GitHub CLI not found. Install it from https://cli.github.com, then run: gh auth login")
+    done = subprocess.run([exe, kind, "list", "--state", "all", "--limit", str(LIMIT), "--json", fields, "--repo", REPO],
+                          capture_output=True, encoding="utf-8")
+    if done.returncode:
+        sys.exit(f"GitHub read failed. If you aren't signed in, run: gh auth login\n{done.stderr.strip()}")
+    found = json.loads(done.stdout)
+    if len(found) >= LIMIT:  # a cut-off list would report wrong statuses
+        sys.exit(f"The repo has {LIMIT} or more {kind}s. Raise LIMIT in plan.py")
+    return found
 
 
 def sg_date(stamp):
@@ -99,8 +116,9 @@ def plan(rows, issues, prs, since, today):
         if wanted is None:
             out["not_rated"].append({"issue": n, "title": row["title"]})
         elif len(labels) != 1 or not labels <= wanted:
-            out["label_changes"].append({"issue": n, "title": row["title"], "remove": sorted(labels - wanted),
-                                         "add": "" if labels & wanted else sorted(wanted)[-1]})
+            keep = max(labels & wanted, default="")
+            out["label_changes"].append({"issue": n, "title": row["title"], "remove": sorted(labels - {keep}),
+                                         "add": "" if keep else max(wanted)})
     for i in issues:
         if i["state"] == "OPEN" and i["number"] not in seen and sg_date(i["createdAt"]) >= since:
             out["new_issues"].append({"issue": i["number"], "title": i["title"], "labels": [x["name"] for x in i["labels"]], "url": i["url"]})
@@ -135,6 +153,8 @@ def self_check():
     later = plan([row(6, effort="Large", last_feedback="2026-12-20")], issues, [], "2027-08-01", "2027-08-01")["review"]
     assert [x["issue"] for x in later["large_unassigned"]] == [6] and [x["issue"] for x in later["stale_later"]] == [6]
     assert not plan([row(6, last_feedback="2027-07-01")], issues, [], "2027-08-01", "2027-08-01")["review"]["stale_later"]
+    both = plan([row(9)], [issue(9, labels=["priority: low", "priority: good-to-have"])], [], "2026-12-01", "2026-12-28")
+    assert both["label_changes"] == [{"issue": 9, "title": "r9", "remove": ["priority: good-to-have"], "add": ""}]
     print("self-check passed")
 
 
@@ -146,16 +166,15 @@ if __name__ == "__main__":
     ap.add_argument("--today", default=datetime.now(ZoneInfo("Asia/Singapore")).date().isoformat())
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     if args.self_check:
         self_check()
     else:
         if not args.rows or not args.since:
             ap.error("rows.json and --since are required")
         if args.github:
-            data = json.load(open(args.github))
+            data = json.load(open(args.github, encoding="utf-8"))
         else:
             fields = "number,state,stateReason,closedAt,createdAt,assignees,labels,title,url"
-            # shortcut: newest 2000 issues and 300 PRs, raise when the repo outgrows them
-            data = {"issues": gh("issue", "list", "--state", "all", "--limit", "2000", "--json", fields),
-                    "prs": gh("pr", "list", "--state", "all", "--limit", "300", "--json", "number,state,title,body")}
-        print(json.dumps(plan(json.load(open(args.rows)), data["issues"], data["prs"], args.since, args.today), indent=1, ensure_ascii=False))
+            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body")}
+        print(json.dumps(plan(json.load(open(args.rows, encoding="utf-8")), data["issues"], data["prs"], args.since, args.today), indent=1, ensure_ascii=False))
