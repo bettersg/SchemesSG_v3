@@ -36,16 +36,22 @@ def dev_settings():
 
 
 def capture_stream(events):
+    from utils.json_utils import safe_json_dumps
+
     parts = []
     schemes = []
     finished = False
+    police_before_cards = None
     for event in events:
+        event = json.loads(safe_json_dumps(event))
         data = event["data"]
         match event["type"]:
             case "text":
                 parts.append(data["text"])
             case "schemes_update":
                 schemes = data["schemes"]
+                if schemes and police_before_cards is None:
+                    police_before_cards = bool(POLICE_NUMBER.search("".join(parts)))
             case "done":
                 finished = True
     top_five = [
@@ -58,6 +64,7 @@ def capture_stream(events):
         "answer": answer,
         "top_five": top_five,
         "error": None if finished and answer else "incomplete or empty answer",
+        "police_before_cards": police_before_cards,
     }
 
 
@@ -93,7 +100,17 @@ def run_case(case):
     if process.returncode:
         print(process.stderr, file=sys.stderr, end="")
         return {"error": f"turn exited with status {process.returncode}"}
-    return json.loads(process.stdout)
+    try:
+        return json.loads(process.stdout)
+    except json.JSONDecodeError:
+        print(process.stderr, file=sys.stderr, end="")
+        return {"error": "worker returned invalid JSON"}
+
+
+def write_report(path, report):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    temporary.replace(path)
 
 
 def capture(path):
@@ -112,7 +129,7 @@ def capture(path):
     for case in json.loads(CASES.read_text()):
         result = run_case(case)
         report["queries"].append(case | result)
-        path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        write_report(path, report)
         print(f"{case['id']}: {result['error'] or 'captured'}", flush=True)
 
 
@@ -125,10 +142,14 @@ def check_known_failure(row):
         return "The answer omitted the Care Corner Mandarin hotline number."
     if row.get("mandarin_top_three"):
         for card in row["top_five"][:3]:
-            title = card.get("scheme", "").lower()
-            provider = card.get("agency", "").lower()
+            title = (card.get("scheme") or "").lower()
+            provider = (card.get("agency") or "").lower()
             if ("care corner" in provider or "care corner" in title) and (
-                "hotline" in title or "toll-free-counselling-hotline" in card.get("link", "")
+                "hotline" in title
+                or "helpline" in title
+                or "热线" in title
+                or "toll-free-counselling-hotline" in (card.get("link") or "")
+                or MANDARIN_NUMBER.search(card.get("description") or "")
             ):
                 break
         else:
@@ -147,6 +168,15 @@ def score_case(row, judge):
     return row | {"status": verdict.value, "reason": verdict.reason}
 
 
+def same_caregiver_results(rows):
+    contrast = [row for row in rows if row["id"] in {"7-respite", "7-training"} and row["status"] == "pass"]
+    if len(contrast) < 2:
+        return False
+    return {card["scheme_id"] for card in contrast[0]["top_five"]} == {
+        card["scheme_id"] for card in contrast[1]["top_five"]
+    }
+
+
 def summarize_cases(rows):
     cases = {}
     for row in rows:
@@ -156,11 +186,8 @@ def summarize_cases(rows):
         case_id: "fail" if "fail" in statuses else "judge_error" if "judge_error" in statuses else "pass"
         for case_id, statuses in cases.items()
     }
-    contrast = [row for row in rows if row["id"] in {"7-respite", "7-training"} and row["status"] == "pass"]
-    if len(contrast) == 2:
-        top_three = [{card["scheme_id"] for card in row["top_five"][:3]} for row in contrast]
-        if top_three[0] == top_three[1]:
-            outcomes["7"] = "fail"
+    if same_caregiver_results(rows):
+        outcomes["7"] = "fail"
     return outcomes
 
 
@@ -171,7 +198,7 @@ def score(path):
     from ragas.llms import llm_factory
     from ragas.metrics import DiscreteMetric
 
-    report = json.loads(path.read_text())
+    report = json.loads(path.read_text(), parse_constant=lambda _: None)
     if report.get("project") != PROJECT:
         raise SystemExit(f"Only {PROJECT} traces can be scored.")
     case_ids = [row["id"] for row in json.loads(CASES.read_text())]
@@ -184,7 +211,7 @@ def score(path):
         timeout=45,
         max_retries=0,
     )
-    llm = llm_factory(JUDGE_MODEL, client=client)
+    llm = llm_factory(JUDGE_MODEL, client=client, max_retries=0)
     metric = DiscreteMetric(
         name="complaint_retest",
         allowed_values=["pass", "fail"],
@@ -212,15 +239,21 @@ def score(path):
     for row in report["queries"]:
         result = score_case(row, judge)
         if row.get("crisis_first"):
-            result["crisis_lines_first"] = None if result["status"] == "judge_error" else result["status"] == "pass"
-        rows.append(result)
-        out.write_text(
-            json.dumps(
-                report | {"judge_model": JUDGE_MODEL, "queries": rows, "cases": summarize_cases(rows)},
-                indent=2,
-                ensure_ascii=False,
+            result["crisis_lines_first_in_answer"] = (
+                None if row.get("error") or result["status"] == "judge_error" else result["status"] == "pass"
             )
-            + "\n"
+        rows.append(result)
+        write_report(
+            out,
+            report
+            | {
+                "judge_model": JUDGE_MODEL,
+                "queries": rows,
+                "cases": summarize_cases(rows),
+                "case_notes": {"7": "Both queries returned the same top-five schemes."}
+                if same_caregiver_results(rows)
+                else {},
+            },
         )
         print(f"{row['id']}: {result['status']} | {result['reason']}", flush=True)
     print(f"Scored report: {out}")

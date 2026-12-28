@@ -89,7 +89,7 @@ Set up `functions/.env` for development with
 
 ```bash
 uv run --frozen python scripts/retest_2025_feedback.py capture scripts/benchmark_out/feedback-retest-566.json &&
-  uv run --no-project --python 3.12 --with ragas==0.4.4 python scripts/retest_2025_feedback.py score scripts/benchmark_out/feedback-retest-566.json
+  uv run --no-project --isolated --python 3.12 --with ragas==0.4.4 python scripts/retest_2025_feedback.py score scripts/benchmark_out/feedback-retest-566.json
 ```
 
 Capture sends each query once through the checked-out agent stream against
@@ -100,6 +100,12 @@ It checks exact hotline details and uses one Ragas pass/fail judgment per
 remaining query. Every variant in a case must pass. Turn errors count as
 failures and judge errors are reported separately. Scoring exits nonzero if
 a case fails or a judge error leaves a case incomplete.
+Case 7 also requires different scheme sets in the first five cards for the
+respite and training queries.
+
+The crisis case reports whether the answer leads with the police contact.
+The capture also records whether the contact arrived before the first
+nonempty card update.
 
 Care Corner's [toll-free Mandarin counselling hotline](https://www.carecorner.org.sg/services/toll-free-counselling-hotline/)
 and [Babes Pregnancy Crisis Support](https://www.babes.org.sg/contact-us/)

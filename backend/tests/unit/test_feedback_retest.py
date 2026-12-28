@@ -42,6 +42,20 @@ def test_errors_fail_and_judge_outages_are_distinguishable():
     assert retest.capture_stream([{"type": "done", "data": {}}])["error"]
 
 
+def test_missing_card_fields_use_the_public_stream_serialization():
+    card = {"scheme_id": "unknown", "agency": float("nan"), "llm_description": float("nan"), "description": "Support"}
+    result = retest.capture_stream(
+        [
+            {"type": "text", "data": {"text": "Call Police at 999."}},
+            {"type": "schemes_update", "data": {"schemes": [card]}},
+            {"type": "done", "data": {}},
+        ]
+    )
+    assert result["top_five"] == [{"scheme_id": "unknown", "agency": None, "description": "Support"}]
+    assert result["police_before_cards"] is True
+    assert retest.check_known_failure(result | {"mandarin_top_three": True})
+
+
 @pytest.mark.parametrize("number", ["1800-3535-800", "1800 353 5800"])
 def test_mandarin_number_check_accepts_equivalent_phone_formatting(number):
     row = {"mandarin_number": True, "answer": f"请拨打 {number}。"}
