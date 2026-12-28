@@ -23,7 +23,8 @@ Playbooks live in `skills/`: English copy style in
 `skills/translation/<name>/SKILL.md`, planning in
 `skills/feedback-and-priorities/SKILL.md`. Read one, and the references it links, only
 when its task below applies; leave them out of unrelated work. Don't link them
-into an agent's own skill folder; see `skills/README.md`.
+into an agent's own skill folder. Commands that only run when typed are the
+exception; see `skills/README.md`.
 
 - `sgds-writing`: writing or reviewing user-facing English copy (UI labels,
   errors, FAQ, page text). Vetted copy and the legal markdown, which mirrors the

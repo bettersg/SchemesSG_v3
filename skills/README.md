@@ -8,7 +8,8 @@ points to. Vendored skills also keep the upstream `LICENSE`.
 - `translation/`: translating the frontend with Lingui.
 - `feedback-and-priorities/`: adding feedback to Notion, and keeping the "What to
   work on first" page in step with GitHub. Written here, not vendored. First
-  time? See `feedback-and-priorities/references/setup.md`.
+  time? See the
+  [runbook](../docs/feedback-and-priorities-runbook.md).
 
 ## Vendored skills
 
@@ -30,3 +31,11 @@ agents to open the matching `SKILL.md` only when the task calls for it, such as
 writing or translating copy, or adding feedback. Don't link this folder into an
 agent's own skills directory (`.claude/skills/`, `.agents/skills/`): that lets
 the agent apply them to unrelated work.
+
+## Commands
+
+`.agents/skills/` holds short commands, such as `/priorities-sync`, that open the
+right playbook. `.claude/skills/` links to them for Claude Code. They only run
+when someone types them: each sets `disable-model-invocation: true` and, for
+Codex, `allow_implicit_invocation: false`. Keep the steps in the playbook, not
+the command.

@@ -1,0 +1,7 @@
+---
+name: feedback-setup
+description: "Check what you need to run the feedback and priorities commands, and fix what's missing."
+disable-model-invocation: true
+---
+
+Read `skills/feedback-and-priorities/SKILL.md` from the repository root, then read `skills/feedback-and-priorities/references/setup.md` and run its checks. Show a short list of what works, what's missing and the exact step for each gap. Live feedback access is optional. Change nothing in Notion or GitHub.
