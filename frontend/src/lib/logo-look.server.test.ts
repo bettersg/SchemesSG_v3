@@ -1,0 +1,120 @@
+import sharp from "sharp";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getLogoLook } from "./logo-look.server";
+
+let logoNumber = 0;
+/** A fresh address each time, because a logo is read once per server. */
+const nextUrl = () => `https://agency.test/logo-${(logoNumber += 1)}.png`;
+
+type Rgba = [r: number, g: number, b: number, alpha?: number];
+
+/** A 100x100 PNG on `ground`, with one centred rectangle per ink. Sizes are percentages of the width. */
+async function logo(ground: Rgba, ...inks: { colour: Rgba; width: number }[]) {
+  const swatch = ([r, g, b, alpha = 1]: Rgba, width: number, height: number) =>
+    sharp({
+      create: { width, height, channels: 4, background: { r, g, b, alpha } },
+    }).png();
+  const layers = await Promise.all(
+    inks.map(async ({ colour, width }, i) => ({
+      input: await swatch(colour, width, 20).toBuffer(),
+      top: i * 25,
+      left: 0,
+    })),
+  );
+  return swatch(ground, 100, 100).composite(layers).toBuffer();
+}
+
+const serve = (body: Buffer | null, init?: ResponseInit) =>
+  vi.mocked(fetch).mockResolvedValue(
+    new Response(body ? new Uint8Array(body) : null, init),
+  );
+
+const WHITE: Rgba = [255, 255, 255];
+const CLEAR: Rgba = [0, 0, 0, 0];
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("getLogoLook", () => {
+  it("finds the colour most of the logo uses, ignoring its white ground and black text", async () => {
+    serve(
+      await logo(
+        WHITE,
+        { colour: [200, 30, 30], width: 80 },
+        { colour: [0, 0, 0], width: 100 },
+        { colour: [30, 90, 200], width: 20 },
+      ),
+    );
+
+    const { hue, onDark } = await getLogoLook(nextUrl());
+
+    // Red sits near 25 degrees in OKLCH, blue near 260.
+    expect(hue).toBeGreaterThan(15);
+    expect(hue).toBeLessThan(35);
+    expect(onDark).toBe(false);
+  });
+
+  it("averages across 0 degrees, where pinks meet reds", async () => {
+    serve(await logo(WHITE, { colour: [226, 0, 122], width: 90 }));
+
+    const { hue } = await getLogoLook(nextUrl());
+
+    expect(hue! > 340 || hue! < 15).toBe(true);
+  });
+
+  it("has no colour for a black and grey logo", async () => {
+    serve(
+      await logo(
+        WHITE,
+        { colour: [20, 20, 20], width: 80 },
+        { colour: [130, 130, 130], width: 60 },
+      ),
+    );
+
+    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: false });
+  });
+
+  it("asks for a dark tile when a transparent logo is drawn in white", async () => {
+    serve(await logo(CLEAR, { colour: WHITE, width: 70 }));
+
+    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: true });
+  });
+
+  it.each([
+    ["is missing", () => serve(null, { status: 404 })],
+    ["is not an image", () => serve(Buffer.from("<html>blocked</html>"))],
+    ["cannot be reached", () => vi.mocked(fetch).mockRejectedValue(new TypeError("fetch failed"))],
+    [
+      "is larger than we will read",
+      () => serve(Buffer.alloc(10), { headers: { "content-length": "9000000" } }),
+    ],
+  ])("falls back to no colour when the logo %s", async (_, arrange) => {
+    arrange();
+
+    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: false });
+  });
+
+  it.each(["", "http://agency.test/logo.png", "https://127.0.0.1/logo.png", "https://localhost/logo.png", "https://metadata.google.internal/logo.png", "file:///etc/passwd", "not a url"])(
+    "never requests %j",
+    async (url) => {
+      expect(await getLogoLook(url)).toEqual({ hue: null, onDark: false });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reads a logo once, but tries again after a failure", async () => {
+    const url = nextUrl();
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect((await getLogoLook(url)).hue).toBeNull();
+
+    serve(await logo(WHITE, { colour: [30, 90, 200], width: 80 }));
+    expect((await getLogoLook(url)).hue).toBeGreaterThan(240);
+    await getLogoLook(url);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});

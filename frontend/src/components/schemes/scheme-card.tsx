@@ -78,7 +78,7 @@ function SchemeCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Heading
             title={scheme.schemeName}
-            className="font-(--font-head) text-[0.95rem] font-semibold leading-snug text-(--schemes-blue-900) line-clamp-2"
+            className="text-[0.95rem] font-semibold leading-snug text-(--schemes-blue-900) line-clamp-2"
           >
             {scheme.schemeName}
           </Heading>

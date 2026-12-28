@@ -328,7 +328,7 @@ export default function CatalogPageClient({
           <p className="text-[10px] font-bold uppercase tracking-widest text-white/50 mb-2">
             Scheme Catalog
           </p>
-          <h1 className="mb-2 font-(--font-head) text-2xl font-bold text-white sm:text-3xl">
+          <h1 className="mb-2 font-(family-name:--font-head) text-2xl font-bold text-white sm:text-3xl">
             Explore all schemes
           </h1>
           <p className="text-sm text-white/65 mb-5">
@@ -385,7 +385,7 @@ export default function CatalogPageClient({
                 long picker values leave a 640-1000px heading a few words wide
                 and push Search out of view. */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-              <h1 className="order-2 font-(--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
+              <h1 className="order-2 font-(family-name:--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
                 {isLoadingInitial ? (
                   <StatusTextShimmer>
                     {filterKey === catalogFilterKey(NO_EXTRA_FILTERS)

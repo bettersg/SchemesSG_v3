@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Separator } from "@heroui/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { CATALOG_CATEGORY_OPTIONS } from "@/lib/design-system/categories";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
+import { cn } from "@/lib/utils";
 
 function FooterLinkColumn({
   heading,
@@ -74,14 +75,14 @@ function getSchemesLinks(label: (descriptor: MessageDescriptor) => string) {
   ];
 }
 
-export function Footer() {
+function useFooterLinks() {
   const { i18n } = useLingui();
   const schemesLinks = getSchemesLinks((d) => i18n._(d));
 
   const productLinks = [
     { label: <Trans comment="Footer link">Search</Trans>, href: "/" },
-    { label: <Trans comment="Footer link">Features</Trans>, href: "#features" },
-    { label: <Trans comment="Footer link">FAQ</Trans>, href: "#faq" },
+    { label: <Trans comment="Footer link">Features</Trans>, href: "/about#features" },
+    { label: <Trans comment="Footer link">FAQ</Trans>, href: "/about#faq" },
   ];
 
   const resourceLinks = [
@@ -121,6 +122,81 @@ export function Footer() {
     },
   ];
 
+  return { schemesLinks, productLinks, resourceLinks, legalLinks };
+}
+
+/**
+ * For scheme pages, where people are reading. The same links as the full
+ * footer in a fraction of the height. Category links stay in the HTML at every
+ * width for search engines (#447); phones fold them away.
+ */
+export function CompactFooter({
+  note,
+  className,
+}: {
+  note?: React.ReactNode;
+  className?: string;
+}) {
+  const { t } = useLingui();
+  const { schemesLinks, productLinks, resourceLinks, legalLinks } =
+    useFooterLinks();
+  const year = new Date().getFullYear();
+  const list = (links: { label: React.ReactNode; href: string; comingSoon?: boolean }[]) => (
+    <ul className="flex flex-wrap gap-x-5">
+      {links
+        .filter((link) => !link.comingSoon)
+        .map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:text-(--schemes-blue-600) hover:underline focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) md:min-h-7"
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+    </ul>
+  );
+  const categoriesLabel = t({
+    message: "Browse by category",
+    comment: "Footer: heading that opens the list of scheme categories",
+  });
+
+  return (
+    <footer
+      className={cn("bg-(--schemes-surface) text-sm text-(--schemes-muted)", className)}
+    >
+      <div className="mx-auto w-full max-w-[68rem] px-5 py-5 sm:px-8 md:py-6">
+        {note}
+        <div className="mt-4 border-t border-(--schemes-ink)/15 pt-1 md:pt-3">
+          <details className="group md:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-(--schemes-ink) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) [&::-webkit-details-marker]:hidden">
+              {categoriesLabel}
+              <ChevronRight size={18} aria-hidden="true" className="group-open:rotate-90" />
+            </summary>
+            {list(schemesLinks)}
+          </details>
+          <nav aria-label={categoriesLabel} className="hidden md:block">
+            {list(schemesLinks)}
+          </nav>
+          {list([...productLinks, ...resourceLinks, ...legalLinks])}
+          <p className="mt-2">
+            <Trans comment="Footer copyright notice with year placeholder">
+              © {year} Schemes.sg. All rights reserved.
+            </Trans>{" "}
+            <a href="https://better.sg" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+              better.sg
+            </a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function Footer() {
+  const { schemesLinks, productLinks, resourceLinks, legalLinks } =
+    useFooterLinks();
   const year = new Date().getFullYear();
 
   return (

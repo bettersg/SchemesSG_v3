@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: ms\n"
 
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'. Always 2 or more
+#: src/components/schemes/scheme-tags.tsx
+msgid ", {count} schemes"
+msgstr ", {count} skim"
+
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
 msgid ", selected"
@@ -25,6 +30,11 @@ msgstr "(perubahan di GitHub, dibuka dalam tab baharu)"
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "(baharu sejak lawatan terakhir anda)"
+
+#. Read out after a link that opens a new tab
+#: src/components/schemes/scheme-detail.tsx
+msgid "(opens in a new tab)"
+msgstr "(dibuka dalam tab baharu)"
 
 #. placeholder {0}: daySchemes.length
 #: src/components/landing/whats-new-page-content.tsx
@@ -75,7 +85,7 @@ msgstr "{0, plural, one {Maklumat terperinci bagi # skim telah didapatkan.} othe
 msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
 msgstr "{0, plural, one {Tunjukkan # skim} other {Tunjukkan # skim}}"
 
-#. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
+#. Catalogue heading: selected categories, audiences and agencies (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
 msgid "{categoriesLabel} in {areasLabel}"
 msgstr "{categoriesLabel} di {areasLabel}"
@@ -112,11 +122,17 @@ msgstr "{label}: lihat mengikut kategori"
 msgid "{label}: filter by planning area"
 msgstr "{label}: tapis mengikut kawasan perancangan"
 
+#. list names the missing details, e.g. 'Who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "{list}. Check the agency’s website."
+msgstr "{list}. Semak laman web agensi."
+
 #. Card link aria-label: scheme name and agency, opens externally
 #: src/components/schemes/scheme-card.tsx
 msgid "{schemeName}, {agency} (opens in new tab)"
 msgstr "{schemeName}, {agency} (dibuka dalam tab baharu)"
 
+#. Footer copyright notice with year placeholder
 #. Footer copyright notice with year placeholder
 #: src/components/layout/footer.tsx
 msgid "© {year} Schemes.sg. All rights reserved."
@@ -137,15 +153,19 @@ msgstr "Seorang sukarelawan menyemak dan meluluskan penyenaraian ini"
 msgid "About"
 msgstr "Tentang kami"
 
+#. Row label on a scheme page: street address, opens a map
+#: src/components/schemes/scheme-detail.tsx
+msgid "Address"
+msgstr "Alamat"
+
+#. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
+#: src/components/catalog/catalog-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
 msgstr "Agensi"
 
-#. Section heading: agency contact and location
-#. Tab label: agency contact and location section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Agency details"
 msgstr "Maklumat agensi"
 
@@ -232,6 +252,11 @@ msgstr "Cawangan dan maklumat hubungan"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Breadcrumb"
 msgstr "Navigasi jejak halaman"
+
+#. Footer: heading that opens the list of scheme categories
+#: src/components/layout/footer.tsx
+msgid "Browse by category"
+msgstr "Semak imbas mengikut kategori"
 
 #. Footer banner, followed by the better.sg logo image: the sentence must end where the logo starts
 #: src/components/layout/footer.tsx
@@ -398,6 +423,16 @@ msgstr "Mempertimbangkan pilihan anda"
 msgid "Contact"
 msgstr "Hubungi kami"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "contact details"
+msgstr "butiran hubungan"
+
+#. Row label on a scheme page: contact details of a branch with no area
+#: src/components/schemes/scheme-detail.tsx
+msgid "Contact details"
+msgstr "Butiran hubungan"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Contact your nearest Social Service Office to discuss your circumstances and next steps."
 msgstr "Hubungi Pejabat Khidmat Sosial terdekat untuk membincangkan keadaan anda dan langkah seterusnya."
@@ -441,7 +476,9 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "Tidak dapat membaca \"{url}\"."
 
 #. Label above the demo search input in the features tutorial
+#. Placeholder-style text in the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Describe your situation"
 msgstr "Ceritakan keadaan anda"
 
@@ -453,6 +490,11 @@ msgstr "Ceritakan keadaan anda dan cari skim yang mungkin anda layak terima. Leb
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "Ceritakan keadaan anda dengan kata-kata anda sendiri. Kami akan mencari skim yang paling sesuai, tanpa istilah yang rumit."
+
+#. Row label on a scheme page: the full description
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details"
+msgstr "Butiran"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -499,17 +541,9 @@ msgstr "cth., https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "Pendidikan"
 
-#. Section label: detailed eligibility criteria
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility details"
-msgstr "Maklumat kelayakan"
-
-#. Section label: the groups who are eligible
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility groups"
-msgstr "Kumpulan yang layak"
-
+#. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "E-mel"
 
@@ -623,6 +657,11 @@ msgstr "Bantuan Kewangan"
 msgid "Financial support for households facing temporary difficulty with essential expenses."
 msgstr "Bantuan kewangan untuk isi rumah yang menghadapi kesukaran sementara menampung perbelanjaan asas."
 
+#. Aria label for the list of tags on a scheme page. Each tag opens a list of schemes
+#: src/components/schemes/scheme-tags.tsx
+msgid "Find more schemes"
+msgstr "Cari lebih banyak skim"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Find schemes that fit you"
 msgstr "Cari skim yang sesuai untuk anda"
@@ -710,10 +749,6 @@ msgstr "Memberikan pertimbangan yang sewajarnya"
 msgid "Health & Wellbeing"
 msgstr "Kesihatan & Kesejahteraan"
 
-#: src/components/schemes/scheme-detail.tsx
-msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
-msgstr "Bantu pastikan Schemes.sg tepat dengan membetulkan penyenaraian ini atau menyumbang skim baharu."
-
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
@@ -755,8 +790,12 @@ msgstr "Bagaimanakah pemadanan AI berfungsi?"
 msgid "How it works:"
 msgstr "Cara ia berfungsi:"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "how to apply"
+msgstr "cara memohon"
+
 #. Section heading: instructions for applying
-#. Tab label: application steps section on a scheme page
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
 msgid "How to apply"
@@ -833,11 +872,6 @@ msgstr "Saya memerlukan sokongan untuk warga emas atau penjaga"
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "Saya seorang ibu/bapa tunggal yang mencari bantuan kewangan…"
-
-#. Info banner heading: disclaimer about scheme accuracy
-#: src/components/schemes/scheme-detail.tsx
-msgid "Important Information"
-msgstr "Maklumat Penting"
 
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
@@ -922,6 +956,8 @@ msgid "Loading schemes"
 msgstr "Memuatkan skim"
 
 #. Filter label: filter schemes by location
+#. Row label on a scheme page: planning areas the scheme is in
+#: src/components/schemes/scheme-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Location"
 msgstr "Lokasi"
@@ -1074,15 +1110,20 @@ msgstr "Kepulauan Timur Laut"
 msgid "Not helpful"
 msgstr "Tidak membantu"
 
+#. Row label on a scheme page: details we do not have for this scheme
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not listed yet"
+msgstr "Belum disenaraikan"
+
+#. Heading above the search box at the end of a scheme page, for people this scheme does not suit
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not quite right for you?"
+msgstr "Kurang sesuai untuk anda?"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "Novena"
-
-#. Aria label for the section navigation tabs on a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "On this page"
-msgstr "Di halaman ini"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -1113,10 +1154,7 @@ msgstr "Rakan kongsi kami"
 msgid "Outram"
 msgstr "Outram"
 
-#. Section heading: summary and category
-#. Tab label: summary and category section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Overview"
 msgstr "Gambaran keseluruhan"
 
@@ -1129,6 +1167,11 @@ msgstr "Pasir Ris"
 #: src/lib/planning-area-labels.ts
 msgid "Paya Lebar"
 msgstr "Paya Lebar"
+
+#. Row label on a scheme page: phone numbers
+#: src/components/schemes/scheme-detail.tsx
+msgid "Phone"
+msgstr "Telefon"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Picturing your situation"
@@ -1199,6 +1242,11 @@ msgstr "Membaca halaman \"{url}\""
 msgid "Reading your question"
 msgstr "Membaca soalan anda"
 
+#. Catalogue: link that removes one filter; value is an audience or agency name
+#: src/components/catalog/catalog-detail.tsx
+msgid "Remove filter: {value}"
+msgstr "Buang penapis: {value}"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
@@ -1218,14 +1266,15 @@ msgstr "River Valley"
 msgid "Rochor"
 msgstr "Rochor"
 
+#. Disclaimer at the end of a scheme page
+#: src/components/schemes/scheme-detail.tsx
+msgid "Scheme details can change, so check the agency’s website before you apply."
+msgstr "Butiran skim boleh berubah, jadi semak laman web agensi sebelum anda memohon."
+
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
 msgid "Scheme details found"
 msgstr "Maklumat skim ditemui"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details may change. Check the official agency website for the latest eligibility, benefits, and application information."
-msgstr "Maklumat skim boleh berubah. Semak laman web rasmi agensi untuk maklumat terkini tentang kelayakan, manfaat dan cara memohon."
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme link"
@@ -1234,11 +1283,6 @@ msgstr "Pautan skim"
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme name"
 msgstr "Nama skim"
-
-#. Section label: the category tags for a scheme
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme type"
-msgstr "Jenis skim"
 
 #. Footer column heading
 #. Mobile tab label for the results list
@@ -1420,6 +1464,26 @@ msgstr "Tunjukkan kemas kini terdahulu"
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"
 msgstr "Tunjukkan kurang"
+
+#. Aria label: arrow that moves the row of similar schemes forward
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show more schemes"
+msgstr "Tunjukkan lebih banyak skim"
+
+#. Aria label: arrow that moves the row of similar schemes back
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show previous schemes"
+msgstr "Tunjukkan skim sebelumnya"
+
+#. Tag on a scheme page: jumps down to the similar schemes on the same page
+#: src/components/schemes/scheme-tags.tsx
+msgid "Similar"
+msgstr "Serupa"
+
+#. Section heading: other schemes for the same need
+#: src/components/schemes/similar-schemes.tsx
+msgid "Similar schemes"
+msgstr "Skim serupa"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1649,10 +1713,6 @@ msgstr "Memahami sokongan yang mungkin sesuai dengan keadaan anda"
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "Gunakan penapis untuk mengecilkan senarai skim mengikut agensi, kategori, syarat kelayakan dan jenis sokongan yang anda perlukan."
 
-#: src/components/schemes/scheme-detail.tsx
-msgid "Visit the agency website →"
-msgstr "Lawati laman web agensi →"
-
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
 #: src/components/landing/sections/features-section.tsx
@@ -1685,10 +1745,6 @@ msgstr "Kami tidak dapat menghantar cadangan anda. Cuba lagi dalam beberapa mini
 #: src/components/landing/sections/faq-section.tsx
 msgid "We cover 10 areas: financial assistance, family and children, health and wellbeing, housing and food, education, employment and training, seniors and caregiving, disability and transport, legal and safety, and community support."
 msgstr "Kami merangkumi 10 bidang: bantuan kewangan, keluarga dan kanak-kanak, kesihatan dan kesejahteraan, perumahan dan makanan, pendidikan, pekerjaan dan latihan, warga emas dan penjagaan, ketidakupayaan dan pengangkutan, undang-undang dan keselamatan, serta sokongan masyarakat."
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "We don't have detailed information for this scheme yet. The agency website has the full picture, including eligibility and how to apply."
-msgstr "Kami belum mempunyai maklumat terperinci untuk skim ini. Laman web agensi mengandungi maklumat lengkap, termasuk kelayakan dan cara memohon."
 
 #: src/components/landing/sections/agencies-section.tsx
 msgid "We index schemes from key government ministries, statutory boards, and community organisations."
@@ -1743,10 +1799,10 @@ msgstr "Apakah itu Schemes.sg?"
 msgid "What types of schemes are covered?"
 msgstr "Apakah jenis skim yang dirangkumi?"
 
-#. Section label: the benefits provided
+#. Row label on a scheme page: the kinds of help a scheme gives
 #: src/components/schemes/scheme-detail.tsx
-msgid "What you receive"
-msgstr "Apa yang anda terima"
+msgid "What you get"
+msgstr "Bantuan yang anda terima"
 
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates
@@ -1757,10 +1813,24 @@ msgstr "Apa yang anda terima"
 msgid "What's new"
 msgstr "Apa yang baharu"
 
-#. Section heading: who can apply for this scheme
-#. Tab label: eligibility requirements section on a scheme page
-#: src/components/landing/sections/features-section.tsx
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
 #: src/components/schemes/scheme-detail.tsx
+msgid "who can apply"
+msgstr "siapa yang boleh memohon"
+
+#. Row label on a scheme page: the eligibility rules
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who can apply"
+msgstr "Siapa yang boleh memohon"
+
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#: src/components/catalog/catalog-detail.tsx
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who it’s for"
+msgstr "Untuk siapa"
+
+#: src/components/landing/sections/features-section.tsx
 msgid "Who qualifies"
 msgstr "Siapa yang layak"
 

@@ -26,8 +26,11 @@ export interface EventMap {
   code_sample_copy: { operation: string; code_language: string };
   /** GA4 recommended: "Request access" clicked on /developers */
   generate_lead: { method: "developers_page" };
-  /** GA4 recommended: FAQ link into the docs */
-  select_content: { content_type: "faq_link"; item_id: string };
+  /** GA4 recommended: FAQ link into the docs, or a scheme page's search box (item_id is the scheme) */
+  select_content: {
+    content_type: "faq_link" | "scheme_search_entry";
+    item_id: string;
+  };
   /** GA4 recommended: search run. Deliberately omits search_term (no PII). */
   search: { result_count: number; has_results: boolean };
   /** GA4 recommended: scheme opened from a list */

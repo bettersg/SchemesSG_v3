@@ -334,7 +334,7 @@ function CatalogCategorySelect({
         <Drawer.Content placement="bottom" className="bg-transparent">
           <Drawer.Dialog className="flex max-h-[80vh] flex-col rounded-t-2xl bg-(--schemes-surface) pt-3 outline-none">
             <Drawer.Handle />
-            <h2 className="shrink-0 px-4 pb-2 pt-1 font-(--font-head) text-lg font-semibold text-(--schemes-blue-900)">
+            <h2 className="shrink-0 px-4 pb-2 pt-1 font-(family-name:--font-head) text-lg font-semibold text-(--schemes-blue-900)">
               {isCategory
                 ? t({
                     message: "Categories",

@@ -1,29 +1,56 @@
-.showMarker {
+/* Scheme text is Markdown from the database. Everything here is about its lists. */
+.prose {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.625rem;
 }
 
-.showMarker ul {
-  list-style-type: disc;
-  list-style-position: outside;
+.prose ul,
+.prose ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.prose ul {
+  list-style: disc outside;
   padding-left: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
-.showMarker li::marker {
-  color: #64748b;
-}
-
-.showMarker li > p {
+.prose li > p {
   margin: 0;
 }
 
-.showMarker hr {
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+/* Steps: the browser's own counter, so a list that starts at 3 still starts at 3. */
+.prose > ol {
+  gap: 0.75rem;
+}
+
+.prose > ol > li {
+  position: relative;
+  min-height: 1.625rem;
+  padding-left: 2.5rem;
+}
+
+.prose > ol > li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 1.625rem;
+  height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--tint-band);
+  color: var(--tint-text);
+  content: counter(list-item);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.prose hr {
+  margin-block: 0.5rem;
   border: 0;
-  border-top: 1px solid rgb(229, 231, 235);
+  border-top: 1px solid var(--schemes-border-neutral);
 }

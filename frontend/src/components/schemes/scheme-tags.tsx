@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowDown } from "lucide-react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
+import type { SchemeCategory } from "@/lib/design-system/categories";
+import type { SchemeTag } from "@/lib/scheme-relations";
+import { cn } from "@/lib/utils";
+
+const tagStyle =
+  "inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold leading-snug no-underline transition-colors hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600) md:min-h-9";
+
+/** Newsreader Italic's ampersand (Production Type, SIL OFL 1.1) as an outline, so no font is downloaded for it. */
+function Ampersand() {
+  return (
+    <svg
+      viewBox="100 -1360 1305 1379"
+      aria-hidden="true"
+      className="inline overflow-visible"
+      style={{ height: "0.794em", width: "0.751em", verticalAlign: "-0.011em" }}
+    >
+      <path transform="scale(1,-1)" fill="currentColor" d="M939 221 901 181Q829 108 754.5 64.5Q680 21 605.5 1.0Q531 -19 458 -19Q340 -19 260.0 22.5Q180 64 140.0 137.0Q100 210 100 305Q100 374 121.0 438.0Q142 502 193.5 561.0Q245 620 334.5 672.5Q424 725 560 771L619 797Q732 845 802.5 900.5Q873 956 905.5 1019.0Q938 1082 938 1151Q938 1210 901.0 1248.0Q864 1286 793 1286Q708 1286 654.0 1252.0Q600 1218 574.0 1163.5Q548 1109 548 1047Q548 993 564.0 937.0Q580 881 610 831L1056 96L1227 37L1219 0H954L513 738Q483 789 463.0 838.0Q443 887 433.5 933.0Q424 979 424 1021Q424 1122 473.5 1198.5Q523 1275 608.0 1317.5Q693 1360 799 1360Q886 1360 944.0 1332.0Q1002 1304 1031.0 1254.5Q1060 1205 1060 1141Q1060 1058 1018.0 989.5Q976 921 884.5 859.0Q793 797 642 732L586 715Q443 663 367.0 598.0Q291 533 263.0 462.0Q235 391 235 320Q235 220 303.0 156.0Q371 92 503 92Q589 92 680.5 122.0Q772 152 860 238L895 275Q938 324 978.0 389.0Q1018 454 1055.0 538.0Q1092 622 1124 728L985 776L997 813H1405L1394 776L1229 728Q1164 559 1090.5 433.5Q1017 308 939 221Z" />
+    </svg>
+  );
+}
+
+/**
+ * Draws "&", and "and" when asked, as the ampersand above. The word stays in
+ * the text for screen readers. Agency names keep "and": it is part of the name.
+ */
+function TagText({ text, drawAnd }: { text: string; drawAnd?: boolean }) {
+  return text
+    .split(drawAnd ? /(&|\band\b)/ : /(&)/)
+    .map((part, index) =>
+      index % 2 === 0 ? (
+        part
+      ) : (
+        <span key={index}>
+          <span className="sr-only">{part}</span>
+          <Ampersand />
+        </span>
+      ),
+    );
+}
+
+/** Ways on from a scheme: down to similar ones, or into the catalogue. */
+export default function SchemeTags({
+  tags,
+  hasSimilar,
+  className,
+}: {
+  tags: SchemeTag[];
+  hasSimilar: boolean;
+  className?: string;
+}) {
+  const { t, i18n } = useLingui();
+  if (tags.length === 0 && !hasSimilar) return null;
+
+  return (
+    <ul
+      aria-label={t({
+        message: "Find more schemes",
+        comment: "Aria label for the list of tags on a scheme page. Each tag opens a list of schemes",
+      })}
+      // relative: the visually hidden counts must not escape the swipe row.
+      className={cn("no-scrollbar relative flex gap-2", className)}
+    >
+      {hasSimilar && (
+        <li className="shrink-0">
+          <a
+            href="#similar"
+            className={cn(
+              tagStyle,
+              "bg-(--tint-band) text-(--tint-text) hover:bg-(--tint-strong)",
+            )}
+          >
+            <Trans comment="Tag on a scheme page: jumps down to the similar schemes on the same page">
+              Similar
+            </Trans>
+            <ArrowDown size={15} aria-hidden="true" />
+          </a>
+        </li>
+      )}
+      {tags.map(({ kind, value, href, count }) => (
+        <li key={href} className="max-md:shrink-0 md:min-w-0">
+          <Link
+            href={href}
+            className={cn(
+              tagStyle,
+              "bg-(--schemes-tag-bg) text-(--schemes-ink) hover:bg-(--schemes-blue-50)",
+            )}
+          >
+            {kind === "category" ? (
+              <span>
+                <TagText text={i18n._(CATEGORY_LABELS[value as SchemeCategory])} />
+              </span>
+            ) : (
+              // Audience and agency names are scheme data, which is English.
+              <span lang="en">
+                <TagText text={value} drawAnd={kind === "audience"} />
+              </span>
+            )}
+            {count !== undefined && (
+              <span className="font-normal text-(--schemes-muted)">
+                <span aria-hidden="true">{count}</span>
+                <span className="sr-only">
+                  {t({
+                    message: `, ${count} schemes`,
+                    comment: "Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'. Always 2 or more",
+                  })}
+                </span>
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

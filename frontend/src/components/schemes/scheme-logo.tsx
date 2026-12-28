@@ -7,17 +7,25 @@ const SIZES = {
   sm: { tile: "h-10 w-10 p-1", px: 40, initials: "text-sm" },
   md: { tile: "h-16 w-16 p-1.5", px: 64, initials: "text-xl" },
   lg: { tile: "h-20 w-20 p-2", px: 80, initials: "text-2xl" },
-  xl: { tile: "h-24 w-24 p-2.5", px: 96, initials: "text-3xl" },
+  /** A cover on the similar schemes shelf. */
+  cover: { tile: "size-28 p-3 sm:size-31", px: 124, initials: "text-3xl" },
+  /** Fills its column at the top of a scheme page. */
+  hero: { tile: "aspect-square w-full p-6", px: 272, initials: "text-6xl" },
 } as const;
 
 export default function SchemeLogo({
   agency,
   image,
   size = "md",
+  onDark = false,
+  className,
 }: {
   agency: string;
   image?: string;
   size?: keyof typeof SIZES;
+  /** For a white logo on a transparent ground, which a white tile would hide. */
+  onDark?: boolean;
+  className?: string;
 }) {
   const [imageError, setImageError] = useState(
     image === undefined || image === "",
@@ -28,14 +36,25 @@ export default function SchemeLogo({
   // grams — read as a uniform, curated row instead of a ransom note.
   const { tile: tileSize, px, initials: initialsSize } = SIZES[size];
   const tile = clsx(
-    "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--schemes-border) bg-white",
+    "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--schemes-border)",
+    onDark && !imageError ? "bg-(--schemes-blue-900)" : "bg-white",
     tileSize,
+    className,
   );
+  // A logo that loads or fails before hydration never reaches onError.
+  const settle = (img: HTMLImageElement | null) => {
+    if (!img?.complete) return;
+    if (img.naturalWidth === 0) return setImageError(true);
+    // A favicon stretched to a large tile is a blur, so none grows past twice its size.
+    img.style.maxWidth = `${img.naturalWidth * 2}px`;
+  };
 
   if (!imageError && image) {
     return (
       <div className={tile}>
         <Image
+          ref={settle}
+          onLoad={(event) => settle(event.currentTarget)}
           className="h-full w-full object-contain"
           src={image}
           alt={`${agency} image`}
