@@ -34,11 +34,34 @@ jobs:
           persist-credentials: false
       - name: Verify instruction links and worktree preflight
         run: ./scripts/test-harness.sh
-      - name: Validate development smoke Compose definition
+      - name: Verify development Compose config guard
         env:
           SCHEMESSG_DEV_CONFIG_DIR: /tmp/schemessg-dev-config
-          SCHEMESSG_FRONTEND_ENV: /tmp/schemessg-frontend.env
+          SCHEMESSG_FRONTEND_ENV: /tmp/schemessg-dev-config/frontend.env
         run: |
+          assert_rejected() {
+            if result=$(python3 scripts/dev-stack.py check 2>&1); then
+              echo "Expected the dev stack to reject invalid config."
+              exit 1
+            fi
+            grep -F -- "$1" <<< "$result"
+          }
+
           mkdir -p "$SCHEMESSG_DEV_CONFIG_DIR"
-          touch "$SCHEMESSG_DEV_CONFIG_DIR/.env" "$SCHEMESSG_DEV_CONFIG_DIR/creds.json" "$SCHEMESSG_FRONTEND_ENV"
-          docker compose -f compose.dev-smoke.yml config --quiet
+          backend_env="$SCHEMESSG_DEV_CONFIG_DIR/.env"
+          credential="$SCHEMESSG_DEV_CONFIG_DIR/creds.json"
+          printf '%s\n' 'FB_PROJECT_ID=schemessg-v3-dev' > "$backend_env"
+          printf '%s\n' 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=schemessg-v3-dev' > "$SCHEMESSG_FRONTEND_ENV"
+          printf '%s\n' '{"project_id":"schemessg-v3-dev"}' > "$credential"
+          python3 scripts/dev-stack.py check
+
+          printf '%s\n' 'FB_PROJECT_ID=schemessg' > "$backend_env"
+          assert_rejected 'backend requires FB_PROJECT_ID=schemessg-v3-dev'
+          printf '%s\n' 'FB_PROJECT_ID=schemessg-v3-dev' > "$backend_env"
+
+          printf '%s\n' 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=schemessg' > "$SCHEMESSG_FRONTEND_ENV"
+          assert_rejected 'frontend requires NEXT_PUBLIC_FIREBASE_PROJECT_ID=schemessg-v3-dev'
+          printf '%s\n' 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=schemessg-v3-dev' > "$SCHEMESSG_FRONTEND_ENV"
+
+          printf '%s\n' '{"project_id":"schemessg"}' > "$credential"
+          assert_rejected 'The Firebase credential must belong to schemessg-v3-dev'

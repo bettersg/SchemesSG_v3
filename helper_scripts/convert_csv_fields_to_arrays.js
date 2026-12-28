@@ -6,6 +6,7 @@
  *   node convert_csv_fields_to_arrays.js          # dry run (no writes)
  *   node convert_csv_fields_to_arrays.js --dev    # write to schemessg-v3-dev
  *   node convert_csv_fields_to_arrays.js --prod   # write to schemessg (production)
+ *   Add --dry-run to --dev or --prod to preview that project without writing.
  *
  * Prerequisites:
  *   - dev-creds.json  (dev service account key, at repo root)
@@ -20,10 +21,10 @@ const BATCH_SIZE = 400; // Firestore batch limit is 500; keep headroom
 const args = process.argv.slice(2);
 const isDev = args.includes('--dev');
 const isProd = args.includes('--prod');
-const isDryRun = !isDev && !isProd;
+const isDryRun = args.includes('--dry-run') || (!isDev && !isProd);
 
 if (isDryRun) {
-  console.log('DRY RUN — no writes will be made. Pass --dev or --prod to apply changes.');
+  console.log('DRY RUN — no writes will be made. Pass --dev or --prod (without --dry-run) to apply changes.');
 }
 
 const credsFile = isProd ? '../prod-creds.json' : '../dev-creds.json';

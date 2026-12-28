@@ -1,6 +1,8 @@
 /notebooks
 /__pycache__
 .env
+functions/.env*
+functions/creds*.json
 functions/venv/
 functions/__pycache__/
 functions/.pytest_cache/

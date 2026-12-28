@@ -9,10 +9,10 @@ Run from a task worktree:
 The runner locates the primary checkout and mounts its ignored development inputs read-only:
 
 - `backend/functions/.env`
-- `backend/functions/creds.json`
-- `frontend/.env.staging`
+- `backend/functions/creds.json` from the dev config pull with `--docker`
+- `frontend/.env.local` from the dev config pull, with `frontend/.env.staging` supported for older checkouts
 
-Override `SCHEMESSG_DEV_CONFIG_DIR` or `SCHEMESSG_FRONTEND_ENV` when those files live elsewhere. The runner refuses configurations whose Firebase project is not `schemessg-v3-dev`.
+Override `SCHEMESSG_DEV_CONFIG_DIR` or `SCHEMESSG_FRONTEND_ENV` when those files live elsewhere. The smoke runner and the [README startup command](../README.md#run-the-full-app-with-docker) use the same check. Both require the resolved Firebase project and the mounted credential to belong to `schemessg-v3-dev`.
 
 The Compose stack builds the real `scheme-processor`, Firebase Functions, and Next.js applications. Startup is ordered by health: `scheme-processor` → Functions → frontend. The smoke proves the processor's non-mutating `/health` endpoint but does not call `/process`, which would scrape external sites, invoke an LLM, write Firestore, and post to Slack. Functions connect to shared development Firestore because the emulator does not provide the vector-search behavior used by production search. Playwright submits an actual search and requires one or more real scheme results. Failures retain Compose logs, Playwright traces, and screenshots; cleanup removes task containers and networks without deleting external data.
 

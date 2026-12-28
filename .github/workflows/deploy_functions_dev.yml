@@ -6,7 +6,7 @@ on:
       - stg
     paths:
       - "backend/**"
-      - ".github/workflows/deploy_functions.yml"
+      - ".github/workflows/deploy_functions_dev.yml"
   workflow_dispatch:
 
 jobs:
@@ -15,13 +15,6 @@ jobs:
     steps:
       # Step 1: Checkout the code
       - uses: actions/checkout@v4 # Updated to v4 for better compatibility
-
-      # Step 1.5: Environment variables
-      - name: Create env file
-        working-directory: backend/functions
-        run: |
-          touch .env
-          echo "${{ secrets.FUNCTIONS_ENV_VARS }}" >> .env
 
       # Step 2: Set up Python environment
       - name: Set up Python
@@ -35,11 +28,16 @@ jobs:
         with:
           node-version: "24"
 
-      # Step 4: Create Service Account Key and Set Env Variables
-      - name: Create SA key and set env variables
-        run: |
-          echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_DEV }}" > ${{ runner.temp }}/gcloud.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=${{ runner.temp }}/gcloud.json" >> $GITHUB_ENV
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_DEV }}
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Load Functions config
+        run: uv run --no-project python backend/scripts/pull_secrets.py dev --deploy functions
 
       # Step 5: Prepare the environment
       - name: Prepare the environment
@@ -55,6 +53,4 @@ jobs:
       # Step 6: Deploy functions
       - name: Deploy functions
         working-directory: backend
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/gcloud.json
         run: npx firebase-tools deploy --only functions --project schemessg-v3-dev --token "${{ secrets.FIREBASE_TOKEN_DEV }}"

@@ -56,3 +56,13 @@ Bulk re-tags go through `backend/scripts/ncss_eval/reclassify.py` instead (`snap
 
 Backups and exports hold prod data: keep them under the repo's gitignored `data/` folder (`data/patches/` is the
 patch tool's default, `data/issue-<n>/` for files belonging to an issue) and out of git, issues and PRs.
+
+The Firestore export helper writes owner-only snapshots under `data/firestore-prod/`.
+It switches `current` to the new snapshot after every collection finishes. An
+interrupted export leaves the last complete snapshot available.
+
+The production import helper reads the snapshot named by `current` once at
+startup and checks that the CSV files are readable before writing. It verifies
+each collection's row count before restoring it. For an approved restore from
+older CSV files, pass their private directory explicitly with
+`node helper_scripts/import-firestore-structure.js --export-dir /path/to/approved-csvs`.

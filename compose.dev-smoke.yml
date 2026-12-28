@@ -6,7 +6,7 @@ services:
       context: ./backend/scheme-processor
       dockerfile: Dockerfile
     env_file:
-      - ${SCHEMESSG_DEV_CONFIG_DIR:?Set SCHEMESSG_DEV_CONFIG_DIR}/.env
+      - ${SCHEMESSG_DEV_CONFIG_DIR:-./backend/functions}/.env
     environment:
       PORT: "8081"
       PYTHONUNBUFFERED: "1"
@@ -27,9 +27,14 @@ services:
       - ./backend/start.sh:/start.sh:ro
       - ./backend/firebase.json:/app/firebase.json:ro
       - ./backend/.firebaserc:/app/.firebaserc:ro
-      - ${SCHEMESSG_DEV_CONFIG_DIR:?Set SCHEMESSG_DEV_CONFIG_DIR}/creds.json:/root/.config/firebase/creds.json:ro
+      - type: bind
+        source: ${SCHEMESSG_DEV_CONFIG_DIR:-./backend/functions}/creds.json
+        target: /root/.config/firebase/creds.json
+        read_only: true
+        bind:
+          create_host_path: false
     env_file:
-      - ${SCHEMESSG_DEV_CONFIG_DIR:?Set SCHEMESSG_DEV_CONFIG_DIR}/.env
+      - ${SCHEMESSG_DEV_CONFIG_DIR:-./backend/functions}/.env
     environment:
       GOOGLE_APPLICATION_CREDENTIALS: /root/.config/firebase/creds.json
       ENVIRONMENT: local
@@ -43,7 +48,7 @@ services:
       scheme-processor:
         condition: service_healthy
     ports:
-      - "${DEV_SMOKE_BACKEND_PORT:-15001}:5001"
+      - "127.0.0.1:${DEV_SMOKE_BACKEND_PORT:-15001}:5001"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/health"]
       interval: 5s
@@ -56,12 +61,12 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.dev-smoke
     env_file:
-      - ${SCHEMESSG_FRONTEND_ENV:?Set SCHEMESSG_FRONTEND_ENV}
+      - ${SCHEMESSG_FRONTEND_ENV:-./frontend/.env.local}
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${DEV_SMOKE_BACKEND_PORT:-15001}/schemessg-v3-dev/asia-southeast1
       NEXT_TELEMETRY_DISABLED: "1"
     ports:
-      - "${DEV_SMOKE_FRONTEND_PORT:-3000}:3000"
+      - "127.0.0.1:${DEV_SMOKE_FRONTEND_PORT:-3000}:3000"
     depends_on:
       backend:
         condition: service_healthy
