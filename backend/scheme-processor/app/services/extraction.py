@@ -16,11 +16,20 @@ from loguru import logger
 GENERIC_EMAIL_DOMAINS = {"example.com", "example.org", "test.com", "domain.com", "email.com", "sample.com"}
 GENERIC_EMAIL_PREFIXES = {"user@", "example@", "test@", "name@", "email@", "your@", "sample@", "placeholder@"}
 
-# URLs carry IDs that read as phone numbers. Links that hold a real one (WhatsApp phone=, t.me/+65...) are kept.
-URLS_WITHOUT_PHONE = re.compile(r"https?://(?![^\s\"'<>)]*(?:phone=|\+65))[^\s\"'<>)]+")
-# A number touching a letter, digit, underscore, dash or decimal is part of an ID (data-w-id="92150578-1b67-...").
+ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".ico", ".pdf")
+
+# URLs and SVG path data carry digits that read as phone numbers.
+URL_OR_SVG_PATH = re.compile(r"https?://[^\s\"'<>)]+|\sd=\"[^\"]*\"|\sd='[^']*'")
+# A number touching a letter, digit, underscore, dash or decimal is part of an ID (data-w-id="92150578-1b67-..."),
+# and one followed by a file extension is a file name.
 NOT_IN_ID_BEFORE = r"(?<!\w)(?<!\w-)(?<!\d\.)"
-NOT_IN_ID_AFTER = r"(?!-?\w)"
+NOT_IN_ID_AFTER = r"(?!-?\w)(?!(?i:" + "|".join(map(re.escape, ASSET_EXTENSIONS)) + r")\b)"
+
+
+def _drop_unless_phone_link(match: re.Match) -> str:
+    """Keep links that hold a real number (WhatsApp phone=, t.me/+65...); blank out the rest."""
+    text = match.group()
+    return text if "phone=" in text or "+65" in text else " "
 
 
 def is_generic_email(email: str) -> bool:
@@ -71,10 +80,9 @@ def extract_contacts(text: str, max_text_length: int = 100000) -> ContactInfo:
     email_pattern = r"[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,10}"
     emails = re.findall(email_pattern, text)
     # Filter out common false positives (image/asset file extensions)
-    invalid_extensions = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".ico")
     filtered_emails = [
         e for e in emails
-        if not e.lower().endswith(invalid_extensions) and not is_generic_email(e)
+        if not e.lower().endswith(ASSET_EXTENSIONS) and not is_generic_email(e)
     ]
 
     # Singapore phone patterns
@@ -85,7 +93,7 @@ def extract_contacts(text: str, max_text_length: int = 100000) -> ContactInfo:
         NOT_IN_ID_BEFORE + r"1800[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Toll-free 1800
         NOT_IN_ID_BEFORE + r"1900[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Premium 1900
     ]
-    phone_text = URLS_WITHOUT_PHONE.sub(" ", text)
+    phone_text = URL_OR_SVG_PATH.sub(_drop_unless_phone_link, text)
     phones = []
     for pattern in phone_patterns:
         matches = re.findall(pattern, phone_text)
