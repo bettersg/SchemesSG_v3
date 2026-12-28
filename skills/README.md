@@ -6,8 +6,9 @@ points to. Vendored skills also keep the upstream `LICENSE`.
 
 - `sgds-writing/`: English copy style.
 - `translation/`: translating the frontend with Lingui.
-- `sync-priorities/`: syncing the "What to work on first" Notion page with GitHub
-  issues. Written here, not vendored. Needs access to the team's Notion.
+- `feedback-and-priorities/`: adding feedback to Notion, and keeping the "What to
+  work on first" page in step with GitHub. Written here, not vendored. Needs
+  access to the team's Notion.
 
 ## Vendored skills
 
@@ -26,6 +27,6 @@ diff, and update the commit below.
 
 These skills are read on demand, not loaded automatically. `AGENTS.md` tells
 agents to open the matching `SKILL.md` only when the task calls for it, such as
-writing or translating copy, or syncing priorities. Don't link this folder into an agent's own skills
-directory (`.claude/skills/`, `.agents/skills/`): that lets the agent apply them
-to unrelated work.
+writing or translating copy, or adding feedback. Don't link this folder into an
+agent's own skills directory (`.claude/skills/`, `.agents/skills/`): that lets
+the agent apply them to unrelated work.

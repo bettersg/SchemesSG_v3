@@ -3,13 +3,14 @@
 Usage: uv run --no-project plan.py rows.json --since YYYY-MM-DD [--github github.json]
        uv run --no-project plan.py --self-check
 github.json ({"issues": [...], "prs": [...]}, gh JSON fields) replaces the live GitHub read, for evals.
-rows.json: list of rows with url, issue_url, title, status, assigned, closed_on, bad, who, feedback_count, in_grid
+rows.json: list of rows with url, issue_url, title, status, assigned, closed_on, bad, who, effort, feedback_count,
+last_feedback, in_grid
 """
 import argparse
 import json
 import re
 import subprocess
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 REPO = "bettersg/SchemesSG_v3"
@@ -43,7 +44,7 @@ def wanted_labels(points):
     return {"priority: medium"} if points >= 4 else {"priority: low", "priority: good-to-have"}
 
 
-def plan(rows, issues, prs, since):
+def plan(rows, issues, prs, since, today):
     by_number = {i["number"]: i for i in issues}
     open_pr, merged_pr = {}, {}
     for pr in prs:
@@ -51,7 +52,9 @@ def plan(rows, issues, prs, since):
         if target is not None:
             for n in CLOSES.findall(f"{pr['title']}\n{pr['body'] or ''}"):
                 target.setdefault(int(n), []).append(pr["number"])
-    out = {"notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "new_issues": [], "problems": []}
+    out = {"notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "new_issues": [], "problems": [],
+           "review": {"do_first": [], "large_unassigned": [], "stale_later": []}}
+    old = (date.fromisoformat(today) - timedelta(days=183)).isoformat()
     seen = set()
     for row in rows:
         match = re.search(r"/issues/(\d+)", row.get("issue_url") or "")
@@ -85,6 +88,13 @@ def plan(rows, issues, prs, since):
             continue
         if n in merged_pr:
             out["merged_but_open"].append({"issue": n, "title": row["title"], "merged_prs": merged_pr[n]})
+        item = {"issue": n, "title": row["title"]}
+        if row.get("bad") == "Could harm someone":
+            out["review"]["do_first"].append(item)
+        elif 0 < score(row) < 7 and sg_date(issue["createdAt"]) < old and (row.get("last_feedback") or "")[:10] < old:
+            out["review"]["stale_later"].append(item | {"last_feedback": row.get("last_feedback")})
+        if row.get("effort") == "Large" and not issue["assignees"]:
+            out["review"]["large_unassigned"].append(item)
         labels, wanted = {x["name"] for x in issue["labels"]} & LEVELS, wanted_labels(score(row))
         if wanted is None:
             out["not_rated"].append({"issue": n, "title": row["title"]})
@@ -113,7 +123,7 @@ def self_check():
     rows = [row(1), row(2), row(3, "Done", in_grid=False), row(4), row(5, "In progress"),
             row(7, bad="Could harm someone"), row(8, bad=None)]
     prs = [{"number": 90, "state": "OPEN", "title": "x", "body": "Fixes #4"}, {"number": 91, "state": "MERGED", "title": "x", "body": "closes #5, refs #3"}]
-    got = plan(rows, issues, prs, "2026-12-01")
+    got = plan(rows, issues, prs, "2026-12-01", "2026-12-28")
     sets = {u["issue"]: u["set"] for u in got["notion_updates"]}
     assert sets == {1: {"status": "Done", "closed_on": "2026-12-24", "in_grid": False},
                     2: {"status": "Not planned", "closed_on": "2026-12-24", "in_grid": False},
@@ -121,6 +131,10 @@ def self_check():
     assert [m["issue"] for m in got["merged_but_open"]] == [5]
     assert got["label_changes"] == [{"issue": 7, "title": "r7", "remove": ["priority: medium"], "add": "priority: high"}]
     assert [x["issue"] for x in got["not_rated"]] == [8] and [x["issue"] for x in got["new_issues"]] == [6]
+    assert got["review"] == {"do_first": [{"issue": 7, "title": "r7"}], "large_unassigned": [], "stale_later": []}
+    later = plan([row(6, effort="Large", last_feedback="2026-12-20")], issues, [], "2027-08-01", "2027-08-01")["review"]
+    assert [x["issue"] for x in later["large_unassigned"]] == [6] and [x["issue"] for x in later["stale_later"]] == [6]
+    assert not plan([row(6, last_feedback="2027-07-01")], issues, [], "2027-08-01", "2027-08-01")["review"]["stale_later"]
     print("self-check passed")
 
 
@@ -129,6 +143,7 @@ if __name__ == "__main__":
     ap.add_argument("rows", nargs="?")
     ap.add_argument("--since")
     ap.add_argument("--github")
+    ap.add_argument("--today", default=datetime.now(ZoneInfo("Asia/Singapore")).date().isoformat())
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
     if args.self_check:
@@ -143,4 +158,4 @@ if __name__ == "__main__":
             # shortcut: newest 2000 issues and 300 PRs, raise when the repo outgrows them
             data = {"issues": gh("issue", "list", "--state", "all", "--limit", "2000", "--json", fields),
                     "prs": gh("pr", "list", "--state", "all", "--limit", "300", "--json", "number,state,title,body")}
-        print(json.dumps(plan(json.load(open(args.rows)), data["issues"], data["prs"], args.since), indent=1, ensure_ascii=False))
+        print(json.dumps(plan(json.load(open(args.rows)), data["issues"], data["prs"], args.since, args.today), indent=1, ensure_ascii=False))

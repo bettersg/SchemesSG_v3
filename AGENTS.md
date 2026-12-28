@@ -21,7 +21,7 @@ Agent-agnostic instructions. `CLAUDE.md` at root, `backend/`, and
 Playbooks live in `skills/`: English copy style in
 `skills/sgds-writing/SKILL.md`, translation in
 `skills/translation/<name>/SKILL.md`, planning in
-`skills/sync-priorities/SKILL.md`. Read one, and the references it links, only
+`skills/feedback-and-priorities/SKILL.md`. Read one, and the references it links, only
 when its task below applies; leave them out of unrelated work. Don't link them
 into an agent's own skill folder; see `skills/README.md`.
 
@@ -34,8 +34,9 @@ into an agent's own skill folder; see `skills/README.md`.
   ambiguous Lingui string, so translators get context.
 - `translation/find-unwrapped-strings`: auditing translation coverage before a
   release.
-- `sync-priorities`: syncing or reviewing the "What to work on first" Notion page
-  against GitHub issues, or asking what shipped.
+- `feedback-and-priorities`: adding feedback to the Notion Feedback Hub, rating
+  issues, syncing or tidying the "What to work on first" page, or asking what
+  shipped.
 
 ## Task isolation and delivery
 
