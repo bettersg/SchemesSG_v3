@@ -121,6 +121,9 @@ def test_update_approval_patches_target_scheme(mocker):
     patch = target_ref.update.call_args.args[0]
     assert patch["link"] == "https://example.com/replacement"
     assert patch["scheme"] == "Existing Scheme"
+    # The site and search read llm_description before description, so both must carry the reviewed text.
+    assert patch["description"] == "Updated description."
+    assert patch["llm_description"] == "Updated description."
     assert patch["status"] == "active"
     assert patch["link_check_status_code"] == 200
     assert "last_link_check" in patch
