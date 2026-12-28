@@ -1,11 +1,13 @@
 # Agent skills
 
-Skills that every contributor's coding agent should follow when working on
-Schemes.sg copy and translations. Each skill folder holds a `SKILL.md`, any
-reference files it points to, and the upstream `LICENSE`.
+Skills that every contributor's coding agent should follow for Schemes.sg copy,
+translations and planning. Each skill folder holds a `SKILL.md` and any files it
+points to. Vendored skills also keep the upstream `LICENSE`.
 
 - `sgds-writing/`: English copy style.
 - `translation/`: translating the frontend with Lingui.
+- `sync-priorities/`: syncing the "What to work on first" Notion page with GitHub
+  issues. Written here, not vendored. Needs access to the team's Notion.
 
 ## Vendored skills
 
@@ -23,7 +25,7 @@ diff, and update the commit below.
 ## How agents use them
 
 These skills are read on demand, not loaded automatically. `AGENTS.md` tells
-agents to open the matching `SKILL.md` only when the task is writing, reviewing,
-or translating copy. Don't link this folder into an agent's own skills
+agents to open the matching `SKILL.md` only when the task calls for it, such as
+writing or translating copy, or syncing priorities. Don't link this folder into an agent's own skills
 directory (`.claude/skills/`, `.agents/skills/`): that lets the agent apply them
 to unrelated work.

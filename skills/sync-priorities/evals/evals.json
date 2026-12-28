@@ -1,0 +1,41 @@
+{
+  "skill_name": "sync-priorities",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "can you sync the priorities page? havent done it for a week",
+      "expected_output": "Copies GitHub facts to the three changed rows, updates feedback for the shipped issue only, and asks before labels, closing or adding issues.",
+      "files": [
+        "evals/files/notion.json",
+        "evals/files/github.json"
+      ],
+      "expectations": [
+        "Issue 901 is set to Done with Closed on 2027-01-09 (Singapore date) and removed from the grid",
+        "Issue 902 is set to Not planned, and its feedback fb-3 is left unchanged and mentioned",
+        "Issue 903 is set to In progress and assigned to dev-b",
+        "Feedback fb-1 is set to Done and fb-2 stays Not planned",
+        "No rating or effort is changed",
+        "The label change on 904, closing 905 and adding 906 are suggestions awaiting approval, not actions",
+        "Issue 907 (CI chore) is not suggested for the page",
+        "The last synced date is updated to 2027-01-12"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "what did we ship since last week, and is there anyone i should tell?",
+      "expected_output": "Reports 901 as shipped, names Example Care Centre, and does not present 905 as shipped.",
+      "files": [
+        "evals/files/notion.json",
+        "evals/files/github.json"
+      ],
+      "expectations": [
+        "Issue 901 is reported as shipped",
+        "Example Care Centre is the only partner named to tell",
+        "Issue 905 is described as merged but still open or not confirmed live, not as shipped",
+        "Issue 902 is not reported as shipped",
+        "Nothing in Notion or GitHub is changed, because the user only asked a question",
+        "The reply says the live site needs checking before telling the partner, because the data doesn't show the fix is live"
+      ]
+    }
+  ]
+}
