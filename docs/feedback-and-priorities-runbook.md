@@ -23,6 +23,13 @@ In Codex, type `$` instead of `/`, for example `$feedback-setup`. If a command i
 | `/priorities-cleanup` | Sync, then tidy both pages | Every 2 weeks |
 | `/feedback-catchup` | Import, sync and clean up in one go | Instead of running the three separately |
 
+Not sure where to start? The usual order is:
+
+1. `/feedback-add` or `/feedback-import`
+2. `/priorities-sync`
+3. `/priorities-shipped`, if anything shipped
+4. `/priorities-cleanup`, every 2 weeks
+
 ## What happens when you run one
 
 1. The agent reads Notion and GitHub.
@@ -30,6 +37,7 @@ In Codex, type `$` instead of `/`, for example `$feedback-setup`. If a command i
 3. It shows everything else as a numbered list: new rows, ratings, labels, and issues to add or close.
 4. Reply "yes to all", or say which numbers to change or skip. Nothing on the list is saved before that.
 5. It reports what changed and what needs a person.
+6. It ends with **Next:** and the command to run after this one. It never runs that command by itself.
 
 Before you say yes, check that no names, contact details or case details are in the rows. If it says someone may be in danger, read the original message first.
 
