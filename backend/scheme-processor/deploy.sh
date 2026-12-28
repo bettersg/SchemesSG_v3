@@ -92,13 +92,14 @@ SET_SECRETS=${SET_SECRETS%,}
 # Deploy to Cloud Run from source (auto-builds and creates repo)
 echo "Building and deploying to Cloud Run..."
 # One request per instance: each scrape runs a headless browser, and three at once
-# exceeded 2Gi and killed the instance (503s). Up to 10 scrapes run in parallel.
+# exceeded 2Gi and killed the instance (503s). One heavy site can pass 2Gi alone,
+# so it gets 4Gi. Up to 10 scrapes run in parallel.
 gcloud run deploy $SERVICE_NAME \
     --source . \
     --region $REGION \
     --platform managed \
     --port 8081 \
-    --memory 2Gi \
+    --memory 4Gi \
     --cpu 2 \
     --timeout 300 \
     --concurrency 1 \
