@@ -1,1 +1,4 @@
 node_modules/
+# Firestore exports hold user data
+/firestore-*
+/schemes-*-firestore-structure.json

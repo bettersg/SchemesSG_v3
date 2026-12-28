@@ -29,8 +29,9 @@ needs a deploy, because it needs 14 days of genuine user traffic.
 immutable, so if instrumentation changes any of those three names, the audience
 has to be rebuilt and the original archived.
 
-Production: **nothing done.** Access is staging only at present. Note step 4's
-production filter is the one box in steps 1 to 7 still unticked.
+Production (2026-12-28): the "Partner API events" setup is done up to the
+deploy. The 12 custom dimensions of step 5 are also registered. Nothing else has
+been checked, and step 4's production filter is still outstanding.
 
 ### Prerequisites
 
@@ -787,6 +788,90 @@ There are no custom events in history, so every number starts from zero. Record
 values for **14 days** and set no thresholds. Any "below X% means act" rule
 written before that window is a guess wearing a number.
 
+## Partner API events
+
+Once per property, separately from the steps above. What is sent is in
+`analytics.md`, "Partner API events".
+
+1. **Admin → Data collection and modification → Data streams** → web stream →
+   **Measurement Protocol API secrets** → **Create**, named `partner-api`.
+2. Add the value to the `GA4_API_SECRET` entry that `bettersg/schemessg-infra`
+   manages in the matching project. Follow its `docs/secrets-runbook.md` before
+   deploying the functions, which require an enabled secret version. Keep the
+   credential in its own Secret Manager entry. `SCHEMES_APP_CONFIG` holds only
+   configuration.
+3. **Admin → Data display → Custom definitions** → create three event-scoped
+   dimensions:
+
+   | Display name       | Event parameter |
+   | ------------------ | --------------- |
+   | Partner Key Name   | `partner_id`    |
+   | Partner Endpoint   | `endpoint`      |
+   | Partner Status     | `status_code`   |
+
+   Do this before the first real event: earlier events stay `(not set)`.
+4. After the functions deploy, send a search with a dedicated analytics test key
+   such as `ga4-check`. Within a minute or so it should show in **Reports →
+   Realtime overview** → **Event count by Event name** → `partner_api_request` →
+   `partner_id`. DebugView stays empty: these events don't set `debug_mode`.
+5. Build one exploration named `Partner API usage`, with a tab per row below.
+   Step 10, "How the Explore UI works", explains the panels. Add `Event name`,
+   `Date` and the three `Partner` dimensions, and the metric `Event count`.
+
+   | Tab | ROWS | COLUMNS |
+   | --- | --- | --- |
+   | Searches per partner | `Partner Key Name` | none |
+   | Trend | `Date` | `Partner Key Name` |
+   | Errors | `Partner Key Name` | `Partner Status` |
+
+   In every tab, set VALUES to `Event count` and FILTERS to `Event name`
+   **exactly matches** `partner_api_request`. Filters are per tab, and
+   duplicating a finished tab (arrow beside its name) copies them. In `Trend`,
+   set SHOW ROWS to `50`, or most days of the range are cut off.
+
+   After switching tabs, the Settings panel can keep showing the previous tab's
+   rows and columns. Reload the page before correcting anything: the saved
+   settings are usually right. "No data" is expected until events are processed;
+   the default range also leaves out today.
+6. Share it as in step 11a. How to read the numbers is in `analytics.md`,
+   "Reading partner usage".
+
+Built and shared on staging on 2026-12-25 and in production on 2026-12-28.
+
+### Production rollout
+
+Do this when the partner events change is about to go from `stg` to `main`. The
+steps above say how; this is the order and what differs in production. Get the
+owner's go before each production change.
+
+**Before merging to `main`**
+
+1. Confirm staging works end to end: a search through the deployed `partner_api`
+   shows in staging Realtime (step 4 above).
+2. Done 2026-12-28: `GA4_API_SECRET` was recreated in `schemessg` by the
+   owner, using the production stream (`G-VBPLJL8GYV`) value. The production
+   apply restored the Functions runtime's read access. Confirm it still has an enabled version:
+
+   ```sh
+   gcloud secrets versions list GA4_API_SECRET --project schemessg \
+     --filter='state=ENABLED'
+   ```
+
+   Don't delete the secret to change its value; add a version instead. Deleting
+   it also removes the read access, and the functions deploy fails without it.
+3. Done 2026-12-28: the three dimensions (step 3 above), and `Partner API usage`
+   built and shared (steps 5 and 6 above). It shows no data until the deploy.
+
+**After the production deploy**
+
+4. Ask the owner for a search with a real production key, or wait for partner
+   traffic. Find it in production Realtime. If nothing shows, look for
+   `GA4 partner event not sent` in the `partner_api` logs. No such line and no
+   event usually means a wrong secret.
+5. A day or two later, check that the exploration shows key names, not
+   `(not set)`.
+6. Tick the production column below in a PR to `stg`.
+
 ## Sign-off
 
 This table is the only place progress is recorded. The steps above deliberately
@@ -801,7 +886,7 @@ tick inside a step would claim more than it can know.
 | 3 — Enhanced Measurement | ☑ | ☐ |
 | 4 — Internal traffic rule | ☑ | ☐ |
 | 4 — Filter state | ☑ Testing | ☐ Active |
-| 5 — 12 custom dimensions | ☑ | ☐ |
+| 5 — 12 custom dimensions | ☑ | ☑ |
 | 6 — 5 custom metrics | ☑ | ☐ |
 | 7 — Audiences | ☑ | ☐ |
 | 8 — Events fired, DebugView verified | ☑ | n/a |
@@ -809,6 +894,10 @@ tick inside a step would claim more than it can know.
 | 10 — Explorations | ☐ | ☐ |
 | 11 — Exploration shared, collection published | ☐ | ☐ |
 | 12 — Baseline started | ☐ | ☐ |
+| Partner API — secret value stored | ☑ | ☑ |
+| Partner API — 3 custom dimensions | ☑ | ☑ |
+| Partner API — deployed search seen in Realtime | ☐ | ☐ |
+| Partner API — exploration built and shared | ☑ | ☑ |
 
 Staging measurement ID confirmed: `G-________________`
 Production measurement ID confirmed: `G-________________`

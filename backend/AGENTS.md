@@ -36,13 +36,16 @@ without the other silently diverges dev from deployed behavior.
 
 ## Secrets
 
-Config comes from `functions/.env` (the `FUNCTIONS_ENV_VARS*` GitHub secrets
-when deployed). Secrets come from Secret Manager, declared and given values in
-`bettersg/schemessg-infra`:
+Dev config comes from the `SCHEMES_APP_CONFIG` Secret Manager entry.
+`uv run python scripts/pull_secrets.py dev` fills local backend config and
+secrets and writes `frontend/.env.local`. Each deploy workflow reads config from
+its project's `SCHEMES_APP_CONFIG` entry.
+
+Individual credentials are declared in `bettersg/schemessg-infra`.
 
 - Functions: `RUNTIME_SECRETS` in `functions/utils/runtime_secrets.py`, which
   every function lists in `secrets=[...]` (a unit test checks). Deployed, they
-  must not also be in `FUNCTIONS_ENV_VARS*`, or the deploy fails. Locally, keep
+  must be omitted from the config-only payload, or the deploy fails. Locally, keep
   them in `functions/.env`: the emulator logs that it can't read Secret Manager
   and uses the `.env` value. `uv run python scripts/pull_secrets.py dev` fills
   them from Secret Manager with your gcloud login (needs dev access).
@@ -54,8 +57,8 @@ when deployed). Secrets come from Secret Manager, declared and given values in
   Azure key, for chat, embeddings, extraction, tagging and the content check.
 
 To move a token: declare it in infra `envs/*/secrets.tf` and add its values,
-list it as above, then remove it from `FUNCTIONS_ENV_VARS*`, in the order the
-runbook gives (the deploy fails until the name leaves `FUNCTIONS_ENV_VARS*`).
+list it as above, then remove it from the app config allowlist and payload in the
+order the runbook gives.
 Adding, rotating, moving and access: `docs/secrets-runbook.md` in
 `bettersg/schemessg-infra` (contributors only).
 

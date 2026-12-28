@@ -219,10 +219,11 @@ export function Navbar() {
                     isDisabled={link.disabled}
                     className={cn(
                       "w-fit text-sm font-medium rounded-full cursor-pointer",
-                      cssTransition.allState,
+                      cssTransition.colorsState,
                       "text-neutral-500",
                       "hover:text-neutral-900",
-                      "aria-selected:font-semibold aria-selected:text-neutral-900",
+                      "aria-selected:bg-(--schemes-amber-400) aria-selected:font-semibold aria-selected:text-neutral-900 aria-selected:shadow-surface",
+                      "motion-reduce:transition-none",
                       "aria-disabled:text-neutral-300 aria-disabled:cursor-default",
                     )}
                   >
@@ -236,7 +237,6 @@ export function Navbar() {
                       {link.href === "/" && (
                         <ArrowRight className="inline h-3.5 w-3.5 ml-1.5" />
                       )}
-                      <Tabs.Indicator className="rounded-full bg-(--schemes-amber-400)" />
                     </Link>
                   </Tabs.Tab>
                 ))}

@@ -16,13 +16,6 @@ jobs:
       # Step 1: Checkout the code
       - uses: actions/checkout@v4
 
-      # Step 1.5:  Environment variables
-      - name: create env file
-        working-directory: backend/functions
-        run: |
-          touch .env
-          echo "${{ secrets.FUNCTIONS_ENV_VARS_PROD }}" >> .env
-
       # Step 2: Set up Python environment
       - name: Set up Python
         uses: actions/setup-python@v4
@@ -35,11 +28,16 @@ jobs:
         with:
           node-version: "24"
 
-      # Step 4: Create Service Account Key and Set Env Variables
-      - name: Create SA key and set env variables
-        run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_PROD }}' > ${{ runner.temp }}/gcloud.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=${{ runner.temp }}/gcloud.json" >> $GITHUB_ENV
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHEMESSG_V3_PROD }}
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Load Functions config
+        run: uv run --no-project python backend/scripts/pull_secrets.py prod --deploy functions
 
       # Step 5: Prepare the environment
       - name: Prepare the environment
@@ -56,6 +54,5 @@ jobs:
       - name: Deploy functions
         working-directory: backend
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/gcloud.json
           ENVIRONMENT: prod  # Explicitly set production environment
         run: npx firebase-tools deploy --only functions --project schemessg --token "${{ secrets.FIREBASE_TOKEN_PROD }}"
