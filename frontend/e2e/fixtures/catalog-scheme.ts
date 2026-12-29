@@ -54,7 +54,7 @@ export const CATALOG_SCHEMES: RawSchemeData[] = [
     agency: "Care Partnership Office",
     scheme_type: ["Financial Assistance", "Family"],
     summary: "Practical support for households with ongoing care needs.",
-    link: "https://support.example.test/family-care",
+    link: "https://care-partnership.example.test/family-care",
   },
 ];
 

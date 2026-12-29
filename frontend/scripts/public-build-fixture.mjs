@@ -66,7 +66,7 @@ const e2eSchemes = [
     who_is_it_for: ["Families with children"],
     what_it_gives: ["Monthly essentials grant"],
     summary: "Practical support for households with ongoing care needs.",
-    link: "https://support.example.test/family-care",
+    link: "https://care-partnership.example.test/family-care",
     status: "active",
   },
 ];
