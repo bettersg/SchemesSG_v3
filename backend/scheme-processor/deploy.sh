@@ -104,15 +104,16 @@ SET_SECRETS=${SET_SECRETS%,}
 # Deploy to Cloud Run from source (auto-builds and creates repo)
 echo "Building and deploying to Cloud Run..."
 # One request per instance: each scrape runs a headless browser, and three at once
-# exceeded 2Gi and killed the instance (503s). One heavy site can pass 2Gi alone,
-# so it gets 4Gi. Up to 10 scrapes run in parallel.
+# exceeded 2Gi and killed the instance (503s). One heavy site needs about 2.7Gi, and
+# the research agent then opens more pages and PDFs, so 8Gi leaves ample room.
+# Up to 10 scrapes run in parallel.
 gcloud run deploy $SERVICE_NAME \
     --source . \
     --region $REGION \
     --platform managed \
     --port 8081 \
-    --memory 4Gi \
-    --cpu 2 \
+    --memory 8Gi \
+    --cpu 4 \
     --timeout 300 \
     --concurrency 1 \
     --min-instances 0 \
@@ -132,7 +133,8 @@ echo "============================================"
 echo "Service URL: $SERVICE_URL"
 echo "Image: $SERVICE_IMAGE"
 
-# Deploy Cloud Run Job for monthly content check (reusing the built container image)
+# Deploy Cloud Run Job for monthly content check (reusing the built container image).
+# It runs two headless browsers at once, so it gets the same memory and CPU.
 JOB_NAME="scheme-content-check"
 echo ""
 echo "============================================"
@@ -143,8 +145,8 @@ gcloud run jobs deploy $JOB_NAME \
     --region $REGION \
     --command "uv" \
     --args "run,python,-m,app.run_content_check" \
-    --memory 2Gi \
-    --cpu 2 \
+    --memory 8Gi \
+    --cpu 4 \
     --task-timeout 86400 \
     --max-retries 1 \
     --set-env-vars "$ENV_VARS" \

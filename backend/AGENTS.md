@@ -76,3 +76,5 @@ Adding, rotating, moving and access: `docs/secrets-runbook.md` in
 - Architecture, endpoints, scripts, deployment: `README.md`.
 - Script details: `scripts/README.md`.
 - Test tiers and secretless-suite guarantees: `tests/README.md`.
+- Research rules for scheme listings: `scheme-processor/app/skills/scheme-research/SKILL.md`. The deployed agent reads this
+  file, so change the rules there and rerun its evaluation cases.
