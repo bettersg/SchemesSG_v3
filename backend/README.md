@@ -206,6 +206,8 @@ with researched values. Its rules are in `app/services/research_prompt.py`.
   model call then compares each line with the page, and checks whose rule it is and that each step suits the people who
   can apply. A partly right line gets a corrected wording, which must pass the same check. A line that still fails is
   removed, and the card says why. Amounts in the description need the same proof.
+- **Older sources**: a line needs a date only when no current page or latest edition says it. If something newer
+  disagrees, the newer source wins.
 - **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
   doesn't publish something. The card gives the reviewer the gap.
 - **Other checks in code**: phones, emails, the postal code and links must be on a page it opened, and links must work.
