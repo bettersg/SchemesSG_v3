@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Maximize2, Minimize2, Search } from "lucide-react";
-import { FormEvent, KeyboardEvent, useRef } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { delay, motionPreset, transition } from "@/lib/design-system/motion";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
@@ -42,6 +42,13 @@ function ChatLandingInput({
       collapsedMaxHeight: 168,
       expandedMaxHeight: 448,
     });
+
+  // Scheme pages link here as "/#search", from a box people expect to type in.
+  useEffect(() => {
+    if (window.location.hash === "#search") {
+      textareaRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const handleChipClick = (prompt: string) => {
     flushSync(() => {

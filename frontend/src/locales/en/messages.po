@@ -123,11 +123,6 @@ msgstr "{label}: browse by category"
 msgid "{label}: filter by planning area"
 msgstr "{label}: filter by planning area"
 
-#. list names the missing details, e.g. 'Who can apply and contact details'
-#: src/components/schemes/scheme-detail.tsx
-msgid "{list}. Check the agency’s website."
-msgstr "{list}. Check the agency’s website."
-
 #. Card link aria-label: scheme name and agency, opens externally
 #: src/components/schemes/scheme-card.tsx
 msgid "{schemeName}, {agency} (opens in new tab)"
@@ -338,6 +333,11 @@ msgstr "Chat"
 msgid "Check phone numbers on the official website before calling."
 msgstr "Check phone numbers on the official website before calling."
 
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "Check the agency’s website for {list}."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "Checking what's out there for you"
@@ -430,6 +430,7 @@ msgid "contact details"
 msgstr "contact details"
 
 #. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
 #: src/components/schemes/scheme-detail.tsx
 msgid "Contact details"
 msgstr "Contact details"
@@ -922,6 +923,11 @@ msgstr "Know a scheme we’re missing? Suggest it and help others find it."
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "Language: {currentLanguage}"
+
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "Last updated"
 
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
@@ -1641,6 +1647,11 @@ msgstr "The connection dropped before the response finished. Send it again when 
 #: src/app/(main)/contribute/page.tsx
 msgid "The official webpage where details about this scheme can be found"
 msgstr "The official webpage where details about this scheme can be found"
+
+#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "These details are in English. You can <0>ask our chat</0> about them in your language."
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"

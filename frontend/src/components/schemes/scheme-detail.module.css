@@ -1,5 +1,6 @@
 /* Scheme text is Markdown from the database. Everything here is about its lists. */
 .prose {
+  text-wrap: pretty;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -15,6 +16,11 @@
 .prose ul {
   list-style: disc outside;
   padding-left: 1.5rem;
+}
+
+/* The section headings around this text should stand out more than its own bold. */
+.prose strong {
+  font-weight: 600;
 }
 
 .prose li > p {

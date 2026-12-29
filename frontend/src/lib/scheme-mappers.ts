@@ -24,7 +24,7 @@ export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   howToApply: "",
   eligibilityText: "",
   lastUpdated: rawData.last_scraped_update
-    ? new Date(rawData.last_scraped_update._seconds * 1_000).toLocaleString()
+    ? new Date(rawData.last_scraped_update._seconds * 1_000).toISOString()
     : "",
   serviceArea: "",
   status: rawData.status,
@@ -185,6 +185,6 @@ export const mapToFullScheme = (raw: RawScheme): Scheme => ({
   status: raw.status,
   mergedInto: raw.merged_into,
   lastUpdated: raw.last_scraped_update
-    ? new Date(raw.last_scraped_update._seconds * 1000).toLocaleString()
+    ? new Date(raw.last_scraped_update._seconds * 1000).toISOString()
     : "",
 });

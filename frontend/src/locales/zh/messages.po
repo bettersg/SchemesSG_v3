@@ -123,11 +123,6 @@ msgstr "{label}：按类别浏览"
 msgid "{label}: filter by planning area"
 msgstr "{label}：按规划区筛选"
 
-#. list names the missing details, e.g. 'Who can apply and contact details'
-#: src/components/schemes/scheme-detail.tsx
-msgid "{list}. Check the agency’s website."
-msgstr "{list}。请查看机构网站。"
-
 #. Card link aria-label: scheme name and agency, opens externally
 #: src/components/schemes/scheme-card.tsx
 msgid "{schemeName}, {agency} (opens in new tab)"
@@ -338,6 +333,11 @@ msgstr "对话"
 msgid "Check phone numbers on the official website before calling."
 msgstr "拨打前，请在官方网站核对电话号码。"
 
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "请到机构网站查看{list}。"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "正在为您查看有哪些选择"
@@ -430,6 +430,7 @@ msgid "contact details"
 msgstr "联系方式"
 
 #. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
 #: src/components/schemes/scheme-detail.tsx
 msgid "Contact details"
 msgstr "联系方式"
@@ -922,6 +923,11 @@ msgstr "知道我们遗漏了哪些援助计划吗？欢迎推荐，帮助更多
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "语言：{currentLanguage}"
+
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "最后更新"
 
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
@@ -1641,6 +1647,11 @@ msgstr "连接在回答完成前中断了。准备好后请重新发送。"
 #: src/app/(main)/contribute/page.tsx
 msgid "The official webpage where details about this scheme can be found"
 msgstr "可查看这项援助计划详情的官方网页"
+
+#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "以下详情只有英文。您可以用自己的语言<0>在对话中询问</0>。"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"

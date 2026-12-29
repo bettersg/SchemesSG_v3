@@ -75,7 +75,7 @@ function page(props: Partial<ComponentProps<typeof SchemeDetail>> = {}) {
 }
 
 const factNamed = (name: string) =>
-  screen.getByRole("heading", { level: 2, name }).closest("section")!;
+  screen.getByRole("heading", { name }).closest("section")!;
 
 describe("SchemeDetail", () => {
   it("opens with the name, the agency, then the whole summary, all marked as English", () => {
@@ -130,6 +130,35 @@ describe("SchemeDetail", () => {
     expect(screen.getByRole("link", { name: /81 Kim Keat Road/ })).toHaveAttribute("href", expect.stringContaining("google.com/maps"));
   });
 
+  it("makes contacts typed in the text tappable, and reports them like the listed ones", () => {
+    render(page({ scheme: { ...kidneyFund, howToApply: "Email help@nkf.example, call 6555 1234 or see www.nkf.example/apply." } }));
+
+    const text = within(factNamed("How to apply"));
+    const email = text.getByRole("link", { name: "help@nkf.example" });
+    expect(email).toHaveAttribute("href", "mailto:help@nkf.example");
+    fireEvent.click(email);
+    expect(track).toHaveBeenCalledWith("agency_contact_click", { contact_method: "email" });
+    expect(text.getByRole("link", { name: "6555 1234" })).toHaveAttribute("href", "tel:65551234");
+    const site = text.getByRole("link", { name: /^www\.nkf\.example\/apply ?\(opens in a new tab\)$/ });
+    expect(site).toHaveAttribute("href", "https://www.nkf.example/apply");
+    expect(site).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  });
+
+  it("says where Visit website leads and when the record last changed", () => {
+    // Midnight in Singapore is still the previous month in UTC.
+    render(page({ scheme: { ...kidneyFund, lastUpdated: "2025-09-30T17:00:00.000Z" } }));
+
+    expect(screen.getAllByRole("link", { name: /^Visit website nkf\.example \(opens in a new tab\)$/ })[0]).toHaveAttribute("href", kidneyFund.link);
+    expect(factNamed("Last updated")).toHaveTextContent("October 2025");
+  });
+
+  it("lists a branch once when the record repeats it", () => {
+    const [branch] = kidneyFund.contact;
+    render(page({ scheme: { ...kidneyFund, contact: [branch, { ...branch }] } }));
+
+    expect(screen.getAllByRole("link", { name: "6506 2187" })).toHaveLength(1);
+  });
+
   it("keeps each branch's contacts together when there are several", () => {
     render(
       page({
@@ -163,7 +192,7 @@ describe("SchemeDetail", () => {
 
     expect(within(factNamed("Bedok")).getByRole("link")).toHaveTextContent("6111 0000");
     expect(within(factNamed("Yishun")).getByRole("link")).toHaveTextContent("6111 0002");
-    expect(factNamed("Not listed yet")).toHaveTextContent("Who can apply and how to apply.");
+    expect(factNamed("Not listed yet")).toHaveTextContent("Check the agency’s website for who can apply and how to apply.");
   });
 
   it("names what is not listed and points to the agency, without empty rows", () => {
@@ -173,7 +202,7 @@ describe("SchemeDetail", () => {
       }),
     );
 
-    expect(factNamed("Not listed yet")).toHaveTextContent("Who can apply and contact details. Check the agency’s website.");
+    expect(factNamed("Not listed yet")).toHaveTextContent("Check the agency’s website for who can apply and contact details.");
     expect(screen.queryByRole("heading", { name: "Who it’s for" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "What you get" })).not.toBeInTheDocument();
   });
@@ -188,6 +217,7 @@ describe("SchemeDetail", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
     expect(await screen.findByRole("button", { name: "Link copied" })).toBeVisible();
+    expect(screen.getByText("Link copied")).toBeVisible();
     expect(track).toHaveBeenCalledWith("scheme_shared", { share_outcome: "clipboard" });
   });
 
@@ -221,7 +251,7 @@ describe("SchemeDetail", () => {
     expect(screen.queryByRole("link", { name: "Similar" })).not.toBeInTheDocument();
     const search = screen.getByRole("link", { name: "Describe your situation (opens in a new tab)" });
     // A fresh tab has no saved chat, so this always lands on an empty search box.
-    expect(search).toHaveAttribute("href", "/");
+    expect(search).toHaveAttribute("href", "/#search");
     expect(search).toHaveAttribute("target", "_blank");
     expect(search).toHaveAttribute("rel", expect.stringContaining("noopener"));
     fireEvent.click(search);
@@ -248,6 +278,12 @@ describe("SchemeDetail", () => {
     expect(screen.getByText(/details below may be out of date/i)).toBeVisible();
     // The agency's contact details stay, so people can still confirm with them.
     expect(screen.getByText("6506 2187")).toBeVisible();
+  });
+
+  it("does not explain the language on an English page", () => {
+    render(page());
+
+    expect(screen.queryByText(/These details are in English/)).not.toBeInTheDocument();
   });
 
   it("shows no website warning for a listed scheme", () => {
@@ -281,6 +317,7 @@ describe("SchemeDetail", () => {
       expect(await screen.findByRole("heading", { name: "如何申请" }, { timeout: 5000 })).toBeVisible();
       expect(screen.getByRole("heading", { name: kidneyFund.schemeName })).toBeVisible();
       expect(screen.getAllByRole("link", { name: /^健康/ }).length).toBeGreaterThan(0);
+      expect(screen.getByText(/只有英文/)).toBeVisible();
     } finally {
       // The saved locale is module state; leave English for other tests.
       fireEvent.click(screen.getByRole("button", { name: "en" }));

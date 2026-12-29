@@ -143,7 +143,7 @@ export function CompactFooter({ className }: { className?: string }) {
           <li key={link.href}>
             <Link
               href={link.href}
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:text-(--schemes-blue-600) hover:underline focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) md:min-h-7"
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:text-(--schemes-blue-600) hover:underline focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) lg:pointer-fine:min-h-7"
             >
               {link.label}
             </Link>
@@ -177,7 +177,7 @@ export function CompactFooter({ className }: { className?: string }) {
             <Trans comment="Footer copyright notice with year placeholder">
               © {year} Schemes.sg. All rights reserved.
             </Trans>{" "}
-            <a href="https://better.sg" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+            <a href="https://better.sg" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4 lg:pointer-fine:min-h-0">
               better.sg
             </a>
           </p>

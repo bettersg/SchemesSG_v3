@@ -35,6 +35,17 @@
     system-ui, sans-serif;
 }
 
+/* Initials shown only when a logo takes more than two seconds to arrive. */
+@keyframes schemes-logo-waiting {
+  from {
+    opacity: 0;
+  }
+}
+
+.schemes-logo-waiting {
+  animation: schemes-logo-waiting 200ms ease-out 2s backwards;
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);

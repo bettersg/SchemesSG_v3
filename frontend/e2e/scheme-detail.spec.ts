@@ -193,7 +193,7 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
 
   // `/` opening on an empty box is covered in landing-results.spec.ts.
   const search = page.getByRole("link", { name: /Describe your situation/ });
-  await expect(search).toHaveAttribute("href", "/");
+  await expect(search).toHaveAttribute("href", "/#search");
   await expect(search).toHaveAttribute("target", "_blank");
 
   // A similar scheme opens in place, at the top.

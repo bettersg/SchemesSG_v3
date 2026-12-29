@@ -51,6 +51,25 @@ describe("landing state", () => {
     expect(onSubmitSuccess).toHaveBeenCalledOnce();
   });
 
+  it("puts the cursor in the search box only when a scheme page's search entry opened it", () => {
+    const landing = (
+      <LanguageProvider>
+        <ChatProvider>
+          <ChatLanding onSubmitSuccess={vi.fn()} />
+        </ChatProvider>
+      </LanguageProvider>
+    );
+    const { unmount } = render(landing);
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+    unmount();
+
+    window.history.replaceState(null, "", "/#search");
+    render(landing);
+
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("persists the selected language and exposes translated state", async () => {
     const user = userEvent.setup();
     render(

@@ -9,7 +9,7 @@ import type { SchemeTag } from "@/lib/scheme-relations";
 import { cn } from "@/lib/utils";
 
 const tagStyle =
-  "inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold leading-snug no-underline transition-colors hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600) md:min-h-9";
+  "inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold leading-snug no-underline transition-colors hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600) lg:pointer-fine:min-h-9";
 
 /** Newsreader Italic's ampersand (Production Type, SIL OFL 1.1) as an outline, so no font is downloaded for it. */
 function Ampersand() {

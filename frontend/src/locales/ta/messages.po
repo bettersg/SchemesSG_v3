@@ -123,11 +123,6 @@ msgstr "{label}: பிரிவு வாரியாகப் பார்க�
 msgid "{label}: filter by planning area"
 msgstr "{label}: திட்டமிடல் பகுதி வாரியாக வடிகட்டவும்"
 
-#. list names the missing details, e.g. 'Who can apply and contact details'
-#: src/components/schemes/scheme-detail.tsx
-msgid "{list}. Check the agency’s website."
-msgstr "{list}. அமைப்பின் இணையதளத்தைப் பார்க்கவும்."
-
 #. Card link aria-label: scheme name and agency, opens externally
 #: src/components/schemes/scheme-card.tsx
 msgid "{schemeName}, {agency} (opens in new tab)"
@@ -338,6 +333,11 @@ msgstr "உரையாடல்"
 msgid "Check phone numbers on the official website before calling."
 msgstr "அழைப்பதற்கு முன், அதிகாரப்பூர்வ இணையதளத்தில் தொலைபேசி எண்களைச் சரிபார்க்கவும்."
 
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "இவற்றுக்கு அமைப்பின் இணையதளத்தைப் பார்க்கவும்: {list}."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
 msgstr "உங்களுக்கான திட்டங்களைச் சரிபார்க்கிறது"
@@ -430,6 +430,7 @@ msgid "contact details"
 msgstr "தொடர்பு விவரங்கள்"
 
 #. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
 #: src/components/schemes/scheme-detail.tsx
 msgid "Contact details"
 msgstr "தொடர்பு விவரங்கள்"
@@ -922,6 +923,11 @@ msgstr "நாங்கள் சேர்க்காத திட்டம் 
 #: src/components/landing/shared/language-toggle.tsx
 msgid "Language: {currentLanguage}"
 msgstr "மொழி: {currentLanguage}"
+
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "கடைசியாகப் புதுப்பிக்கப்பட்டது"
 
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
@@ -1641,6 +1647,11 @@ msgstr "பதில் முடிவதற்குள் இணைப்ப�
 #: src/app/(main)/contribute/page.tsx
 msgid "The official webpage where details about this scheme can be found"
 msgstr "இந்தத் திட்டத்தைப் பற்றிய விவரங்களைக் காணக்கூடிய அதிகாரப்பூர்வ இணையப்பக்கம்"
+
+#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "இந்த விவரங்கள் ஆங்கிலத்தில் உள்ளன. இவை பற்றி உங்கள் மொழியில் <0>உரையாடலில் கேட்கலாம்</0>."
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"

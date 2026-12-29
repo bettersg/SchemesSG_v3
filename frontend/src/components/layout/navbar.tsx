@@ -178,13 +178,13 @@ export function Navbar() {
     >
       <nav
         ref={navRef}
-        className="relative mx-auto h-full flex max-w-7xl items-center justify-between px-6"
+        className="relative mx-auto h-full flex max-w-7xl items-center justify-between px-5 sm:px-6"
       >
         <a
           ref={logoRef}
           href="/"
           onClick={handleSearchEntryClick}
-          className="flex items-center gap-2 font-serif text-xl tracking-tight cursor-pointer"
+          className="flex min-h-11 items-center gap-2 font-serif text-xl tracking-tight cursor-pointer max-sm:-ml-2"
         >
           <Image
             src="/logo.svg"
@@ -220,7 +220,7 @@ export function Navbar() {
                     className={cn(
                       "w-fit text-sm font-medium rounded-full cursor-pointer",
                       cssTransition.colorsState,
-                      "text-neutral-500",
+                      "text-neutral-600",
                       "hover:text-neutral-900",
                       "aria-selected:bg-(--schemes-amber-400) aria-selected:font-semibold aria-selected:text-neutral-900 aria-selected:shadow-surface",
                       "motion-reduce:transition-none",
@@ -253,7 +253,7 @@ export function Navbar() {
             href="/whats-new"
             aria-current={onWhatsNew ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-neutral-500 hover:text-neutral-900",
+              "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-neutral-600 hover:text-neutral-900",
               cssTransition.colorsState,
               onWhatsNew && "font-semibold text-neutral-900",
             )}
