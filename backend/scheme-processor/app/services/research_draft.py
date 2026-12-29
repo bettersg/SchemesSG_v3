@@ -134,7 +134,7 @@ def address_key(url: str) -> str:
 def on_page(number: str, text: str) -> bool:
     """Whether a page shows this phone number, however it is spaced, and not only as part of a longer number or an ID."""
     digits = r"[\s\-().\u00a0\u2010-\u2015]*".join(re.sub(r"\D", "", number))
-    return bool(re.search(rf"(?<![\w-])(?:\+?65[\s-]*)?\(?{digits}(?!\w|-\w{{3,}})", text))
+    return bool(re.search(rf"(?<![\w-])(?:\+?65[\s-]*)?\(?{digits}(?!-?\w)", text))
 
 
 def unknown_contacts(text: str, run: Research) -> List[str]:

@@ -1094,6 +1094,7 @@ def test_steps_that_another_listing_also_has_are_questioned_once_and_noted(monke
         ("Tel:(65) 6294 2350.", True),
         ("6294 2350/6123 4567", True),
         ('<div data-id="62942350-1b67">', False),
+        ('<div data-id="62942350-12">', False),
         ("Ref 1629423501", False),
         ("img_62942350.png", False),
     ],
