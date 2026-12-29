@@ -21,7 +21,7 @@ export const SCHEME_DETAIL: RawScheme = {
   eligibility:
     "Applicants must live in Singapore and complete a household needs assessment.",
   how_to_apply:
-    "Apply online with identification and recent household income documents.",
+    'Apply online with identification and recent household income documents [1](https://support.example.test/apply "Bright Start: how to apply (2026)").',
   link: EXTERNAL_SCHEME_URL,
   planning_area: ["Central"],
   service_area: "Islandwide",

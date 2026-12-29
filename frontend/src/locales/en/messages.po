@@ -33,7 +33,7 @@ msgid "(new since your last visit)"
 msgstr "(new since your last visit)"
 
 #. Read out after a link that opens a new tab
-#: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/opens-in-new-tab.tsx
 msgid "(opens in a new tab)"
 msgstr "(opens in a new tab)"
 
@@ -1526,6 +1526,11 @@ msgstr "Skip hours of searching across agency websites. Describe your situation,
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
 msgstr "Sorting through the possibilities"
+
+#. Read out for a small number after a fact on a scheme page. It opens a card that links to the web page the fact comes from. {number} is the number and {name} the title of that page
+#: src/components/schemes/citation.tsx
+msgid "Source {number}: {name}"
+msgstr "Source {number}: {name}"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts

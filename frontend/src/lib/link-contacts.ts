@@ -8,7 +8,7 @@ const WEB = String.raw`(?:https?:\/\/|www\.)[^\s<>()\[\]*\x60]*[^\s<>()\[\]*\x60
  */
 const PHONE = String.raw`(?<![\w$-])(?:\+65[ -]?)?(?:[3689]\d{3} ?\d{4}|[689]\d{3}-\d{4}|1800(?:[ -]?\d){7})(?![\w-])`;
 // Code and existing Markdown links come first, so they are matched whole and left alone.
-const CONTACT = new RegExp(String.raw`\x60[^\x60\n]*\x60|\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)|<[^>\s]+>|(${EMAIL})|(${WEB})|(${PHONE})`, "g");
+const CONTACT = new RegExp(String.raw`\x60[^\x60\n]*\x60|\[(?:[^\[\]]|\[[^\]]*\])*\]\((?:\S+?\s+"(?:\\.|[^"\\])*"|[^)]*)\)|<[^>\s]+>|(${EMAIL})|(${WEB})|(${PHONE})`, "g");
 
 /** Turn the phone numbers, emails and web addresses typed in scheme text into Markdown links. */
 export function linkContacts(text: string): string {

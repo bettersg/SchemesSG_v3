@@ -22,12 +22,15 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import StatusBanner from "@/components/feedback/status-banner";
 import { CompactFooter } from "@/components/layout/footer";
+import Citation from "@/components/schemes/citation";
+import { OpensInNewTab } from "@/components/schemes/opens-in-new-tab";
 import SchemeLogo from "@/components/schemes/scheme-logo";
 import SchemeTags from "@/components/schemes/scheme-tags";
 import SimilarSchemes from "@/components/schemes/similar-schemes";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { track } from "@/lib/analytics";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
+import { isCitation, keepCitationsTogether, withoutCitations } from "@/lib/citations";
 import { keepPhoneLinks, linkContacts, phoneHref } from "@/lib/link-contacts";
 import {
   getSchemeCategory,
@@ -105,8 +108,9 @@ function normalizeBulletMarkdown(text: string): string {
   return out.join("\n");
 }
 
-/** A link inside scheme text. */
-function TextLink({ href = "", children }: { href?: string; children?: ReactNode }) {
+/** A link inside scheme text, or the source of a fact in it. */
+function TextLink({ href = "", title, children }: { href?: string; title?: string; children?: ReactNode }) {
+  if (isCitation(children, href)) return <Citation number={String(children)} href={href} title={title} />;
   const external = /^https?:/.test(href);
   // Web links are left to Enhanced Measurement, like the address link below.
   const onClick = () => {
@@ -126,20 +130,11 @@ function TextLink({ href = "", children }: { href?: string; children?: ReactNode
   );
 }
 
-function OpensInNewTab() {
-  return (
-    <span className="sr-only">
-      {" "}
-      <Trans comment="Read out after a link that opens a new tab">(opens in a new tab)</Trans>
-    </span>
-  );
-}
-
 /** Text from the scheme's record. It is English whatever language the page is in. */
 function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
     <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
-      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[markKeyFacts]}>
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[markKeyFacts, keepCitationsTogether]}>
         {linkContacts(normalizeBulletMarkdown(text))}
       </Markdown>
     </div>
@@ -590,7 +585,7 @@ function SearchEntry({ schemeId, schemeName }: Pick<Scheme, "schemeId" | "scheme
 
 /** Roughly how many lines a text takes in one of the two lower columns. */
 const linesOf = (text: string) =>
-  text.split("\n").reduce((lines, line) => lines + Math.ceil(line.length / 55), 0);
+  withoutCitations(text).split("\n").reduce((lines, line) => lines + Math.ceil(line.length / 55), 0);
 
 type SchemeDetailProps = { scheme: Scheme } & SchemePageData;
 

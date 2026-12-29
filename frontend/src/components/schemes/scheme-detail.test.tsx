@@ -313,6 +313,23 @@ describe("SchemeDetail", () => {
     );
   });
 
+  it("turns a link that is only a number into a source, and leaves other links and phone numbers alone", () => {
+    render(
+      page({
+        scheme: {
+          ...kidneyFund,
+          eligibilityText: 'Donors aged 21 and above [1](https://nkf.test/fund "Donor fund (2026)") [2](https://moh.test/rules)',
+          howToApply: "Fill in the [form](https://nkf.test/form) or call 65062187",
+        },
+      }),
+    );
+
+    expect(screen.getByRole("button", { name: "Source 1: Donor fund (2026)" })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: "Source 2: moh.test" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /^form/ })).toHaveAttribute("href", "https://nkf.test/form");
+    expect(screen.getByRole("link", { name: "65062187" })).toHaveAttribute("href", "tel:65062187");
+  });
+
   it("says which area a scheme's one address is in", () => {
     render(page());
 

@@ -37,7 +37,7 @@ const e2eSchemes = [
     eligibility:
       "Applicants must live in Singapore and complete a household needs assessment.",
     how_to_apply:
-      "Apply online with identification and recent household income documents.",
+      'Apply online with identification and recent household income documents [1](https://support.example.test/apply "Bright Start: how to apply (2026)").',
     link: "https://support.example.test/bright-start",
     planning_area: ["Central"],
     service_area: "Islandwide",

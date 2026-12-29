@@ -41,6 +41,13 @@ test("mobile scheme details remain accessible and actionable", async ({
   await page.getByRole("link", { name: "How to apply" }).click();
   await expect(page.getByRole("heading", { name: "How to apply" })).toBeInViewport();
 
+  // Where a fact comes from: a tap opens the card and leaves the page alone.
+  await page.getByRole("button", { name: "Source 1: Bright Start: how to apply (2026)" }).tap();
+  await expect(page.getByRole("link", { name: /Bright Start: how to apply \(2026\)/ })).toBeInViewport({ ratio: 1 });
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+  await page.touchscreen.tap(200, 100);
+  await expect(page.getByRole("link", { name: /Bright Start: how to apply \(2026\)/ })).toHaveCount(0);
+
   await page.getByRole("link", { name: "Similar" }).click();
   await expect(page).toHaveURL(/#similar$/);
   await expect(

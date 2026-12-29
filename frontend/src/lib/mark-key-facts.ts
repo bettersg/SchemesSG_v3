@@ -20,7 +20,7 @@ const KEY_FACT = new RegExp(
   "gi",
 );
 
-type HastNode = {
+export type HastNode = {
   type: string;
   value?: string;
   tagName?: string;
