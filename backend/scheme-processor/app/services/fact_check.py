@@ -20,7 +20,8 @@ EMERGENCY = "If you are in danger now, call the police on 999."
 # What a listing says when no page states it. It must stay true even if a page does and we failed to find it, and it must
 # not carry a rule of its own, because it needs no proof.
 ASK = re.compile(
-    r"(?:For [^.,\n\d]{3,60}, )?[Cc]ontact [^,\n\d]{2,90}? to "
+    r"(?:For (?![^,\n]*\b(?:refer\w*|must|only|if|under|over|above|below|age[ds]?|income|citizens?|residents?)\b)[^.,\n\d]{3,60}, )?"
+    r"[Cc]ontact (?P<who>[^,\n\d]{2,90}?) to "
     r"(?:ask how to (?:apply|join|register)|check (?:if you|who) can (?:apply|join))\."
 )
 SET_PHRASE = re.compile(f"{re.escape(EMERGENCY)}|{ASK.pattern}")
@@ -107,6 +108,24 @@ class FactCheck(BaseModel):
 
 def _bare(line: str) -> str:
     return re.sub(r"^\s*(?:-|\d+\.)\s+", "", line).strip()
+
+
+def name_provider(text: str, agency: str, scheme: str) -> str:
+    """Make the advice to ask name the provider. It needs no proof, so it must not send people to someone else or hold a
+    rule, as in "Contact the hospital within five days of discharge to ask how to apply."."""
+    words = re.findall(r"\w+", agency)
+    initials = {"".join(word[0] for word in words).lower(), "".join(word[0] for word in words if word[0].isupper()).lower()}
+    known = {word.lower() for word in [*words, *re.findall(r"\w+", scheme)]} | initials
+    known |= {"the", "provider", "organisation", "school", "centre", "team"}
+    provider = agency if 2 <= len(agency) <= 90 else "the provider"
+
+    def fix(found: re.Match) -> str:
+        who = found["who"]
+        if {word.lower() for word in re.findall(r"\w+", who)} <= known:
+            return found.group()
+        return found.group().replace(who, provider, 1)
+
+    return ASK.sub(fix, text)
 
 
 def statement(line: str) -> str:
@@ -212,14 +231,16 @@ def _scope_problem(item: Evidence, pages: Dict[str, str], schemes: List[str], si
 
 
 def about_scheme(evidence: List[Evidence], pages: Dict[str, str], schemes: List[str], site: str) -> List[Evidence]:
-    """The entries whose page counts. The second check sees only these, so one good quote can't carry a joined line."""
+    """The entries with a page that counts, and that page as their url. The second check sees only these pages, so one good
+    quote can't carry a joined line."""
     plain_pages = {url: plain(page) for url, page in pages.items()}
-    return [
-        item
-        for item in evidence
-        if (on := {url: page for url, page in plain_pages.items() if find_quote(page, item.quote)})
-        and not _scope_problem(item, on, schemes, site, rule=False)
-    ]
+    counted = []
+    for item in evidence:
+        for url, page in plain_pages.items():  # the same quote can also be on a page that doesn't count
+            if find_quote(page, item.quote) and not _scope_problem(item, {url: page}, schemes, site, rule=False):
+                counted.append(item.model_copy(update={"url": url}))
+                break
+    return counted
 
 
 def missing_proof(
@@ -310,16 +331,14 @@ async def check_lines(
     find_missing: bool = False,
     unquoted_from: str = "",
 ) -> tuple[Dict[str, LineCheck], List[str]]:
-    """Second opinion on these lines. Returns (failed line -> verdict, conditions left out). Raises if the call fails.
+    """Second opinion on these lines, with evidence from about_scheme(). Returns (failed line -> verdict, conditions left out). Raises if the call fails.
     `unquoted_from`, the scheme's link, adds opened pages of that site that the draft doesn't quote, to find what it dropped."""
     if not lines and not find_missing:
         return {}, []
     quotes: Dict[str, List[str]] = {}
     for item in evidence:
-        for url, page in pages.items():
-            if find_quote(plain(page), item.quote):
-                quotes.setdefault(url, []).extend(filter(None, (item.quote, item.names_scheme)))
-                break
+        if item.url in pages:
+            quotes.setdefault(item.url, []).extend(filter(None, (item.quote, item.names_scheme)))
     sources = "\n\n".join(f"<page url={url!r}>\n{_excerpt(pages[url], found)}\n</page>" for url, found in quotes.items())
     if unquoted_from:
         for url, text in _unquoted(pages, quotes, unquoted_from).items():
@@ -341,12 +360,7 @@ def usable_correction(line: str, check: LineCheck, evidence: List[Evidence], pag
     """The checker's rewrite of a partly right line, if every number in it is on a page the line was quoted from."""
     if check.verdict != "partly" or not check.correction.strip():
         return ""
-    cited = [
-        plain(page)
-        for item in evidence_for(line, evidence)
-        for page in pages.values()
-        if find_quote(plain(page), item.quote)
-    ]
+    cited = [plain(pages[item.url]) for item in evidence_for(line, evidence) if item.url in pages]
     return _bare(check.correction) if numbers_in(plain(check.correction)) <= numbers_in(" ".join(cited)) else ""
 
 

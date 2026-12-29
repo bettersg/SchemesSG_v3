@@ -182,6 +182,22 @@ def test_text_shown_only_after_a_click_is_found_and_can_be_quoted():
     assert 'The words "Other School" are not on this page.' in web_reader.describe(page, 1000, name="Other School")
 
 
+def test_hidden_text_is_found_even_when_the_page_also_shows_the_name():
+    data = r'{"title":"Delta School","content":"Ages 16 to 18 only. A hospital doctor must send the referral before 30 September."}'
+    shown = "Welcome to Delta School. " + "We teach work skills to young people in the west of Singapore. " * 3
+    page = web_reader.parse_html(f"<main>{shown}</main><script>x('{data}')</script>".encode(), "https://moe.gov.sg/delta")
+
+    web_reader.describe(page, 1000, name="Delta School")
+    once = page.text
+    web_reader.describe(page, 1000, name="Delta School", find="Delta School")
+
+    assert "must send the referral before 30 September" in once
+    assert page.text == once  # asking again adds nothing
+    plain = web_reader.parse_html(f"<head><style>.delta-school {{}}</style></head><main>{shown}</main>".encode(), "https://moe.gov.sg/d")
+    web_reader.describe(plain, 1000, name="Delta School")
+    assert web_reader.HIDDEN_MARK not in plain.text  # nor does a page that hides nothing
+
+
 def test_a_scanned_pdf_is_reported_not_guessed(monkeypatch):
     monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/pdf", pdf_bytes("", "")))
 
@@ -510,6 +526,21 @@ def test_a_checked_link_lost_in_a_rewrite_is_put_back():
 
     assert research_agent._relink(text, links) == text.replace("Use BRIGHT", "Use [BRIGHT](https://bright.gov.sg/sign-in)")
     assert research_agent._relink("Ask a doctor.", links) == "Ask a doctor."
+    other = "Use the [e-form](https://charity.sg/own-form). The e-form is short."
+    assert research_agent._relink(other, {"e-form": "https://shc.sg/form"}) == other  # the agent chose another form
+
+
+def test_a_link_from_a_rejected_step_is_not_put_back(monkeypatch):
+    step = {"line": "Fill in the Rochor form.", "quote": "To join, call our office", "url": LINK, "scope": "scheme"}
+    first = {**GOOD, "how_to_apply": "Fill in the [Rochor form](https://charity.sg/rochor).", "evidence": [*GOOD["evidence"], step]}
+    fixed = {"how_to_apply": "Call the charity's office. Ask for the Rochor form.\n\nEnquiries: 6294 2350"}
+    evidence = [{"line": "Call the charity's office. Ask for the Rochor form.", "quote": "To join, call our office", "url": LINK, "scope": "scheme"}]
+    model = ScriptedModel(
+        FIND, ("submit_draft", first), ("revise_draft", {**fixed, "evidence": evidence}),
+        verdict=lambda line: "unsupported" if line.startswith("Fill in") else "supported",
+    )  # fmt: skip
+
+    assert "charity.sg/rochor" not in research(monkeypatch, model)["llm_fields"]["how_to_apply"]
 
 
 def test_an_amount_about_the_organisation_may_stay_in_the_description():
@@ -569,6 +600,54 @@ def test_advice_to_ask_needs_no_proof_but_may_not_carry_a_rule():
     assert fact_check.claims(f"{ASK_STEPS}\nFor the portable subsidy, contact Allium Care Pte. Ltd. to ask how to apply.") == []
     rule = "Contact the hospital within 5 days of discharge to ask how to apply."
     assert fact_check.claims(rule) == [rule]
+    rule = "For patients referred by a doctor, contact Example Charity to ask how to apply."
+    assert fact_check.claims(rule) == ["For patients referred by a doctor,"]
+
+
+@pytest.mark.parametrize(
+    ("who", "named"),
+    [
+        ("the hospital within five days of discharge", "Kidney Dialysis Foundation (KDF)"),
+        ("a doctor", "Kidney Dialysis Foundation (KDF)"),
+        ("KDF", "KDF"),
+        ("the Kidney Dialysis Foundation", "the Kidney Dialysis Foundation"),
+    ],
+)
+def test_advice_to_ask_always_names_the_provider(who, named):
+    text = f"Contact {who} to ask how to apply.\n\nEnquiries: 6559 2630"
+
+    fixed = fact_check.name_provider(text, "Kidney Dialysis Foundation (KDF)", "Subsidised Haemodialysis")
+
+    assert fixed == f"Contact {named} to ask how to apply.\n\nEnquiries: 6559 2630"
+
+
+def test_the_second_check_reads_the_page_that_counts_not_another_with_the_same_quote():
+    other, own = "https://aic.sg/general", "https://example-charity.sg/enrol"
+    pages = {other: "A doctor must refer you. General rule.", own: "A doctor must refer you. Our own rule."}
+    item = Evidence(line="A doctor must refer you", quote="a doctor must refer you", url=other, scope="scheme")
+
+    assert [entry.url for entry in fact_check.about_scheme([item], pages, ["Befriending"], LINK)] == [own]
+
+
+def test_a_correction_that_was_not_applied_does_not_clear_the_wrong_line(monkeypatch):
+    wrong = "Living in Rochor"
+    monkeypatch.setattr(research_agent, "replace_line", lambda text, _old, _new: text)
+    model = ScriptedModel(
+        FIND, ("submit_draft", GOOD), verdict=lambda line: "partly" if line == wrong else "supported", correction="Living near Rochor"
+    )
+
+    assert research(monkeypatch, model)["llm_fields"]["eligibility"] == "- Aged 60 or above"
+
+
+def test_a_missing_condition_stays_known_until_the_draft_has_it(monkeypatch):
+    rule = "Only a hospital can refer you to the interim service. " * 5
+    url = "https://www.example-charity.sg/interim"
+    monkeypatch.setattr(web_reader, "read_page", lambda _url: web_reader.Page(url=url, text=rule))
+    model = ScriptedModel(FIND, ("read_page", {"url": url}), ("submit_draft", GOOD), ("revise_draft", {"notes": "x"}), missing=["A hospital refers"])
+
+    research(monkeypatch, model)
+
+    assert len(model.checked) == 2 and all("Only a hospital can refer you" in prompt for prompt in model.checked)
 
 
 def test_a_year_may_come_from_elsewhere_on_the_quoted_page_but_no_other_number_may():

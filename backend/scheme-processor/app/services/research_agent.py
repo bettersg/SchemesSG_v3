@@ -34,8 +34,10 @@ from app.services.fact_check import (
     keep_proven,
     line_key,
     missing_proof,
+    name_provider,
     plain,
     replace_line,
+    statement,
     unknown_amounts,
     usable_correction,
 )
@@ -145,7 +147,7 @@ class Research:
     last_checked: Optional["Research"] = None  # copy of this state after the last full check
     links: set = field(default_factory=set)
     working_links: Dict[str, bool] = field(default_factory=dict)
-    step_links: Dict[str, str] = field(default_factory=dict)  # link text -> address, from every draft of how_to_apply
+    step_links: Dict[str, str] = field(default_factory=dict)  # link text -> address, from steps that passed the check
     rejections: int = 0
     compared: bool = False
     searched: bool = False
@@ -317,6 +319,7 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
     """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
+    look_for_missing = first_try or bool(run.left_out)
     counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
     failed, left_out = await check_lines(
         checker,
@@ -325,8 +328,8 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
         lines,
         counted,
         run.pages,
-        find_missing=first_try or bool(run.left_out),
-        unquoted_from=draft.link if first_try else "",
+        find_missing=look_for_missing,
+        unquoted_from=draft.link if look_for_missing else "",
     )
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
@@ -341,9 +344,12 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
     for line, text in better.items():
         if text in wrong:
             continue
-        for name in PROVEN_FIELDS:
-            setattr(draft, name, replace_line(getattr(draft, name), line, text))
-        draft.description = draft.description.replace(line, text)
+        fixed = {name: replace_line(getattr(draft, name), line, text) for name in PROVEN_FIELDS}
+        fixed["description"] = draft.description.replace(line, text)
+        if all(value == getattr(draft, name) for name, value in fixed.items()):
+            continue  # not applied, so the wrong line must stay marked
+        for name, value in fixed.items():
+            setattr(draft, name, value)
         draft.evidence.extend(item for item in evidence if item.line == text)
         run.proven.add(line_key(text))
         del failed[line]
@@ -437,12 +443,15 @@ def _tools(run: Research, checker) -> List[StructuredTool]:
         return await review(run.draft.model_copy(update=changes))
 
     async def review(draft: SchemeDraft) -> str:
-        run.draft = draft
+        spaced = {name: re.sub(r"[ \t\u00a0]+", " ", getattr(draft, name)) for name in ("description", *PROVEN_FIELDS)}
+        named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
+        run.draft = draft = draft.model_copy(update={**spaced, **named})
         run.problems = check_draft(run.draft, run)
-        bad = _bad_links(draft.how_to_apply, run)
-        run.step_links.update({label: url for label, url in LINK.findall(draft.how_to_apply) if url not in bad})
         first_try = run.rejections == 0
         await _prove(run, checker)
+        bad = _bad_links(draft.how_to_apply, run)
+        passed = [line for line in draft.how_to_apply.splitlines() if line_key(statement(line)) in run.proven]
+        run.step_links.update({label: url for label, url in LINK.findall("\n".join(passed)) if url not in bad})
         if run.double_checked:
             run.last_checked = replace(run, problems=dict(run.problems), last_checked=None)
         if first_try and (advice := _unopened_pdfs(run)):
@@ -562,7 +571,7 @@ def _source(text: str, run: Research) -> Optional[str]:
 def _relink(text: str, links: Dict[str, str]) -> str:
     """Put back a checked link that a later rewrite of the same words dropped."""
     for label, url in links.items():
-        if url not in text:
+        if url not in text and f"[{label}](" not in text:
             parts = re.split(r"(\[[^\]]+\]\([^)]+\))", text)  # odd items are links already
             for i in range(0, len(parts), 2):
                 parts[i], done = re.subn(rf"(?<!\w){re.escape(label)}(?!\w)", lambda _: f"[{label}]({url})", parts[i], count=1)

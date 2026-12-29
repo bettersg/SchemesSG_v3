@@ -208,21 +208,31 @@ def passages_naming(page: Page, name: str) -> List[str]:
         return []
     pattern = re.compile(r"[\W_]+".join(map(re.escape, words)), re.IGNORECASE)
 
-    def around(text: str) -> List[str]:
+    def around(text: str, most: int) -> List[str]:
         found, shown_to = {}, 0
         for match in pattern.finditer(text):
             if match.start() >= shown_to:
                 shown_to = match.end() + NAME_CONTEXT_CHARS
                 before = text[max(0, match.start() - 60) : match.start()]  # page data often holds the same text twice
                 found.setdefault(before, text[max(0, match.start() - NAME_CONTEXT_CHARS) : shown_to].strip())
-        return list(found.values())[:4]
+        return list(found.values())[:most]
 
-    if not pattern.search(page.text) and page.source:
+    def runs(text: str) -> set:  # five words in a row, to tell new text from what the page shows
+        found = re.findall(r"\w+", re.sub(r"\]\([^)\s]*\)", "]", text).lower())
+        return set(zip(*(found[i:] for i in range(5))))
+
+    if page.source:
         text = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda code: chr(int(code.group(1), 16)), page.source)
+        text = re.sub(r"<(style|head)\b.*?</\1>", " ", text, flags=re.DOTALL | re.IGNORECASE)
         text = html.unescape(html.unescape(re.sub(r"\\+(?:[nrt]|(?=\W))", " ", text)))
-        if hidden := around(re.sub(r"\s+", " ", re.sub(r"<[^>]{1,2000}>", " ", text))):
-            page.text += "".join(f"\n{HIDDEN_MARK}\n{passage}" for passage in hidden)
-    return around(page.text)
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,2000}>", " ", text))
+        shown = runs(page.text)
+        for passage in around(text, most=8):
+            if len(runs(passage) - shown) > len(runs(passage)) / 2:
+                page.text += f"\n{HIDDEN_MARK}\n{passage}"
+                shown |= runs(passage)
+    visible, _, hidden = page.text.partition(HIDDEN_MARK)
+    return [*around(visible, most=5), *around(hidden, most=3)]
 
 
 def exa_enabled() -> bool:
