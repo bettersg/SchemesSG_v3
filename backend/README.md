@@ -198,16 +198,24 @@ Separate service for heavy processing tasks.
 After the crawl, one LangGraph loop (`app/services/research_agent.py`) fills in the listing, so the Slack form opens
 with researched values. Its rules are in `app/services/research_prompt.py`.
 
-- **Tools**: `read_page`, `web_search` (Exa), `find_listed_schemes` and `submit_draft`. It can't write anything.
-- **Checks in code**: each phone, email, postal code and link must be on a page it opened. It must also look for
-  duplicates and check that the scheme still runs. A draft that fails goes back to the agent, up to three times. A
-  contact that still fails is left out, and the card says why.
-- **Limits**: 14 turns and up to 170 seconds. It opens public web addresses only.
-- **Fallback**: if it returns no draft, the pipeline uses the single extraction call and regex contacts, as before.
+- **Tools**: `read_page` (web pages, and PDFs with search inside them), `web_search` (Exa), `find_listed_schemes`,
+  `submit_draft` and `revise_draft`. It can't write anything.
+- **Eligibility and how to apply** (`fact_check.py`): every line needs an exact quote from a page it opened, with every
+  number in that quote. A second model call then compares each line with the page. A partly right line gets a corrected
+  wording, which must pass the same check. A line that still fails is removed, and the card says why. Amounts in the
+  description need the same proof.
+- **Other checks in code**: phones, emails, the postal code and links must be on a page it opened, and links must work.
+  The address must give one of the site's 55 planning areas. It must look for duplicates, open the page's documents and
+  check that the scheme still runs. A draft that fails goes back to the agent, up to three times.
+- **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
+  confirmed, or when the fallback was used.
+- **Limits**: 14 turns and up to 170 seconds. It opens public web addresses only. It can't read scanned PDFs, and it
+  leaves fee tables out.
+- **Fallback**: if it returns no draft, the pipeline uses the single extraction call and regex contacts.
 - **Hostile pages**: if Azure finds text that tries to control the model, the entry goes to manual review with nothing
   filled in.
 - **`EXA_API_KEY`** is optional. Without it there is no web search, and sites that block us can't be read. Declare the
-  secret in `bettersg/schemessg-infra`, then run `deploy.sh`, which adds it once it exists.
+  secret in `bettersg/schemessg-infra`; `deploy.sh` adds it once it has a value.
 
 ### Local Testing
 ```bash

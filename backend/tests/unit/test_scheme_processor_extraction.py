@@ -169,11 +169,11 @@ def test_empty_llm_stage_is_flagged_for_review_not_completed(pipeline, monkeypat
     assert slack_data["processing_status"] == "needs_review"
 
 
-def test_populated_llm_stage_stays_completed(pipeline, monkeypatch):
+def test_fields_from_the_fallback_are_flagged_as_unchecked(pipeline, monkeypatch):
     result, final_update, _ = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
 
-    assert result["status"] == "completed"
-    assert final_update["pipeline_error"] is None
+    assert result["status"] == "needs_review"
+    assert "check eligibility, how to apply and contacts" in final_update["pipeline_error"]
 
 
 RESEARCHED = {
@@ -183,7 +183,7 @@ RESEARCHED = {
     "planning_area": "BUKIT BATOK",
     "llm_fields": {"phone": "6569 0381", "email": None, "llm_description": "Centres for seniors.", "agency": "Fei Yue"},
     "link_text": "Active ageing page text",
-    "research": {"concern": "none", "duplicate_of": None, "notes": "The name changed.", "sources": []},
+    "research": {"concern": "none", "duplicate_of": None, "notes": "The name changed.", "to_check": []},
 }
 
 
@@ -219,3 +219,15 @@ def test_a_page_that_attacks_the_model_goes_to_manual_review_without_its_contact
     assert result["status"] == entry["pipeline_status"] == card["processing_status"] == "needs_review"
     assert "tries to control AI tools" in entry["pipeline_error"]
     assert entry["llm_fields"] == {}
+
+
+def test_a_missing_planning_area_is_flagged(pipeline, monkeypatch):
+    monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_: {})
+    problem = "no confirmed address, so no planning area"
+    research = {**RESEARCHED, "planning_area": None, "research": {**RESEARCHED["research"], "to_check": [problem]}}
+
+    result, entry, _ = run_pipeline(pipeline, monkeypatch, {}, research=research)
+
+    assert result["status"] == "needs_review"
+    assert problem in entry["pipeline_error"]
+    assert entry["planning_area"] == "No Location"

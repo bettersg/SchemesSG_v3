@@ -153,9 +153,18 @@ async def process_scheme(
                 processing_status = "needs_review"
             elif "Error" in error_msg:
                 processing_status = "scraping_failed"
+        elif research and research["research"]["to_check"]:
+            error_msg = f"MANUAL_REVIEW_NEEDED: {'; '.join(research['research']['to_check'])}"
+            processing_status = "needs_review"
         elif llm_failed:
             # Regex contacts alone must not pass for a completed extraction
             error_msg = "MANUAL_REVIEW_NEEDED: LLM extraction returned no fields, only regex contacts"
+            processing_status = "needs_review"
+        elif not research:
+            error_msg = (
+                "MANUAL_REVIEW_NEEDED: research didn't finish. These fields come from one quick read of the page; "
+                "check eligibility, how to apply and contacts against it"
+            )
             processing_status = "needs_review"
 
         processed_data = {

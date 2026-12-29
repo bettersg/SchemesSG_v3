@@ -13,12 +13,29 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, TypedDict
+from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict
 from urllib.parse import urlsplit
 
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
-from app.services.extraction import is_generic_email
+from app.services.extraction import extract_contacts, is_generic_email
+from app.services.fact_check import (
+    ASK_ELIGIBILITY,
+    ASK_STEPS,
+    PROVEN_FIELDS,
+    Evidence,
+    amount_sentences,
+    check_lines,
+    claims,
+    find_quote,
+    keep_proven,
+    line_key,
+    missing_proof,
+    plain,
+    replace_line,
+    unknown_amounts,
+    usable_correction,
+)
 from app.services.research_prompt import RESEARCH_PROMPT
 from app.services.web_reader import Page
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -35,13 +52,16 @@ API_VERSION = "2025-04-01-preview"
 MODEL_TIMEOUT_SECONDS = 60
 MAX_TURNS = 14
 MAX_REJECTIONS = 3
-WRAP_UP_SECONDS = 45  # kept back so the model can still submit when time runs short
+WRAP_UP_SECONDS = 60  # kept back so the model can still submit when time runs short
 PAGE_CHARS = 7000
 SUBMITTED_PAGE_CHARS = 12000
 LIVE_FIELDS = (
     "scheme", "agency", "link", "image", "address", "planning_area", "phone", "email", "description", "eligibility",
     "how_to_apply", "summary", "search_booster", "service_area", "status",
 )  # fmt: skip
+FORM_CHARS = 2900  # the Slack form cuts a longer field off
+LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
 
@@ -70,9 +90,34 @@ class SchemeDraft(BaseModel):
     description: str
     eligibility: str
     how_to_apply: str
+    evidence: List[Evidence] = Field(
+        description="Proof for every line of eligibility and how_to_apply, and every sentence of description with an amount"
+    )
     concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
     notes: str = ""
+
+
+class DraftChanges(BaseModel):
+    """Only the fields to change. New evidence is added to what was submitted before."""
+
+    scheme: Optional[str] = None
+    link: Optional[str] = None
+    agency: Optional[str] = None
+    image: Optional[str] = None
+    address: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    service_area: Optional[str] = None
+    summary: Optional[str] = None
+    search_booster: Optional[str] = None
+    description: Optional[str] = None
+    eligibility: Optional[str] = None
+    how_to_apply: Optional[str] = None
+    evidence: Optional[List[Evidence]] = None
+    concern: Optional[Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"]] = None
+    duplicate_of: Optional[str] = None
+    notes: Optional[str] = None
 
 
 @dataclass
@@ -83,9 +128,17 @@ class Research:
     target_id: Optional[str] = None
     known_images: set = field(default_factory=set)  # already shown on the site, so not fetched again
     pages: Dict[str, str] = field(default_factory=dict)
+    opened: Dict[str, Page] = field(default_factory=dict)
+    submitted_pdfs: List[str] = field(default_factory=list)  # linked or embedded in the submitted page
     draft: Optional[SchemeDraft] = None
     problems: Dict[str, str] = field(default_factory=dict)
     planning_area: Optional[str] = None
+    proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
+    unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
+    left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
+    double_checked: bool = False
+    links: set = field(default_factory=set)
+    working_links: Dict[str, bool] = field(default_factory=dict)
     rejections: int = 0
     compared: bool = False
     searched: bool = False
@@ -108,6 +161,39 @@ def _same_page(a: str, b: str) -> bool:
     return key(a) == key(b)
 
 
+def _address_key(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", url.lower()).split("#")[0].rstrip("/.,)")
+
+
+def _unknown_contacts(text: str, run: Research, digits: str) -> List[str]:
+    """Phones and emails written in a text field that no opened page shows."""
+    found = extract_contacts(LINK.sub(r"\1", text))
+    unknown = [phone for phone in found.phones if phone not in digits]
+    return unknown + [email for email in found.emails if email.lower() not in run.text.lower()]
+
+
+def _bad_links(text: str, run: Research) -> Dict[str, str]:
+    """Links in a text field that must not be shown: not found on an opened page, or not working."""
+    known = {_address_key(url) for url in [*run.links, *run.pages]}
+    bad = {}
+    for _, url in LINK.findall(text):
+        if _address_key(url) not in known:
+            bad[url] = "is not a link on any page you opened"
+        elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
+            bad[url] = "does not open"
+    return bad
+
+
+def _link_problems(text: str, run: Research) -> List[str]:
+    problems = [f"{url} {reason}" for url, reason in _bad_links(text, run).items()]
+    rest = re.sub(r"[\w.+-]+@[\w.-]+", "", LINK.sub("", text))
+    if plain_address := PLAIN_ADDRESS.search(rest):
+        problems.append(f"{plain_address.group()} can't be clicked; write it as [name of the page](full address)")
+    if re.search(r"\[(?:click )?(?:here|link|this link)\]\(", text, re.IGNORECASE):
+        problems.append("name the page in the link text, not here")
+    return problems
+
+
 def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
     """What is wrong with a draft, keyed by field. Contacts and the link must come from pages read in this run."""
     problems: Dict[str, str] = {}
@@ -126,13 +212,18 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
         problems["description"] = f"is {words} words; aim for 80 to 150"
     if len(re.findall(r"^- ", draft.eligibility, re.MULTILINE)) > 5:
         problems["eligibility"] = "has more than five bullets"
-    if len(draft.how_to_apply.split()) > 110:
-        problems["how_to_apply"] = "is too long; aim for about 80 words"
+    if len(LINK.sub(r"\1", draft.how_to_apply).split()) > 120:
+        problems["how_to_apply"] = "is too long; aim for about 80 words, or up to 110 when steps differ by service"
+    for name in ("description", *PROVEN_FIELDS):
+        if len(getattr(draft, name)) > FORM_CHARS:
+            problems[name] = f"is over {FORM_CHARS} characters, and the form cuts the rest off"
+        elif links := _link_problems(getattr(draft, name), run):
+            problems[name] = "; ".join(links)
     for name in ("description", "eligibility", "how_to_apply"):
         if re.search(r"[•●◦▪]|\*\*", getattr(draft, name)):
             problems[name] = 'use "- " for bullets, and no bold'
 
-    digits = re.sub(r"(?<=\d)[\s\-().\u00a0\u2010-\u2015]+(?=\d)", "", run.text)
+    digits = _digits(run.text)
     phones = _split(draft.phone)
     for phone in phones:
         if not CONTACT_PATTERN.fullmatch(phone):
@@ -148,12 +239,23 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
     if len(emails) > 2:
         problems["email"] = "give at most two addresses"
 
+    for name in ("description", *PROVEN_FIELDS):
+        if unknown := _unknown_contacts(getattr(draft, name), run, digits):
+            problems.setdefault(name, f"{', '.join(unknown)} is not on any page you opened")
+    if amounts := unknown_amounts(f"{draft.summary}\n{draft.description}", run.pages):
+        problems.setdefault("description", f"{', '.join(amounts)} is not on any page you opened")
+
     if draft.link and not any(_same_page(draft.link, url) for url in run.pages):
         problems["link"] = "open this page first, to check that it works"
     if draft.image and draft.image not in run.known_images and (reason := web_reader.image_problem(draft.image)):
         problems["image"] = f"can't be used: {reason}"
     run.planning_area = None
-    if draft.address:
+    if not draft.address:
+        problems["address"] = (
+            "is empty, so the scheme gets no planning area. Find the organisation's own office: look at its contact page, "
+            "footer and annual report, then search the web"
+        )
+    else:
         if not (postal := re.search(r"\b\d{6}\b", draft.address)):
             problems["address"] = "needs a 6-digit postal code"
         elif postal.group() not in run.text and not any(postal.group() in str(s.get("address")) for s in run.listed.values()):
@@ -167,14 +269,85 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
     return problems
 
 
-def _tools(run: Research) -> List[StructuredTool]:
-    def read_page(url: str) -> str:
-        """Open a web page or PDF. Returns its text, phones, emails, addresses, logo candidates and links."""
-        page = web_reader.read_page(url)
+def _unopened_pdfs(run: Research) -> str:
+    """The submitted page's PDFs, when none was opened. They often hold what the page leaves out."""
+    if run.submitted_pdfs and not any(web_reader.PAGE_MARK.search(page.text) for page in run.opened.values()):
+        return (
+            f"open the ones on the submitted page that may be about this scheme: {', '.join(run.submitted_pdfs[:5])}. "
+            "If none is, change nothing"
+        )
+    return ""
+
+
+async def _second_check(run: Research, checker, lines: List[str]) -> tuple:
+    """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
+    draft = run.draft
+    listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
+    failed, left_out = await check_lines(
+        checker, draft.scheme, listing, lines, draft.evidence, run.pages, recheck_missing=bool(run.left_out)
+    )
+    run.proven |= {line_key(line) for line in lines if line not in failed}
+
+    better = {line: usable_correction(line, check, draft.evidence, run.pages) for line, check in failed.items()}
+    better = {line: text for line, text in better.items() if text}
+    evidence = [
+        item.model_copy(update={"line": text})
+        for line, text in better.items()
+        for item in draft.evidence
+        if line_key(item.line) == line_key(line)
+    ]
+    wrong, _ = await check_lines(checker, draft.scheme, listing, list(better.values()), evidence, run.pages)
+    for line, text in better.items():
+        if text in wrong:
+            continue
+        for name in PROVEN_FIELDS:
+            setattr(draft, name, replace_line(getattr(draft, name), line, text))
+        draft.description = draft.description.replace(line, text)
+        draft.evidence.extend(item for item in evidence if item.line == text)
+        run.proven.add(line_key(text))
+        del failed[line]
+    return failed, left_out
+
+
+async def _prove(run: Research, checker) -> None:
+    """Check every line of eligibility and how_to_apply: first that its quote is real, then what it says."""
+    draft = run.draft
+    first_try = run.rejections == 0
+    run.unproven, run.double_checked = {}, False
+    lines = [line for name in PROVEN_FIELDS for line in claims(getattr(draft, name))] + amount_sentences(draft.description)
+    run.unproven.update(missing_proof(lines, draft.evidence, run.pages, run.proven))
+    lines = [line for line in lines if line not in run.unproven and line_key(line) not in run.proven]
+    try:
+        failed, left_out = await _second_check(run, checker, lines)
+        run.unproven.update({line: check.reason for line, check in failed.items()})
+        run.left_out = left_out
+        run.double_checked = True
+    except Exception as e:
+        logger.warning(f"Second check of eligibility and how_to_apply failed: {e}")
+    fields = {name: getattr(draft, name) for name in (*PROVEN_FIELDS, "description")}
+    for name, text in fields.items():
+        wrong = [f'"{line}" {reason}' for line, reason in run.unproven.items() if line in text]
+        if wrong:
+            run.problems.setdefault(name, "; ".join(wrong))
+    for name, placeholder in (("eligibility", ASK_ELIGIBILITY), ("how_to_apply", ASK_STEPS)):
+        if placeholder in fields[name] and first_try:
+            run.problems.setdefault(name, "look once more: open pages on referral, admission, services, FAQ and forms, "
+                                          "and any page linked as apply, join or contact. If you find nothing, keep this text")
+    if run.left_out and first_try:  # asked once; after that the reviewer is told instead
+        run.problems.setdefault("left out", "; ".join(run.left_out))
+
+
+def _tools(run: Research, checker) -> List[StructuredTool]:
+    def read_page(url: str, find: str = "") -> str:
+        """Open a web page or PDF. Returns its text, phones, emails, addresses, logo candidates, documents and links. For a
+        long document, give find: words to look for, such as "home care eligibility subsidy"."""
+        page = run.opened.get(url) or web_reader.read_page(url)
         if page.error:
             return f"Could not read {url}: {page.error}"
+        run.opened[url] = page
         run.pages[url] = run.pages[page.url] = page.text
-        return web_reader.describe(page, PAGE_CHARS)
+        run.links.update(target for target, _ in [*page.links, *page.documents])
+        return web_reader.describe(page, PAGE_CHARS, find)
 
     def web_search(query: str) -> str:
         """Search the web. Describe the page you want, for example "Legal Aid Bureau means test 2026". Results are
@@ -203,23 +376,39 @@ def _tools(run: Research) -> List[StructuredTool]:
         ]
         return json.dumps(found, ensure_ascii=False, default=str) if found else "No match."
 
-    def submit_draft(**fields: Any) -> str:
-        """Submit the finished draft. Returns "Accepted", or the problems to fix before you submit again."""
-        run.draft = SchemeDraft(**fields)
+    async def submit_draft(**fields: Any) -> str:
+        """Submit the finished draft. Returns "Accepted", or problems to fix with revise_draft."""
+        return await review(SchemeDraft(**fields))
+
+    async def revise_draft(**changes: Any) -> str:
+        """Fix the submitted draft: give only the fields that change. Returns "Accepted", or what is still wrong."""
+        if run.draft is None:
+            return "Nothing to revise yet. Use submit_draft."
+        changes = {name: value for name, value in changes.items() if value is not None}
+        changes["evidence"] = [*(changes.get("evidence") or []), *run.draft.evidence]
+        return await review(run.draft.model_copy(update=changes))
+
+    async def review(draft: SchemeDraft) -> str:
+        run.draft = draft
         run.problems = check_draft(run.draft, run)
+        first_try = run.rejections == 0
+        await _prove(run, checker)
+        if first_try and (advice := _unopened_pdfs(run)):
+            run.problems["documents"] = advice
         if not run.problems:
             run.done = True
             return "Accepted"
         run.rejections += 1
         if run.rejections >= MAX_REJECTIONS:
             run.done = True
-        return "Fix these, then submit again:\n" + "\n".join(f"- {k}: {v}" for k, v in run.problems.items())
+        return "Fix these with revise_draft:\n" + "\n".join(f"- {k}: {v}" for k, v in run.problems.items())
 
-    tools: List[Callable] = [read_page, find_listed_schemes]
+    tools = [read_page, find_listed_schemes]
     if web_reader.exa_enabled():
         tools.append(web_search)
     return [StructuredTool.from_function(tool) for tool in tools] + [
-        StructuredTool.from_function(submit_draft, args_schema=SchemeDraft)
+        StructuredTool.from_function(coroutine=submit_draft, args_schema=SchemeDraft),
+        StructuredTool.from_function(coroutine=revise_draft, args_schema=DraftChanges),
     ]
 
 
@@ -233,13 +422,14 @@ def _turns(state: AgentState) -> int:
 
 def build_graph(run: Research, model, wrap_up_at: float):
     """agent -> tools -> agent, until a draft is accepted or the turns run out."""
-    tools = _tools(run)
+    tools = _tools(run, model)
     explore = model.bind_tools(tools, tool_choice="required")
-    submit_only = model.bind_tools(tools, tool_choice="submit_draft")
+    submit_only = {name: model.bind_tools(tools, tool_choice=name) for name in ("submit_draft", "revise_draft")}
 
     async def agent(state: AgentState) -> dict:
         short = _turns(state) >= MAX_TURNS - MAX_REJECTIONS or time.monotonic() >= wrap_up_at
-        return {"messages": [await (submit_only if short else explore).ainvoke(state["messages"])]}
+        last = submit_only["revise_draft" if run.draft else "submit_draft"]
+        return {"messages": [await (last if short else explore).ainvoke(state["messages"])]}
 
     def after_tools(state: AgentState) -> str:
         return END if run.done or _turns(state) >= MAX_TURNS else "agent"
@@ -279,7 +469,8 @@ def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict]
         parts.append(f"Note with the request: {request_note[:1000]}")
     text = scraped.get("content") or ""
     if text:
-        page = Page(url=scheme_url, text=text, logos=[scraped["logo_url"]] if scraped.get("logo_url") else [])
+        page = web_reader.parse_scraped(text, scheme_url)
+        page.logos = [scraped["logo_url"]] if scraped.get("logo_url") else page.logos
         parts.append(
             "Already opened: the submitted page and some pages it links to.\n"
             + web_reader.describe(page, SUBMITTED_PAGE_CHARS)
@@ -289,15 +480,66 @@ def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict]
     return "\n\n".join(parts)
 
 
+def _digits(text: str) -> str:
+    """Text with separators between digits removed, so +65 6294-2350 contains 62942350."""
+    return re.sub(r"(?<=\d)[\s\-().\u00a0\u2010-\u2015]+(?=\d)", "", text)
+
+
+def _toll_free(match: re.Match) -> str:
+    digits = re.sub(r"\D", "", match.group(1))
+    return f"1800 {digits[:3]} {digits[3:]}"
+
+
+def _source(text: str, run: Research) -> Optional[str]:
+    """The page that most lines of a field are quoted from, so the reviewer can check it with one click. For a PDF, the
+    link opens at the right page."""
+    pages = []
+    for item in run.draft.evidence:
+        if item.line.strip("-0123456789. ") not in text:
+            continue
+        for url, page in run.pages.items():
+            if found := find_quote(plain(page), item.quote):
+                number = web_reader.pdf_page(plain(page), found.start())
+                pages.append(f"{url}#page={number}" if number else url)
+                break
+    return max(set(pages), key=pages.count) if pages else None
+
+
 def _result(run: Research) -> Optional[Dict[str, Any]]:
     """The last draft as pipeline values. A contact, link, logo or address that failed its check is left out."""
     draft = run.draft
     if draft is None:
         return None
+    placeholders = {"eligibility": ASK_ELIGIBILITY, "how_to_apply": ASK_STEPS}
     unusable = {name for name in ("phone", "email", "image", "address", "link", "duplicate_of") if name in run.problems}
-    value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump().items()}
+    value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump(exclude={"evidence"}).items()}
+    sources = {}
+    for name, placeholder in placeholders.items():
+        # An unknown contact can sit on the enquiries line, which has no quote of its own
+        lines = value[name].splitlines()
+        if name in run.problems:
+            bad = _unknown_contacts(value[name], run, _digits(run.text))
+            lines = [line for line in lines if not any(contact in line.replace(" ", "") for contact in bad)]
+            for url in _bad_links(value[name], run):
+                lines = [re.sub(rf"\[([^\]]+)\]\({re.escape(url)}\)", r"\1", line) for line in lines]
+        value[name] = keep_proven("\n".join(lines), run.unproven, placeholder)
+        if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
+            value[name] += f"\n\nEnquiries: {contacts}"
+        sources[name] = _source(value[name], run)
+    value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
     notes = [value["notes"]] if value["notes"] else []
-    notes += [f"Check {name}: {problem}." for name, problem in run.problems.items()]
+    hidden = (*PROVEN_FIELDS, "documents", "left out")
+    notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
+    notes += [f'Removed "{line}": {reason}.' for line, reason in run.unproven.items() if line not in value["description"]]
+    if run.left_out:
+        notes.append(f"Pages also say: {'; '.join(run.left_out)}.")
+    to_check = [f"{name.replace('_', ' ')} could not be confirmed" for name, text in placeholders.items() if text in value[name]]
+    if not run.double_checked:
+        to_check.append("eligibility and how to apply were not double-checked")
+    elif any(line in value["description"] for line in run.unproven):
+        to_check.append("an amount in the description is not confirmed")
+    if not (value["address"] and run.planning_area):
+        to_check.append("no confirmed address, so no planning area")
     return {
         "scheme_name": value["scheme"],
         "scheme_url": value["link"],
@@ -314,6 +556,9 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
             "duplicate_of": value["duplicate_of"] or None,
             "duplicate_name": (run.listed.get(value["duplicate_of"]) or {}).get("scheme"),
             "notes": " ".join(notes) or None,
+            "to_check": to_check,
+            "field_sources": sources,
+            "evidence": [item.model_dump() for item in draft.evidence],
             "sources": list(run.pages)[:20],
         },
     }
@@ -348,9 +593,16 @@ async def research_scheme(
         live = every.get(target_scheme_id) if target_scheme_id else None
         run.known_images = {s.get("image") for s in every.values() if s.get("status") != "retired"}
         run.listed = {i: s for i, s in every.items() if s.get("status") not in ("retired", "inactive")}
-        run.pages = {page["url"]: page["text"] for page in scraped.get("pages") or []}
-        if scraped.get("content"):
-            run.pages[scheme_url] = run.pages.get(scheme_url) or scraped["content"]
+        for url, text in [
+            *((page["url"], page["text"]) for page in scraped.get("pages") or []),
+            (scheme_url, scraped.get("content") or ""),
+        ]:
+            if text and url not in run.pages:
+                page = web_reader.parse_scraped(text, url)
+                run.pages[url] = page.text
+                run.links.update(target for target, _ in [*page.links, *page.documents])
+                if url == scheme_url or not run.submitted_pdfs:
+                    run.submitted_pdfs = [target for target, _ in page.documents]
         graph = build_graph(run, make_model(), wrap_up_at=started + budget_seconds - WRAP_UP_SECONDS)
         messages = [SystemMessage(RESEARCH_PROMPT), HumanMessage(_task(scheme_name, scheme_url, scraped, live, request_note))]
         async with asyncio.timeout(budget_seconds):

@@ -9,6 +9,7 @@ import re
 from typing import Optional
 
 import requests
+from app.constants import PLANNING_AREAS
 from loguru import logger
 
 
@@ -80,6 +81,10 @@ class PlanningAreaService:
                 logger.info(f"No geocoding results for: {search_value}")
                 return None
 
+            if postal_match and results[0].get("POSTAL") not in (None, search_value):
+                logger.info(f"OneMap found {results[0].get('POSTAL')} instead of {search_value}")
+                return None
+
             lat = results[0]["LATITUDE"]
             lon = results[0]["LONGITUDE"]
 
@@ -92,7 +97,7 @@ class PlanningAreaService:
             )
 
             pa_data = pa_response.json()
-            if pa_data and isinstance(pa_data, list) and pa_data[0].get("pln_area_n"):
+            if pa_data and isinstance(pa_data, list) and pa_data[0].get("pln_area_n") in PLANNING_AREAS:
                 planning_area = pa_data[0]["pln_area_n"]
                 logger.info(f"Planning area for '{search_value}': {planning_area}")
                 return planning_area

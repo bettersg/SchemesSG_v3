@@ -20,7 +20,6 @@ def truncate_text(text: str, max_length: int = 500) -> str:
 CONCERNS = {
     "duplicate": "Looks like a duplicate",
     "ended": "This scheme seems to have ended",
-    "not_for_individuals": "Not for individuals",
     "not_a_scheme": "Doesn't look like a scheme",
 }
 
@@ -32,8 +31,20 @@ def research_text(research: Dict[str, Any]) -> str:
     if concern:
         other = research.get("duplicate_of")
         lines.append(f":warning: *{concern}*" + (f" of *{research.get('duplicate_name')}* (`{other}`)" if other else ""))
+    if research.get("concern") == "not_for_individuals":
+        lines.append(":information_source: *For organisations, not individuals.* Keep it if the text says who applies.")
     if research.get("notes"):
         lines.append(truncate_text(research["notes"], 900))
+    checks = [
+        f"<{url}|{label}>"
+        for label, url in (
+            ("who can apply", (research.get("field_sources") or {}).get("eligibility")),
+            ("how to apply", (research.get("field_sources") or {}).get("how_to_apply")),
+        )
+        if url
+    ]
+    if checks:
+        lines.append(f"*Check against the source:* {' · '.join(checks)}")
     if research.get("submitted_name") != research.get("name"):
         lines.append(f"Submitted as: {truncate_text(research.get('submitted_name'), 150)}")
     if research.get("submitted_link") != research.get("link"):
