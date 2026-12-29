@@ -17,6 +17,30 @@ def truncate_text(text: str, max_length: int = 500) -> str:
     return text[:max_length] + "..."
 
 
+CONCERNS = {
+    "duplicate": "Looks like a duplicate",
+    "ended": "This scheme seems to have ended",
+    "not_for_individuals": "Not for individuals",
+    "not_a_scheme": "Doesn't look like a scheme",
+}
+
+
+def research_text(research: Dict[str, Any]) -> str:
+    """What the research agent wants the reviewer to know: a concern, a changed name or link, and its notes."""
+    lines = []
+    concern = CONCERNS.get(research.get("concern") or "")
+    if concern:
+        other = research.get("duplicate_of")
+        lines.append(f":warning: *{concern}*" + (f" of *{research.get('duplicate_name')}* (`{other}`)" if other else ""))
+    if research.get("notes"):
+        lines.append(truncate_text(research["notes"], 900))
+    if research.get("submitted_name") != research.get("name"):
+        lines.append(f"Submitted as: {truncate_text(research.get('submitted_name'), 150)}")
+    if research.get("submitted_link") != research.get("link"):
+        lines.append(f"Submitted link: {truncate_text(research.get('submitted_link'), 300)}")
+    return "\n".join(lines)
+
+
 def build_scheme_review_message(
     doc_id: str,
     processed_data: Dict[str, Any],
@@ -91,7 +115,12 @@ def build_scheme_review_message(
         {"type": "divider"},
     ]
 
-    if scraped_text and not scraped_text.startswith(("HTTP Error:", "Scraping Error:")):
+    research = {**(processed_data.get("research") or {}), "name": scheme_name, "link": scheme_url}
+    notes = research_text(research) if processed_data.get("research") else ""
+    if notes:
+        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": f"*Research notes:*\n{notes}"}})
+
+    if scraped_text and not notes and not scraped_text.startswith(("HTTP Error:", "Scraping Error:")):
         blocks.append(
             {
                 "type": "section",

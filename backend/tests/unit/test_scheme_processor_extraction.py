@@ -124,16 +124,17 @@ def pipeline(llm, monkeypatch):
         "app.clients.firestore": ("get_firestore_client", "update_scheme_entry"),
         "app.clients.onemap": ("PlanningAreaService",),
         "app.clients.slack_poster": ("post_to_slack_for_review",),
+        "app.services.research_agent": ("research_scheme", "PageAttack"),
         "app.services.scraper": ("scrape_url",),
     }.items():
         stub = types.ModuleType(name)
         for attr in attrs:
-            setattr(stub, attr, lambda *a, **k: None)
+            setattr(stub, attr, type(attr, (Exception,), {}) if attr == "PageAttack" else lambda *a, **k: None)
         monkeypatch.setitem(sys.modules, name, stub)
     return importlib.import_module("app.pipeline")
 
 
-def run_pipeline(pipeline, monkeypatch, llm_fields):
+def run_pipeline(pipeline, monkeypatch, llm_fields, research=None):
     updates = []
     posted = []
 
@@ -143,6 +144,12 @@ def run_pipeline(pipeline, monkeypatch, llm_fields):
     async def extract(_text, scheme_name=""):
         return llm_fields
 
+    async def research_scheme(*_args, **_kwargs):
+        if isinstance(research, Exception):
+            raise research
+        return research
+
+    monkeypatch.setattr(pipeline, "research_scheme", research_scheme)
     monkeypatch.setattr(pipeline, "scrape_url", scrape)
     monkeypatch.setattr(pipeline, "extract_with_llm", extract)
     monkeypatch.setattr(pipeline, "get_firestore_client", lambda: object())
@@ -167,3 +174,48 @@ def test_populated_llm_stage_stays_completed(pipeline, monkeypatch):
 
     assert result["status"] == "completed"
     assert final_update["pipeline_error"] is None
+
+
+RESEARCHED = {
+    "scheme_name": "Fei Yue Active Ageing Centres",
+    "scheme_url": "https://fycs.org/active-ageing",
+    "logo_url": "https://fycs.org/logo.png",
+    "planning_area": "BUKIT BATOK",
+    "llm_fields": {"phone": "6569 0381", "email": None, "llm_description": "Centres for seniors.", "agency": "Fei Yue"},
+    "link_text": "Active ageing page text",
+    "research": {"concern": "none", "duplicate_of": None, "notes": "The name changed.", "sources": []},
+}
+
+
+def test_researched_fields_fill_the_entry_and_the_card(pipeline, monkeypatch):
+    monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_: {"who_is_it_for": ["Seniors"], "what_it_gives": None})
+
+    result, entry, card = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=RESEARCHED)
+
+    assert result["status"] == "completed"
+    # The form reads the entry, so the reviewer opens it with the researched name, link and area.
+    assert (entry["Scheme"], entry["Link"]) == ("Fei Yue Active Ageing Centres", "https://fycs.org/active-ageing")
+    assert entry["planning_area"] == card["planning_area"] == "BUKIT BATOK"
+    assert entry["scraped_text"] == "Active ageing page text"
+    # The regex would have added hello@fycs.org.sg and 6123 4567 from the page.
+    assert entry["llm_fields"]["phone"] == "6569 0381"
+    assert entry["llm_fields"]["email"] is None
+    assert entry["llm_fields"]["who_is_it_for"] == ["Seniors"]
+    # What was submitted is kept.
+    assert entry["research"]["submitted_name"] == "Fei Yue AAC"
+    assert entry["research"]["submitted_link"] == "https://fycs.org/x"
+
+
+def test_without_research_the_entry_keeps_the_submitted_name_and_link(pipeline, monkeypatch):
+    _, entry, _ = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
+
+    assert "Scheme" not in entry and "Link" not in entry
+    assert "hello@fycs.org.sg" in entry["llm_fields"]["email"]
+
+
+def test_a_page_that_attacks_the_model_goes_to_manual_review_without_its_contacts(pipeline, monkeypatch):
+    result, entry, card = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=pipeline.PageAttack("x"))
+
+    assert result["status"] == entry["pipeline_status"] == card["processing_status"] == "needs_review"
+    assert "tries to control AI tools" in entry["pipeline_error"]
+    assert entry["llm_fields"] == {}

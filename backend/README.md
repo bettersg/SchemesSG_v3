@@ -194,6 +194,21 @@ Separate service for heavy processing tasks.
    - Headless Chrome with Xvfb virtual display
    - Used when crawl4ai fails on protected sites
 
+### Research Agent
+After the crawl, one LangGraph loop (`app/services/research_agent.py`) fills in the listing, so the Slack form opens
+with researched values. Its rules are in `app/services/research_prompt.py`.
+
+- **Tools**: `read_page`, `web_search` (Exa), `find_listed_schemes` and `submit_draft`. It can't write anything.
+- **Checks in code**: each phone, email, postal code and link must be on a page it opened. It must also look for
+  duplicates and check that the scheme still runs. A draft that fails goes back to the agent, up to three times. A
+  contact that still fails is left out, and the card says why.
+- **Limits**: 14 turns and up to 170 seconds. It opens public web addresses only.
+- **Fallback**: if it returns no draft, the pipeline uses the single extraction call and regex contacts, as before.
+- **Hostile pages**: if Azure finds text that tries to control the model, the entry goes to manual review with nothing
+  filled in.
+- **`EXA_API_KEY`** is optional. Without it there is no web search, and sites that block us can't be read. Declare the
+  secret in `bettersg/schemessg-infra`, then run `deploy.sh`, which adds it once it exists.
+
 ### Local Testing
 ```bash
 # Health check
@@ -214,9 +229,9 @@ curl -X POST http://localhost:8081/process \
 5. Trigger calls scheme-processor Cloud Run service
 6. scheme-processor:
    - Scrapes URL with crawl4ai/pydoll
-   - Extracts fields with Azure OpenAI LLM
-   - Extracts contacts with regex
-   - Gets planning area from OneMap API
+   - Researches the scheme with a LangGraph agent: reads more pages, searches the web, looks for duplicates
+   - Tags it with the taxonomy, and gets the planning area from OneMap API
+   - If the agent returns no draft: one Azure OpenAI extraction call, plus contacts by regex
    - Updates Firestore with results
    - Posts to Slack for review
 7. Admin reviews in Slack modal (can edit fields)
