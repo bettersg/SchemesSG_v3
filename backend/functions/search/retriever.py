@@ -45,6 +45,10 @@ SAFETY_CEILING = 300  # hard upper bound on results returned, regardless of requ
 # relevant results (the user scrolls); the LLM only needs the top slice, which
 # bounds per-turn token cost as the corpus grows.
 LLM_RESULT_LIMIT = 50
+# How many of the closest schemes `similar_scheme_ids` ranks. On the Dec 2026
+# corpus, 100 gives the same quality as ranking every scheme and leaves enough
+# after the page drops same-agency and off-need ones, for an eighth of the reads.
+SIMILAR_POOL_SIZE = 100
 
 
 def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str]) -> tuple[List[Dict], List[str]]:
@@ -75,6 +79,52 @@ def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str
     missing_scheme_ids = [scheme_id for scheme_id in unique_scheme_ids if scheme_id not in scheme_details_by_id]
 
     return scheme_details, missing_scheme_ids
+
+
+def _nearest(db, vector: Vector, limit: int) -> tuple[List[str], List[float]]:
+    """Ids and real cosine distances of the schemes closest to a vector."""
+    vector_query = (
+        db.collection(EMBEDDINGS_COLLECTION)
+        .select(["vector_distance"])
+        .find_nearest(
+            vector_field="embedding",
+            query_vector=vector,
+            distance_measure=DistanceMeasure.COSINE,
+            limit=limit,
+            distance_result_field="vector_distance",
+        )
+    )
+    results = vector_query.get()
+    return [doc.id for doc in results], [doc.to_dict().get("vector_distance") for doc in results]
+
+
+def similar_scheme_ids(firebase_manager: FirebaseManager, scheme_id: str) -> List[str]:
+    """
+    Rank other schemes with search's own hybrid score, using this scheme as the query.
+
+    It reads the embedding search already stores, so no model is called. Empty when
+    the scheme has no embedding: unknown, unlisted, or not indexed yet.
+    """
+    db = firebase_manager.firestore_client
+    own = db.collection(EMBEDDINGS_COLLECTION).document(scheme_id).get()
+    if not own.exists:
+        return []
+
+    # One extra, because the closest scheme to a scheme is itself.
+    nearest = zip(*_nearest(db, own.get("embedding"), SIMILAR_POOL_SIZE + 1))
+    others = {other_id: distance for other_id, distance in nearest if other_id != scheme_id}
+    if not others:
+        return []
+
+    schemes = db.collection(SCHEMES_COLLECTION)
+    refs = [schemes.document(doc_id) for doc_id in [scheme_id, *others]]
+    text = {doc.id: doc.to_dict() or {} for doc in db.get_all(refs, field_paths=["scheme", "search_booster"])}
+    # Some schemes have no keywords. Their name keeps the BM25 half meaningful.
+    query = text.get(scheme_id, {}).get("search_booster") or text.get(scheme_id, {}).get("scheme") or ""
+
+    candidates = compute_vec_scores(list(others), list(others.values()))
+    candidates["search_booster"] = [text.get(doc_id, {}).get("search_booster") or "" for doc_id in others]
+    return rank_results(query, candidates)["scheme_id"].tolist()
 
 
 class SearchModel:
@@ -159,21 +209,9 @@ class SearchModel:
         # asking Firestore to return the actual cosine distance per match.
         # find_nearest returns at most the whole collection, so a sentinel limit
         # above the corpus size means "retrieve everything".
-        embeddings_collection = self.__class__.db.collection(EMBEDDINGS_COLLECTION)
-        vector_query = embeddings_collection.select(["vector_distance"]).find_nearest(
-            vector_field="embedding",
-            query_vector=Vector(vec),
-            distance_measure=DistanceMeasure.COSINE,
-            limit=pool_size,
-            distance_result_field="vector_distance",
-        )
-
-        # Get matching doc_ids and their real cosine distances from the results
         started_at = perf_counter()
-        embedding_results = vector_query.get()
-        log_elapsed(logger, trace_id, "firestore_vector_query", started_at, candidate_count=len(embedding_results))
-        ids = [doc.id for doc in embedding_results]
-        distances = [doc.to_dict().get("vector_distance") for doc in embedding_results]
+        ids, distances = _nearest(self.__class__.db, Vector(vec), pool_size)
+        log_elapsed(logger, trace_id, "firestore_vector_query", started_at, candidate_count=len(ids))
 
         if not ids:
             logger.warning(f"No vector search results for query: {query_text}")

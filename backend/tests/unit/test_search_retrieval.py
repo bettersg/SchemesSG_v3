@@ -6,7 +6,13 @@ live index is needed.
 """
 
 import pytest
-from search.retriever import RETRIEVAL_LIMIT, SearchModel, fetch_schemes_by_ids
+from search.retriever import (
+    RETRIEVAL_LIMIT,
+    SIMILAR_POOL_SIZE,
+    SearchModel,
+    fetch_schemes_by_ids,
+    similar_scheme_ids,
+)
 
 
 def _fake_doc(doc_id, distance):
@@ -137,3 +143,63 @@ def test_scheme_hydration_uses_get_all_and_preserves_requested_order(mocker):
     assert missing == ["retired", "inactive", "missing"]
     firestore.get_all.assert_called_once()
     firestore.collection.return_value.document.return_value.get.assert_not_called()
+
+
+def _similar_db(mocker, *, own, nearest, text):
+    """A Firestore whose two collections answer the three reads similar_scheme_ids makes."""
+    embeddings, schemes, db = mocker.MagicMock(), mocker.MagicMock(), mocker.MagicMock()
+    db.collection.side_effect = {"schemes_embeddings": embeddings, "schemes": schemes}.__getitem__
+    snapshot = embeddings.document.return_value.get.return_value
+    snapshot.exists = own is not None
+    snapshot.get.return_value = own
+    embeddings.select.return_value.find_nearest.return_value.get.return_value = [_fake_doc(*doc) for doc in nearest]
+    db.get_all.return_value = [_fake_scheme_doc(doc_id, data) for doc_id, data in text.items()]
+    return mocker.MagicMock(firestore_client=db), embeddings.select.return_value.find_nearest
+
+
+def test_similar_schemes_rank_by_meaning_then_keywords_and_leave_out_the_scheme_itself(mocker):
+    manager, find_nearest = _similar_db(
+        mocker,
+        own=[1.0, 0.0],
+        nearest=[("dialysis", 0.0), ("rent", 0.30), ("renal", 0.31), ("choir", 0.9)],
+        text={
+            "dialysis": {"scheme": "Dialysis", "search_booster": "kidney dialysis subsidy"},
+            "rent": {"scheme": "Rent", "search_booster": "rent flat"},
+            "renal": {"scheme": "Renal Centre", "search_booster": "kidney dialysis centre"},
+            "choir": {"scheme": "Choir", "search_booster": "singing"},
+        },
+    )
+
+    # Rent is a hair closer in meaning, but only the renal centre shares the keywords.
+    assert similar_scheme_ids(manager, "dialysis") == ["renal", "rent", "choir"]
+    assert find_nearest.call_args.kwargs["query_vector"] == [1.0, 0.0]
+    assert find_nearest.call_args.kwargs["limit"] == SIMILAR_POOL_SIZE + 1
+
+
+def test_similar_schemes_fall_back_to_the_name_without_keywords(mocker):
+    manager, _ = _similar_db(
+        mocker,
+        own=[1.0, 0.0],
+        nearest=[("own", 0.0), ("rent", 0.30), ("renal", 0.31), ("choir", 0.9)],
+        text={
+            "own": {"scheme": "kidney dialysis"},
+            "rent": {"search_booster": "rent flat"},
+            "renal": {"search_booster": "kidney dialysis centre"},
+            "choir": {},
+        },
+    )
+
+    assert similar_scheme_ids(manager, "own") == ["renal", "rent", "choir"]
+
+
+def test_a_scheme_that_is_not_indexed_has_no_similar_schemes(mocker):
+    manager, find_nearest = _similar_db(mocker, own=None, nearest=[], text={})
+
+    assert similar_scheme_ids(manager, "unknown") == []
+    find_nearest.assert_not_called()
+
+
+def test_the_only_indexed_scheme_has_no_similar_schemes(mocker):
+    manager, _ = _similar_db(mocker, own=[1.0], nearest=[("only", 0.0)], text={"only": {}})
+
+    assert similar_scheme_ids(manager, "only") == []

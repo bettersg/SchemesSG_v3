@@ -160,6 +160,7 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 |----------|--------|-------------|
 | `/health` | GET | Health check |
 | `/schemes/{id}` | GET | Get scheme by ID |
+| `/schemes/{id}/similar` | GET | IDs of the closest schemes, ranked by the search score |
 | `/chat_message` | POST | Chat interface for recommendations |
 | `/update_scheme` | POST | Submit new scheme or request edit |
 | `/feedback` | POST | Submit user feedback |
