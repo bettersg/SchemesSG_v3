@@ -656,7 +656,9 @@ def test_a_missing_condition_stays_known_until_the_draft_has_it(monkeypatch):
 
     research(monkeypatch, model)
 
-    assert len(model.checked) == 2 and all("Only a hospital can refer you" in prompt for prompt in model.checked)
+    first, second = model.checked
+    assert "Only a hospital can refer you" in first
+    assert "Missing before:\n- A hospital refers" in second and "Only a hospital can refer you" not in second  # quicker
 
 
 def test_a_year_may_come_from_elsewhere_on_the_quoted_page_but_no_other_number_may():

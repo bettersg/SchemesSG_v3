@@ -319,7 +319,6 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
     """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
-    look_for_missing = first_try or bool(run.left_out)
     counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
     failed, left_out = await check_lines(
         checker,
@@ -328,8 +327,8 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
         lines,
         counted,
         run.pages,
-        find_missing=look_for_missing,
-        unquoted_from=draft.link if look_for_missing else "",
+        unquoted_from=draft.link if first_try else "",
+        was_missing=run.left_out,
     )
     run.proven |= {line_key(line) for line in lines if line not in failed}
 

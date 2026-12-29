@@ -53,9 +53,10 @@ Nothing else counts. Never fill a gap with:
   hear about us?".
 - rules for a sister service, another branch, volunteers, donors or staff
 - what such schemes usually ask for, what seems logical, or several sources joined into steps that none of them gives
-- an older form, report, news story or third-party directory, unless it names the scheme and nothing newer disagrees. Then
-  give its date in the text. How old it is doesn't matter: if the current page or the latest edition says the same, quote
-  that instead, and no date is needed.
+
+Older sources count. If a form, FAQ, report, news story or directory names the scheme and nothing newer disagrees, use it
+and give its date in the line, such as "The school's 2023 FAQ gives ages 7 to 16." Don't drop a rule because its source is
+old. If the current page or the latest edition says the same, quote that instead, and no date is needed.
 
 Two things may come from a general page, because they say nothing about the scheme: the organisation's contact details or
 contact form, used only to say who to ask (scope "contact"), and emergency or abuse helplines from an official page (scope

@@ -71,7 +71,8 @@ as it is. Otherwise leave correction empty.
 In missing, list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
 apply. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
-empty."""
+empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
+need its page for that."""
 
 
 class Evidence(BaseModel):
@@ -329,12 +330,13 @@ async def check_lines(
     lines: List[str],
     evidence: List[Evidence],
     pages: Dict[str, str],
-    find_missing: bool = False,
     unquoted_from: str = "",
+    was_missing: List[str] = (),
 ) -> tuple[Dict[str, LineCheck], List[str]]:
     """Second opinion on these lines, with evidence from about_scheme(). Returns (failed line -> verdict, conditions left out). Raises if the call fails.
-    `unquoted_from`, the scheme's link, adds opened pages of that site that the draft doesn't quote, to find what it dropped."""
-    if not lines and not find_missing:
+    `unquoted_from`, the scheme's link, adds opened pages of that site that the draft doesn't quote, to find what it dropped.
+    `was_missing` holds what an earlier check found, so it stays known without reading those pages again."""
+    if not lines and not (unquoted_from or was_missing):
         return {}, []
     quotes: Dict[str, List[str]] = {}
     for item in evidence:
@@ -345,10 +347,11 @@ async def check_lines(
         for url, text in _unquoted(pages, quotes, unquoted_from).items():
             sources += f"\n\n<page url={url!r} not quoted>\n{text}\n</page>"
     numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
+    before = "Missing before:\n" + "\n".join(f"- {item}" for item in was_missing) + "\n\n" if was_missing else ""
     result: FactCheck = await model.with_structured_output(FactCheck).ainvoke(
         [
             SystemMessage(CHECK_PROMPT),
-            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{sources}"),
+            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{before}{sources}"),
         ]
     )
     verdicts = {check.line: check for check in result.lines}
