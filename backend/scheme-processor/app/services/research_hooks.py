@@ -73,7 +73,10 @@ class Limits(AgentMiddleware):
         started = time.monotonic()
         response = await handler(request.override(tool_choice=submit if short else "required"))
         calls = [call["name"] for message in response.result for call in getattr(message, "tool_calls", [])]
-        logger.info(f"Research turn {turns(request.messages) + 1}: {time.monotonic() - started:.0f}s, {', '.join(calls)}")
+        written = sum((getattr(message, "usage_metadata", None) or {}).get("output_tokens", 0) for message in response.result)
+        logger.info(
+            f"Research turn {turns(request.messages) + 1}: {time.monotonic() - started:.0f}s, {written} tokens written, {', '.join(calls)}"
+        )
         return response
 
 
