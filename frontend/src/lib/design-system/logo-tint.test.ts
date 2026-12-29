@@ -7,12 +7,13 @@ const THEME: Record<string, string> = {
   "var(--schemes-blue-800)": "#0c447c",
 };
 
-/** Relative luminance of an `oklch(L C H)` or hex colour, from the published OKLab and WCAG formulas. */
+/** Relative luminance of an `oklch(L C H)`, `rgb(R G B / A)` or hex colour, from the published OKLab and WCAG formulas. */
 function luminance(token: string) {
   const colour = THEME[token] ?? token;
-  if (colour.startsWith("#")) {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(colour.slice(i, i + 2), 16) / 255;
+  if (!colour.startsWith("oklch")) {
+    const bytes = colour.startsWith("#") ? [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)) : colour.match(/[\d.]+/g)!.map(Number);
+    const [r, g, b] = bytes.slice(0, 3).map((byte) => {
+      const c = byte / 255;
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -54,20 +55,28 @@ describe("logoTint", () => {
 });
 
 describe("the glow", () => {
-  const huesIn = (glow: string) => [...glow.matchAll(/oklch\(\S+ \S+ ([\d.]+) \/ /g)].map((match) => Number(match[1]));
+  /** Which of these hues a glow is made of, in the order it draws them. */
+  const huesIn = (glow: string, hues: number[]) =>
+    [...glow.matchAll(/rgb\((\S+ \S+ \S+) \/ /g)].flatMap(([, colour]) => hues.filter((hue) => glowColour(hue).startsWith(`rgb(${colour} `)));
 
   it("uses the logo's own colours, with the main one behind the logo", () => {
-    expect(huesIn(headerGlow([260, 130, 25, 90]))).toEqual([260, 25, 130, 90]);
-    expect(huesIn(coverGlow([260, 130]))).toEqual([260, 130, 260]);
+    expect(huesIn(headerGlow([260, 130, 25, 90]), [260, 130, 25, 90])).toEqual([260, 25, 130, 90]);
+    expect(huesIn(coverGlow([260, 130]), [260, 130])).toEqual([260, 130, 260]);
   });
 
-  it("stays near the only colour of a logo that has one, across 0 degrees too", () => {
-    for (const hue of huesIn(headerGlow([10]))) {
-      expect(Math.min(Math.abs(hue - 10), 360 - Math.abs(hue - 10))).toBeLessThanOrEqual(34);
-    }
+  it("gives a logo of one colour that colour and the hues beside it, across 0 degrees too", () => {
+    expect(huesIn(headerGlow([10]), [10, 44, 336])).toEqual([10, 336, 44, 10]);
   });
 
   it("borrows the blue and orange of our own logo when a logo has no colour", () => {
-    expect(new Set([...huesIn(headerGlow([])), ...huesIn(closingGlow([]))])).toEqual(new Set([255, 62]));
+    expect(huesIn(headerGlow([]), [255, 62])).toEqual([255, 255, 62, 255]);
+    expect(huesIn(closingGlow([]), [255, 62])).toEqual([255, 62, 255]);
+  });
+
+  it("only uses colours every screen can show, because Chrome draws the rest with cyan edges", () => {
+    for (const glow of [headerGlow([10]), closingGlow([320, 200]), coverGlow([350])]) {
+      expect(glow).not.toMatch(/oklch|NaN/);
+      expect([...glow.matchAll(/rgb\((\d+) (\d+) (\d+) \//g)].flat().slice(1).filter((part) => /^\d+$/.test(part)).every((byte) => Number(byte) <= 255)).toBe(true);
+    }
   });
 });

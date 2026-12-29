@@ -23,20 +23,40 @@ export function logoTint([hue]: number[]): LogoTint {
     };
   }
   const redness = nearness(hue, 25, 35);
-  const chroma = (base: number, less: number) =>
-    (base - less * redness).toFixed(3);
   return {
-    "--tint-band": `oklch(0.936 ${chroma(0.041, 0.013)} ${hue})`,
-    "--tint-strong": `oklch(0.89 ${chroma(0.07, 0.022)} ${hue})`,
-    "--tint-text": `oklch(0.36 0.085 ${hue})`,
+    "--tint-band": toRgb(0.936, 0.041 - 0.013 * redness, hue),
+    "--tint-strong": toRgb(0.89, 0.07 - 0.022 * redness, hue),
+    "--tint-text": toRgb(0.36, 0.085, hue),
   };
+}
+
+/**
+ * OKLCH as an sRGB colour every screen can show (Björn Ottosson's matrices). The
+ * palest pinks and violets fall just outside, and Chrome draws the edge of a
+ * gradient in such a colour as a line of cyan.
+ */
+function toRgb(lightness: number, chroma: number, hue: number, alpha = 1): string {
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const [red, green, blue] = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((linear) => {
+    const inside = Math.min(1, Math.max(0, linear));
+    return Math.round(255 * (inside <= 0.0031308 ? 12.92 * inside : 1.055 * inside ** (1 / 2.4) - 0.055));
+  });
+  return `rgb(${red} ${green} ${blue} / ${alpha})`;
 }
 
 /** A pale light in one hue. Yellow needs more of both to look yellow at all. */
 export function glowColour(hue: number, alpha = 1): string {
   const yellow = nearness(hue, 98, 50);
   const red = nearness(hue, 25, 35);
-  return `oklch(${(0.905 + 0.04 * yellow + 0.005 * red).toFixed(3)} ${(0.066 + 0.02 * yellow - 0.008 * red).toFixed(3)} ${(hue + 360) % 360} / ${alpha})`;
+  return toRgb(0.905 + 0.04 * yellow + 0.005 * red, 0.066 + 0.02 * yellow - 0.008 * red, hue, alpha);
 }
 
 /**
@@ -52,7 +72,7 @@ function lights(hues: number[]): [number, number, number, number] {
 
 const light = (size: string, at: string, hue: number, alpha: number, reach = 68) =>
   `radial-gradient(${size} at ${at} in oklab, ${glowColour(hue, alpha)}, transparent ${reach}%)`;
-const paper = (hue: number) => `oklch(0.98 0.011 ${hue})`;
+const paper = (hue: number) => toRgb(0.98, 0.011, hue);
 /** Where the logo stands: right of centre, and nearer the edge on phones. */
 const LOGO_X = "calc(50% + min(24rem, 38vw))";
 
