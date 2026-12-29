@@ -9,6 +9,7 @@ import re
 from typing import Optional
 
 import requests
+from app.constants import PLANNING_AREAS
 from loguru import logger
 
 
@@ -60,26 +61,28 @@ class PlanningAreaService:
         if not address or not self._token:
             return None
 
-        # Handle comma-separated addresses (use first one)
-        if "," in address:
-            address = address.split(",")[0].strip()
-
         try:
-            # Extract postal code if present (6 digits)
+            # Prefer the postal code; it usually comes last, so look before cutting at the first comma
             postal_match = re.search(r"\b(\d{6})\b", address)
-            search_value = postal_match.group(1) if postal_match else address
+            search_value = postal_match.group(1) if postal_match else address.split(",")[0].strip()
 
             # Step 1: Geocode address to get coordinates
             geo_response = requests.get(
                 "https://www.onemap.gov.sg/api/common/elastic/search",
                 params={"searchVal": search_value, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1},
+                headers={"Authorization": self._token},
                 timeout=10,
             )
+            geo_response.raise_for_status()
 
             geo_data = geo_response.json()
             results = geo_data.get("results", [])
             if not results:
                 logger.info(f"No geocoding results for: {search_value}")
+                return None
+
+            if postal_match and results[0].get("POSTAL") not in (None, search_value):
+                logger.info(f"OneMap found {results[0].get('POSTAL')} instead of {search_value}")
                 return None
 
             lat = results[0]["LATITUDE"]
@@ -94,7 +97,7 @@ class PlanningAreaService:
             )
 
             pa_data = pa_response.json()
-            if pa_data and isinstance(pa_data, list) and pa_data[0].get("pln_area_n"):
+            if pa_data and isinstance(pa_data, list) and pa_data[0].get("pln_area_n") in PLANNING_AREAS:
                 planning_area = pa_data[0]["pln_area_n"]
                 logger.info(f"Planning area for '{search_value}': {planning_area}")
                 return planning_area

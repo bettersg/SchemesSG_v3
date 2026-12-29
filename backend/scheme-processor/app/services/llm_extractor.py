@@ -180,7 +180,7 @@ Return ONLY valid JSON, no markdown code blocks or explanation."""
             return {}
 
         # Taxonomy tags come from a separate strict-schema call (see taxonomy_tagger); a failure leaves them empty
-        tags = await asyncio.to_thread(_tag_taxonomy, extracted, scheme_name, truncated_text)  # sync SDK call: keep it off the event loop
+        tags = await asyncio.to_thread(tag_taxonomy, extracted, scheme_name, truncated_text)  # sync SDK call: keep it off the event loop
 
         # Extract and filter phone/email from LLM (fallback for regex)
         llm_phone = extracted.get("phone")
@@ -224,7 +224,7 @@ Return ONLY valid JSON, no markdown code blocks or explanation."""
         return {}
 
 
-def _tag_taxonomy(extracted: Dict[str, Any], scheme_name: str = "", source_text: str = "") -> Dict[str, Any]:
+def tag_taxonomy(extracted: Dict[str, Any], scheme_name: str = "", source_text: str = "") -> Dict[str, Any]:
     """Tag who_is_it_for / what_it_gives / scheme_type from the source text and the extracted fields. Never raises."""
     try:
         return tag_scheme(
