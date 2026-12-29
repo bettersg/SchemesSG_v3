@@ -61,6 +61,9 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     spaced = {name: re.sub(r"[ \t\u00a0]+", " ", getattr(draft, name)) for name in ("description", *PROVEN_FIELDS)}
     # Markdown also allows (<address>), which the link checks and Slack don't read
     spaced = {name: re.sub(r"\]\(<([^>\s]+)>\)", _plain_link, text) for name, text in spaced.items()}
+    # An address with brackets in it, such as form-(EN).docx, would be cut at the first closing one
+    brackets = r"\]\((https?://[^()\s]*(?:\([^()\s]*\)[^()\s]*)+)\)"
+    spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
     return draft.model_copy(update={**spaced, **named})
 

@@ -12,6 +12,7 @@ from app.services.fact_check import (
     ASK_TEXT,
     PROVEN_FIELDS,
     Evidence,
+    amount_sentences,
     claims,
     find_quote,
     keep_proven,
@@ -213,7 +214,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
-    for sentence in run.unproven:  # an amount that failed its check
+    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
         value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])

@@ -753,10 +753,10 @@ def test_only_a_closed_round_or_scheme_counts_as_closed(text, says_so):
     assert bool(research_draft.SAYS_CLOSED.search(text)) is says_so
 
 
-def test_an_address_in_angle_brackets_is_checked_and_made_plain(monkeypatch):
-    file = "https://charity.sg/form-(EN).docx"
+@pytest.mark.parametrize("target", ["<https://charity.sg/form-(EN).docx>", "https://charity.sg/form-(EN).docx"])
+def test_an_address_with_brackets_is_checked_and_made_plain(monkeypatch, target):
     monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} [Form](https://charity.sg/form-%28EN%29.docx)")
-    steps = GOOD["how_to_apply"].replace("Call the charity's office.", f"Call the [charity's office](<{file}>).")
+    steps = GOOD["how_to_apply"].replace("Call the charity's office.", f"Call the [charity's office]({target}).")
 
     result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", {**GOOD, "how_to_apply": steps})))
 
@@ -862,6 +862,14 @@ def test_an_unconfirmed_amount_is_taken_out_of_the_description(monkeypatch):
     # The amount is on the page, but the agent gave no quote that ties it to this service.
     assert result["llm_fields"]["llm_description"].split() == GOOD["description"].replace(page_price, "").split()
     assert f'Removed "{page_price}": has no quote in evidence.' in result["research"]["notes"]
+
+
+def test_a_rejected_rule_never_cuts_words_out_of_the_description():
+    good = "You must be employed or studying to receive support."
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "description": f"{good}\n\nIt costs $30."}))
+    run.unproven = {"You must be employed": "x", "It costs $30.": "x"}
+
+    assert research_draft.result(run)["llm_fields"]["llm_description"] == good
 
 
 def test_the_source_of_a_field_opens_at_the_pdf_page(monkeypatch):
