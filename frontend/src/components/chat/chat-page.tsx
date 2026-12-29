@@ -29,8 +29,6 @@ import { SchemesPanelPulse } from "@/components/chat/schemes-panel-pulse";
 import { StreamingErrorCard } from "@/components/chat/streaming-error-card";
 import NewChatButton from "./new-chat-button";
 
-const initialChatRequestKeys = new Set<string>();
-
 type ChatPageProps = {
   // Clears ChatHome's "chat started" latch so "New Chat" returns to the
   // landing screen instead of leaving an empty chat view mounted.
@@ -52,9 +50,12 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     setShowQuickReplies,
     draftMessage,
     setDraftMessage,
+    draftScheme,
+    setDraftScheme,
     resetModalIsOpen,
     setResetModalIsOpen,
     consumeIsResumedTurn,
+    markTurnInterrupted,
   } = useChat();
 
   const [isGenerating, setIsGenerating] = useState(
@@ -86,7 +87,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
 
   // guard against stale requests
   const activeRequestIdRef = useRef(0);
-  // controller to abort requests on error / cancel
+  // Aborts the turn in flight. Null when none is.
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // snapshots chat state before sending request
@@ -94,9 +95,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const quickRepliesBeforeActiveRequestRef = useRef<QuickReplySuggestion[]>([]);
   const showQuickRepliesBeforeActiveRequestRef = useRef(false);
   const lastUserMessageRef = useRef("");
-  // The scheme the message in flight is about. Kept when it fails or is stopped,
-  // because the visitor then gets their words back to edit and send again.
-  const schemeRef = useRef<UserMessage["scheme"]>(undefined);
+  const lastSchemeRef = useRef<UserMessage["scheme"]>(undefined);
   const hasVisibleQuickReplies =
     showQuickReplies && !isGenerating && quickReplies.length > 0;
   const schemesListIsLoading = isGenerating && schemes.length === 0;
@@ -106,30 +105,26 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   // message is persisted but the bot reply only commits on stream end, so a
   // reload would otherwise strand the user with a question and no response.
   useEffect(() => {
+    // Already sent: React's strict mode runs this twice in development.
+    if (abortControllerRef.current) return;
     const lastMessage = messages[messages.length - 1];
     if (lastMessage?.type === "user") {
-      const requestKey = `${sessionId || "new"}:${messages.length}:${lastMessage.text}`;
-      if (initialChatRequestKeys.has(requestKey)) return;
-      initialChatRequestKeys.add(requestKey);
-      // Only a turn restored from sessionStorage counts as auto_resume; a hero
-      // handoff reaches this same effect without rehydrating.
+      // Only a turn asked before counts as auto_resume; a hero handoff reaches
+      // this same effect without having been sent.
       const turnIndex = messages.filter((m) => m.type === "user").length;
       const isResumed = consumeIsResumedTurn(
-        `${messages.length}:${lastMessage.text}`,
+        `${turnIndex}:${lastMessage.text}`,
       );
       fetchResponse(lastMessage.text, sessionId || undefined, {
         turnIndex,
         sendTrigger: isResumed ? "auto_resume" : "user_submit",
-      }, lastMessage.scheme).finally(() => {
-        initialChatRequestKeys.delete(requestKey);
-      });
+      }, lastMessage.scheme);
     }
   }, []);
 
-  const handleSend = async (input: string) => {
+  const handleSend = async (input: string, scheme = draftScheme) => {
     const trimmed = input.trim();
     if (!trimmed || isGenerating) return;
-    const scheme = schemeRef.current;
     setMessages((prev) => [...prev, { type: "user", text: trimmed, scheme }]);
     setDraftMessage("");
     setShowQuickReplies(false);
@@ -217,9 +212,10 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     quickRepliesBeforeActiveRequestRef.current = quickReplies;
     showQuickRepliesBeforeActiveRequestRef.current = showQuickReplies;
     lastUserMessageRef.current = userMessage;
-    schemeRef.current = scheme;
+    lastSchemeRef.current = scheme;
     resetStreamUi();
     setDraftMessage("");
+    setDraftScheme(undefined);
     setQuickReplies([]);
     setShowQuickReplies(false);
 
@@ -370,7 +366,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         break;
       }
       case "done": {
-        schemeRef.current = undefined;
+        abortControllerRef.current = null;
         if (sendAtRef.current !== null) {
           const doneAt = markNow();
           track("chat_answer_shown", {
@@ -512,9 +508,10 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   // to hidden rather than pagehide, because logEvent has no beacon transport
   // and the network is still up at hidden. Overcounts a tab switch that
   // returns, so read it as an upper bound.
+  const isMountedRef = useRef(false);
   useEffect(() => {
-    const onHidden = () => {
-      if (document.visibilityState !== "hidden") return;
+    isMountedRef.current = true;
+    const onLeft = () => {
       if (sendAtRef.current === null) return;
       track("chat_turn_abandoned", {
         last_milestone: lastMilestoneRef.current,
@@ -522,15 +519,34 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       });
       sendAtRef.current = null;
     };
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") onLeft();
+    };
 
     document.addEventListener("visibilitychange", onHidden);
-    return () => document.removeEventListener("visibilitychange", onHidden);
-  }, []);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      isMountedRef.current = false;
+      // Going to another page ends the turn. Its question stays, and the effect
+      // that sends an unanswered one asks it again on return. Left running, its
+      // answer could land after the next question's, and the composer stayed off.
+      queueMicrotask(() => {
+        // Strict mode unmounts and mounts again at once, which is not leaving.
+        if (isMountedRef.current || !abortControllerRef.current) return;
+        abortControllerRef.current.abort();
+        activeRequestIdRef.current += 1;
+        markTurnInterrupted(`${turnIndexRef.current}:${lastUserMessageRef.current}`);
+        onLeft();
+      });
+    };
+  }, [markTurnInterrupted]);
 
   const rollbackActiveRequest = useCallback(
     (errorMessage?: string, answerStarted = false) => {
       activeRequestIdRef.current += 1;
+      abortControllerRef.current = null;
       setDraftMessage(lastUserMessageRef.current);
+      setDraftScheme(lastSchemeRef.current);
       setMessages((prev) => {
         const next = [...prev];
         let lastUserIndex = -1;
@@ -568,6 +584,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       setSchemes,
       setQuickReplies,
       setDraftMessage,
+      setDraftScheme,
       setShowQuickReplies,
     ],
   );
@@ -591,9 +608,11 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     // can't pass the requestId guard and run handleStreamEnd after the reset.
     activeRequestIdRef.current += 1;
     abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     resetStreamUi();
     setQuickReplies([]);
     setDraftMessage("");
+    setDraftScheme(undefined);
     setIsGenerating(false);
     setShowQuickReplies(false);
   };
@@ -644,6 +663,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
               suggestions={quickReplies}
               onSelect={(s) => {
                 setDraftMessage(s);
+                setDraftScheme(undefined);
               }}
             />
           )}
@@ -652,7 +672,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
             <StreamingErrorCard
               message={streamError.message}
               answerStarted={streamError.answerStarted}
-              onRetry={() => handleSend(lastUserMessageRef.current)}
+              onRetry={() => handleSend(lastUserMessageRef.current, lastSchemeRef.current)}
               onNewChat={() => setResetModalIsOpen(true)}
             />
           )}
@@ -725,6 +745,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
                   suggestions={quickReplies}
                   onSelect={(s) => {
                     setDraftMessage(s);
+                    setDraftScheme(undefined);
                   }}
                 />
               )}
@@ -733,7 +754,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
                 <StreamingErrorCard
                   message={streamError.message}
                   answerStarted={streamError.answerStarted}
-                  onRetry={() => handleSend(lastUserMessageRef.current)}
+                  onRetry={() => handleSend(lastUserMessageRef.current, lastSchemeRef.current)}
                   onNewChat={() => setResetModalIsOpen(true)}
                 />
               )}

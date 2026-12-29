@@ -62,10 +62,11 @@ still commented out, and its `result_count` overlaps
 
 `send_trigger` is not optional decoration. `chat-page.tsx` re-fires the
 trailing user turn on mount, and `ChatProvider` rehydrates the transcript from
-`sessionStorage`, so a mid-stream refresh silently re-asks the question.
+`sessionStorage`, so a mid-stream refresh silently re-asks the question. So does
+leaving for another page mid-stream and coming back, because leaving stops the turn.
 Without this parameter every send count is inflated and unfilterable. The
 discriminator is `consumeIsResumedTurn()` in `chat-provider.tsx`, which matches
-the specific turn restored from storage and then clears it — deliberately not a
+the specific turn restored from storage or stopped by leaving, and then clears it — deliberately not a
 sticky "was rehydrated" boolean, which would stay true for the provider's whole
 life and mislabel a genuine submit after a reset.
 
@@ -98,7 +99,8 @@ user decision and the other is a bug. `ms_since_send` plus `had_streamed_text`
 is the "gave up" versus "changed my mind" discriminator. No error message text
 is ever sent; `failure_stage` is inferred from whether any token had arrived.
 
-**`chat_turn_abandoned`** — the user left while a turn was still streaming.
+**`chat_turn_abandoned`** — the user left while a turn was still streaming: another
+tab, or another page of the site.
 
 - `last_milestone` (`"sent" | "status" | "token" | "results"`)
 - `ms_since_send` (number)

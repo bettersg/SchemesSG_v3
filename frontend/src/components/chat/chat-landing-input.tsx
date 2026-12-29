@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSchemeCount } from "@/lib/scheme-count";
+import { useChat } from "@/providers";
 
 interface ChatLandingInputProps {
   query: string;
@@ -32,6 +33,7 @@ function ChatLandingInput({
 }: ChatLandingInputProps) {
   const { t } = useLingui();
   const schemeCount = useSchemeCount();
+  const { setDraftScheme } = useChat();
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Caps are multiples of the 28px line-height so a clamped textarea never cuts
@@ -49,12 +51,16 @@ function ChatLandingInput({
     const search = new URLSearchParams(window.location.hash.slice(1)).get("search");
     if (!search) return;
     setQuery(search.slice(0, 200));
+    setDraftScheme(undefined);
+    // Read once, or "New chat" would type it in again.
+    window.history.replaceState(null, "", window.location.pathname);
     textareaRef.current?.focus({ preventScroll: true });
-  }, [setQuery]);
+  }, [setQuery, setDraftScheme]);
 
   const handleChipClick = (prompt: string) => {
     flushSync(() => {
       setQuery(prompt);
+      setDraftScheme(undefined);
     });
   };
 

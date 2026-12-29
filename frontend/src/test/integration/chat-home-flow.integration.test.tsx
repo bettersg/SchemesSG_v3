@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatHome from "@/components/chat/chat-home";
 import { LanguageProvider } from "@/lib/landing-i18n";
-import { ChatProvider } from "@/providers";
+import { ChatProvider, useChat } from "@/providers";
 import {
   stubChatEnvironment,
   streamResponse,
@@ -158,5 +159,105 @@ describe("chat home", () => {
       expect.objectContaining({ message: "like this but higher subsidies", schemeID: "taxi" }),
       expect.not.objectContaining({ schemeID: expect.anything() }),
     ]);
+  });
+
+  describe("when the visitor leaves the chat and comes back", () => {
+    let visit: (page: "chat" | "scheme") => void;
+    let chat: ReturnType<typeof useChat>;
+    function Site() {
+      const [page, setPage] = useState<"chat" | "scheme">("chat");
+      const state = useChat();
+      useEffect(() => {
+        visit = (next) => act(() => setPage(next));
+        chat = state;
+      });
+      return page === "chat" ? <ChatHome /> : null;
+    }
+    const scheme = { id: "taxi", name: "Taxi Subsidy Scheme" };
+    const open = (...messages: object[]) => {
+      sessionStorage.setItem("userMessages", JSON.stringify(messages));
+      render(
+        <LanguageProvider>
+          <ChatProvider>
+            <Site />
+          </ChatProvider>
+        </LanguageProvider>,
+      );
+    };
+
+    it("still knows the scheme of a message that failed", async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+          bodies.push(await request.json());
+          return bodies.length === 1
+            ? new HttpResponse(null, { status: 503 })
+            : streamResponse([{ type: "text", data: { text: "Found some." } }]);
+        }),
+      );
+      open({ type: "user", text: "like this", scheme });
+      await screen.findAllByRole("alert");
+      visit("scheme");
+      visit("chat");
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Search" }));
+      await screen.findAllByText("Found some.");
+
+      expect(bodies[1]).toMatchObject({ message: "like this", schemeID: "taxi" });
+    });
+
+    it("drops the answer they left, and answers the question they came back with", async () => {
+      const answer = new Map<string, () => void>();
+      server.use(
+        http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+          const { message } = (await request.json()) as { message: string };
+          await new Promise<void>((resolve) => answer.set(message, resolve));
+          return streamResponse([{ type: "text", data: { text: `Answer to ${message}` } }]);
+        }),
+      );
+      open({ type: "user", text: "rent" });
+      await waitFor(() => expect(answer.has("rent")).toBe(true));
+      visit("scheme");
+      act(() => chat.setMessages((messages) => [...messages, { type: "user", text: "taxis", scheme }]));
+      visit("chat");
+      await waitFor(() => expect(answer.has("taxis")).toBe(true));
+
+      answer.get("rent")!();
+      answer.get("taxis")!();
+      await screen.findAllByText("Answer to taxis");
+
+      expect(chat.messages.map((message) => message.text)).toEqual(["rent", "taxis", "Answer to taxis"]);
+      for (const composer of screen.getAllByPlaceholderText(COMPOSER_PLACEHOLDER)) expect(composer).toBeEnabled();
+    });
+  });
+
+  it("does not send the scheme with a suggestion that replaces a failed message", async () => {
+    sessionStorage.setItem(
+      "userMessages",
+      JSON.stringify([
+        { type: "user", text: "help" },
+        { type: "bot", text: "Here." },
+        { type: "user", text: "like this", scheme: { id: "taxi", name: "Taxi Subsidy Scheme" } },
+      ]),
+    );
+    sessionStorage.setItem("quickReplies", JSON.stringify([{ label: "Legal aid", value: "How do I get legal aid?" }]));
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+        bodies.push(await request.json());
+        return bodies.length === 1
+          ? new HttpResponse(null, { status: 503 })
+          : streamResponse([{ type: "text", data: { text: "Legal aid is here." } }]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderChatHome();
+    await screen.findAllByRole("alert");
+
+    await user.click((await screen.findAllByRole("button", { name: /Legal aid/ }))[0]);
+    await user.type(screen.getAllByPlaceholderText(COMPOSER_PLACEHOLDER)[0], "{Enter}");
+    await screen.findAllByText("Legal aid is here.");
+
+    expect(bodies[1]).toEqual({ message: "How do I get legal aid?" });
   });
 });
