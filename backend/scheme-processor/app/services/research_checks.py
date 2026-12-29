@@ -44,6 +44,7 @@ from app.services.research_draft import (
     bad_links,
     is_address,
     on_page,
+    other_emails,
     same_page,
     same_site,
     unknown_contacts,
@@ -79,7 +80,8 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
     link = draft.link if is_address(draft.link) else ""
-    return draft.model_copy(update={**spaced, **named, "link": link})
+    evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
+    return draft.model_copy(update={**spaced, **named, "link": link, "evidence": evidence})
 
 
 def _link_problems(text: str, run: Research) -> List[str]:
@@ -189,7 +191,8 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
     counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
-    failed, left_out = await check_lines(
+    own_page = next((url for url in run.pages if same_page(url, draft.link)), "")
+    failed, left_out, differ = await check_lines(
         run.checker,
         draft.scheme,
         listing,
@@ -198,6 +201,7 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
         run.pages,
         unquoted_from=draft.link if run.first_try else "",
         was_missing=run.left_out,
+        own_page=own_page,
     )
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
@@ -208,7 +212,10 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
         for line, text in better.items()
         for item in evidence_for(line, counted)
     ]
-    wrong, _ = await check_lines(run.checker, draft.scheme, listing, list(better.values()), evidence, run.pages)
+    wrong, _, differ_too = await check_lines(
+        run.checker, draft.scheme, listing, list(better.values()), evidence, run.pages, own_page=own_page
+    )
+    run.disagree.update({line_key(line): text for line, text in {**differ, **differ_too}.items()})
     for line, text in better.items():
         if text in wrong:
             continue
@@ -343,6 +350,12 @@ def reminders(run: Research) -> Dict[str, str]:
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
         advice["dates"] = closed_dates(run)
+        if others := other_emails(run):
+            advice["contacts"] = (
+                f"{others}. The email field and the Enquiries line are for {run.draft.agency} only. Put another "
+                "organisation's contact in the step that needs it, with that organisation's name. If it is "
+                f"{run.draft.agency}'s, change nothing"
+            )
         advice["documents"] = _unopened_pdfs(run)
         if run.shared_steps:
             advice["shared steps"] = (
