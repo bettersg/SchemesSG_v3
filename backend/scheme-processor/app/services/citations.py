@@ -8,7 +8,7 @@ Code adds them from the checked proof, so a number always opens a page that real
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-from urllib.parse import quote, unquote, urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from app.services import web_reader
 from app.services.fact_check import (
@@ -50,11 +50,10 @@ def _name(given: str, url: str, page: str, title: str, number: int | None) -> st
 
 
 def _safe(url: str) -> str:
-    """The address without characters that would end a Markdown or Slack link early."""
-    parts = urlsplit(url)
-    host = parts.netloc if parts.netloc.isascii() else parts.netloc.encode("idna").decode()
-    path, query = (quote(part, safe="%/:=&?~+!$,;'@*") for part in (parts.path, parts.query))
-    return urlunsplit((parts.scheme, host, path, query, ""))
+    """The address without characters that would end a Markdown or Slack link early, or "" when its host is unusual."""
+    if not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d+)?", urlsplit(url).netloc):
+        return ""
+    return quote(url.split("#")[0], safe="%/:=&?~+!$,;'@*")
 
 
 def _supporting(line: str, evidence: list) -> list:
@@ -67,7 +66,7 @@ def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source
     found = {}
     for item in _supporting(line, evidence):
         own = any(same_page(url, link) and find_quote(plain(page), item.quote) for url, page in run.pages.items())
-        if own or item.scope == "contact":
+        if own or item.scope == "contact" or not _safe(item.url):
             continue
         page = plain(run.pages[item.url])
         number = web_reader.pdf_page(page, find_quote(page, item.quote).start())

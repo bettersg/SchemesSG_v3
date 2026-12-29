@@ -1302,8 +1302,8 @@ def test_a_source_address_cannot_break_the_link():
         "https://charity.sg/fact%20sheet%281%29.pdf?a=b%7Cc&d=%3Ex"
     )
     assert citations._safe("https://charity.sg/a%20b.pdf") == "https://charity.sg/a%20b.pdf"
-    assert citations._safe("https://[2606:4700::1111]/a.pdf") == "https://[2606:4700::1111]/a.pdf"
-    assert citations._safe("https://bücher.sg/a") == "https://xn--bcher-kva.sg/a"
+    for unusual in ("https://[2606:4700::1111]/a", "https://bücher.sg/a", "https://reader:p)ss@charity.sg/a"):
+        assert citations._safe(unusual) == ""  # not cited
 
 
 def test_a_reworded_line_does_not_cite_the_proof_of_a_rule_with_another_number():
