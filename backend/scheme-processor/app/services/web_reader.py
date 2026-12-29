@@ -4,6 +4,7 @@ Read-only. The agent picks its own addresses, and page text can try to steer it,
 (and every redirect) must resolve to a public host before it is opened.
 """
 
+import html
 import io
 import ipaddress
 import os
@@ -29,6 +30,9 @@ MAX_LINKS = 40
 MAX_DOCUMENTS = 12
 PAGE_MARK = re.compile(r"^\[Page (\d+)\]$", re.MULTILINE)  # start of each PDF page in Page.text
 EXA_URL = "https://api.exa.ai"
+FORM = re.compile(r"https://form\.gov\.sg/(?:#!/)?([0-9a-f]{24})")
+NAME_CONTEXT_CHARS = 600
+HIDDEN_MARK = "[In a drop-down, a collapsed section or page data]"
 
 
 @dataclass
@@ -41,6 +45,7 @@ class Page:
     logos: List[str] = field(default_factory=list)
     links: List[Tuple[str, str]] = field(default_factory=list)
     documents: List[Tuple[str, str]] = field(default_factory=list)  # booklets, forms and other files on the page
+    source: str = ""  # the raw HTML, searched for text that the page only shows after a click
     error: Optional[str] = None
 
 
@@ -78,6 +83,10 @@ def fetch(url: str) -> Tuple[str, str, bytes]:
                 body += chunk
                 if len(body) > MAX_BYTES:
                     raise ValueError("file is too large")
+            # go.gov.sg first shows a page that names the target, and a script opens it after a few seconds
+            if urlsplit(url).hostname == "go.gov.sg" and (target := re.search(rb'data-href="(https?://[^"]+)"', body)):
+                url = html.unescape(target.group(1).decode())
+                continue
             return url, response.headers.get("content-type", "").lower(), body
     raise ValueError("too many redirects")
 
@@ -95,9 +104,24 @@ def is_document(url: str, label: str) -> bool:
     )
 
 
-def parse_html(html: bytes, url: str) -> Page:
+def _unmark(text: str) -> str:
+    """Text that looks like our own page marks would give a citation the wrong page."""
+    return re.sub(r"\[(\s*Page\s+\d+\s*)\]", r"(\1)", text, flags=re.IGNORECASE)  # also as a link: [Page 9](address)
+
+
+def absolute(base: str, href: str) -> str:
+    """The full address of a link, or "" when it is malformed. One bad link must not cost us the page."""
+    try:
+        target = urljoin(base, href)
+        urlsplit(target)
+        return target
+    except ValueError:
+        return ""
+
+
+def parse_html(body: bytes, url: str) -> Page:
     """Visible text (header and footer included, since contacts are often there), logo candidates and links."""
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(body, "lxml")
     for tag in soup.select("[data-cfemail]"):
         tag.string = _decode_cloudflare_email(tag["data-cfemail"])
 
@@ -108,16 +132,17 @@ def parse_html(html: bytes, url: str) -> Page:
     ]
     links: Dict[str, str] = {}
     for anchor in soup.select("a[href]"):
-        target = urljoin(url, anchor["href"]).split("#")[0]
+        target = absolute(url, anchor["href"]).split("#")[0]
         if target.startswith(("http://", "https://")) and target != url:
             links.setdefault(target, anchor.get_text(" ", strip=True)[:60])
     for frame in soup.select("iframe[src], embed[src], object[data]"):
-        links.setdefault(urljoin(url, frame.get("src") or frame.get("data")).split("#")[0], "embedded in the page")
+        if target := absolute(url, frame.get("src") or frame.get("data")).split("#")[0]:
+            links.setdefault(target, "embedded in the page")
     host = urlsplit(url).netloc
     ordered = sorted(links.items(), key=lambda item: urlsplit(item[0]).netloc != host)  # same site first
     documents = [link for link in ordered if is_document(*link)]
     for anchor in soup.select("a[href]"):  # keep links in the text, so a form or portal can be linked where it is named
-        label, target = anchor.get_text(" ", strip=True), urljoin(url, anchor["href"])
+        label, target = anchor.get_text(" ", strip=True), absolute(url, anchor["href"])
         if label and target.startswith(("http://", "https://")) and not anchor.find_parent(["nav", "header", "footer"]):
             anchor.replace_with(f"[{label}]({target})")
 
@@ -127,10 +152,11 @@ def parse_html(html: bytes, url: str) -> Page:
     return Page(
         url=url,
         title=title,
-        text=re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True)),
-        logos=list(dict.fromkeys(urljoin(url, logo) for logo in logos if logo))[:8],
+        text=_unmark(re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True))),
+        logos=list(dict.fromkeys(absolute(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
+        source=body.decode(errors="ignore"),
     )
 
 
@@ -138,24 +164,52 @@ def parse_scraped(content: str, url: str) -> Page:
     """The crawler's result as a Page: Markdown from crawl4ai, or raw HTML from the Cloudflare fallback."""
     if re.match(r"\s*<(?:!doctype|html)", content, re.IGNORECASE):
         return parse_html(content.encode(), url)
-    links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content)}
+    links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content) if absolute("", target)}
     documents = [link for link in links.items() if is_document(*link)]
-    return Page(url=url, text=content, documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
+    return Page(url=url, text=_unmark(content), documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
 
 
 def _parse_pdf(body: bytes, url: str) -> Page:
     from pypdf import PdfReader
 
-    texts = [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages[:MAX_PDF_PAGES]]
+    texts = [_unmark(page.extract_text() or "") for page in PdfReader(io.BytesIO(body)).pages[:MAX_PDF_PAGES]]
     if sum(map(len, texts)) < MIN_TEXT_CHARS:
         return Page(url=url, error="this PDF is scanned images, so its text can't be read. Tell the reviewer in notes")
-    return Page(url=url, text="\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1)))
+    text = "\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1))
+    for joined, letters in {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\u00ad": ""}.items():
+        text = text.replace(joined, letters)  # PDFs join letters, and then "financial" can't be found or quoted
+    return Page(url=url, text=text)
+
+
+def _read_form(form_id: str) -> Page:
+    """A FormSG form from the public data its page loads. The drop-downs say which schemes the form covers, and Exa's
+    copy of the page leaves them out. A closed form still loads as a page, so only this data tells."""
+    url = f"https://form.gov.sg/{form_id}"
+    api = f"https://form.gov.sg/api/v3/forms/{form_id}"
+    try:
+        response = requests.get(api, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_SECONDS)
+        data, status = response.json(), response.status_code
+    except (requests.RequestException, ValueError):
+        data, status = {}, 0
+    if not (form := data.get("form")):
+        if status in (404, 410):
+            return Page(url=url, error=f"this form is closed. Its message: {str(data.get('message') or 'none')[:400]}")
+        return Page(url=url, error="could not check if this form is open; try once more")
+    lines = [form.get("title"), (form.get("startPage") or {}).get("paragraph")]
+    for item in form.get("form_fields") or []:
+        lines += [item.get("title"), item.get("description")]
+        if item.get("fieldOptions"):
+            lines.append(f"Choices: {' | '.join(item['fieldOptions'])}")
+    text = "\n".join(dict.fromkeys(line.strip() for line in lines if line and line.strip()))
+    return Page(url=url, title=form.get("title") or "", text=text)
 
 
 def read_page(url: str) -> Page:
-    """Read one page or PDF. Falls back to Exa when the site blocks us or needs JavaScript."""
+    """Read one page, form or PDF. Falls back to Exa when the site blocks us or needs JavaScript."""
     try:
         final_url, content_type, body = fetch(url)
+        if form := FORM.match(final_url):
+            return _read_form(form.group(1))
         is_pdf = "pdf" in content_type or body.startswith(b"%PDF")
         if not is_pdf and content_type and not re.search(r"html|text|xml", content_type):
             raise ValueError(f"can't read this kind of file ({content_type.split(';')[0]})")
@@ -169,9 +223,44 @@ def read_page(url: str) -> Page:
         page, error = Page(url=url), str(e)[:200]
     text = exa_page_text(url) if is_public_url(url) else ""
     if text:
-        return Page(url=url, title=page.title, text=text, logos=page.logos, links=page.links)
+        return Page(url=url, title=page.title, text=_unmark(text), logos=page.logos, links=page.links)
     page.error = error
     return page
+
+
+def passages_naming(page: Page, name: str) -> List[str]:
+    """Where the page has these words. Finds text that a reader sees only after a click, and adds it to page.text so
+    that it can be quoted."""
+    words = re.findall(r"[^\W_]+", re.sub(r"\([^)]*\)", " ", name))
+    if not words:
+        return []
+    pattern = re.compile(r"[\W_]+".join(map(re.escape, words)), re.IGNORECASE)
+
+    def around(text: str, most: int) -> List[str]:
+        found, shown_to = {}, 0
+        for match in pattern.finditer(text):
+            if match.start() >= shown_to:
+                shown_to = match.end() + NAME_CONTEXT_CHARS
+                before = text[max(0, match.start() - 60) : match.start()]  # page data often holds the same text twice
+                found.setdefault(before, text[max(0, match.start() - NAME_CONTEXT_CHARS) : shown_to].strip())
+        return list(found.values())[:most]
+
+    def runs(text: str) -> set:  # five words in a row, to tell new text from what the page shows
+        found = re.findall(r"\w+", re.sub(r"\]\([^)\s]*\)", "]", text).lower())
+        return set(zip(*(found[i:] for i in range(5))))
+
+    if page.source:
+        text = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda code: chr(int(code.group(1), 16)), page.source)
+        text = re.sub(r"<(style|head)\b.*?</\1>", " ", text, flags=re.DOTALL | re.IGNORECASE)
+        text = html.unescape(html.unescape(re.sub(r"\\+(?:[nrt]|(?=\W))", " ", text)))
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,2000}>", " ", text))
+        shown = runs(page.text)
+        for passage in around(text, most=8):
+            if len(runs(passage) - shown) > len(runs(passage)) / 2:
+                page.text += f"\n{HIDDEN_MARK}\n{passage}"
+                shown |= runs(passage)
+    visible, _, hidden = page.text.partition(HIDDEN_MARK)
+    return [*around(visible, most=5), *around(hidden, most=3)]
 
 
 def exa_enabled() -> bool:
@@ -200,7 +289,9 @@ def exa_page_text(url: str) -> str:
 
 def exa_search(query: str, count: int = 6) -> List[dict]:
     """Search results as [{title, url, date, highlights}]. Raises on API errors."""
-    data = _exa("search", {"query": query, "numResults": count, "contents": {"highlights": True}})
+    # Our own site is no proof of what a scheme says
+    body = {"query": query, "numResults": count, "contents": {"highlights": True}, "excludeDomains": ["schemes.sg"]}
+    data = _exa("search", body)
     return [
         {
             "title": result.get("title"),
@@ -213,10 +304,10 @@ def exa_search(query: str, count: int = 6) -> List[dict]:
 
 
 def link_works(url: str) -> bool:
-    """Whether a link opens for a reader. A site that blocks us counts when Exa can read it."""
+    """Whether a link opens for a reader. A closed form doesn't. A site that blocks us counts when Exa can read it."""
     try:
-        fetch(url)
-        return True
+        form = FORM.match(fetch(url)[0])
+        return not (form and _read_form(form.group(1)).error)
     except Exception:
         return bool(is_public_url(url) and exa_page_text(url))
 
@@ -284,8 +375,17 @@ def pdf_page(text: str, position: int) -> Optional[int]:
     return int(marks[-1].group(1)) if marks else None
 
 
-def describe(page: Page, max_chars: int, find: str = "") -> str:
-    """The page as tool output: contacts first, so a long page can't cut them off."""
+def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
+    """The page as tool output: contacts first, so a long page can't cut them off, then where it names the scheme."""
+    named = {words: passages_naming(page, words) for words in dict.fromkeys((name, find)) if words}
+    text = visible_text(page.text, max_chars, find)
+
+    def where(words: str, passages: List[str]) -> str:
+        if not passages:
+            return f'The words "{words}" are not on this page.'
+        unseen = [passage for passage in passages if passage not in text]  # don't send the same text twice
+        return f'The words "{words}" are on this page' + (":\n" + "\n[...]\n".join(unseen) if unseen else ", in the text below.")
+
     contacts = extract_contacts(page.text)
     addresses = re.findall(r"[^\n]{0,120}\bS(?:ingapore)?\s*\(?\d{6}\)?", page.text)
     lines = [
@@ -299,7 +399,8 @@ def describe(page: Page, max_chars: int, find: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.documents),
         "Links:",
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
+        *(where(words, passages) for words, passages in named.items() if passages or words == name),
         "Text:",
-        visible_text(page.text, max_chars, find),
+        text,
     ]
     return "\n".join(lines)

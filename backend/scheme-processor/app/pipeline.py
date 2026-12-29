@@ -23,7 +23,7 @@ from loguru import logger
 # and Slack, or for the fallback extraction. Below the minimum it is not worth starting.
 REQUEST_SECONDS = 300
 RESERVED_SECONDS = 90
-RESEARCH_SECONDS = (45, 170)
+RESEARCH_SECONDS = (45, 200)
 
 
 async def process_scheme(
