@@ -198,18 +198,22 @@ Separate service for heavy processing tasks.
 After the crawl, one LangGraph loop (`app/services/research_agent.py`) fills in the listing, so the Slack form opens
 with researched values. Its rules are in `app/services/research_prompt.py`.
 
-- **Tools**: `read_page` (web pages, and PDFs with search inside them), `web_search` (Exa), `find_listed_schemes`,
-  `submit_draft` and `revise_draft`. It can't write anything.
+- **Tools**: `read_page` (web pages, FormSG forms, and PDFs with search inside them), `web_search` (Exa),
+  `find_listed_schemes`, `submit_draft` and `revise_draft`. It can't write anything. `read_page` also says where a page
+  names the scheme, including in drop-downs, collapsed sections and page data.
 - **Eligibility and how to apply** (`fact_check.py`): every line needs an exact quote from a page it opened, with every
-  number in that quote. A second model call then compares each line with the page. A partly right line gets a corrected
-  wording, which must pass the same check. A line that still fails is removed, and the card says why. Amounts in the
-  description need the same proof.
+  number in that quote. The page must be about this exact scheme, or be a general page or form that names it. A second
+  model call then compares each line with the page, and checks whose rule it is and that each step suits the people who
+  can apply. A partly right line gets a corrected wording, which must pass the same check. A line that still fails is
+  removed, and the card says why. Amounts in the description need the same proof.
+- **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
+  doesn't publish something. The card gives the reviewer the gap.
 - **Other checks in code**: phones, emails, the postal code and links must be on a page it opened, and links must work.
   The address must give one of the site's 55 planning areas. It must look for duplicates, open the page's documents and
   check that the scheme still runs. A draft that fails goes back to the agent, up to three times.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
   confirmed, or when the fallback was used.
-- **Limits**: 14 turns and up to 170 seconds. It opens public web addresses only. It can't read scanned PDFs, and it
+- **Limits**: 14 turns and up to 200 seconds. It opens public web addresses only. It can't read scanned PDFs, and it
   leaves fee tables out.
 - **Fallback**: if it returns no draft, the pipeline uses the single extraction call and regex contacts.
 - **Hostile pages**: if Azure finds text that tries to control the model, the entry goes to manual review with nothing

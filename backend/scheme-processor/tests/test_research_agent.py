@@ -13,8 +13,6 @@ from app.clients.slack_blocks import build_scheme_review_message
 from app.constants import PLANNING_AREAS
 from app.services import fact_check, research_agent, web_reader
 from app.services.fact_check import (
-    ASK_ELIGIBILITY,
-    ASK_STEPS,
     Evidence,
     FactCheck,
     LineCheck,
@@ -23,6 +21,8 @@ from app.services.research_agent import Research, SchemeDraft, check_draft
 from langchain_core.messages import AIMessage, ToolMessage
 
 
+ASK_ELIGIBILITY = "Contact Example Charity to check if you can apply."
+ASK_STEPS = "Contact Example Charity to ask how to apply."
 LINK = "https://www.example-charity.sg/befriending"
 PAGE = (
     "Befriending for seniors. You must be **60 years old and above** and live in [Rochor](https://charity.sg/rochor). "
@@ -43,10 +43,10 @@ GOOD = {
     "eligibility": "- Aged 60 or above\n- Living in Rochor",
     "how_to_apply": "Call the charity's office.\n\n1. A coordinator visits you at home.\n\nEnquiries: 6294 2350",
     "evidence": [
-        {"line": "Aged 60 or above", "quote": "must be 60 years old and above", "url": LINK},
-        {"line": "Living in Rochor", "quote": "60 years old and above and live in Rochor", "url": LINK},
-        {"line": "Call the charity's office.", "quote": "To join, call our office", "url": LINK},
-        {"line": "A coordinator visits you at home.", "quote": "a coordinator will visit you at home", "url": LINK},
+        {"line": "Aged 60 or above", "quote": "must be 60 years old and above", "url": LINK, "scope": "scheme"},
+        {"line": "Living in Rochor", "quote": "60 years old and above and live in Rochor", "url": LINK, "scope": "scheme"},
+        {"line": "Call the charity's office.", "quote": "To join, call our office", "url": LINK, "scope": "scheme"},
+        {"line": "A coordinator visits you at home.", "quote": "a coordinator will visit you at home", "url": LINK, "scope": "scheme"},
     ],
 }
 
@@ -146,6 +146,42 @@ def test_a_long_pdf_shows_its_outline_and_the_pages_that_match(monkeypatch):
     assert web_reader.pdf_page(page.text, page.text.index("means test")) == 3
 
 
+def test_a_government_form_is_read_with_its_choices_through_a_short_link(monkeypatch):
+    form_id = "692903ff8b29a56240741bc1"
+    form = {"title": "School form", "form_fields": [{"title": "1st choice", "fieldOptions": ["Katong School", "Delta School"]}]}
+    replies = {
+        "https://go.gov.sg/apply": f'<p id="url" data-href="https://form.gov.sg/{form_id}">You will be redirected</p>'.encode(),
+        f"https://form.gov.sg/{form_id}": b"<div id=root></div>",
+        f"https://form.gov.sg/api/v3/forms/{form_id}": json.dumps({"form": form}).encode(),
+    }
+
+    def get(url, **_kwargs):
+        reply = MagicMock(is_redirect=False, status_code=200, headers={"content-type": "text/html"})
+        reply.iter_content.return_value = [replies[url]]
+        reply.__enter__.return_value = reply
+        return reply
+
+    monkeypatch.setattr(web_reader.requests, "get", get)
+    monkeypatch.setattr(web_reader, "is_public_url", lambda _url: True)
+
+    page = web_reader.read_page("https://go.gov.sg/apply")
+
+    assert page.url == f"https://form.gov.sg/{form_id}"
+    assert "Choices: Katong School | Delta School" in web_reader.describe(page, 1000, name="Delta School")
+
+
+def test_text_shown_only_after_a_click_is_found_and_can_be_quoted():
+    data = r'{"title":"Delta School","content":"\\u003cp\\u003eAges 16 to 18, apply by 30 September.\\u003c/p\\u003e"}'
+    body = f"<main>Pick a school to see its dates.</main><script>self.data.push('{data}')</script>"
+    page = web_reader.parse_html(body.encode(), "https://moe.gov.sg/dates")
+
+    shown = web_reader.describe(page, 1000, name="Delta School (DS)")
+
+    assert "Ages 16 to 18" in shown and web_reader.HIDDEN_MARK in page.text
+    assert fact_check.find_quote(page.text, "Ages 16 to 18, apply by 30 September")
+    assert 'The words "Other School" are not on this page.' in web_reader.describe(page, 1000, name="Other School")
+
+
 def test_a_scanned_pdf_is_reported_not_guessed(monkeypatch):
     monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/pdf", pdf_bytes("", "")))
 
@@ -161,6 +197,21 @@ def test_a_draft_is_sent_back_once_when_the_submitted_pdfs_were_not_opened(monke
 
     assert pdf in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
     assert result["research"]["notes"] == "The brochure is not about this."
+
+
+def test_a_form_that_the_steps_name_without_a_link_is_asked_for_once(monkeypatch):
+    form = "https://form.gov.sg/692903ff8b29a56240741bc1"
+    monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} Fill in the [application form]({form}).")
+    step = {"line": "Fill in the application form.", "quote": "Fill in the application form", "url": LINK, "scope": "scheme"}
+    draft = {**GOOD, "how_to_apply": "Fill in the application form.\n\nEnquiries: 6294 2350", "evidence": [*GOOD["evidence"], step]}
+    linked = f"Fill in the [application form]({form}).\n\nEnquiries: 6294 2350"
+    model = ScriptedModel(FIND, ("submit_draft", draft), ("revise_draft", {"how_to_apply": linked}))
+
+    result = research(monkeypatch, model)
+
+    assert form in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
+    assert result["llm_fields"]["how_to_apply"] == linked
+    assert result["research"]["notes"] is None
 
 
 def test_pdfs_on_a_page_are_listed_apart_even_after_many_links():
@@ -211,6 +262,8 @@ def test_a_draft_backed_by_the_page_is_accepted():
         ("link", "https://www.example-charity.sg/never-opened", "open this page"),
         ("description", "- Only\n- Bullets\n\n- Here", "opening paragraph"),
         ("eligibility", "• Aged 60", "bullets"),
+        ("how_to_apply", "Call the office. " * 37, "is 111 words"),
+        ("description", GOOD["description"] + " The website does not list a fee.", "blames the provider"),
         ("how_to_apply", "", "is empty"),
     ],
 )
@@ -381,9 +434,102 @@ def test_a_line_without_a_quote_is_sent_back_and_then_removed(monkeypatch):
     ],
 )
 def test_a_quote_must_be_on_the_page_and_so_must_every_number(line, quote, reason):
-    failed = fact_check.missing_proof([line], [Evidence(line=line, quote=quote, url=LINK)], {LINK: PAGE})
+    failed = fact_check.missing_proof([line], [Evidence(line=line, quote=quote, url=LINK, scope="scheme")], {LINK: PAGE})
 
     assert reason in failed[line]
+
+
+CHARITY = "https://charity.sg/how-to-join"
+FORM_PAGE = "Join any service. This form covers: Befriending, Meals on wheels. Applicants must be 55 years old and above."
+
+
+@pytest.mark.parametrize(
+    ("scope", "names_scheme", "reason"),
+    [
+        ("general", "This form covers: Befriending", None),
+        ("general", "", "comes from a general page"),
+        ("general", "Befriending for caregivers", "comes from a general page"),  # not on that page
+        ("general", "Meals on wheels", "doesn't name this scheme"),  # a sister service
+        ("organisation", "", "about the organisation, not this scheme"),
+    ],
+)
+def test_a_general_page_counts_only_when_it_names_the_scheme(scope, names_scheme, reason):
+    line = "Aged 55 or above"
+    item = Evidence(line=line, quote="must be 55 years old and above", url=CHARITY, scope=scope, names_scheme=names_scheme)
+
+    failed = fact_check.missing_proof([line], [item], {CHARITY: FORM_PAGE}, schemes=["Befriending", "Various services"])
+
+    assert (reason in failed[line]) if reason else failed == {}
+
+
+def test_an_amount_about_the_organisation_may_stay_in_the_description():
+    line = "The charity says 90% of its clients pay nothing."
+    item = Evidence(line=line, quote="90% of clients pay nothing", url="u", scope="organisation")
+    pages = {"u": "In 2026, 90% of clients pay nothing."}
+
+    assert fact_check.missing_proof([line], [item], pages, schemes=["Befriending"], description=[line]) == {}
+    assert line in fact_check.missing_proof([line], [item], pages, schemes=["Befriending"])
+
+
+@pytest.mark.parametrize(
+    ("scheme", "words", "same"),
+    [
+        ("APSN Centre for Adults (CFA)", "APSN Centre for Adults", True),
+        ("APSN Centre for Adults (CFA)", "admission to CFA", True),
+        ("APSN Centre for Adults (CFA)", "APSN Schools", False),
+        ("APSN Delta Senior School", "APSN Katong School", False),
+        ("Care for pastors programme", "Care for Pastors", True),
+    ],
+)
+def test_a_name_must_have_the_words_that_tell_it_from_a_sister_service(scheme, words, same):
+    assert fact_check.names(words, scheme) is same
+
+
+def test_who_it_is_for_is_kept_with_the_advice_to_ask(monkeypatch):
+    eligibility = "This service is for people aged 60 and above. Contact Example Charity to check if you can join."
+    proof = {"line": "This service is for people aged 60 and above.", "quote": "must be 60 years old and above", "url": LINK}
+    draft = {**GOOD, "eligibility": eligibility, "evidence": [*GOOD["evidence"], {**proof, "scope": "scheme"}]}
+
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft), ("revise_draft", {"notes": "Looked again."})))
+
+    assert result["llm_fields"]["eligibility"] == eligibility
+    assert result["research"]["to_check"] == ["eligibility is only partly known"]
+
+
+def test_a_rule_that_blames_the_provider_is_removed(monkeypatch):
+    line = "The report does not identify who may refer."
+    proof = {"line": line, "quote": "must be 60 years old and above", "url": LINK, "scope": "scheme"}
+    draft = {**GOOD, "eligibility": f"{GOOD['eligibility']}\n- {line}", "evidence": [*GOOD["evidence"], proof]}
+
+    assert research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft)))["llm_fields"]["eligibility"] == GOOD["eligibility"]
+
+
+def test_a_reworded_or_joined_line_keeps_its_proof_but_new_facts_do_not():
+    evidence = [Evidence(**item) for item in GOOD["evidence"]]
+
+    def failed(line):
+        return fact_check.missing_proof([line], evidence, {LINK: PAGE})
+
+    assert failed("You must be aged 60 or above, and living in Rochor.") == {}
+    assert "65 is not in its quote" in failed("Aged 65 or above")["Aged 65 or above"]
+    assert "has no quote" in failed("Referred by a hospital doctor")["Referred by a hospital doctor"]
+
+
+def test_advice_to_ask_needs_no_proof_but_may_not_carry_a_rule():
+    assert fact_check.claims(f"{ASK_STEPS}\nFor the portable subsidy, contact Allium Care Pte. Ltd. to ask how to apply.") == []
+    rule = "Contact the hospital within 5 days of discharge to ask how to apply."
+    assert fact_check.claims(rule) == [rule]
+
+
+def test_a_year_may_come_from_elsewhere_on_the_quoted_page_but_no_other_number_may():
+    page = "Grant 2026. The round closed on 13 July. We gave 250 grants."
+
+    def failed(line):
+        return fact_check.missing_proof([line], [Evidence(line=line, quote="The round closed on 13 July", url="u", scope="scheme")], {"u": page})
+
+    assert failed("The 2026 round closed on 13 July") == {}
+    assert "250 is not in its quote" in failed("The round closed on 13 July after 250 grants")["The round closed on 13 July after 250 grants"]
+    assert "2025 is not in its quote" in failed("The 2025 round closed on 13 July")["The 2025 round closed on 13 July"]
 
 
 def test_a_real_quote_that_says_something_else_is_caught_by_the_second_check(monkeypatch):
@@ -449,6 +595,19 @@ def test_a_condition_left_out_is_asked_for_once_then_told_to_the_reviewer(monkey
     assert "Pages also say: You must live alone." in result["research"]["notes"]
 
 
+def test_the_second_check_reads_opened_pages_that_the_draft_ignores(monkeypatch):
+    rule, menu = "Only a hospital can refer you to the interim service. " * 5, "Our story and our people. " * 20
+    pages = {"https://charity.sg/interim": rule, "https://charity.sg/story": menu}
+    monkeypatch.setattr(web_reader, "read_page", lambda url: web_reader.Page(url=url, text=pages[url]))
+    draft = {**GOOD, "eligibility": ASK_ELIGIBILITY, "how_to_apply": f"{ASK_STEPS}\n\nEnquiries: 6294 2350", "evidence": []}
+    model = ScriptedModel(FIND, *(("read_page", {"url": url}) for url in pages), ("submit_draft", draft), missing=["A hospital must refer you"])
+
+    research(monkeypatch, model)
+
+    assert "Only a hospital can refer you" in model.checked[0] and "Our story" not in model.checked[0]
+    assert "A hospital must refer you" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][3]
+
+
 def test_an_unconfirmed_amount_in_the_description_is_flagged(monkeypatch):
     page_price = "The fee is $30 for each visit."
     monkeypatch.setitem(GOOD, "description", GOOD["description"] + " " + page_price)
@@ -500,7 +659,7 @@ def test_a_working_link_from_the_page_is_kept_and_a_bad_one_loses_only_its_addre
 
 def test_links_do_not_change_what_a_line_says():
     line = "Apply through the [2026 portal](https://bright.gov.sg/v2/sign-in?x=99)"
-    evidence = [Evidence(line="Apply through the 2026 portal", quote="apply through the 2026 portal", url="u")]
+    evidence = [Evidence(line="Apply through the 2026 portal", quote="apply through the 2026 portal", url="u", scope="scheme")]
 
     assert fact_check.missing_proof([line], evidence, {"u": "Doctors apply through the [2026 portal](https://bright.gov.sg)."}) == {}
 

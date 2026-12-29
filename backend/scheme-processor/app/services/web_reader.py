@@ -4,8 +4,10 @@ Read-only. The agent picks its own addresses, and page text can try to steer it,
 (and every redirect) must resolve to a public host before it is opened.
 """
 
+import html
 import io
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -29,6 +31,9 @@ MAX_LINKS = 40
 MAX_DOCUMENTS = 12
 PAGE_MARK = re.compile(r"^\[Page (\d+)\]$", re.MULTILINE)  # start of each PDF page in Page.text
 EXA_URL = "https://api.exa.ai"
+FORM = re.compile(r"https://form\.gov\.sg/(?:#!/)?([0-9a-f]{24})")
+NAME_CONTEXT_CHARS = 600
+HIDDEN_MARK = "[In a drop-down, a collapsed section or page data]"
 
 
 @dataclass
@@ -41,6 +46,7 @@ class Page:
     logos: List[str] = field(default_factory=list)
     links: List[Tuple[str, str]] = field(default_factory=list)
     documents: List[Tuple[str, str]] = field(default_factory=list)  # booklets, forms and other files on the page
+    source: str = ""  # the raw HTML, searched for text that the page only shows after a click
     error: Optional[str] = None
 
 
@@ -78,6 +84,10 @@ def fetch(url: str) -> Tuple[str, str, bytes]:
                 body += chunk
                 if len(body) > MAX_BYTES:
                     raise ValueError("file is too large")
+            # go.gov.sg first shows a page that names the target, and a script opens it after a few seconds
+            if urlsplit(url).hostname == "go.gov.sg" and (target := re.search(rb'data-href="(https?://[^"]+)"', body)):
+                url = html.unescape(target.group(1).decode())
+                continue
             return url, response.headers.get("content-type", "").lower(), body
     raise ValueError("too many redirects")
 
@@ -95,9 +105,9 @@ def is_document(url: str, label: str) -> bool:
     )
 
 
-def parse_html(html: bytes, url: str) -> Page:
+def parse_html(body: bytes, url: str) -> Page:
     """Visible text (header and footer included, since contacts are often there), logo candidates and links."""
-    soup = BeautifulSoup(html, "lxml")
+    soup = BeautifulSoup(body, "lxml")
     for tag in soup.select("[data-cfemail]"):
         tag.string = _decode_cloudflare_email(tag["data-cfemail"])
 
@@ -131,6 +141,7 @@ def parse_html(html: bytes, url: str) -> Page:
         logos=list(dict.fromkeys(urljoin(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
+        source=body.decode(errors="ignore"),
     )
 
 
@@ -152,10 +163,25 @@ def _parse_pdf(body: bytes, url: str) -> Page:
     return Page(url=url, text="\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1)))
 
 
+def _read_form(form_id: str) -> Page:
+    """A FormSG form from the public data its page loads. The drop-downs say which schemes the form covers, and Exa's
+    copy of the page leaves them out."""
+    form = json.loads(fetch(f"https://form.gov.sg/api/v3/forms/{form_id}")[2])["form"]
+    lines = [form.get("title"), (form.get("startPage") or {}).get("paragraph")]
+    for item in form.get("form_fields") or []:
+        lines += [item.get("title"), item.get("description")]
+        if item.get("fieldOptions"):
+            lines.append(f"Choices: {' | '.join(item['fieldOptions'])}")
+    text = "\n".join(dict.fromkeys(line.strip() for line in lines if line and line.strip()))
+    return Page(url=f"https://form.gov.sg/{form_id}", title=form.get("title") or "", text=text)
+
+
 def read_page(url: str) -> Page:
-    """Read one page or PDF. Falls back to Exa when the site blocks us or needs JavaScript."""
+    """Read one page, form or PDF. Falls back to Exa when the site blocks us or needs JavaScript."""
     try:
         final_url, content_type, body = fetch(url)
+        if form := FORM.match(final_url):
+            return _read_form(form.group(1))
         is_pdf = "pdf" in content_type or body.startswith(b"%PDF")
         if not is_pdf and content_type and not re.search(r"html|text|xml", content_type):
             raise ValueError(f"can't read this kind of file ({content_type.split(';')[0]})")
@@ -172,6 +198,31 @@ def read_page(url: str) -> Page:
         return Page(url=url, title=page.title, text=text, logos=page.logos, links=page.links)
     page.error = error
     return page
+
+
+def passages_naming(page: Page, name: str) -> List[str]:
+    """Where the page has these words. Finds text that a reader sees only after a click, and adds it to page.text so
+    that it can be quoted."""
+    words = re.findall(r"[^\W_]+", re.sub(r"\([^)]*\)", " ", name))
+    if not words:
+        return []
+    pattern = re.compile(r"[\W_]+".join(map(re.escape, words)), re.IGNORECASE)
+
+    def around(text: str) -> List[str]:
+        found, shown_to = {}, 0
+        for match in pattern.finditer(text):
+            if match.start() >= shown_to:
+                shown_to = match.end() + NAME_CONTEXT_CHARS
+                before = text[max(0, match.start() - 60) : match.start()]  # page data often holds the same text twice
+                found.setdefault(before, text[max(0, match.start() - NAME_CONTEXT_CHARS) : shown_to].strip())
+        return list(found.values())[:4]
+
+    if not pattern.search(page.text) and page.source:
+        text = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda code: chr(int(code.group(1), 16)), page.source)
+        text = html.unescape(html.unescape(re.sub(r"\\+(?:[nrt]|(?=\W))", " ", text)))
+        if hidden := around(re.sub(r"\s+", " ", re.sub(r"<[^>]{1,2000}>", " ", text))):
+            page.text += "".join(f"\n{HIDDEN_MARK}\n{passage}" for passage in hidden)
+    return around(page.text)
 
 
 def exa_enabled() -> bool:
@@ -200,7 +251,9 @@ def exa_page_text(url: str) -> str:
 
 def exa_search(query: str, count: int = 6) -> List[dict]:
     """Search results as [{title, url, date, highlights}]. Raises on API errors."""
-    data = _exa("search", {"query": query, "numResults": count, "contents": {"highlights": True}})
+    # Our own site is no proof of what a scheme says
+    body = {"query": query, "numResults": count, "contents": {"highlights": True}, "excludeDomains": ["schemes.sg"]}
+    data = _exa("search", body)
     return [
         {
             "title": result.get("title"),
@@ -284,8 +337,9 @@ def pdf_page(text: str, position: int) -> Optional[int]:
     return int(marks[-1].group(1)) if marks else None
 
 
-def describe(page: Page, max_chars: int, find: str = "") -> str:
-    """The page as tool output: contacts first, so a long page can't cut them off."""
+def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
+    """The page as tool output: contacts first, so a long page can't cut them off, then where it names the scheme."""
+    named = {words: passages_naming(page, words) for words in dict.fromkeys((name, find)) if words}
     contacts = extract_contacts(page.text)
     addresses = re.findall(r"[^\n]{0,120}\bS(?:ingapore)?\s*\(?\d{6}\)?", page.text)
     lines = [
@@ -299,6 +353,13 @@ def describe(page: Page, max_chars: int, find: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.documents),
         "Links:",
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
+        *(
+            f'The words "{words}" are on this page:\n' + "\n[...]\n".join(passages)
+            if passages
+            else f'The words "{words}" are not on this page.'
+            for words, passages in named.items()
+            if passages or words == name
+        ),
         "Text:",
         visible_text(page.text, max_chars, find),
     ]
