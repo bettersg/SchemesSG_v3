@@ -10,7 +10,7 @@ import json
 import os
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict
@@ -141,6 +141,7 @@ class Research:
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
     double_checked: bool = False
+    last_checked: Optional["Research"] = None  # copy of this state after the last full check
     links: set = field(default_factory=set)
     working_links: Dict[str, bool] = field(default_factory=dict)
     rejections: int = 0
@@ -430,6 +431,8 @@ def _tools(run: Research, checker) -> List[StructuredTool]:
         run.problems = check_draft(run.draft, run)
         first_try = run.rejections == 0
         await _prove(run, checker)
+        if run.double_checked:
+            run.last_checked = replace(run, problems=dict(run.problems), last_checked=None)
         if first_try and (advice := _unopened_pdfs(run)):
             run.problems["documents"] = advice
         if run.rejections < 2 and (advice := _unlinked_form(run, first_try)):
@@ -656,6 +659,8 @@ async def research_scheme(
                 tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in state["messages"] if isinstance(m, AIMessage))
     except TimeoutError:
         logger.warning(f"Research ran out of time after {turns} turns")
+        if not run.double_checked and run.last_checked:  # stopped in the middle of a check: use the draft that passed one
+            run = run.last_checked
     except Exception as e:
         logger.error(f"Research failed after {turns} turns: {e}")
         if run.draft is None and _is_prompt_attack(e):

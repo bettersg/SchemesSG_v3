@@ -180,12 +180,21 @@ def names(text: str, scheme: str) -> bool:
     return sum(word in text.lower() for word in telling) * 2 > len(telling)
 
 
+def _covers(page: str, name: str) -> bool:
+    """Whether the page has this name somewhere other than among the answers to "How did you hear about us?"."""
+    while found := find_quote(page, name, least=1):
+        if not re.search(r"how did you\s+(?:hear|know|find|learn|come)", page[max(0, found.start() - 600) : found.start()], re.I):
+            return True
+        page = page[found.end() :]
+    return False
+
+
 def _scope_problem(item: Evidence, pages: List[str], schemes: List[str], rule: bool) -> str:
     """Why this quote doesn't show that the line is about this scheme, or "" when it does."""
     if item.scope == "organisation" and rule:
         return "comes from a page about the organisation, not this scheme"
     if item.scope == "general":
-        if not any(find_quote(page, item.names_scheme, least=1) for page in pages):
+        if not any(_covers(page, item.names_scheme) for page in pages):
             return "comes from a general page: quote the words there that name this scheme in names_scheme, or remove the line"
         if schemes and not any(names(item.names_scheme, scheme) for scheme in schemes):
             return f'comes from a general page, and "{item.names_scheme[:60]}" doesn\'t name this scheme; remove the line'

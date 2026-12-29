@@ -462,6 +462,15 @@ def test_a_general_page_counts_only_when_it_names_the_scheme(scope, names_scheme
     assert (reason in failed[line]) if reason else failed == {}
 
 
+def test_a_name_among_the_answers_to_how_did_you_hear_about_us_does_not_count():
+    line, form = "Pay in full to confirm", "Pay in full to confirm. How did you  hear about us? Friends / Befriending / Others. "
+    item = Evidence(line=line, quote=line, url="u", scope="general", names_scheme="Befriending")
+
+    assert line in fact_check.missing_proof([line], [item], {"u": form}, schemes=["Befriending"])
+    covers = form + "Notes. " * 100 + "This form is for Befriending."
+    assert fact_check.missing_proof([line], [item], {"u": covers}, schemes=["Befriending"]) == {}
+
+
 def test_an_amount_about_the_organisation_may_stay_in_the_description():
     line = "The charity says 90% of its clients pay nothing."
     item = Evidence(line=line, quote="90% of clients pay nothing", url="u", scope="organisation")
@@ -699,6 +708,26 @@ def test_only_a_real_area_for_the_same_postal_code_is_used(monkeypatch, postal, 
     )
 
     assert onemap.PlanningAreaService().get_planning_area("81 Dunlop Street, Singapore 209408") == expected
+
+
+def test_running_out_of_time_during_a_check_keeps_the_draft_that_was_checked(monkeypatch):
+    late = {"eligibility": "- Aged 60 or above\n- Also open to anyone in Rochor"}
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}), ("revise_draft", late))
+    checks, real = [], research_agent.check_lines
+
+    async def slow_second_time(*args):
+        checks.append(args)
+        if len(checks) > 2:  # each check has a call for the lines and one for corrections
+            await asyncio.sleep(5)
+        return await real(*args)
+
+    monkeypatch.setattr(research_agent, "check_lines", slow_second_time)
+
+    result = research(monkeypatch, model, budget_seconds=1)
+
+    assert result["llm_fields"]["eligibility"] == GOOD["eligibility"]
+    assert result["llm_fields"]["phone"] is None  # it was wrong in that draft, so it stays out
+    assert result["research"]["to_check"] == []
 
 
 def test_running_out_of_time_does_not_raise(monkeypatch):
