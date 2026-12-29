@@ -43,42 +43,36 @@ describe("pickSimilarSchemes", () => {
     expect(similarIds(collaborating, catalogue, ["deleted", "respite-care"])).toEqual(["respite-care"]);
   });
 
-  it("never lists the scheme itself, an unpublished scheme, or a second listing of one already shown", () => {
-    const inactive = { ...carers, schemeId: "inactive", agency: "Closed A", link: "https://closed-a.test", status: "inactive" as const };
-    const retired = { ...carers, schemeId: "retired", agency: "Closed B", link: "https://closed-b.test", status: "retired" as const };
-    const sameLink = { ...carers, schemeId: "same-link", agency: "Reseller" };
-    const copyOfSource = { ...collaborating, schemeId: "copy-of-source", agency: "Reseller B" };
+  it("never lists the scheme itself or one that is no longer listed", () => {
+    const inactive = { ...carers, schemeId: "inactive", schemeName: "Closed", status: "inactive" as const };
+    const retired = { ...carers, schemeId: "retired", schemeName: "Moved", status: "retired" as const };
 
-    expect(similarIds(collaborating, [respite, carers, collaborating, inactive, retired, sameLink, copyOfSource])).toEqual([
-      "respite-care",
-      "carer-support",
-    ]);
+    expect(similarIds(collaborating, [respite, carers, collaborating, inactive, retired])).toEqual(["respite-care", "carer-support"]);
   });
 
-  it("shows one scheme per agency and none from the scheme's own, whatever spelling is stored", () => {
-    const own = { ...respite, schemeId: "own", agency: "Touch Community Services (TCS)", link: "https://own.test" };
-    const second = { ...respite, schemeId: "second", agency: "Loving Heart (LH)", link: "https://second.test" };
+  it("keeps schemes from its own agency, and several from another, in the order they match", () => {
+    const own = { ...respite, schemeId: "own", schemeName: "Carer Lighthouse", agency: collaborating.agency, link: collaborating.link };
+    const second = { ...respite, schemeId: "second", schemeName: "Home Respite", agency: respite.agency };
 
-    expect(similarIds(collaborating, [respite, carers, collaborating, own, second])).toEqual(["respite-care", "carer-support"]);
+    expect(similarIds(collaborating, [own, respite, second])).toEqual(["own", "respite-care", "second"]);
   });
 
-  it("treats two names on one website as one agency, but not two pages on a shared site", () => {
-    const at = (schemeId: string, agency: string, link: string) => ({ ...respite, schemeId, agency, link });
+  it("lists a scheme once when the catalogue has it twice", () => {
+    const hdb = (schemeId: string, agency: string, link: string) => ({ ...respite, schemeId, schemeName: "Enhancement for Active Seniors (EASE)", agency, link });
 
     expect(
       similarIds(collaborating, [
-        collaborating,
-        at("own-under-another-name", "TOUCH Youth", `${collaborating.link}/youth`),
-        at("shine", "SHINE", "https://www.shine.test/a"),
-        at("shine-again", "SHINE Children & Youth Services", "https://shine.test/b"),
-        at("page-one", "Agency One", "https://www.facebook.com/one"),
-        at("page-two", "Agency Two", "https://www.facebook.com/two"),
+        hdb("ease", "Housing & Development Board", "https://hdb.test/ease"),
+        hdb("ease-again", "Housing and Development Board (HDB)", "https://aic.test/ease"),
+        { ...respite, schemeId: "centre", schemeName: "Counselling Centre (CC)", link: "https://cc.test" },
+        { ...respite, schemeId: "centre-again", schemeName: "Counselling Centre", agency: "Reseller", link: "https://cc.test" },
+        { ...collaborating, schemeId: "this-scheme-again" },
       ]),
-    ).toEqual(["shine", "page-one", "page-two"]);
+    ).toEqual(["ease", "centre"]);
   });
 
   it("stops at twelve", () => {
-    const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, agency: `Agency ${i}`, link: `https://c${i}.test` }));
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, schemeName: `Scheme ${i}` }));
 
     expect(similarIds(collaborating, many)).toHaveLength(12);
   });

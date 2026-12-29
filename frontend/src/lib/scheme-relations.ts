@@ -3,7 +3,6 @@ import {
   resolveSchemeCategories,
 } from "@/lib/design-system/categories";
 import { getCatalogFilterHref } from "@/lib/catalog-filters";
-import { siteOf } from "@/lib/utils";
 import type { Scheme } from "@/types/types";
 
 const MAX_SIMILAR = 12;
@@ -36,21 +35,22 @@ const agencyKey = (name: string) =>
     .replace(/\([^)]*\)/g, "")
     .replace(/[^a-z0-9]/g, "");
 
-/** Pages on these belong to whoever made them, so a shared address says nothing. */
-const SHARED_SITES = new Set(["facebook.com", "instagram.com", "linkedin.com", "sites.google.com", "docs.google.com", "forms.gle", "linktr.ee"]);
+const plain = (text: string) => text.toLowerCase().replaceAll("&", "and").replace(/[^\p{L}\p{N}]/gu, "");
+const withoutBrackets = (text: string) => text.replace(/\([^)]*\)/g, "");
 
 /**
- * One agency often has several names: "SHINE" and "SHINE Children & Youth
- * Services". Its website is the same, so either one matching is enough.
+ * The catalogue has some schemes twice: one name from one agency, however it is
+ * spelled, or one name and link. A shared link alone is not enough, because an
+ * agency often describes several schemes on one page.
  */
-const agencyMarks = ({ agency, link }: SchemeSummary) => {
-  const site = siteOf(link);
-  return [agencyKey(agency), SHARED_SITES.has(site) ? "" : site].filter(Boolean);
-};
+const listingKeys = ({ schemeName, agency, link }: SchemeSummary) => [
+  `${plain(schemeName)}|${plain(withoutBrackets(agency))}`,
+  ...(link ? [`${plain(withoutBrackets(schemeName))}|${link}`] : []),
+];
 
 /**
- * The schemes the API found similar enough, best match first: one per agency and
- * none from the scheme's own, so no logo repeats. Short or empty, never padded.
+ * The schemes the API found similar enough, best match first, its own agency's
+ * included. Short or empty, never padded.
  */
 export function pickSimilarSchemes(
   scheme: SchemeSummary,
@@ -58,25 +58,14 @@ export function pickSimilarSchemes(
   closestIds: string[],
 ): SchemeSummary[] {
   const byId = new Map(catalogue.map((other) => [other.schemeId, other]));
-  const seenAgencies = new Set(agencyMarks(scheme));
-  const listing = (s: SchemeSummary) => `${s.schemeName}|${s.agency}`.toLowerCase();
-  const seenListings = new Set([scheme.link, listing(scheme)]);
+  const seen = new Set(listingKeys(scheme));
 
   return closestIds
     .flatMap((id) => byId.get(id) ?? [])
     .filter((other) => {
-      const marks = agencyMarks(other);
-      if (
-        other.schemeId === scheme.schemeId ||
-        !isListed(other) ||
-        marks.some((mark) => seenAgencies.has(mark)) ||
-        (other.link && seenListings.has(other.link)) ||
-        seenListings.has(listing(other))
-      ) {
-        return false;
-      }
-      marks.forEach((mark) => seenAgencies.add(mark));
-      seenListings.add(other.link).add(listing(other));
+      const keys = listingKeys(other);
+      if (other.schemeId === scheme.schemeId || !isListed(other) || keys.some((key) => seen.has(key))) return false;
+      keys.forEach((key) => seen.add(key));
       return true;
     })
     .slice(0, MAX_SIMILAR);
