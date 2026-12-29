@@ -896,6 +896,48 @@ def test_an_invented_number_on_the_enquiries_line_is_removed(monkeypatch):
     assert "A coordinator visits you at home." in how_to_apply
 
 
+@pytest.mark.parametrize(
+    ("page", "quote", "repaired"),
+    [
+        (
+            "Grants are open for application s from social enter prises in Singapore and Hong Kong this year only.",
+            "open for applications from social enterprises in Singapore and Hong Kong this year only",
+            None,  # too many words differ
+        ),
+        (
+            "If you still wish to apply for Katong School after the discussion, we will consider it.",
+            "If you still wish to apply to Katong School after the discussion, we will consider it",
+            "If you still wish to apply for Katong School after the discussion, we will consider it",
+        ),
+        ("You must be 60 years old and above to join.", "You must be 60 years old and above to join us today", None),
+        ("Fees are $30 a month for each child who lives here.", "Fees are free", None),  # too short to repair
+    ],
+)
+def test_an_almost_exact_quote_becomes_the_words_of_the_page(page, quote, repaired):
+    item = Evidence(line="x", quote=quote, url="u", scope="scheme")
+
+    assert fact_check.repair_quotes([item], {"u": page})[0].quote == (repaired or quote)
+
+
+def test_a_repaired_quote_carries_the_numbers_of_the_page_not_of_the_model():
+    page = "The programme is for people who are 60 years old and above and who live in the town of Rochor."
+    line = "For people aged 55 and above in Rochor"
+    item = Evidence(line=line, quote=page.replace("60", "55").strip("."), url="u", scope="scheme")
+
+    evidence = fact_check.repair_quotes([item], {"u": page})
+
+    assert "60 years old" in evidence[0].quote
+    assert "55 is not in its quote" in fact_check.missing_proof([line], evidence, {"u": page})[line]
+
+
+def test_joined_letters_in_a_pdf_are_split(monkeypatch):
+    body = MagicMock()
+    body.pages = [MagicMock(**{"extract_text.return_value": "Speak to us about \ufb01nancial support and o\ufb00ers. " * 8})]
+    monkeypatch.setattr("pypdf.PdfReader", lambda _file: body)
+
+    assert "financial support and offers" in web_reader._parse_pdf(b"%PDF", "u").text
+
+
 def test_a_quote_may_skip_text_but_every_part_must_be_real():
     assert fact_check.find_quote(PAGE, "must be 60 years old ... coordinator will visit you")
     assert not fact_check.find_quote(PAGE, "must be 60 years old ... and earn under $1,900")

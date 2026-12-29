@@ -7,6 +7,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 
 import re
 from datetime import date
+from difflib import SequenceMatcher
 from typing import Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
@@ -188,6 +189,39 @@ def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
             return None
         first = first or found
     return first
+
+
+def _closest(page: str, quote: str) -> str:
+    """The page's own words for a quote that is almost exact, or "" when it isn't. At least 9 in 10 words must be there, in
+    order and close together."""
+    wanted = re.findall(r"[^\W_]+", quote.lower())
+    if len(wanted) < 6:
+        return ""
+    words = list(re.finditer(r"[^\W_]+", page))
+    plain_words = [word.group().lower() for word in words]
+    anchor = SequenceMatcher(None, plain_words, wanted, autojunk=False).find_longest_match()
+    start = max(0, anchor.a - anchor.b - 2)
+    window = plain_words[start : start + len(wanted) + 6]
+    blocks = [block for block in SequenceMatcher(None, window, wanted, autojunk=False).get_matching_blocks() if block.size]
+    if sum(block.size for block in blocks) < 0.9 * len(wanted):
+        return ""
+    return page[words[start + blocks[0].a].start() : words[start + blocks[-1].a + blocks[-1].size - 1].end()]
+
+
+def repair_quotes(evidence: List[Evidence], pages: Dict[str, str]) -> List[Evidence]:
+    """Swap a quote that is a word or two off for what the page really says. PDFs split words, and the model fixes them. The
+    second check still compares the line with the page."""
+    plain_pages = {url: plain(page) for url, page in pages.items()}
+    repaired = []
+    for item in evidence:
+        page = plain_pages.get(item.url)
+        if page and not any(find_quote(text, item.quote) for text in plain_pages.values()):
+            parts = [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", item.quote) if part.strip()]
+            found = [part if find_quote(page, part) else _closest(page, part) for part in parts]
+            if all(found):
+                item = item.model_copy(update={"quote": " ... ".join(found)})
+        repaired.append(item)
+    return repaired
 
 
 # Words that many schemes share, so they don't tell one from another

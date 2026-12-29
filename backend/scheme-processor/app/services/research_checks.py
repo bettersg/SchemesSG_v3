@@ -23,6 +23,7 @@ from app.services.fact_check import (
     missing_proof,
     name_provider,
     plain,
+    repair_quotes,
     replace_line,
     statement,
     unknown_amounts,
@@ -162,6 +163,7 @@ def _checked_lines(run: Research) -> tuple:
 def check_quotes(run: Research) -> None:
     """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme."""
     draft = run.draft
+    draft.evidence = repair_quotes(draft.evidence, run.pages)
     lines, amounts = _checked_lines(run)
     run.unproven = missing_proof(
         lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, amounts

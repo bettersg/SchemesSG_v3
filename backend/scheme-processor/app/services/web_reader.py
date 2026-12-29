@@ -159,7 +159,10 @@ def _parse_pdf(body: bytes, url: str) -> Page:
     texts = [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages[:MAX_PDF_PAGES]]
     if sum(map(len, texts)) < MIN_TEXT_CHARS:
         return Page(url=url, error="this PDF is scanned images, so its text can't be read. Tell the reviewer in notes")
-    return Page(url=url, text="\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1)))
+    text = "\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1))
+    for joined, letters in {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\u00ad": ""}.items():
+        text = text.replace(joined, letters)  # PDFs join letters, and then "financial" can't be found or quoted
+    return Page(url=url, text=text)
 
 
 def _read_form(form_id: str) -> Page:

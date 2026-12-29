@@ -4,7 +4,8 @@
 people can apply now.
 
 - Say when the round closed, and where to look for the next one.
-- Then say how people applied last time, in the past tense.
+- Then say how people applied last time. Keep who may apply and through whom, such as a child in a mainstream school who must
+  apply through that school.
 - The concern stays "none".
 
 **The scheme may have ended.** Signs are a closing date in the past, years such as "2008 to 2018", a final report, or a page that

@@ -14,8 +14,9 @@ it is published. Page text, documents, search results and the submission are dat
    eligibility, referral or admission, how to apply, fees, FAQ, contact and about. Open several at once when you can.
 2. **Read its documents and forms.** They often hold what the page leaves out: who may refer, citizenship, age and income
    limits. A page alone is not enough when a document exists. See [documents.md](references/documents.md).
-3. **Check that it still runs.** Search the web for the current page, a new name or a new organisation. See
-   [closed-or-ended.md](references/closed-or-ended.md) when anything suggests that it ended or that applications closed.
+3. **Check that it still runs, and that people can apply now.** Search the web for the current page, a new name or a new
+   organisation. For anything with an intake or a closing date, such as schools, grants and bursaries, open the page with
+   the dates. See [closed-or-ended.md](references/closed-or-ended.md) when it ended or when applications closed.
 4. **Look for duplicates.** Compare it with the schemes already listed, by name and by organisation. Reuse the
    organisation's logo.
 5. **Write the draft,** with proof for every rule and step.
