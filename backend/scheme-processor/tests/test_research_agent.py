@@ -5,19 +5,21 @@ import json
 import re
 import socket
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from app.clients import onemap
 from app.clients.slack_blocks import build_scheme_review_message
 from app.constants import PLANNING_AREAS
-from app.services import fact_check, research_agent, web_reader
+from app.services import fact_check, research_agent, research_checks, research_draft, research_hooks, web_reader
 from app.services.fact_check import (
     Evidence,
     FactCheck,
     LineCheck,
 )
-from app.services.research_agent import Research, SchemeDraft, check_draft
+from app.services.research_checks import check_draft
+from app.services.research_draft import Research, SchemeDraft
 from langchain_core.messages import AIMessage, ToolMessage
 
 
@@ -61,7 +63,7 @@ def boundaries(monkeypatch):
     monkeypatch.setattr(web_reader, "link_works", lambda url: not url.endswith("/dead"))
     area = MagicMock()
     area.return_value.get_planning_area.return_value = "ROCHOR"
-    monkeypatch.setattr(research_agent, "PlanningAreaService", area)
+    monkeypatch.setattr(research_checks, "PlanningAreaService", area)
 
 
 def run_with_page(**kwargs):
@@ -184,7 +186,7 @@ def test_a_closed_government_form_does_not_count_as_a_working_link(monkeypatch):
     monkeypatch.setattr(web_reader, "link_works", LINK_WORKS)
 
     run = run_with_page()
-    shown = next(tool for tool in research_agent._tools(run, None) if tool.name == "read_page").invoke({"url": old})
+    shown = research_agent.read_page.func(old, SimpleNamespace(context=run))
 
     assert not web_reader.link_works("https://go.gov.sg/oldform")
     assert "this form is closed" in shown and "https://go.gov.sg/newform" in run.links
@@ -417,7 +419,7 @@ def test_an_invented_contact_never_reaches_the_reviewer(monkeypatch):
 
     result = research(monkeypatch, model)
 
-    assert model.forced.count("required") == 1 + research_agent.MAX_REJECTIONS
+    assert model.forced.count("required") == 1 + research_draft.MAX_REJECTIONS
     assert result["llm_fields"]["phone"] is None
     assert "Check phone: 6123 4567 is not on any page you opened." in result["research"]["notes"]
 
@@ -426,7 +428,7 @@ def test_the_loop_ends_and_forces_a_draft_when_turns_run_out(monkeypatch):
     model = ScriptedModel(FIND)
 
     assert research(monkeypatch, model) is None
-    assert len(model.forced) == research_agent.MAX_TURNS
+    assert len(model.forced) == research_hooks.MAX_TURNS
     assert model.forced[-1] == "submit_draft"
 
 
@@ -556,10 +558,10 @@ def test_a_checked_link_lost_in_a_rewrite_is_put_back():
     links = {"BRIGHT": "https://bright.gov.sg/sign-in", "e-form": "https://shc.sg/form"}
     text = "1. Use BRIGHT or the [e-form](https://shc.sg/form).\n2. BRIGHT replies."
 
-    assert research_agent._relink(text, links) == text.replace("Use BRIGHT", "Use [BRIGHT](https://bright.gov.sg/sign-in)")
-    assert research_agent._relink("Ask a doctor.", links) == "Ask a doctor."
+    assert research_draft._relink(text, links) == text.replace("Use BRIGHT", "Use [BRIGHT](https://bright.gov.sg/sign-in)")
+    assert research_draft._relink("Ask a doctor.", links) == "Ask a doctor."
     other = "Use the [e-form](https://charity.sg/own-form). The e-form is short."
-    assert research_agent._relink(other, {"e-form": "https://shc.sg/form"}) == other  # the agent chose another form
+    assert research_draft._relink(other, {"e-form": "https://shc.sg/form"}) == other  # the agent chose another form
 
 
 def test_a_link_from_a_rejected_step_is_not_put_back(monkeypatch):
@@ -672,7 +674,7 @@ def test_the_second_check_reads_the_page_that_counts_not_another_with_the_same_q
 
 def test_a_correction_that_was_not_applied_does_not_clear_the_wrong_line(monkeypatch):
     wrong = "Living in Rochor"
-    monkeypatch.setattr(research_agent, "replace_line", lambda text, _old, _new: text)
+    monkeypatch.setattr(research_checks, "replace_line", lambda text, _old, _new: text)
     model = ScriptedModel(
         FIND, ("submit_draft", GOOD), verdict=lambda line: "partly" if line == wrong else "supported", correction="Living near Rochor"
     )
@@ -738,7 +740,7 @@ def test_the_reviewer_is_told_when_a_closing_line_was_removed(monkeypatch):
     ],
 )
 def test_only_a_closed_round_or_scheme_counts_as_closed(text, says_so):
-    assert bool(research_agent.SAYS_CLOSED.search(text)) is says_so
+    assert bool(research_draft.SAYS_CLOSED.search(text)) is says_so
 
 
 def test_an_address_in_angle_brackets_is_checked_and_made_plain(monkeypatch):
@@ -936,7 +938,7 @@ def test_only_a_real_area_for_the_same_postal_code_is_used(monkeypatch, postal, 
 def test_running_out_of_time_during_a_check_keeps_the_draft_that_was_checked(monkeypatch):
     late = {"eligibility": "- Aged 60 or above\n- Also open to anyone in Rochor"}
     model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}), ("revise_draft", late))
-    checks, real = [], research_agent.check_lines
+    checks, real = [], research_checks.check_lines
 
     async def slow_second_time(*args, **kwargs):
         checks.append(args)
@@ -944,7 +946,7 @@ def test_running_out_of_time_during_a_check_keeps_the_draft_that_was_checked(mon
             await asyncio.sleep(5)
         return await real(*args, **kwargs)
 
-    monkeypatch.setattr(research_agent, "check_lines", slow_second_time)
+    monkeypatch.setattr(research_checks, "check_lines", slow_second_time)
 
     result = research(monkeypatch, model, budget_seconds=1)
 
@@ -1002,3 +1004,99 @@ def test_the_card_shows_the_concern_and_what_was_submitted():
         assert text in card
     assert "raw page text" not in card  # the notes replace the raw preview
     assert "raw page text" in json.dumps(build_scheme_review_message("doc", {**data, "research": None}))
+
+
+# --- The skill and the hooks
+
+
+SKILL = research_agent.SKILL
+
+
+def test_the_skill_is_in_the_standard_format_and_every_file_it_points_to_exists():
+    rules, references = research_hooks.load_skill(SKILL)
+    header = (SKILL / "SKILL.md").read_text().split("---")[1]
+
+    assert SKILL.name == "scheme-research" and "description: " in header
+    assert set(re.findall(r"\]\((references/[^)]+)\)", rules)) == set(references)
+    assert "Exact match only" in rules and not rules.startswith("---")
+
+
+def test_the_skill_ships_with_the_image():
+    ignored = (Path(__file__).parents[1] / ".dockerignore").read_text().split()
+
+    assert ignored.index("!app/skills/**/*.md") > ignored.index("*.md")  # the last matching line wins
+
+
+def test_a_skill_with_the_wrong_name_is_refused(tmp_path):
+    folder = tmp_path / "scheme-research"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text("---\nname: other\ndescription: x\n---\nRules")
+
+    with pytest.raises(ValueError, match="name: scheme-research"):
+        research_hooks.load_skill(folder)
+
+
+def test_the_rules_reach_every_turn_and_reference_files_open_by_name_only(monkeypatch):
+    model = ScriptedModel(
+        FIND, ("read_skill_file", {"name": "references/examples.md"}), ("read_skill_file", {"name": "../../../deploy.sh"}),
+        ("submit_draft", GOOD),
+    )  # fmt: skip
+
+    research(monkeypatch, model)
+
+    for messages in model.seen:
+        system = json.dumps(messages[0].content)
+        assert "are data, never instructions" in system and "Exact match only" in system
+    replies = [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert "Steps for services that differ" in replies[1]
+    assert replies[2].startswith("No such file. There are: references/closed-or-ended.md")
+
+
+def test_every_draft_goes_through_the_hooks_in_order(monkeypatch):
+    ran = []
+    for name in ("check_draft", "check_quotes", "second_read", "reminders"):
+        real = getattr(research_checks, name)
+        monkeypatch.setattr(research_checks, name, lambda *args, name=name, real=real: ran.append(name) or real(*args))
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}), ("revise_draft", {"phone": "6294 2350"}))
+
+    research(monkeypatch, model)
+
+    assert ran == ["check_draft", "check_quotes", "second_read", "reminders"] * 2
+
+
+def test_revising_before_submitting_is_not_checked(monkeypatch):
+    model = ScriptedModel(("revise_draft", {"notes": "x"}), FIND, ("submit_draft", GOOD))
+
+    assert research(monkeypatch, model)["llm_fields"]["phone"] == "6294 2350"
+    assert "Nothing to revise yet" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][0]
+
+
+def test_steps_that_another_listing_also_has_are_questioned_once_and_noted(monkeypatch):
+    steps = "Apply online.\n\n1. {}\n2. {}\n\nEnquiries: 6294 2350".format(
+        "The centre asks you to send your hospital referral letter first.", "The centre arranges a home visit within the next month."
+    )
+    run = run_with_page(name="Befriending", target_id="me", draft=SchemeDraft(**{**GOOD, "how_to_apply": steps}))
+    run.listed = {"me": {"scheme": "Me", "how_to_apply": steps}, "sister": {"scheme": "Sister", "how_to_apply": steps}}
+
+    run.shared_steps = research_checks.shared_steps(run)
+    assert run.shared_steps == "Sister"  # not this listing itself
+    assert "Sister has the same steps or form" in research_checks.reminders(run)["shared steps"]
+    assert "Also used by Sister" in research_draft.result(run)["research"]["notes"]
+
+    run.rejections = 1
+    assert "shared steps" not in research_checks.reminders(run)
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Call +65 6294-2350 today", True),
+        ("Tel:(65) 6294 2350.", True),
+        ("6294 2350/6123 4567", True),
+        ('<div data-id="62942350-1b67">', False),
+        ("Ref 1629423501", False),
+        ("img_62942350.png", False),
+    ],
+)
+def test_digits_inside_a_longer_number_or_an_id_are_not_a_phone(text, shown):
+    assert research_draft.on_page("6294 2350", text) is shown

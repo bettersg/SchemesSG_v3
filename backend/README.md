@@ -195,33 +195,54 @@ Separate service for heavy processing tasks.
    - Used when crawl4ai fails on protected sites
 
 ### Research Agent
-After the crawl, one LangGraph loop (`app/services/research_agent.py`) fills in the listing, so the Slack form opens
-with researched values. Its rules are in `app/services/research_prompt.py`.
+After the crawl, one agent fills in the listing, so the Slack form opens with researched values. It is a single LangGraph
+loop, built with LangChain's `create_agent` (`app/services/research_agent.py`):
 
-- **Tools**: `read_page` (web pages, FormSG forms, and PDFs with search inside them), `web_search` (Exa),
-  `find_listed_schemes`, `submit_draft` and `revise_draft`. It can't write anything. `read_page` also says where a page
-  names the scheme, including in drop-downs, collapsed sections and page data.
-- **Eligibility and how to apply** (`fact_check.py`): every line needs an exact quote from a page it opened, with every
-  number in that quote. The page must be about this exact scheme, or be a general page or form that names it. A second
-  model call then compares each line with the page, and checks whose rule it is and that each step suits the people who
-  can apply. A partly right line gets a corrected wording, which must pass the same check. A line that still fails is
-  removed, and the card says why. Amounts in the description need the same proof.
+```
+model -> tools -> model -> ... -> submit_draft -> checks -> done, or back to the model with the problems
+```
+
+**Skill.** The research rules are a skill in the standard format: `app/skills/scheme-research/SKILL.md`, with reference files
+for documents, closed rounds and examples. `SKILL.md` is always loaded; the agent opens a reference file when it needs one.
+Change the rules there. The maintainers' own research skill should read the same files, not a copy.
+
+**Tools.** `read_page` (web pages, FormSG forms, and PDFs with search inside them), `web_search` (Exa),
+`find_listed_schemes`, `submit_draft`, `revise_draft` and `read_skill_file`. It can't write anything. `read_page` also says
+where a page names the scheme, including in drop-downs, collapsed sections and page data.
+
+**Hooks** (`research_hooks.py`) are LangChain middleware. They run on every turn or draft, so the model can't skip them:
+
+| When | Hook | What it does |
+|---|---|---|
+| Each turn | `Limits` | Stops when the draft is done or after 14 turns. Near the end, only submitting is allowed |
+| Each turn | `Skill` | Gives the model the rules |
+| Each draft, 1st | `CodeChecks` | Fields, contacts, links, planning area, copied steps, and a real quote for every rule and step |
+| Each draft, 2nd | `SecondReader` | Another model call compares each line with its page |
+| Each draft, 3rd | `Verdict` | "Accepted", or the problems to fix. Ends the loop after three tries |
+
+The checks themselves are in `research_checks.py` and `fact_check.py`:
+
+- **Eligibility and how to apply**: every line needs an exact quote from a page it opened, with every number in that quote.
+  The page must be about this exact scheme, or be a general page or form that names it. The second reader checks whose rule
+  it is and that each step suits the people who can apply. A partly right line gets a corrected wording, which must pass the
+  same check. A line that still fails is removed, and the card says why. Amounts in the description need the same proof.
 - **Older sources**: a line needs a date only when no current page or latest edition says it. If something newer
   disagrees, the newer source wins.
 - **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
   doesn't publish something. The card gives the reviewer the gap.
-- **Other checks in code**: phones, emails, the postal code and links must be on a page it opened, and links must work.
-  The address must give one of the site's 55 planning areas. It must look for duplicates, open the page's documents and
-  check that the scheme still runs. A draft that fails goes back to the agent, up to three times.
+- **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
+  government form that is closed doesn't count. The address must give one of the site's 55 planning areas.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
-  confirmed, or when the fallback was used.
-- **Limits**: 14 turns and up to 200 seconds. It opens public web addresses only. It can't read scanned PDFs, and it
-  leaves fee tables out.
-- **Fallback**: if it returns no draft, the pipeline uses the single extraction call and regex contacts.
-- **Hostile pages**: if Azure finds text that tries to control the model, the entry goes to manual review with nothing
-  filled in.
-- **`EXA_API_KEY`** is optional. Without it there is no web search, and sites that block us can't be read. Declare the
-  secret in `bettersg/schemessg-infra`; `deploy.sh` adds it once it has a value.
+  confirmed, when a line about closed applications was removed, or when the fallback was used.
+
+**Limits and failures**
+
+- Up to 200 seconds. If time runs out during a check, the last checked draft is used.
+- It opens public web addresses only. It can't read scanned PDFs, and it leaves fee tables out.
+- If it returns no draft, the pipeline uses the single extraction call and regex contacts.
+- If Azure finds text that tries to control the model, the entry goes to manual review with nothing filled in.
+- `EXA_API_KEY` is optional. Without it there is no web search, and sites that block us can't be read. Declare the secret in
+  `bettersg/schemessg-infra`; `deploy.sh` adds it once it has a value.
 
 ### Local Testing
 ```bash

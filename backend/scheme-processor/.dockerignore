@@ -12,3 +12,6 @@ venv
 *.egg-info
 dist
 build
+
+# The research rules are Markdown and ship with the app
+!app/skills/**/*.md

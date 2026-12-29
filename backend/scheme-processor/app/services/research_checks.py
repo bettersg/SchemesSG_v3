@@ -1,0 +1,307 @@
+"""The checks that every draft must pass. Hooks run them (research_hooks.py), so the model can't skip one.
+
+They mirror the checks in the maintainers' submit script: a draft that breaks a rule goes back to the agent.
+"""
+
+import re
+from typing import Dict, List
+
+from app.clients.onemap import PlanningAreaService
+from app.services import web_reader
+from app.services.extraction import is_generic_email
+from app.services.fact_check import (
+    ASK,
+    BLAME,
+    PROVEN_FIELDS,
+    about_scheme,
+    amount_sentences,
+    check_lines,
+    claims,
+    evidence_for,
+    find_quote,
+    line_key,
+    missing_proof,
+    name_provider,
+    plain,
+    replace_line,
+    statement,
+    unknown_amounts,
+    usable_correction,
+)
+from app.services.research_draft import (
+    CLOSED,
+    LINK,
+    MAX_STEPS_WORDS,
+    Research,
+    SchemeDraft,
+    address_key,
+    bad_links,
+    on_page,
+    same_page,
+    unknown_contacts,
+)
+from loguru import logger
+
+
+FORM_CHARS = 2900  # the Slack form cuts a longer field off
+PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
+CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
+
+
+def _split(value: str) -> List[str]:
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _plain_link(match: re.Match) -> str:
+    return "](" + match[1].replace("(", "%28").replace(")", "%29") + ")"
+
+
+def tidy(draft: SchemeDraft) -> SchemeDraft:
+    """Even spacing, plain links, and advice to ask that names the provider."""
+    spaced = {name: re.sub(r"[ \t\u00a0]+", " ", getattr(draft, name)) for name in ("description", *PROVEN_FIELDS)}
+    # Markdown also allows (<address>), which the link checks and Slack don't read
+    spaced = {name: re.sub(r"\]\(<([^>\s]+)>\)", _plain_link, text) for name, text in spaced.items()}
+    named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
+    return draft.model_copy(update={**spaced, **named})
+
+
+def _link_problems(text: str, run: Research) -> List[str]:
+    problems = [f"{url} {reason}" for url, reason in bad_links(text, run).items()]
+    rest = re.sub(r"[\w.+-]+@[\w.-]+", "", LINK.sub("", text))
+    if plain_address := PLAIN_ADDRESS.search(rest):
+        problems.append(f"{plain_address.group()} can't be clicked; write it as [name of the page](full address)")
+    if re.search(r"\[(?:click )?(?:here|link|this link)\]\(", text, re.IGNORECASE):
+        problems.append("name the page in the link text, not here")
+    return problems
+
+
+def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
+    """What is wrong with a draft, keyed by field. Contacts and the link must come from pages read in this run."""
+    problems: Dict[str, str] = {}
+    if not run.compared:
+        problems["duplicates"] = "call find_listed_schemes first"
+    if web_reader.exa_enabled() and not run.searched:
+        problems["status"] = "call web_search first, to check that the scheme still runs"
+    for name in ("scheme", "link", "agency", "summary", "search_booster", "description", "eligibility", "how_to_apply"):
+        if not getattr(draft, name).strip():
+            problems[name] = "is empty"
+
+    words = len(draft.description.split())
+    if draft.description and (draft.description.lstrip().startswith("- ") or "\n\n" not in draft.description):
+        problems["description"] = "needs an opening paragraph and more than one paragraph"
+    elif draft.description and not 45 <= words <= 220:
+        problems["description"] = f"is {words} words; aim for 80 to 150"
+    if len(re.findall(r"^- ", draft.eligibility, re.MULTILINE)) > 5:
+        problems["eligibility"] = "has more than five bullets"
+    if (words := len(LINK.sub(r"\1", draft.how_to_apply).split())) > MAX_STEPS_WORDS:
+        problems["how_to_apply"] = f"is {words} words; aim for 80, and never over {MAX_STEPS_WORDS}. Leave out what the form explains"
+    for name in ("description", *PROVEN_FIELDS):
+        if len(getattr(draft, name)) > FORM_CHARS:
+            problems[name] = f"is over {FORM_CHARS} characters, and the form cuts the rest off"
+        elif links := _link_problems(getattr(draft, name), run):
+            problems[name] = "; ".join(links)
+    for name in ("description", "eligibility", "how_to_apply"):
+        if re.search(r"[•●◦▪]|\*\*", getattr(draft, name)):
+            problems[name] = 'use "- " for bullets, and no bold'
+    if blame := BLAME.search(draft.description):
+        problems["description"] = f'"{blame.group()}" blames the provider; leave the gap out, or say who to ask'
+
+    phones = _split(draft.phone)
+    for phone in phones:
+        if not CONTACT_PATTERN.fullmatch(phone):
+            problems["phone"] = f"{phone} is not written like 6251 4331 or 1800 222 0000"
+        elif not on_page(phone, run.text):
+            problems["phone"] = f"{phone} is not on any page you opened"
+    emails = _split(draft.email)
+    for email in emails:
+        if email.lower() not in run.text.lower() or is_generic_email(email):
+            problems["email"] = f"{email} is not on any page you opened"
+    if len(phones) > 2:
+        problems["phone"] = "give at most two numbers"
+    if len(emails) > 2:
+        problems["email"] = "give at most two addresses"
+
+    for name in ("description", *PROVEN_FIELDS):
+        if unknown := unknown_contacts(getattr(draft, name), run):
+            problems.setdefault(name, f"{', '.join(unknown)} is not on any page you opened")
+    if amounts := unknown_amounts(f"{draft.summary}\n{draft.description}", run.pages):
+        problems.setdefault("description", f"{', '.join(amounts)} is not on any page you opened")
+
+    if draft.link and not any(same_page(draft.link, url) for url in run.pages):
+        problems["link"] = "open this page first, to check that it works"
+    if draft.image and draft.image not in run.known_images and (reason := web_reader.image_problem(draft.image)):
+        problems["image"] = f"can't be used: {reason}"
+    run.planning_area = None
+    if not draft.address:
+        problems["address"] = (
+            "is empty, so the scheme gets no planning area. Find the organisation's own office: look at its contact page, "
+            "footer and annual report, then search the web"
+        )
+    else:
+        if not (postal := re.search(r"\b\d{6}\b", draft.address)):
+            problems["address"] = "needs a 6-digit postal code"
+        elif postal.group() not in run.text and not any(postal.group() in str(s.get("address")) for s in run.listed.values()):
+            problems["address"] = f"postal code {postal.group()} is not on any page you opened"
+        elif not (area := PlanningAreaService().get_planning_area(draft.address)):
+            problems["address"] = "OneMap can't find it; check the postal code"
+        else:
+            run.planning_area = area
+    if draft.concern == "duplicate" and (draft.duplicate_of not in run.listed or draft.duplicate_of == run.target_id):
+        problems["duplicate_of"] = "is not the id of another listed scheme; use find_listed_schemes"
+    return problems
+
+
+def _checked_lines(run: Research) -> tuple:
+    amounts = amount_sentences(run.draft.description)
+    return [line for name in PROVEN_FIELDS for line in claims(getattr(run.draft, name))] + amounts, amounts
+
+
+def check_quotes(run: Research) -> None:
+    """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme."""
+    draft = run.draft
+    lines, amounts = _checked_lines(run)
+    run.unproven = missing_proof(
+        lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, amounts
+    )
+    run.unproven.update({line: "blames the provider; say who to ask instead" for line in lines if BLAME.search(line)})
+
+
+async def _compare(run: Research, lines: List[str]) -> tuple:
+    """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
+    draft = run.draft
+    listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
+    counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
+    failed, left_out = await check_lines(
+        run.checker,
+        draft.scheme,
+        listing,
+        lines,
+        counted,
+        run.pages,
+        unquoted_from=draft.link if run.first_try else "",
+        was_missing=run.left_out,
+    )
+    run.proven |= {line_key(line) for line in lines if line not in failed}
+
+    better = {line: usable_correction(line, check, counted, run.pages) for line, check in failed.items()}
+    better = {line: text for line, text in better.items() if text}
+    evidence = [
+        item.model_copy(update={"line": text})
+        for line, text in better.items()
+        for item in evidence_for(line, counted)
+    ]
+    wrong, _ = await check_lines(run.checker, draft.scheme, listing, list(better.values()), evidence, run.pages)
+    for line, text in better.items():
+        if text in wrong:
+            continue
+        fixed = {name: replace_line(getattr(draft, name), line, text) for name in PROVEN_FIELDS}
+        fixed["description"] = draft.description.replace(line, text)
+        if all(value == getattr(draft, name) for name, value in fixed.items()):
+            continue  # not applied, so the wrong line must stay marked
+        for name, value in fixed.items():
+            setattr(draft, name, value)
+        draft.evidence.extend(item for item in evidence if item.line == text)
+        run.proven.add(line_key(text))
+        del failed[line]
+    return failed, left_out
+
+
+async def second_read(run: Research) -> None:
+    """A second model call that sees only the lines and the pages compares each line with what the page says."""
+    draft, run.double_checked = run.draft, False
+    lines = [line for line in _checked_lines(run)[0] if line not in run.unproven and line_key(line) not in run.proven]
+    try:
+        failed, left_out = await _compare(run, lines)
+        run.unproven.update({line: check.reason for line, check in failed.items()})
+        run.left_out = left_out
+        run.double_checked = True
+    except Exception as e:
+        logger.warning(f"Second check of eligibility and how_to_apply failed: {e}")
+    run.closing_removed |= any(CLOSED.search(line) for line in run.unproven)
+    for name in (*PROVEN_FIELDS, "description"):
+        wrong = [f'"{line}" {reason}' for line, reason in run.unproven.items() if line in getattr(draft, name)]
+        if wrong:
+            run.problems.setdefault(name, "; ".join(wrong))
+    bad = bad_links(draft.how_to_apply, run)
+    passed = [line for line in draft.how_to_apply.splitlines() if line_key(statement(line)) in run.proven]
+    run.step_links.update({label: url for label, url in LINK.findall("\n".join(passed)) if url not in bad})
+
+
+def _unopened_pdfs(run: Research) -> str:
+    """The submitted page's PDFs, when none was opened. They often hold what the page leaves out."""
+    if run.submitted_pdfs and not any(web_reader.PAGE_MARK.search(page.text) for page in run.opened.values()):
+        return (
+            f"open the ones on the submitted page that may be about this scheme: {', '.join(run.submitted_pdfs[:5])}. "
+            "If none is, change nothing"
+        )
+    return ""
+
+
+def _unlinked_form(run: Research) -> str:
+    """Links for a form or portal that the steps name without one. On the first try, also those that the pages behind the
+    steps link to and the steps leave out."""
+    steps = run.draft.how_to_apply
+    linked = " ".join(f"{label} {url}" for label, url in LINK.findall(steps)).lower()
+    named = [word for word in ("form", "portal", "bright") if re.search(rf"\b{word}s?\b", LINK.sub("", steps), re.I) and word not in linked]
+    if not named and not run.first_try:
+        return ""
+    wanted = re.compile("|".join(named) if named else r"\bforms?\b|portal|bright", re.IGNORECASE)
+    quotes = [item.quote for line in claims(steps) for item in evidence_for(line, run.draft.evidence)]
+    found = {}
+    for page in dict.fromkeys(run.pages.values()):
+        if named or any(find_quote(plain(page), quote) for quote in quotes):
+            for label, url in LINK.findall(page):
+                words = re.sub(r"platform|information|perform", "", f"{label} {url}", flags=re.IGNORECASE)
+                if wanted.search(words) and url.lower() not in linked:
+                    found.setdefault(address_key(url), f"[{label[:50]}]({url})")
+    if not found:
+        return ""
+    return (
+        f"pages you opened link {', '.join(list(found.values())[:8])}. Link each one that a step uses, where the step names it. "
+        "If none is for this scheme, change nothing"
+    )
+
+
+def _steps(text: str) -> List[set]:
+    """Comparable steps: without links and numbers, and without short general lines."""
+    lines = [re.findall(r"[a-z]+", LINK.sub(r"\1", line).lower()) for line in text.splitlines()]
+    return [set(words) for words in lines if len(words) >= 7 and not words[0].startswith("enquir")]
+
+
+def shared_steps(run: Research) -> str:
+    """Other listings with the same steps or application form: often one general process pasted onto a scheme it isn't for."""
+    mine, text = _steps(run.draft.how_to_apply), run.draft.how_to_apply
+    forms = {address_key(url) for _, url in LINK.findall(text) if re.search(r"form|apply|enrol|regist", url, re.IGNORECASE)}
+    found = []
+    for scheme_id, scheme in run.listed.items():
+        theirs = str(scheme.get("how_to_apply") or "")
+        if scheme_id in (run.target_id, run.draft.duplicate_of) or not theirs:
+            continue
+        same = sum(any(len(a & b) >= 0.75 * len(a | b) for b in _steps(theirs)) for a in mine)
+        if same >= 2 or forms & {address_key(url) for _, url in LINK.findall(theirs)}:
+            found.append(str(scheme.get("scheme") or scheme_id).strip())
+    return ", ".join(found[:3])
+
+
+def reminders(run: Research) -> Dict[str, str]:
+    """Things worth one more look. They are asked once (a form link twice), and never block a draft for good."""
+    advice = {}
+    if run.first_try:
+        for name in PROVEN_FIELDS:
+            if ASK.search(getattr(run.draft, name)):
+                advice[name] = (
+                    "look once more: open pages on referral, admission, services, FAQ and forms, and any page linked as apply, "
+                    "join or contact. Keep each rule and step that they give for this scheme or one of its services. Use this "
+                    "text only for what none of them says"
+                )
+        if run.left_out:  # asked once; after that the reviewer is told instead
+            advice["left out"] = "; ".join(run.left_out)
+        advice["documents"] = _unopened_pdfs(run)
+        if run.shared_steps:
+            advice["shared steps"] = (
+                f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "
+                "service, and that the form covers it. If so, change nothing"
+            )
+    if run.rejections < 2:
+        advice["form link"] = _unlinked_form(run)
+    return {name: text for name, text in advice.items() if text}
