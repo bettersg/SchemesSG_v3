@@ -46,7 +46,6 @@ import {
   sectionHeading,
 } from "@/lib/design-system/product-styles";
 import { useChat } from "@/providers/chat-provider";
-import { markKeyFacts } from "@/lib/mark-key-facts";
 import type { SchemePageData } from "@/lib/scheme-page.server";
 import { capitalize, cn, siteOf } from "@/lib/utils";
 import type { BranchContact, Scheme } from "@/types/types";
@@ -134,7 +133,7 @@ function TextLink({ href = "", title, children }: { href?: string; title?: strin
 function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
     <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
-      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[markKeyFacts, keepCitationsTogether]}>
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[keepCitationsTogether]}>
         {linkContacts(normalizeBulletMarkdown(text))}
       </Markdown>
     </div>

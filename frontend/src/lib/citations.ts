@@ -1,4 +1,10 @@
-import type { HastNode } from "@/lib/mark-key-facts";
+type HastNode = {
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
 
 /** A Markdown link target. Addresses and titles can both hold brackets. */
 const CITATION = /\s*\[\d+\]\(https?:\/\/(?:[^\s()]|\([^\s()]*\))+(?:\s+"(?:\\.|[^"\\])*")?\)/gi;
@@ -17,7 +23,7 @@ const isCitationNode = ({ tagName, properties, children }: HastNode) =>
 const isSpace = ({ type, value }: HastNode) => type === "text" && !value?.trim();
 const textOf = (node: HastNode): string => node.value ?? node.children?.map(textOf).join("") ?? "";
 
-/** Takes the last word off the end of `nodes`, with any bold or highlight around it. */
+/** Takes the last word off the end of `nodes`, with any bold around it. */
 function takeLastWord(nodes: HastNode[]): HastNode[] {
   while (nodes.length > 0 && isSpace(nodes[nodes.length - 1])) nodes.pop();
   const last = nodes.pop();
