@@ -728,6 +728,19 @@ def test_the_reviewer_is_told_when_a_closing_line_was_removed(monkeypatch):
     assert research(monkeypatch, model)["research"]["to_check"] == warning
 
 
+@pytest.mark.parametrize(
+    ("text", "says_so"),
+    [
+        ("The 2026 application period closed on 13 July.", True),
+        ("Applications for the 2027 intake closed on 30 September 2026.", True),
+        ("Apply at the office, which is closed on Sundays.", False),
+        ("Send applications to the office, closed on Sundays.", False),
+    ],
+)
+def test_only_a_closed_round_or_scheme_counts_as_closed(text, says_so):
+    assert bool(research_agent.SAYS_CLOSED.search(text)) is says_so
+
+
 def test_an_address_in_angle_brackets_is_checked_and_made_plain(monkeypatch):
     file = "https://charity.sg/form-(EN).docx"
     monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} [Form](https://charity.sg/form-%28EN%29.docx)")

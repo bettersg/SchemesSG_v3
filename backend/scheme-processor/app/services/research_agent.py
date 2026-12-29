@@ -67,7 +67,8 @@ LIVE_FIELDS = (
 MAX_STEPS_WORDS = 110
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
-    r"\b(?:appl|round|intake|window|scheme|programme|grant)\w*\b[^.\n]*\b(?:closed|ended|discontinued)\b", re.IGNORECASE
+    r"\b(?:applications?|rounds?|intakes?|windows?|period|scheme|programme|grant)\b[^.,;\n]*\b(?:closed|ended|discontinued)\b",
+    re.IGNORECASE,
 )
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
