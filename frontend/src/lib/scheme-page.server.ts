@@ -13,8 +13,8 @@ import {
   pickSimilarSchemes,
 } from "@/lib/scheme-relations";
 import {
-  getAllCatalogSchemes,
   getCatalogData,
+  getCatalogSnapshot,
   getClosestSchemeIds,
 } from "@/lib/schemes.server";
 import type { Scheme } from "@/types/types";
@@ -43,7 +43,7 @@ let catalogue: { expires: number; schemes: Promise<SchemeSummary[]> } | null =
 function readCatalogue(): Promise<SchemeSummary[]> {
   if (catalogue && Date.now() < catalogue.expires) return catalogue.schemes;
   const previous = catalogue?.schemes;
-  const schemes = getAllCatalogSchemes()
+  const schemes = getCatalogSnapshot()
     .then((all) =>
       all.map(
         ({ schemeId, schemeName, agency, image, summary, link, status, schemeType, targetAudience }) => ({
@@ -84,7 +84,8 @@ async function readClosestIds(schemeId: string): Promise<string[]> {
 /**
  * Everything a scheme page shows beyond the scheme itself. It reads the public
  * catalogue the build already enumerates, so the links are in the HTML. A failed
- * read costs the page its similar schemes or a count, never the page.
+ * read costs the page its similar schemes and some tags until it soon refreshes,
+ * never the page.
  */
 export async function getSchemePageData(scheme: Scheme): Promise<SchemePageData> {
   const categories = resolveSchemeCategories(scheme.schemeType);
@@ -99,6 +100,7 @@ export async function getSchemePageData(scheme: Scheme): Promise<SchemePageData>
       }),
     ),
   ]);
+  if (schemes.length === 0) await refreshPageSoon();
   const similar = await Promise.all(
     pickSimilarSchemes(scheme, schemes, closestIds).map(
       async ({ schemeId, schemeName, agency, image, summary }) => ({

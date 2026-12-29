@@ -22,7 +22,14 @@ const SAMPLE_PX = 64;
 const MAX_BYTES = 2_000_000;
 const MAX_PIXELS = 16_000_000;
 const TIMEOUT_MS = 4_000;
-const MONTH_SECONDS = 2_592_000;
+const MAX_REDIRECTS = 3;
+const IS_BUILD = process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
+/**
+ * A build reads a logo again after a month. A server never does: its files are
+ * dated 1980 when deployed, so any shorter time counts every answer the build
+ * made as expired, and each new server would read every logo live.
+ */
+const REVALIDATE_SECONDS = IS_BUILD ? 2_592_000 : 3_200_000_000;
 /** Hue is counted in 10 degree steps, then averaged over the winner and its neighbours. */
 const BINS = 36;
 const MAX_HUES = 4;
@@ -44,6 +51,25 @@ function isFetchable(url: string) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Redirects are followed one by one, so each address passes the same check.
+ * shortcut: a public name that resolves to a private address still passes. The
+ * caller only ever sees colours; resolve names first if that changes.
+ */
+async function fetchLogo(url: string, signal: AbortSignal, redirects = MAX_REDIRECTS): Promise<Response | null> {
+  if (!isFetchable(url)) return null;
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { accept: "image/*" },
+    redirect: "manual",
+    signal,
+  });
+  const next = response.headers.get("location");
+  if (response.status < 300 || response.status > 399 || !next) return response;
+  await response.body?.cancel();
+  return redirects > 0 ? fetchLogo(new URL(next, url).href, signal, redirects - 1) : null;
 }
 
 /** sRGB bytes to OKLCH lightness, chroma and hue in degrees (Björn Ottosson's matrices). */
@@ -152,7 +178,7 @@ function toPixels(image: Buffer): Promise<Buffer> {
  * each page only has a minute.
  */
 const queues: Promise<unknown>[] = Array.from(
-  { length: process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD ? 6 : 1 },
+  { length: IS_BUILD ? 6 : 1 },
   () => Promise.resolve(),
 );
 let turn = 0;
@@ -172,24 +198,20 @@ function inTurn<T>(read: () => Promise<T>): Promise<T> {
 const readLogo = unstable_cache(
   (url: string): Promise<LogoLook> =>
     inTurn(async () => {
-      const response = await fetch(url, {
-        cache: "no-store",
-        headers: { accept: "image/*" },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      const response = await fetchLogo(url, AbortSignal.timeout(TIMEOUT_MS));
       // Thrown answers are not cached, so a busy website is asked again by the
       // next server. A missing or broken logo is an answer.
-      if (response.status === 429 || response.status >= 500) {
+      if (response && (response.status === 429 || response.status >= 500)) {
         throw new Error(`Logo fetch failed: ${response.status}`);
       }
-      const image = response.ok ? await readBody(response) : null;
+      const image = response?.ok ? await readBody(response) : null;
       if (!image) return NO_LOOK;
       const pixels = await toPixels(image).catch(() => null);
       return pixels ? readPixels(pixels) : NO_LOOK;
     }),
   // Named for what is stored, so an answer kept by an older version is not reused.
   ["logo-hues"],
-  { revalidate: MONTH_SECONDS },
+  { revalidate: REVALIDATE_SECONDS },
 );
 
 // A logo appears on its own pages and in many similar-scheme lists. Failures

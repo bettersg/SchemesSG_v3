@@ -144,4 +144,19 @@ describe("getLogoLook", () => {
 
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it("follows a redirect to another public address, and never to a private one", async () => {
+    const image = await logo(WHITE, { colour: [200, 30, 30], width: 80 });
+    const moved = (location: string) => new Response(null, { status: 302, headers: { location } });
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(moved("/new.png"))
+      .mockResolvedValueOnce(new Response(new Uint8Array(image)));
+    expect((await getLogoLook(nextUrl())).hues).toHaveLength(1);
+
+    for (const address of ["http://10.0.0.5:8080/admin", "https://169.254.169.254/", "https://metadata.google.internal/"]) {
+      vi.mocked(fetch).mockReset().mockResolvedValue(moved(address));
+      expect(await getLogoLook(nextUrl())).toEqual({ hues: [], onDark: false });
+      expect(fetch).toHaveBeenCalledOnce();
+    }
+  });
 });

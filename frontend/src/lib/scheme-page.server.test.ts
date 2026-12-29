@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeScheme } from "@/test/fixtures/scheme";
 
 const reads = vi.hoisted(() => ({
-  getAllCatalogSchemes: vi.fn(),
+  getCatalogSnapshot: vi.fn(),
   getCatalogData: vi.fn(),
   getClosestSchemeIds: vi.fn(),
 }));
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  reads.getAllCatalogSchemes.mockReset().mockResolvedValue([scheme, other]);
+  reads.getCatalogSnapshot.mockReset().mockResolvedValue([scheme, other]);
   cached.mockReset();
   reads.getClosestSchemeIds.mockReset().mockImplementation(async (id: string) => (id === "a" ? ["b"] : ["a"]));
   reads.getCatalogData.mockReset().mockResolvedValue({ schemes: [], total: 131, nextCursor: "" });
@@ -43,18 +43,20 @@ describe("getSchemePageData", () => {
 
     expect(page.similar.map((s) => s.schemeId)).toEqual(["b"]);
     expect(page.tags.map(({ value, count }) => [value, count])).toEqual([["Seniors & Caregiving", 131], ["Caregivers", 2]]);
-    expect(reads.getAllCatalogSchemes).toHaveBeenCalledTimes(1);
+    expect(reads.getCatalogSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it("still builds the page when the catalogue cannot be read, and tries again next time", async () => {
     const getSchemePageData = await load();
-    reads.getAllCatalogSchemes.mockRejectedValueOnce(new Error("down"));
+    reads.getCatalogSnapshot.mockRejectedValueOnce(new Error("down"));
     reads.getCatalogData.mockRejectedValueOnce(new Error("down"));
 
     expect(await getSchemePageData(scheme)).toMatchObject({
       similar: [],
       tags: [{ value: "Seniors & Caregiving", count: undefined }],
     });
+    // Stored for a day otherwise, though the next read may work.
+    expect(cached).toHaveBeenCalledWith("similar-schemes-retry");
     expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
   });
 
@@ -76,7 +78,7 @@ describe("getSchemePageData", () => {
     const getSchemePageData = await load();
     await getSchemePageData(scheme);
     vi.advanceTimersByTime(HOUR + 1);
-    reads.getAllCatalogSchemes.mockRejectedValueOnce(new Error("down"));
+    reads.getCatalogSnapshot.mockRejectedValueOnce(new Error("down"));
 
     expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
   });

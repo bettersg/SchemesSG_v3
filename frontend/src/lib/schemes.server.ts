@@ -195,6 +195,23 @@ async function getAllCatalogSchemesUncached(): Promise<Scheme[]> {
 
 export const getAllCatalogSchemes = cache(getAllCatalogSchemesUncached);
 
+/**
+ * The catalogue for a page that is refreshing. Its pages are cached for a day,
+ * each from its own time, so after a scheme is added they disagree on the total.
+ * One scheme missing until tomorrow is fine here. No catalogue at all is not.
+ */
+export async function getCatalogSnapshot(): Promise<Scheme[]> {
+  const schemes = new Map<string, Scheme>();
+  let cursor = "";
+  for (let page = 0; page < MAX_CATALOG_PAGES; page += 1) {
+    const result = await getCatalogData(undefined, cursor);
+    for (const scheme of result.schemes) schemes.set(scheme.schemeId, scheme);
+    if (!result.nextCursor || result.nextCursor === cursor) break;
+    cursor = result.nextCursor;
+  }
+  return [...schemes.values()];
+}
+
 async function enrichSchemeForSitemap(scheme: Scheme): Promise<Scheme | null> {
   if (scheme.description) return scheme;
 
