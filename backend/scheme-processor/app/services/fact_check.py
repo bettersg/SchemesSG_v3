@@ -6,6 +6,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 """
 
 import re
+from datetime import date
 from typing import Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
@@ -56,7 +57,7 @@ no sense for their age, stage, citizenship or service is unsupported.
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
   detail, unless a reader would then wrongly think that they do, or don't, qualify.
 - partly: the line adds or changes a condition, is more certain than the page, or leaves out such a detail. So is a line
-  that rests only on a report, form or page from an earlier year and doesn't say so, such as "REACH's 2023 report says".
+  that rests only on a document dated two or more years ago and doesn't say so, such as "REACH's 2023 report says".
 - unsupported: no page says it, a table in the text is too jumbled to tell which row or column a figure belongs to, a page contradicts it, or the page is about a different scheme.
 
 For partly and unsupported, say in reason what the page says instead, in under 25 words. For partly, also write in
@@ -318,7 +319,7 @@ async def check_lines(
     result: FactCheck = await model.with_structured_output(FactCheck).ainvoke(
         [
             SystemMessage(CHECK_PROMPT),
-            HumanMessage(f"Scheme: {scheme}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{sources}"),
+            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{sources}"),
         ]
     )
     verdicts = {check.line: check for check in result.lines}
