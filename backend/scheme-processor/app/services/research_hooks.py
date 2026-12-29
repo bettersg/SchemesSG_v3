@@ -18,6 +18,7 @@ from app.services.research_draft import MAX_REJECTIONS, Research
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain.tools import tool
 from langchain_core.messages import AIMessage, SystemMessage
+from loguru import logger
 
 
 MAX_TURNS = 14
@@ -69,7 +70,11 @@ class Limits(AgentMiddleware):
         run: Research = request.runtime.context
         short = turns(request.messages) >= MAX_TURNS - MAX_REJECTIONS or time.monotonic() >= run.wrap_up_at
         submit = "revise_draft" if run.draft else "submit_draft"
-        return await handler(request.override(tool_choice=submit if short else "required"))
+        started = time.monotonic()
+        response = await handler(request.override(tool_choice=submit if short else "required"))
+        calls = [call["name"] for message in response.result for call in getattr(message, "tool_calls", [])]
+        logger.info(f"Research turn {turns(request.messages) + 1}: {time.monotonic() - started:.0f}s, {', '.join(calls)}")
+        return response
 
 
 class DraftHook(AgentMiddleware):
@@ -97,7 +102,9 @@ class CodeChecks(DraftHook):
 
 class SecondReader(DraftHook):
     async def after_draft(self, run: Research) -> None:
+        started = time.monotonic()
         await checks.second_read(run)
+        logger.info(f"Research second reader: {time.monotonic() - started:.0f}s, {len(run.unproven)} lines not proven")
         if run.double_checked:  # used if time runs out in the middle of a later check
             run.last_checked = replace(run, problems=dict(run.problems), last_checked=None)
 

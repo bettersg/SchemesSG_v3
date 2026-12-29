@@ -32,8 +32,9 @@ No guesses and no inferences. Every line of eligibility and how_to_apply, and ev
 a passage about this exact scheme:
 
 - a page, section or document about this scheme alone. That includes the page of each service that this listing covers, and
-  the provider's own enrolment or referral page for it, even when they word the name differently. For example, a dialysis
-  charity's enrolment page is about its subsidised dialysis. Or
+  the provider's own FAQ, enrolment or referral page for that service, even when they word the name differently or don't name
+  it. For example, a dialysis charity's FAQ and enrolment page are about its subsidised dialysis, so their citizenship rule,
+  referral and steps all count. Or
 - a general page of the organisation, a ministry, AIC or a directory whose passage names this scheme.
 
 Nothing else counts. Never fill a gap with:

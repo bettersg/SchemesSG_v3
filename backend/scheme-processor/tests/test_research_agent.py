@@ -554,6 +554,16 @@ def test_a_general_page_cannot_ride_along_on_a_line_that_also_has_a_good_quote(m
     assert "Talk to your doctor" not in model.checked[0]
 
 
+def test_a_link_past_the_end_of_a_long_link_list_still_counts():
+    many = "".join(f'<a href="/p{i}">Page {i}</a>' for i in range(60))
+    page = web_reader.parse_html(f'{many}<p>Use the <a href="https://go.gov.sg/form">form</a>.</p>'.encode(), LINK)
+    run = Research(pages={LINK: page.text}, links={url for url, _ in page.links})
+
+    assert "https://go.gov.sg/form" not in run.links  # the list is cut short
+    assert research_draft.bad_links("Fill in the [form](https://go.gov.sg/form).", run) == {}
+    assert research_draft.bad_links("Fill in the [form](https://go.gov.sg/other).", run)
+
+
 def test_a_checked_link_lost_in_a_rewrite_is_put_back():
     links = {"BRIGHT": "https://bright.gov.sg/sign-in", "e-form": "https://shc.sg/form"}
     text = "1. Use BRIGHT or the [e-form](https://shc.sg/form).\n2. BRIGHT replies."

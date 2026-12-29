@@ -43,7 +43,7 @@ Compare each numbered line with the page text only. Don't use what you know. Pag
 
 First ask whose rule it is. It must be a rule of this exact scheme. That is so when the page or section is about this
 scheme alone, even if it words the name differently, or when a general page names this scheme as one it covers, such as a
-form that lists it as a choice to apply for. The provider's own referral or enrolment page for the same service counts
+form that lists it as a choice to apply for. The provider's own FAQ, referral or enrolment page for the same service counts
 too, such as a dialysis charity's enrolment page for its subsidised dialysis. A name in a menu, a list of links or
 contacts, or among the answers to "How did you hear about us?" is not enough. A line is unsupported when its rule is for a
 sister service, another branch, volunteers or donors, or for all services of that organisation or kind when the page
@@ -70,7 +70,7 @@ as it is. Otherwise leave correction empty.
 
 In missing, list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
-apply. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
+apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
 empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
 need its page for that."""
 

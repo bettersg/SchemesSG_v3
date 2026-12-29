@@ -146,7 +146,8 @@ def unknown_contacts(text: str, run: Research) -> List[str]:
 
 def bad_links(text: str, run: Research) -> Dict[str, str]:
     """Links in a text field that must not be shown: not found on an opened page, or not working."""
-    known = {address_key(url) for url in [*run.links, *run.pages]}
+    written = re.findall(r"https?://[^\s)\]<>\"]+", run.text)  # a page's link list is cut short, its text is not
+    known = {address_key(url) for url in [*run.links, *run.pages, *written]}
     bad = {}
     for _, url in LINK.findall(text):
         if address_key(url) not in known:
