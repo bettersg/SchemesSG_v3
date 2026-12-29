@@ -1,0 +1,105 @@
+"""Numbered links to the source of each rule and step quoted from any page but the listing's own.
+
+    - No more than 32 weeks pregnant [1](https://charity.sg/facts.pdf#page=2 "Fact sheet for partners (2022), page 2")
+
+Code adds them from the checked proof, so a number always opens a page that really says it. The model never writes them.
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Tuple
+from urllib.parse import quote, unquote, urlsplit
+
+from app.services import web_reader
+from app.services.fact_check import (
+    PROVEN_FIELDS,
+    about_scheme,
+    claims,
+    evidence_for,
+    find_quote,
+    numbers_in,
+    plain,
+    statement,
+)
+from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, same_page
+
+
+# With or without the address: the model sometimes writes a bare [1]
+CITATION = re.compile(r'\s*\[\d{1,2}\](?:\(https?://[^\s)]+(?:\s+"[^"]*")?\)|(?!\())')
+MOST_PER_LINE = 2
+
+
+@dataclass(frozen=True)
+class Source:
+    url: str  # opens a PDF at the right page
+    name: str = field(compare=False)  # one address keeps one number, whatever the model calls it
+
+
+def strip(text: str) -> str:
+    return CITATION.sub("", text or "")
+
+
+def _name(given: str, url: str, page: str, title: str, number: int | None) -> str:
+    """What the reader sees. The model's name counts only if any year in it is on the page or in its address."""
+    years = set(re.findall(r"\b(?:19|20)\d\d\b", given))
+    known = given.strip() and all(year in page or year in url for year in years)
+    file = re.sub(r"[-_]+", " ", unquote(urlsplit(url).path.rstrip("/").split("/")[-1]).rsplit(".", 1)[0])
+    name = given if known else title or file or urlsplit(url).netloc
+    name = re.sub(r"[\s,(]*\bpage \d+\)?\s*$", "", name, flags=re.IGNORECASE)  # the printed number; ours opens the file
+    name = re.sub(r'["\\\[\]<>|\s]+', " ", name).strip()[:110].strip()
+    return f"{name}, page {number}" if number else name
+
+
+def _safe(url: str) -> str:
+    """The address without characters that would end a Markdown or Slack link early, or "" when its host is unusual."""
+    if not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d+)?", urlsplit(url).netloc):
+        return ""
+    return quote(url.split("#")[0], safe="%/:=&?~+!$,;'@*")
+
+
+def _supporting(line: str, evidence: list) -> list:
+    """The proof of this line. A reworded line borrows proof by its words, so a rule with another number is left out."""
+    return [item for item in evidence_for(line, evidence) if numbers_in(plain(item.line)) <= numbers_in(plain(line))]
+
+
+def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source]:
+    """Where a line comes from, other than the listing's own page."""
+    found = {}
+    for item in _supporting(line, evidence):
+        if same_page(item.url, link) or item.scope == "contact" or not _safe(item.url):
+            continue
+        page = plain(run.pages[item.url])
+        number = web_reader.pdf_page(page, find_quote(page, item.quote).start())
+        title = run.opened[item.url].title if item.url in run.opened else ""
+        url = _safe(item.url) + (f"#page={number}" if number else "")
+        found.setdefault(url, Source(url, _name(item.source_name, item.url, page, title, number)))
+    return list(found.values())[:MOST_PER_LINE]
+
+
+def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, str], List[Source], List[Source]]:
+    """Eligibility and how_to_apply with citations, the sources in order, and those that didn't fit in the Slack form."""
+    evidence = about_scheme(run.draft.evidence, run.pages, [run.draft.scheme, run.name], link)
+    order: List[Source] = []
+    no_room: List[Source] = []
+    cited = {}
+    for name in PROVEN_FIELDS:
+        text = fields[name]
+        room = FORM_CHARS - len(text)
+        linked = {address_key(url) for _, url in LINK.findall(text)}  # a named link to the source is enough
+        lines = []
+        for line in text.splitlines():
+            for source in _sources(statement(line), evidence, run, link) if claims(line) else []:
+                if address_key(source.url) in linked:
+                    continue
+                number = order.index(source) + 1 if source in order else len(order) + 1
+                mark = f' [{number}]({source.url} "{source.name}")'
+                if len(mark) > room:
+                    no_room.append(source)
+                    continue
+                room -= len(mark)
+                line += mark
+                if source not in order:
+                    order.append(source)
+            lines.append(line)
+        cited[name] = "\n".join(lines)
+    return cited, order, no_room

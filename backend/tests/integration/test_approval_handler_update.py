@@ -3,6 +3,9 @@
 import json
 from typing import Optional
 
+import pytest
+
+A, B, C = ('https://a.sg/facts.pdf#page=2 "Fact sheet (2022), page 2"', 'https://b.sg/faq "FAQ"', "https://c.sg/form")
 
 def _approval_event(scheme_url: str = "https://example.com/replacement") -> dict:
     return {
@@ -121,6 +124,9 @@ def test_update_approval_patches_target_scheme(mocker):
     patch = target_ref.update.call_args.args[0]
     assert patch["link"] == "https://example.com/replacement"
     assert patch["scheme"] == "Existing Scheme"
+    # The site and search read llm_description before description, so both must carry the reviewed text.
+    assert patch["description"] == "Updated description."
+    assert patch["llm_description"] == "Updated description."
     assert patch["status"] == "active"
     assert patch["link_check_status_code"] == 200
     assert "last_link_check" in patch
@@ -141,6 +147,39 @@ def test_update_approval_patches_target_scheme(mocker):
 
     # Must not have created a new doc
     target_ref.set.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("eligibility", "how_to_apply", "expected"),
+    [
+        # The line with [1] was deleted, so the rest move up, and the same address keeps its number
+        (f"- Citizens [2]({B})", f"1. Call [3]({C}) [2]({B})", (f"- Citizens [1]({B})", f"1. Call [2]({C}) [1]({B})")),
+        # Lines swapped
+        (f"- Age 60 [2]({B})\n- Citizens [1]({A})", "Call.", (f"- Age 60 [1]({B})\n- Citizens [2]({A})", "Call.")),
+        # Nothing to change: right numbers, a named link, a bracketed number, an empty field
+        (f"- Age 60 [1]({A})", "See the [form](https://a.sg/form) [2026].", None),
+        ("", None, None),
+    ],
+)
+@pytest.mark.parametrize("target_scheme_id", ["scheme-abc", None])
+def test_source_numbers_are_counted_again_on_approval(mocker, eligibility, how_to_apply, expected, target_scheme_id):
+    from new_scheme import approval_handler as mod
+
+    entry_data = _entry_dict("update" if target_scheme_id else "new", target_scheme_id)
+    _, entry_ref, scheme_ref = _wire_db(mocker, entry_data)
+    mocker.patch.object(mod, "get_processed_data_from_entry", return_value={"llm_fields": {}})
+    event = _approval_event()
+    values = event["view"]["state"]["values"]
+    values["eligibility_block"]["eligibility"]["value"] = eligibility
+    values["how_to_apply_block"]["how_to_apply"]["value"] = how_to_apply
+
+    mod.handle_new_scheme_approval(_mock_slack(mocker), event, "entry-1")
+
+    saved = (scheme_ref.update if target_scheme_id else scheme_ref.set).call_args.args[0]
+    want = expected or (eligibility, how_to_apply)
+    assert (saved["eligibility"], saved["how_to_apply"]) == want
+    entry = entry_ref.update.call_args.args[0]["llm_fields"]
+    assert (entry["eligibility"], entry["how_to_apply"]) == want
 
 
 def test_update_approval_writes_update_flavored_slack(mocker):

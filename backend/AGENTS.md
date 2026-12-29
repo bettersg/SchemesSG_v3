@@ -50,7 +50,8 @@ Individual credentials are declared in `bettersg/schemessg-infra`.
   and uses the `.env` value. `uv run python scripts/pull_secrets.py dev` fills
   them from Secret Manager with your gcloud login (needs dev access).
 - scheme-processor service and content check job: `SECRETS` in
-  `scheme-processor/deploy.sh`. It never passes a Secret Manager name from the
+  `scheme-processor/deploy.sh`, plus `OPTIONAL_SECRETS`, attached only once they
+  have a value. It never passes a Secret Manager name from the
   env file as a plain env var.
 - One secret per credential: every model is on the SEA resource, so
   `AZURE_OPENAI_API_KEY_SEA` (with `AZURE_OPENAI_ENDPOINT_SEA`) is the app's only
@@ -75,3 +76,5 @@ Adding, rotating, moving and access: `docs/secrets-runbook.md` in
 - Architecture, endpoints, scripts, deployment: `README.md`.
 - Script details: `scripts/README.md`.
 - Test tiers and secretless-suite guarantees: `tests/README.md`.
+- Research rules for scheme listings: `scheme-processor/app/skills/scheme-research/SKILL.md`. The deployed agent reads this
+  file, so change the rules there and rerun its evaluation cases.

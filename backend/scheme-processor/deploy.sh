@@ -54,12 +54,24 @@ gcloud config set project $PROJECT_ID
 # ENV_NAME=SECRET_ID. Every model it calls is on the SEA resource, so AZURE_OPENAI_API_KEY_SEA is its only Azure key.
 SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY_SEA=AZURE_OPENAI_API_KEY_SEA ONEMAP_EMAIL_PASSWORD=ONEMAP_EMAIL_PASSWORD SLACK_BOT_TOKEN=SLACK_BOT_TOKEN"
 
+# Optional: web search for the research agent. Added only once the secret has a value: Cloud Run rejects an empty one.
+OPTIONAL_SECRETS="EXA_API_KEY"
+
 # Never send a secret as a plain env var (Cloud Run also rejects a name set as both): skip the names above,
 # every secret in the project, and old copies of the SEA and Japan East keys that env files may still hold.
 # Fail closed: without this list, secrets in the env file would go out as plain env vars.
 PROJECT_SECRETS=$(gcloud secrets list --project "$PROJECT_ID" --format='value(name)')
 [ -n "$PROJECT_SECRETS" ] || { echo "Error: could not list Secret Manager secrets in $PROJECT_ID"; exit 1; }
 SKIP_KEYS=" ${PROJECT_SECRETS//$'\n'/ } APIKEY AZURE_OPENAI_API_KEY AZURE_OPENAI_API_KEY_EMBEDDING AZURE_OPENAI_EMBEDDING_API_KEY "
+for s in $OPTIONAL_SECRETS; do
+    SKIP_KEYS+="$s "
+    state=$(gcloud secrets versions describe latest --secret "$s" --project "$PROJECT_ID" --format='value(state)' 2>/dev/null) || state=""
+    if [[ "$state" =~ ^(ENABLED|enabled)$ ]]; then
+        SECRETS+=" $s=$s"
+    else
+        echo "Note: $s has no value in $PROJECT_ID, deploying without it"
+    fi
+done
 for s in $SECRETS; do SKIP_KEYS+="${s%%=*} "; done
 
 # Read env vars from .env file and format for Cloud Run
@@ -92,14 +104,16 @@ SET_SECRETS=${SET_SECRETS%,}
 # Deploy to Cloud Run from source (auto-builds and creates repo)
 echo "Building and deploying to Cloud Run..."
 # One request per instance: each scrape runs a headless browser, and three at once
-# exceeded 2Gi and killed the instance (503s). Up to 10 scrapes run in parallel.
+# exceeded 2Gi and killed the instance (503s). One heavy site needs about 2.7Gi, and
+# the research agent then opens more pages and PDFs, so 8Gi leaves ample room.
+# Up to 10 scrapes run in parallel.
 gcloud run deploy $SERVICE_NAME \
     --source . \
     --region $REGION \
     --platform managed \
     --port 8081 \
-    --memory 2Gi \
-    --cpu 2 \
+    --memory 8Gi \
+    --cpu 4 \
     --timeout 300 \
     --concurrency 1 \
     --min-instances 0 \
@@ -119,7 +133,8 @@ echo "============================================"
 echo "Service URL: $SERVICE_URL"
 echo "Image: $SERVICE_IMAGE"
 
-# Deploy Cloud Run Job for monthly content check (reusing the built container image)
+# Deploy Cloud Run Job for monthly content check (reusing the built container image).
+# It runs two headless browsers at once, so it gets the same memory and CPU.
 JOB_NAME="scheme-content-check"
 echo ""
 echo "============================================"
@@ -130,8 +145,8 @@ gcloud run jobs deploy $JOB_NAME \
     --region $REGION \
     --command "uv" \
     --args "run,python,-m,app.run_content_check" \
-    --memory 2Gi \
-    --cpu 2 \
+    --memory 8Gi \
+    --cpu 4 \
     --task-timeout 86400 \
     --max-retries 1 \
     --set-env-vars "$ENV_VARS" \

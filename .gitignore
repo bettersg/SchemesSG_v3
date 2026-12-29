@@ -297,8 +297,12 @@ CLAUDE.local.md
 context.txt
 llm-full.txt
 repo_dump.md
-# local directories
-.claude/
+# local directories (shared commands are the exception)
+**/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/feedback-*
+!/.claude/skills/priorities-*
 tmp/
 
 # Harness smoke diagnostics

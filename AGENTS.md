@@ -18,12 +18,13 @@ Agent-agnostic instructions. `CLAUDE.md` at root, `backend/`, and
 
 ## Skills
 
-Copy and translation playbooks live in `skills/`: English copy style in
+Playbooks live in `skills/`: English copy style in
 `skills/sgds-writing/SKILL.md`, translation in
-`skills/translation/<name>/SKILL.md`. Read one, and the references it links,
-only when the task is writing, reviewing, or translating user-facing copy; leave
-them out of unrelated work. Don't link them into an agent's own skill folder;
-see `skills/README.md`.
+`skills/translation/<name>/SKILL.md`, planning in
+`skills/feedback-and-priorities/SKILL.md`. Read one, and the references it links, only
+when its task below applies; leave them out of unrelated work. Don't link them
+into an agent's own skill folder. Commands that only run when typed are the
+exception; see `skills/README.md`.
 
 - `sgds-writing`: writing or reviewing user-facing English copy (UI labels,
   errors, FAQ, page text). Vetted copy and the legal markdown, which mirrors the
@@ -34,6 +35,9 @@ see `skills/README.md`.
   ambiguous Lingui string, so translators get context.
 - `translation/find-unwrapped-strings`: auditing translation coverage before a
   release.
+- `feedback-and-priorities`: adding feedback to the Notion Feedback Hub, rating
+  issues, syncing or tidying the "What to work on first" page, or asking what
+  shipped.
 
 ## Task isolation and delivery
 

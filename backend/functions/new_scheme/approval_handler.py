@@ -9,6 +9,7 @@ Handles Slack modal submissions to approve/reject new schemes:
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -62,6 +63,9 @@ def handle_new_scheme_approval(
     # Extract form values from modal state
     state = view.get("state", {}).get("values", {})
     approved_data = extract_form_data(state)
+    approved_data["eligibility"], approved_data["how_to_apply"] = renumber_citations(
+        approved_data["eligibility"], approved_data["how_to_apply"]
+    )
 
     # Get original pipeline results to include fields not shown in Slack form
     original_data = get_processed_data_from_entry(entry_doc_id)
@@ -123,6 +127,7 @@ def handle_new_scheme_approval(
                 "link": approved_data.get("scheme_url"),
                 "scheme": approved_data.get("scheme_name"),
                 "description": approved_data.get("llm_description", ""),
+                "llm_description": approved_data.get("llm_description", ""),
                 "scraped_text": original_data.get("scraped_text", ""),
                 "who_is_it_for": approved_data.get("who_is_it_for", []),
                 "what_it_gives": approved_data.get("what_it_gives", []),
@@ -475,6 +480,17 @@ def handle_new_scheme_rejection(
 
     except Exception as e:
         logger.error(f"Error rejecting scheme {entry_doc_id}: {e}")
+
+
+def renumber_citations(*fields: Optional[str]) -> list:
+    """Count source links such as [2](https://... "Fact sheet (2022)") from 1 again, in reading order across the fields.
+    One address keeps one number. A reviewer may have removed or moved a line that had one."""
+    numbers: Dict[str, int] = {}
+
+    def renumber(link: re.Match) -> str:
+        return f"[{numbers.setdefault(link[1], len(numbers) + 1)}]({link[1]}"
+
+    return [re.sub(r"\[\d+\]\((https?://[^\s)]+)", renumber, field) if field else field for field in fields]
 
 
 def extract_form_data(state: dict) -> Dict[str, Any]:

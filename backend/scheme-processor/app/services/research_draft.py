@@ -1,0 +1,185 @@
+"""What one research run works on: the draft, the state of the run, and the values it hands to the pipeline."""
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Literal, Optional
+from urllib.parse import urlsplit
+
+from app.services import web_reader
+from app.services.extraction import extract_contacts
+from app.services.fact_check import (
+    Evidence,
+    statement,
+)
+from app.services.web_reader import Page
+from pydantic import BaseModel, Field
+
+
+MAX_REJECTIONS = 3
+MAX_STEPS_WORDS = 110
+FORM_CHARS = 2900  # the Slack form cuts a longer field off
+CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
+SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
+    r"\b(?:applications?|rounds?|intakes?|windows?|period|scheme|programme|grant)\b[^.,;\n]*\b(?:closed|ended|discontinued)\b",
+    re.IGNORECASE,
+)
+LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
+
+class SchemeDraft(BaseModel):
+    """The draft listing. Leave a field empty only where the instructions allow it."""
+
+    scheme: str
+    link: str
+    agency: str
+    image: str = ""
+    address: str = ""
+    phone: str = ""
+    email: str = ""
+    service_area: str = ""
+    summary: str
+    search_booster: str
+    description: str
+    eligibility: str
+    how_to_apply: str
+    evidence: List[Evidence] = Field(
+        description="Proof for every line of eligibility and how_to_apply, and every sentence of description with an amount"
+    )
+    concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
+    duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
+    notes: str = ""
+
+
+class DraftChanges(BaseModel):
+    """Only the fields to change. New evidence is added to what was submitted before."""
+
+    scheme: Optional[str] = None
+    link: Optional[str] = None
+    agency: Optional[str] = None
+    image: Optional[str] = None
+    address: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    service_area: Optional[str] = None
+    summary: Optional[str] = None
+    search_booster: Optional[str] = None
+    description: Optional[str] = None
+    eligibility: Optional[str] = None
+    how_to_apply: Optional[str] = None
+    evidence: Optional[List[Evidence]] = None
+    concern: Optional[Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"]] = None
+    duplicate_of: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@dataclass
+class Research:
+    """State of one run, passed to every tool and hook as the agent's context. Tools add the pages they read, so a draft can
+    be checked against them."""
+
+    listed: Dict[str, dict] = field(default_factory=dict)
+    name: str = ""  # as submitted; pages are searched for it
+    target_id: Optional[str] = None
+    known_images: set = field(default_factory=set)  # already shown on the site, so not fetched again
+    pages: Dict[str, str] = field(default_factory=dict)
+    opened: Dict[str, Page] = field(default_factory=dict)
+    submitted_pdfs: List[str] = field(default_factory=list)  # linked or embedded in the submitted page
+    draft: Optional[SchemeDraft] = None
+    checker: Any = None  # the model that the second reader uses
+    wrap_up_at: float = float("inf")  # when only submitting is still allowed
+    problems: Dict[str, str] = field(default_factory=dict)
+    planning_area: Optional[str] = None
+    proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
+    unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
+    left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
+    disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
+    shared_steps: str = ""  # other listings with the same steps or application form
+    closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
+    double_checked: bool = False
+    last_checked: Optional["Research"] = None  # copy of this state after the last full check
+    links: set = field(default_factory=set)
+    working_links: Dict[str, bool] = field(default_factory=dict)
+    step_links: Dict[str, str] = field(default_factory=dict)  # link text -> address, from steps that passed the check
+    rejections: int = 0
+    compared: bool = False
+    searched: bool = False
+    search_failed: bool = False
+    done: bool = False
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.pages.values())
+
+    @property
+    def first_try(self) -> bool:
+        return self.rejections == 0
+
+
+def same_page(a: str, b: str) -> bool:
+    def key(url: str) -> str:
+        parts = urlsplit(url.lower())
+        return parts.netloc.removeprefix("www.") + parts.path.rstrip("/")
+
+    return key(a) == key(b)
+
+
+def is_address(url: str) -> bool:
+    """Whether the text parses as a web address, so later checks can take it apart."""
+    try:
+        return bool(urlsplit(url).hostname)
+    except ValueError:
+        return False
+
+
+def same_site(a: str, b: str) -> bool:
+    return (urlsplit(a).hostname or "").removeprefix("www.") == (urlsplit(b).hostname or "").removeprefix("www.")
+
+
+def address_key(url: str) -> str:
+    url = url.lower().replace("%28", "(").replace("%29", ")")
+    return re.sub(r"^https?://(www\.)?", "", url).split("#")[0].rstrip("/.,)")
+
+
+def on_page(number: str, text: str) -> bool:
+    """Whether a page shows this phone number, however it is spaced, and not only as part of a longer number or an ID."""
+    digits = r"[\s\-().\u00a0\u2010-\u2015]*".join(re.sub(r"\D", "", number))
+    return bool(re.search(rf"(?<![\w-])(?:\+?65[\s-]*)?\(?{digits}(?!-?\w)", text))
+
+
+def unknown_contacts(text: str, run: Research) -> List[str]:
+    """Phones and emails written in a text field that no opened page shows."""
+    found = extract_contacts(LINK.sub(r"\1", text))
+    unknown = [phone for phone in found.phones if not on_page(phone, run.text)]
+    return unknown + [email for email in found.emails if email.lower() not in run.text.lower()]
+
+
+def other_emails(run: Research) -> str:
+    """Emails of another organisation given as the provider's own, when the provider's pages show one of its own."""
+    draft = run.draft
+    site = (urlsplit(draft.link).hostname or "").removeprefix("www.")
+
+    def own(email: str) -> bool:
+        domain = email.split("@")[1].lower()
+        return f".{domain}".endswith(f".{site}") or f".{site}".endswith(f".{domain}")
+
+    lines = [line for line in draft.how_to_apply.splitlines() if statement(line).lower().startswith("enquir")]
+    given = extract_contacts("\n".join([draft.email, *lines])).emails
+    others = list(dict.fromkeys(email for email in given if not own(email)))
+    shown = {email for url, page in run.pages.items() if same_site(url, draft.link) for email in extract_contacts(page).emails}
+    mine = sorted(filter(own, shown))
+    if not (site and others and mine):
+        return ""
+    return f"{', '.join(others)} may belong to another organisation; {draft.agency}'s own pages show {', '.join(mine[:3])}"
+
+
+def bad_links(text: str, run: Research) -> Dict[str, str]:
+    """Links in a text field that must not be shown: not found on an opened page, or not working."""
+    written = re.findall(r"https?://[^\s)\]<>\"]+", run.text)  # a page's link list is cut short, its text is not
+    known = {address_key(url) for url in [*run.links, *run.pages, *written]}
+    bad = {}
+    for _, url in LINK.findall(text):
+        if address_key(url) not in known:
+            bad[url] = "is not a link on any page you opened"
+        elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
+            bad[url] = "does not open, or is a form that is closed or can't be checked; open it with read_page to see"
+    return bad

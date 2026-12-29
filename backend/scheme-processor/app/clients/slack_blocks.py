@@ -4,6 +4,7 @@ Slack Block Kit builders for new scheme review workflow.
 Builds messages for new scheme submission notifications.
 """
 
+import re
 from typing import Any, Dict
 
 
@@ -15,6 +16,41 @@ def truncate_text(text: str, max_length: int = 500) -> str:
     if len(text) <= max_length:
         return text
     return text[:max_length] + "..."
+
+
+CONCERNS = {
+    "duplicate": "Looks like a duplicate",
+    "ended": "This scheme seems to have ended",
+    "not_a_scheme": "Doesn't look like a scheme",
+}
+
+
+def research_text(research: Dict[str, Any]) -> str:
+    """What the research agent wants the reviewer to know: a concern, a changed name or link, and its notes."""
+    lines = []
+    concern = CONCERNS.get(research.get("concern") or "")
+    if concern:
+        other = research.get("duplicate_of")
+        lines.append(f":warning: *{concern}*" + (f" of *{research.get('duplicate_name')}* (`{other}`)" if other else ""))
+    if research.get("concern") == "not_for_individuals":
+        lines.append(":information_source: *For organisations, not individuals.* Keep it if the text says who applies.")
+    if research.get("notes"):
+        lines.append(truncate_text(research["notes"], 900))
+    checks = [
+        f"<{url}|{label}>"
+        for label, url in (
+            ("who can apply", (research.get("field_sources") or {}).get("eligibility")),
+            ("how to apply", (research.get("field_sources") or {}).get("how_to_apply")),
+        )
+        if url
+    ]
+    if checks:
+        lines.append(f"*Check against the source:* {' · '.join(checks)}")
+    if research.get("submitted_name") != research.get("name"):
+        lines.append(f"Submitted as: {truncate_text(research.get('submitted_name'), 150)}")
+    if research.get("submitted_link") != research.get("link"):
+        lines.append(f"Submitted link: {truncate_text(research.get('submitted_link'), 300)}")
+    return "\n".join(lines)
 
 
 def build_scheme_review_message(
@@ -91,7 +127,22 @@ def build_scheme_review_message(
         {"type": "divider"},
     ]
 
-    if scraped_text and not scraped_text.startswith(("HTTP Error:", "Scraping Error:")):
+    research = {**(processed_data.get("research") or {}), "name": scheme_name, "link": scheme_url}
+    notes = research_text(research) if processed_data.get("research") else ""
+    if notes:
+        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": f"*Research notes:*\n{notes}"}})
+
+    if sources := (processed_data.get("research") or {}).get("citations"):
+        shown = "*Sources not on the scheme page:*"
+        for source in sources:
+            name = re.sub(r"[<>|]", " ", source["name"]).replace("&", "&amp;")
+            url = source["url"].replace("&", "&amp;")
+            item = f"\n<{url}|[{source['number']}] {name}>"
+            if len(shown) + len(item) <= 2900:  # Slack refuses a longer block
+                shown += item
+        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": shown}})
+
+    if scraped_text and not notes and not scraped_text.startswith(("HTTP Error:", "Scraping Error:")):
         blocks.append(
             {
                 "type": "section",

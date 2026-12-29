@@ -388,7 +388,7 @@ def _alert_outcome_unknown(doc_id: str, data: dict, error_msg: str, duplicate: d
 
 
 def _warn_shared_link(doc_id: str, duplicate: dict) -> None:
-    """Reply on an update's review card that its new link already belongs to another scheme."""
+    """Reply on an update's review card when another scheme uses its link, and say what to do in each case."""
     try:
         entry = get_firestore_client().collection("schemeEntries").document(doc_id).get().to_dict() or {}
         if not (entry.get("slack_channel") and entry.get("slack_message_ts")):
@@ -398,10 +398,11 @@ def _warn_shared_link(doc_id: str, duplicate: dict) -> None:
             thread_ts=entry["slack_message_ts"],
             reply_broadcast=True,
             text=(
-                f":warning: *Same link as another scheme.* This new link already belongs to "
+                f":information_source: *Another scheme uses this link too:* "
                 f"*{duplicate['scheme']}* (`{duplicate['doc_id']}`): {duplicate['link']}\n"
-                "Approving gives both schemes this link. If they are the same programme, reject this "
-                f"and retire `{entry.get('targetSchemeId')}` with Merged into `{duplicate['doc_id']}` instead."
+                "• Different programmes on one page: approve as usual. Both keep the link.\n"
+                f"• Same programme: reject this, then retire `{entry.get('targetSchemeId')}` "
+                f"with Merged into `{duplicate['doc_id']}`."
             ),
             unfurl_links=False,
         )

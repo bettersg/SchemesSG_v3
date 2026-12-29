@@ -3,8 +3,8 @@ Cloud Run Scheme Processor Service.
 
 Full pipeline for processing new scheme submissions:
 1. Scrape URL with crawl4ai + Playwright
-2. Extract fields with Azure OpenAI LLM
-3. Extract contacts with regex
+2. Research the scheme with a LangGraph agent (fallback: one Azure OpenAI extraction call)
+3. Extract contacts with regex (fallback only)
 4. Get planning area from OneMap API
 5. Update Firestore with results
 6. Post to Slack for human review
