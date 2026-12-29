@@ -10,6 +10,7 @@ from . import telemetry
 from .event_type import AgentStreamEventType
 from .phone_numbers import needs_number_check
 from .router import CRISIS_FILTER_REPLY, MODEL_NAME, RouterAgentGraph, _crisis_skill_loaded_this_turn
+from .scheme_page import scheme_page_messages
 
 
 _FIRST_TURN = True
@@ -74,8 +75,10 @@ def process_streaming_chunk(chunk: dict) -> dict:
     return {}
 
 
-def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, Any]]:
+def stream_chat_events(input_text: str, session_id: str, scheme_id: str = "") -> Iterator[dict[str, Any]]:
     """Sync generator that streams events from the graph.
+
+    `scheme_id` is the scheme whose page the message was sent from, if any.
 
     Yields dicts shaped like: {"type": "text", "data": {...}} or {"type": "custom", "data": ...}
     """
@@ -109,11 +112,12 @@ def stream_chat_events(input_text: str, session_id: str) -> Iterator[dict[str, A
         started_at = perf_counter()
         demo_state = restore_messages_state(graph, session_id)
         log_elapsed(logger, session_id, "checkpoint_restore", started_at)
+        demo_state["messages"] += scheme_page_messages(firebase_manager, scheme_id)
         demo_state["messages"].append(HumanMessage(content=input_text))
         answered = False
         for chunk in graph.stream(
             demo_state,
-            config={"configurable": {"thread_id": session_id}},
+            config={"configurable": {"thread_id": session_id, "opened_scheme_id": scheme_id}},
             stream_mode=["messages", "custom", "updates"],
             version="v2",
         ):

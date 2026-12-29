@@ -17,9 +17,13 @@ export async function streamChat(
   callbacks: StreamCallbacks,
   sessionId?: string,
   signal?: AbortSignal,
+  schemeId?: string,
 ) {
   try {
-    const body: { message: string; sessionID?: string } = { message: query };
+    const body: { message: string; sessionID?: string; schemeID?: string } = {
+      message: query,
+      schemeID: schemeId,
+    };
     if (sessionId) {
       body.sessionID = sessionId;
     }

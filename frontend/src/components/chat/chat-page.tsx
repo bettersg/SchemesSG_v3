@@ -1,6 +1,6 @@
 "use client";
 import { useChat } from "@/providers";
-import type { BotMessage, QuickReplySuggestion, StatusStep } from "@/providers";
+import type { BotMessage, QuickReplySuggestion, StatusStep, UserMessage } from "@/providers";
 import { RawSchemeData, Scheme } from "@/types/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SchemesList from "@/components/chat/schemes-list";
@@ -94,6 +94,9 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const quickRepliesBeforeActiveRequestRef = useRef<QuickReplySuggestion[]>([]);
   const showQuickRepliesBeforeActiveRequestRef = useRef(false);
   const lastUserMessageRef = useRef("");
+  // The scheme the message in flight is about. Kept when it fails or is stopped,
+  // because the visitor then gets their words back to edit and send again.
+  const schemeRef = useRef<UserMessage["scheme"]>(undefined);
   const hasVisibleQuickReplies =
     showQuickReplies && !isGenerating && quickReplies.length > 0;
   const schemesListIsLoading = isGenerating && schemes.length === 0;
@@ -117,7 +120,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       fetchResponse(lastMessage.text, sessionId || undefined, {
         turnIndex,
         sendTrigger: isResumed ? "auto_resume" : "user_submit",
-      }).finally(() => {
+      }, lastMessage.scheme).finally(() => {
         initialChatRequestKeys.delete(requestKey);
       });
     }
@@ -126,14 +129,15 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const handleSend = async (input: string) => {
     const trimmed = input.trim();
     if (!trimmed || isGenerating) return;
-    setMessages((prev) => [...prev, { type: "user", text: trimmed }]);
+    const scheme = schemeRef.current;
+    setMessages((prev) => [...prev, { type: "user", text: trimmed, scheme }]);
     setDraftMessage("");
     setShowQuickReplies(false);
     // `messages` is the pre-setMessages snapshot, so this turn isn't counted yet.
     await fetchResponse(trimmed, sessionId, {
       turnIndex: messages.filter((m) => m.type === "user").length + 1,
       sendTrigger: "user_submit",
-    });
+    }, scheme);
   };
 
   const handleStopGenerating = () => {
@@ -186,6 +190,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       turnIndex: number;
       sendTrigger: "user_submit" | "auto_resume";
     },
+    scheme?: UserMessage["scheme"],
   ) => {
     if (analytics) {
       sendAtRef.current = markNow();
@@ -212,6 +217,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     quickRepliesBeforeActiveRequestRef.current = quickReplies;
     showQuickRepliesBeforeActiveRequestRef.current = showQuickReplies;
     lastUserMessageRef.current = userMessage;
+    schemeRef.current = scheme;
     resetStreamUi();
     setDraftMessage("");
     setQuickReplies([]);
@@ -235,6 +241,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
       },
       sessionId,
       controller.signal,
+      scheme?.id,
     );
   };
 
@@ -363,6 +370,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         break;
       }
       case "done": {
+        schemeRef.current = undefined;
         if (sendAtRef.current !== null) {
           const doneAt = markNow();
           track("chat_answer_shown", {

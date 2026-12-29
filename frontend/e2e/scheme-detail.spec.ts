@@ -205,4 +205,7 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
   await expect(page.getByText(LANDING_QUERY, { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByText(LANDING_ANSWER, { exact: true }).filter({ visible: true })).toBeVisible();
   expect(network.chatRequests).toHaveLength(1);
+  // The scheme goes with it, and the chat says so.
+  expect(network.chatRequests[0].body).toMatchObject({ message: LANDING_QUERY, schemeID: "family-care-fund" });
+  await expect(page.getByRole("link", { name: "Family Care Fund" }).filter({ visible: true })).toHaveAttribute("href", "/schemes/family-care-fund");
 });

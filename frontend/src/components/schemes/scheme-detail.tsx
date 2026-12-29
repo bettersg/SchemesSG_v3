@@ -523,10 +523,11 @@ function PinnedTitle({ scheme }: { scheme: Scheme }) {
 
 /**
  * Takes a visitor's situation and searches with it on the home page, as the
- * landing page does. A chat already open in this tab carries on with it as the
+ * landing page does. The scheme goes with it, so "similar to this but higher
+ * subsidies" works. A chat already open in this tab carries on with it as the
  * next message, so nothing in it is lost.
  */
-function SearchEntry({ schemeId }: { schemeId: string }) {
+function SearchEntry({ schemeId, schemeName }: Pick<Scheme, "schemeId" | "schemeName">) {
   const { t } = useLingui();
   const router = useRouter();
   const { setMessages } = useChat();
@@ -546,7 +547,7 @@ function SearchEntry({ schemeId }: { schemeId: string }) {
       return;
     }
     track("select_content", { content_type: "scheme_search_entry", item_id: schemeId });
-    setMessages((messages) => [...messages, { type: "user", text }]);
+    setMessages((messages) => [...messages, { type: "user", text, scheme: { id: schemeId, name: schemeName } }]);
     router.push("/");
   };
 
@@ -882,7 +883,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               Not quite right for you?
             </Trans>
           </h2>
-          <SearchEntry schemeId={scheme.schemeId} />
+          <SearchEntry schemeId={scheme.schemeId} schemeName={scheme.schemeName} />
         </div>
       </section>
 

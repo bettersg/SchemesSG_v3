@@ -262,6 +262,7 @@ class SearchModel:
         threshold: Optional[float] = None,
         requested_target: Optional[int] = None,
         trace_id: str | None = None,
+        exclude_scheme_id: str | None = None,
     ) -> pd.DataFrame:
         """
         Perform hybrid vector + BM25 retrieval, then return a relevance-driven
@@ -292,5 +293,5 @@ class SearchModel:
         ranked = self.rank(query_text, results).drop_duplicates("scheme_id")
         log_elapsed(logger, trace_id, "bm25_hybrid_ranking", started_at, candidate_count=len(results))
 
-        relevant = ranked[ranked["combined_scores"] >= threshold]
+        relevant = ranked[(ranked["combined_scores"] >= threshold) & (ranked["scheme_id"] != exclude_scheme_id)]
         return relevant.head(cap)

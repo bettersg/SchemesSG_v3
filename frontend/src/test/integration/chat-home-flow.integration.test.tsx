@@ -127,4 +127,36 @@ describe("chat home", () => {
     ).toBeGreaterThan(0);
     expect(chatRequests).toBe(2);
   });
+
+  it("sends the scheme a message is about, again after a failure, and not with the next message", async () => {
+    const scheme = { id: "taxi", name: "Taxi Subsidy Scheme" };
+    // What the search box at the end of a scheme page leaves behind.
+    sessionStorage.setItem("userMessages", JSON.stringify([{ type: "user", text: "like this but higher", scheme }]));
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+        bodies.push(await request.json());
+        return bodies.length === 1
+          ? new HttpResponse(null, { status: 503 })
+          : streamResponse([{ type: "text", data: { text: `Answer ${bodies.length}` } }]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderChatHome();
+    const composer = () => screen.getAllByPlaceholderText(COMPOSER_PLACEHOLDER)[0];
+
+    // The words come back to edit after the failure, still about that scheme.
+    await screen.findAllByRole("alert");
+    await user.type(composer(), " subsidies{Enter}");
+    await screen.findAllByText("Answer 2");
+    expect(screen.getAllByRole("link", { name: scheme.name })[0]).toHaveAttribute("href", "/schemes/taxi");
+    await user.type(composer(), "and for seniors?{Enter}");
+    await screen.findAllByText("Answer 3");
+
+    expect(bodies).toEqual([
+      { message: "like this but higher", schemeID: "taxi" },
+      expect.objectContaining({ message: "like this but higher subsidies", schemeID: "taxi" }),
+      expect.not.objectContaining({ schemeID: expect.anything() }),
+    ]);
+  });
 });

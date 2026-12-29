@@ -42,3 +42,10 @@ def test_router_prompt_keeps_hardship_and_figures_of_speech_out_of_crisis_mode()
     for ordinary in ("worn out from caregiving", "grieving", "in debt", "pregnant as an adult"):
         assert ordinary in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "this rent is killing me" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_explains_messages_sent_from_a_schemes_page():
+    # The key agent/scheme_page.py marks the record with.
+    assert '"opened_from_scheme_page"' in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "never ask which scheme they mean" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "similar to this but higher subsidies" in ROUTER_AGENT_SYSTEM_TEMPLATE

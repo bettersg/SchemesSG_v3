@@ -79,6 +79,7 @@ class QueryHandler:
             params.similarity_threshold,
             params.requested_target,
             trace_id=params.session_id,
+            exclude_scheme_id=params.exclude_scheme_id,
         )
 
         session_id = params.session_id if params.session_id else str(uuid1())

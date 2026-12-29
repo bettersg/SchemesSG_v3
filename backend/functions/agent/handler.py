@@ -24,8 +24,8 @@ from .telemetry import error_type
 logger = setup_logging()
 
 
-def stream_chat_events_sync(input_text: str, session_id: str):
-    yield from stream_chat_events(input_text=input_text, session_id=session_id)
+def stream_chat_events_sync(input_text: str, session_id: str, scheme_id: str = ""):
+    yield from stream_chat_events(input_text=input_text, session_id=session_id, scheme_id=scheme_id)
 
 
 @https_fn.on_request(
@@ -62,6 +62,8 @@ def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
         data = req.get_json(silent=True) or {}
         input_text = str(data.get("message", "")).strip()
         session_id = str(data.get("sessionID", "")).strip()
+        # The scheme whose page the message was sent from, so "this" means something.
+        scheme_id = str(data.get("schemeID") or "").strip()
         stream = bool(data.get("stream", True))
         is_warmup = bool(data.get("is_warmup", False))
     except Exception:
@@ -97,7 +99,7 @@ def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
 
             def generate():
                 yield f"data: {safe_json_dumps({'type': AgentStreamEventType.STATUS, 'data': {'phase': StatusPhase.SESSION_STARTED, 'sessionID': session_id, 'label': 'Session started'}})}\n\n"
-                events = stream_chat_events_sync(input_text=input_text, session_id=session_id)
+                events = stream_chat_events_sync(input_text, session_id, scheme_id)
                 try:
                     for event in events:
                         event_type = event.get("type", "")
@@ -148,7 +150,7 @@ def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
         action_message_labels: list[str] = []
         buffered_chunks: list[str] = []
 
-        for event in stream_chat_events_sync(input_text=input_text, session_id=session_id):
+        for event in stream_chat_events_sync(input_text, session_id, scheme_id):
             event_type = event.get("type", "")
             event_data = event.get("data", {})
             if not isinstance(event_data, dict):

@@ -307,7 +307,7 @@ describe("SchemeDetail", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith("/");
     expect(track).toHaveBeenCalledWith("select_content", { content_type: "scheme_search_entry", item_id: "kidney-fund" });
     await waitFor(() =>
-      expect(JSON.parse(sessionStorage.getItem("userMessages")!)).toEqual([...earlier, { type: "user", text: "I am 70 and need a taxi to dialysis" }]),
+      expect(JSON.parse(sessionStorage.getItem("userMessages")!)).toEqual([...earlier, { type: "user", text: "I am 70 and need a taxi to dialysis", scheme: { id: "kidney-fund", name: kidneyFund.schemeName } }]),
     );
   });
 
