@@ -228,12 +228,16 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
   same check. A line that still fails is removed, and the card says why. Amounts in the description need the same proof.
 - **Older sources**: a line needs a date only when no current page or latest edition says it. If something newer
   disagrees, the newer source wins.
+- **Pages that disagree**: the second reader always sees the listing's own page, and writes down what any other page says
+  instead. On who a provider takes, its own page beats a general page about the programme, even a ministry's. If a rule stays
+  and another page disagrees, the card says so.
 - **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
   doesn't publish something. The card gives the reviewer the gap.
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
-  government form that is closed doesn't count. The address must give one of the site's 55 planning areas.
+  government form that is closed doesn't count. The email field and the Enquiries line are for the provider's own contacts:
+  the agent is asked about another organisation's email, and the card says so if it stays. The address must give one of the site's 55 planning areas.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
-- **Citations** (`citations.py`): a rule or step that isn't on the listing's own page gets a small numbered link to its
+- **Citations** (`citations.py`): a rule or step quoted from any page but the listing's own gets a small numbered link to its
   source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
   the model can't invent one. The card lists these sources.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be

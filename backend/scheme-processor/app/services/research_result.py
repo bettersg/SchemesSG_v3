@@ -13,6 +13,7 @@ from app.services.fact_check import (
     claims,
     find_quote,
     keep_proven,
+    line_key,
     plain,
 )
 from app.services.research_draft import (
@@ -21,6 +22,7 @@ from app.services.research_draft import (
     SAYS_CLOSED,
     Research,
     bad_links,
+    other_emails,
     same_page,
     unknown_contacts,
 )
@@ -91,15 +93,20 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
-    notes += [f'Removed "{line}": {reason}.' for line, reason in run.unproven.items() if line not in value["description"]]
+    notes += [f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in value["description"]]
+    kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
+    kept = [line for line in kept if line_key(line) in run.disagree]
+    notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
+    if others := other_emails(run):
+        notes.append(f"Check contacts: {others}.")
     if run.shared_steps:
         notes.append(f"Also used by {run.shared_steps}: check that each step is for this scheme.")
     if run.left_out:
-        notes.append(f"Pages also say: {'; '.join(run.left_out)}.")
+        notes.append(f"Pages also say: {'; '.join(item.rstrip('.') for item in run.left_out)}.")
     to_check = [
         f"{name.replace('_', ' ')} {'is only partly known' if claims(value[name]) else 'could not be confirmed'}"
         for name in PROVEN_FIELDS
