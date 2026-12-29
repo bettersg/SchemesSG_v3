@@ -9,8 +9,8 @@ const SIZES = {
   lg: { tile: "h-20 w-20 p-2", px: 80, initials: "text-2xl" },
   /** A cover on the similar schemes shelf. */
   cover: { tile: "size-28 p-3 sm:size-31", px: 124, initials: "text-3xl" },
-  /** Fills its column at the top of a scheme page. */
-  hero: { tile: "aspect-square w-full p-6", px: 272, initials: "text-6xl" },
+  /** Beside a scheme page. A landscape tablet has no room for the full column width. */
+  hero: { tile: "aspect-square w-40 p-4 xl:w-full xl:p-6", px: 272, initials: "text-5xl xl:text-6xl" },
 } as const;
 
 export default function SchemeLogo({
@@ -23,7 +23,7 @@ export default function SchemeLogo({
   agency: string;
   image?: string;
   size?: keyof typeof SIZES;
-  /** For a white logo on a transparent ground, which a white tile would hide. */
+  /** A white logo on a transparent ground, which is drawn in black so the white tile does not hide it. */
   onDark?: boolean;
   className?: string;
 }) {
@@ -38,8 +38,7 @@ export default function SchemeLogo({
   // grams — read as a uniform, curated row instead of a ransom note.
   const { tile: tileSize, px, initials: initialsSize } = SIZES[size];
   const tile = clsx(
-    "relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--schemes-border)",
-    onDark && !imageError ? "bg-(--schemes-blue-900)" : "bg-white",
+    "relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--schemes-border) bg-white",
     tileSize,
     className,
   );
@@ -62,11 +61,7 @@ export default function SchemeLogo({
     .map((w) => w[0])
     .join("")
     .toUpperCase();
-  const initialsStyle = clsx(
-    initialsSize,
-    "font-semibold",
-    onDark && !imageError ? "text-white" : "text-(--schemes-blue-600)",
-  );
+  const initialsStyle = clsx(initialsSize, "font-semibold text-(--schemes-blue-600)");
 
   if (!imageError && image) {
     return (
@@ -84,7 +79,7 @@ export default function SchemeLogo({
         <Image
           ref={settle}
           onLoad={(event) => settle(event.currentTarget)}
-          className="h-full w-full object-contain"
+          className={clsx("h-full w-full object-contain", onDark && "brightness-0")}
           src={image}
           alt={`${agency} image`}
           width={px}

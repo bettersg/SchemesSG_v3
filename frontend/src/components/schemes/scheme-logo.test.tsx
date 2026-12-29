@@ -14,6 +14,13 @@ describe("SchemeLogo", () => {
     await waitFor(() => expect(screen.queryByText("SR")).not.toBeInTheDocument());
   });
 
+  it("keeps one white tile for every logo and draws a white logo dark, so it shows", () => {
+    const { container } = render(<SchemeLogo agency="A" image="https://logos.example/white.svg" onDark />);
+
+    expect(container.firstElementChild).toHaveClass("bg-white");
+    expect(screen.getByRole("img")).toHaveClass("brightness-0");
+  });
+
   it("skips filler words in the initials", () => {
     render(<SchemeLogo agency="Ministry of Health (MOH)" />);
 
