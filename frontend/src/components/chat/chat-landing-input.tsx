@@ -43,12 +43,12 @@ function ChatLandingInput({
       expandedMaxHeight: 448,
     });
 
-  // Scheme pages link here as "/#search", from a box people expect to type in,
-  // or as "/#search=Scheme+name" to ask about one. Nothing is sent for them.
+  // Scheme pages link here as "/#search=Scheme+name", to ask about one in the
+  // visitor's language. It is typed in for them and not sent.
   useEffect(() => {
     const search = new URLSearchParams(window.location.hash.slice(1)).get("search");
-    if (search === null) return;
-    if (search) setQuery(search.slice(0, 200));
+    if (!search) return;
+    setQuery(search.slice(0, 200));
     textareaRef.current?.focus({ preventScroll: true });
   }, [setQuery]);
 

@@ -186,8 +186,8 @@ automatically for the browser locale.
 
 **`generate_lead`** — "Request access" was selected on `/developers`.
 
-**`select_content`** with `content_type: "scheme_search_entry"` — the search box
-at the end of a scheme page was opened. `item_id` is the scheme. With
+**`select_content`** with `content_type: "scheme_search_entry"` — a search was
+sent from the box at the end of a scheme page. `item_id` is the scheme. With
 `select_item` / `similar_schemes` it gives the two next steps in #556 as separate
 numbers.
 

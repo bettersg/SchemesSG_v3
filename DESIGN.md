@@ -269,8 +269,9 @@ Plain text on white, after Libby's title page. No panels, tabs or section menu.
 - **Other languages:** one line at the top says the details are in English and links to our chat, with the scheme's name typed in but not sent. The chat answers in the visitor's language.
 - **Touch:** links and tags are 44px tall unless the device has a mouse and a desktop-width screen.
 - **Beside it (1024px and up; tablets use the phone layout):** the logo tile, then "Visit website" (Solid Amber, the only filled button, naming the site it opens) with an outlined share icon button, then tags. Phones get the button and share in a pinned bottom bar. On desktop a 56px strip with the name and button takes over once the header's own button has scrolled away, so exactly one is always on screen.
-- **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar", and "How to apply" below 1024px, use the logo tint, because they move within the page. "&" is drawn as Newsreader Italic's ampersand.
+- **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar", and "How to apply" below 1024px, use the logo tint, because they move within the page. "&" and "/" are drawn as Newsreader Italic's, and so are "and" and "or" in audience tags. Screen readers still hear the words.
 - **Similar schemes:** one row of equal covers with arrows, swiped on phones. Equal, because a larger cover reads as a recommendation. One scheme per agency, so no logo repeats; agencies that share a website count as one.
+- **Search box:** "Not quite right for you?" ends the page with a real text box. What people type is searched for on the home page when they press the arrow or Enter.
 - **Footer:** `CompactFooter`, pale and at most a quarter of a desktop screen. Other pages keep the full footer.
 
 ### Inputs / Fields
@@ -342,7 +343,7 @@ gentle movement — still restrained, never SaaS-hype, but allowed to have prese
 **The Serif-Is-Brand-Only Rule.** DM Serif Display lives exclusively on landing
 display headings. It never appears in the product app shell, the catalog, or the
 chat. If you see a serif inside the reading room, it's a leak — remove it. The one exception is the
-ampersand in scheme page tags: a single drawn character, never a font.
+"&" and "/" in scheme page tags: drawn characters, never a font.
 
 ### Texture & Atmosphere (brand only)
 

@@ -478,7 +478,7 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "\"{url}\" இணையப்பக்கத்தைப் படிக்க முடியவில்லை."
 
 #. Label above the demo search input in the features tutorial
-#. Placeholder-style text in the search box at the end of a scheme page
+#. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
 msgid "Describe your situation"
@@ -1329,10 +1329,12 @@ msgstr "மேலே செல்லவும்"
 
 #. Button to submit the search query
 #. Button to submit the search query
+#. Button to submit the search query
 #. Footer link
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/layout/footer.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Search"
 msgstr "தேடல்"
 

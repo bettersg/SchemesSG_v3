@@ -2,6 +2,7 @@
 
 import styles from "./scheme-detail.module.css";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -24,6 +25,7 @@ import { CompactFooter } from "@/components/layout/footer";
 import SchemeLogo from "@/components/schemes/scheme-logo";
 import SchemeTags from "@/components/schemes/scheme-tags";
 import SimilarSchemes from "@/components/schemes/similar-schemes";
+import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { track } from "@/lib/analytics";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
 import { keepPhoneLinks, linkContacts, phoneHref } from "@/lib/link-contacts";
@@ -40,6 +42,7 @@ import {
   productPageShell,
   sectionHeading,
 } from "@/lib/design-system/product-styles";
+import { useChat } from "@/providers/chat-provider";
 import type { SchemePageData } from "@/lib/scheme-page.server";
 import { capitalize, cn, siteOf } from "@/lib/utils";
 import type { BranchContact, Scheme } from "@/types/types";
@@ -407,11 +410,14 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
   const reachable = reachableBranches(scheme);
   const areaOf = ({ planningArea }: BranchContact) =>
     planningArea && capitalize(planningArea.toLowerCase());
-  // Areas nobody can be reached in still say where the scheme is.
-  const areas = scheme.contact
-    .filter((contact) => !isReachable(contact))
-    .map(areaOf)
-    .filter(Boolean);
+  // Where the scheme is. Several branches are named by their areas instead, which
+  // leaves only the areas nobody can be reached in.
+  const areas = new Set(
+    scheme.contact
+      .filter((contact) => reachable.length === 1 || !isReachable(contact))
+      .map(areaOf)
+      .filter(Boolean),
+  );
 
   return (
     <section>
@@ -460,9 +466,9 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
             </Fact>
           ))
         )}
-        {areas.length > 0 && (
+        {areas.size > 0 && (
           <Fact label={<Trans comment="Row label on a scheme page: planning areas the scheme is in">Location</Trans>}>
-            <span lang="en" className={englishText}>{areas.join(", ")}</span>
+            <span lang="en" className={englishText}>{[...areas].join(", ")}</span>
           </Fact>
         )}
         {scheme.serviceArea && (
@@ -512,38 +518,67 @@ function PinnedTitle({ scheme }: { scheme: Scheme }) {
   );
 }
 
-/** Opens an empty search box, ready to type in, in a fresh tab. So an open chat is untouched and nothing is sent. */
+/**
+ * Takes a visitor's situation and searches with it on the home page, as the
+ * landing page does. A chat already open in this tab carries on with it as the
+ * next message, so nothing in it is lost.
+ */
 function SearchEntry({ schemeId }: { schemeId: string }) {
+  const { t } = useLingui();
+  const router = useRouter();
+  const { setMessages } = useChat();
+  const [query, setQuery] = useState("");
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Six lines, then it scrolls.
+  useAutoGrowTextarea(boxRef, query, { lineHeight: 24, collapsedMaxHeight: 144, expandedMaxHeight: 144 });
+  const label = t({
+    message: "Describe your situation",
+    comment: "Placeholder and label of the search box at the end of a scheme page",
+  });
+
+  const search = () => {
+    const text = query.trim();
+    if (!text) {
+      boxRef.current?.focus();
+      return;
+    }
+    track("select_content", { content_type: "scheme_search_entry", item_id: schemeId });
+    setMessages((messages) => [...messages, { type: "user", text }]);
+    router.push("/");
+  };
+
   return (
-    <Link
-      href="/#search"
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() =>
-        track("select_content", {
-          content_type: "scheme_search_entry",
-          item_id: schemeId,
-        })
-      }
-      className={cn(
-        "mt-4 flex min-h-14 max-w-[40rem] cursor-text items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-base text-(--schemes-muted) no-underline hover:no-underline",
-        focusRing,
-      )}
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        search();
+      }}
+      className="mt-4 flex min-h-14 max-w-[40rem] items-end gap-3 rounded-[1.75rem] bg-white py-1.5 pl-5 pr-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--schemes-blue-600)"
     >
-      <Search size={20} className="shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <Trans comment="Placeholder-style text in the search box at the end of a scheme page">
-          Describe your situation
-        </Trans>{" "}
-        <OpensInNewTab />
-      </span>
-      <span
-        aria-hidden="true"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-(--tint-text) text-white"
+      <Search size={20} className="mt-3 shrink-0 self-start text-(--schemes-muted)" aria-hidden="true" />
+      <textarea
+        ref={boxRef}
+        rows={1}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter also picks a word while typing Chinese, which must not search.
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          search();
+        }}
+        aria-label={label}
+        placeholder={label}
+        className="my-2.5 min-h-6 min-w-0 flex-1 resize-none bg-transparent text-base leading-6 text-(--schemes-ink) outline-none placeholder:text-(--schemes-muted)"
+      />
+      <button
+        type="submit"
+        aria-label={t({ message: "Search", comment: "Button to submit the search query" })}
+        className={cn("flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-(--tint-text) text-white", focusRing)}
       >
-        <ArrowRight size={20} />
-      </span>
-    </Link>
+        <ArrowRight size={20} aria-hidden="true" />
+      </button>
+    </form>
   );
 }
 

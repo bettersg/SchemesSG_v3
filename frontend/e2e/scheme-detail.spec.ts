@@ -8,6 +8,7 @@ import {
   interceptCatalogSchemeJourney,
   interceptSchemeDetailJourney,
 } from "./fixtures/catalog-scheme";
+import { LANDING_ANSWER, LANDING_QUERY } from "./fixtures/landing-results";
 
 test("user can open a catalog scheme and continue to its official website", async ({
   context,
@@ -109,7 +110,7 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
   request,
 }) => {
   test.setTimeout(60_000);
-  await interceptCatalogSchemeJourney(page);
+  const network = await interceptCatalogSchemeJourney(page);
   await interceptSchemeDetailJourney(context);
 
   await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
@@ -191,13 +192,17 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
     .analyze();
   expect(accessibilityScan.violations).toEqual([]);
 
-  // `/` opening on an empty box is covered in landing-results.spec.ts.
-  const search = page.getByRole("link", { name: /Describe your situation/ });
-  await expect(search).toHaveAttribute("href", "/#search");
-  await expect(search).toHaveAttribute("target", "_blank");
-
   // A similar scheme opens in place, at the top.
   await similar.getByRole("link", { name: /Family Care Fund/ }).click();
   await expect(page).toHaveURL("/schemes/family-care-fund", { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1, name: "Family Care Fund" })).toBeInViewport();
+
+  // What they type in the search box is searched for, and only when they say so.
+  expect(network.chatRequests).toEqual([]);
+  await page.getByRole("textbox", { name: "Describe your situation" }).fill(LANDING_QUERY);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL("/", { timeout: 20_000 });
+  await expect(page.getByText(LANDING_QUERY, { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(LANDING_ANSWER, { exact: true }).filter({ visible: true })).toBeVisible();
+  expect(network.chatRequests).toHaveLength(1);
 });

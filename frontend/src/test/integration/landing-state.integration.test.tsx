@@ -51,26 +51,6 @@ describe("landing state", () => {
     expect(onSubmitSuccess).toHaveBeenCalledOnce();
   });
 
-  it("puts the cursor in the search box only when a scheme page's search entry opened it", () => {
-    const landing = (
-      <LanguageProvider>
-        <ChatProvider>
-          <ChatLanding onSubmitSuccess={vi.fn()} />
-        </ChatProvider>
-      </LanguageProvider>
-    );
-    const { unmount } = render(landing);
-    expect(screen.getByRole("textbox")).not.toHaveFocus();
-    unmount();
-
-    window.history.replaceState(null, "", "/#search");
-    render(landing);
-
-    expect(screen.getByRole("textbox")).toHaveFocus();
-    expect(screen.getByRole("textbox")).toHaveValue("");
-    window.history.replaceState(null, "", "/");
-  });
-
   it("types in the scheme a visitor wants to ask about, and sends nothing", () => {
     const onSubmitSuccess = vi.fn();
     window.history.replaceState(null, "", "/#search=Seniors%27+Mobility+%26+Enabling+Fund");

@@ -7,6 +7,12 @@ import SchemeDetail from "./scheme-detail";
 import { AppProviders } from "@/providers";
 import { LanguageProvider, useLanguage } from "@/lib/landing-i18n";
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push }),
+}));
+
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/analytics")>()),
@@ -18,7 +24,11 @@ const originalClipboard = Object.getOwnPropertyDescriptor(
   "clipboard",
 );
 
-beforeEach(() => track.mockReset());
+beforeEach(() => {
+  track.mockReset();
+  push.mockReset();
+  sessionStorage.clear();
+});
 
 afterEach(() => {
   if (originalClipboard) {
@@ -239,6 +249,22 @@ describe("SchemeDetail", () => {
     expect(screen.getByRole("link", { name: "How to apply" })).toHaveAttribute("href", `#${factNamed("How to apply").id}`);
   });
 
+  it("draws and, or and slashes in tags as symbols, and still reads out the words", () => {
+    const audience = (value: string): SchemeTag => ({ kind: "audience", value, href: `/catalog?audience=${value}`, count: 9 });
+    render(page({ tags: [audience("Persons with chronic or terminal illnesses"), audience("Malay/Muslim community"), { ...audience("Care and Share"), kind: "agency" }] }));
+    /** What people see: the text without the parts kept for screen readers. */
+    const seen = (name: string) => {
+      const tag = screen.getByRole("link", { name }).cloneNode(true) as HTMLElement;
+      const symbols = tag.querySelectorAll("svg").length;
+      tag.querySelectorAll(".sr-only").forEach((hidden) => hidden.remove());
+      return [tag.textContent, symbols];
+    };
+
+    expect(seen("Persons with chronic or terminal illnesses, 9 schemes")).toEqual(["Persons with chronic  terminal illnesses9", 1]);
+    expect(seen("Malay/Muslim community, 9 schemes")).toEqual(["MalayMuslim community9", 1]);
+    expect(seen("Care and Share, 9 schemes")).toEqual(["Care and Share9", 0]);
+  });
+
   it("links to similar schemes and reports which one was opened", () => {
     render(page());
 
@@ -259,13 +285,36 @@ describe("SchemeDetail", () => {
 
     expect(screen.queryByText("Similar schemes")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Similar" })).not.toBeInTheDocument();
-    const search = screen.getByRole("link", { name: "Describe your situation (opens in a new tab)" });
-    // A fresh tab has no saved chat, so this always lands on an empty search box.
-    expect(search).toHaveAttribute("href", "/#search");
-    expect(search).toHaveAttribute("target", "_blank");
-    expect(search).toHaveAttribute("rel", expect.stringContaining("noopener"));
-    fireEvent.click(search);
+    expect(screen.getByRole("textbox", { name: "Describe your situation" })).toBeVisible();
+  });
+
+  it("searches with what the visitor typed, after anything already in their chat", async () => {
+    const earlier = [{ type: "user", text: "help with rent" }, { type: "bot", text: "Here are some schemes." }];
+    sessionStorage.setItem("userMessages", JSON.stringify(earlier));
+    render(page());
+    const box = screen.getByRole("textbox", { name: "Describe your situation" });
+
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.change(box, { target: { value: "  I am 70 and need a taxi to dialysis " } });
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(push).toHaveBeenCalledExactlyOnceWith("/");
     expect(track).toHaveBeenCalledWith("select_content", { content_type: "scheme_search_entry", item_id: "kidney-fund" });
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem("userMessages")!)).toEqual([...earlier, { type: "user", text: "I am 70 and need a taxi to dialysis" }]),
+    );
+  });
+
+  it("says which area a scheme's one address is in", () => {
+    render(page());
+
+    expect(factNamed("Location")).toHaveTextContent("Novena");
   });
 
   it("reports one view per scheme, however often the page renders", () => {
