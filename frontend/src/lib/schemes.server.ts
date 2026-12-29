@@ -269,3 +269,17 @@ export const getSchemeById = cache(
     };
   },
 );
+
+/** Ids of the schemes closest to this one by the search score, closest first. */
+export async function getClosestSchemeIds(schemeId: string): Promise<string[]> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/schemes/${encodeURIComponent(schemeId)}/similar`,
+    { next: { revalidate: 86_400 } },
+  );
+  if (!response.ok) {
+    throw new Error(`Similar schemes fetch failed with status ${response.status}`);
+  }
+  const { data } = (await response.json()) as { data?: string[] };
+  if (!Array.isArray(data)) throw new Error("Similar schemes response is missing data");
+  return data;
+}

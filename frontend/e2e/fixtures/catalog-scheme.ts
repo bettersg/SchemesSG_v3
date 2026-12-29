@@ -59,7 +59,7 @@ export const CATALOG_SCHEMES: RawSchemeData[] = [
 ];
 
 export type PublicFixtureRequest = {
-  resource: "catalog" | "scheme";
+  resource: "catalog" | "scheme" | "similar";
   method: string;
   authorization: string | null;
   /** Whether the page or the server made the read. */

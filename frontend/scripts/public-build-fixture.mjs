@@ -57,8 +57,8 @@ const e2eSchemes = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    // Shares a specific Need, an Audience and an Intervention with Bright Start
-    // Support, so each lists the other as similar.
+    // Shares a specific Need with Bright Start Support, so each lists the other
+    // as similar, and an Audience, so that tag opens a list of two.
     scheme_type: ["Financial Assistance", "Family"],
     who_is_it_for: ["Families with children"],
     what_it_gives: ["Monthly essentials grant"],
@@ -163,11 +163,12 @@ export function createPublicBuildFixtureServer() {
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/schemes/")) {
+      const similar = url.pathname.endsWith("/similar");
       const schemeId = decodeURIComponent(
-        url.pathname.slice("/schemes/".length),
+        url.pathname.slice("/schemes/".length, similar ? -"/similar".length : undefined),
       );
       requests.push({
-        resource: "scheme",
+        resource: similar ? "similar" : "scheme",
         method: request.method,
         authorization: request.headers.authorization ?? null,
         initiator: initiatorOf(request),
@@ -176,6 +177,12 @@ export function createPublicBuildFixtureServer() {
       if (request.headers.authorization) {
         return sendJson(response, 400, {
           error: "Public scheme requests must not send authorization",
+        });
+      }
+      if (similar) {
+        // The real API ranks by the search score. Here every other scheme is close.
+        return sendJson(response, 200, {
+          data: PUBLIC_FIXTURE_SCHEME_IDS.filter((id) => id !== schemeId),
         });
       }
       const scheme = [...schemes, ...unlistedSchemes].find(

@@ -15,8 +15,6 @@ const BROAD_NEEDS = new Set([
 ]);
 const MAX_SIMILAR = 12;
 const MAX_AUDIENCE_TAGS = 3;
-/** Tuned by reading results for the 28 Dec 2026 catalogue: below this, matches share a tag but not a problem. */
-const MIN_SIMILARITY = 0.38;
 
 /** The parts of a scheme that decide a match or appear on a cover. */
 export type SchemeSummary = Pick<
@@ -46,50 +44,6 @@ const agencyKey = (name: string) =>
     .replace(/\([^)]*\)/g, "")
     .replace(/[^a-z0-9]/g, "");
 
-type Weights = Map<string, number>;
-
-/** Need counts most, then what you get, then who it is for. */
-const tagsOf = (scheme: SchemeSummary): Weights =>
-  new Map([
-    ...scheme.schemeType.map((tag) => [`need:${tag}`, 3] as const),
-    ...scheme.benefits.map((tag) => [`intervention:${tag}`, 2] as const),
-    ...scheme.targetAudience.map((tag) => [`audience:${tag}`, 1.5] as const),
-  ]);
-
-// Every scheme page of one build compares against the same catalogue array.
-const vectorsByCatalogue = new WeakMap<
-  SchemeSummary[],
-  (scheme: SchemeSummary) => Weights
->();
-
-/** Tags weighted by kind and rarity, scaled so a scheme with many tags gains nothing from having them. */
-function getVectorizer(catalogue: SchemeSummary[]) {
-  const known = vectorsByCatalogue.get(catalogue);
-  if (known) return known;
-  const uses = new Map<string, number>();
-  for (const scheme of catalogue) {
-    for (const tag of tagsOf(scheme).keys()) {
-      uses.set(tag, (uses.get(tag) ?? 0) + 1);
-    }
-  }
-  const cache = new WeakMap<SchemeSummary, Weights>();
-  const vectorize = (scheme: SchemeSummary): Weights => {
-    let vector = cache.get(scheme);
-    if (!vector) {
-      const weighted = [...tagsOf(scheme)].map(
-        ([tag, weight]) =>
-          [tag, weight * Math.log((catalogue.length + 1) / (uses.get(tag) ?? 1))] as const,
-      );
-      const length = Math.hypot(...weighted.map(([, weight]) => weight)) || 1;
-      vector = new Map(weighted.map(([tag, weight]) => [tag, weight / length]));
-      cache.set(scheme, vector);
-    }
-    return vector;
-  };
-  vectorsByCatalogue.set(catalogue, vectorize);
-  return vectorize;
-}
-
 function sharesNeed(a: SchemeSummary, b: SchemeSummary) {
   const needs = b.schemeType.filter((need) => a.schemeType.includes(need));
   if (needs.some((need) => !BROAD_NEEDS.has(need))) return true;
@@ -102,39 +56,28 @@ function sharesNeed(a: SchemeSummary, b: SchemeSummary) {
 }
 
 /**
- * Schemes that address the same Need, closest first. One per agency and none
- * from the scheme's own, so no logo repeats. Short or empty rather than padded.
+ * Schemes that address the same Need, in the order search ranks them. One per
+ * agency and none from the scheme's own, so no logo repeats. Short or empty
+ * rather than padded.
  */
 export function pickSimilarSchemes(
   scheme: SchemeSummary,
   catalogue: SchemeSummary[],
+  closestIds: string[],
 ): SchemeSummary[] {
-  const vectorize = getVectorizer(catalogue);
-  const target = vectorize(scheme);
+  const byId = new Map(catalogue.map((other) => [other.schemeId, other]));
   const seenAgencies = new Set([agencyKey(scheme.agency)]);
   const listing = (s: SchemeSummary) => `${s.schemeName}|${s.agency}`.toLowerCase();
   const seenListings = new Set([scheme.link, listing(scheme)]);
 
-  return catalogue
-    .filter(
-      (other) =>
-        other.schemeId !== scheme.schemeId &&
-        isListed(other) &&
-        sharesNeed(scheme, other),
-    )
-    .map((other) => {
-      let similarity = 0;
-      for (const [tag, weight] of vectorize(other)) {
-        similarity += weight * (target.get(tag) ?? 0);
-      }
-      return { other, similarity };
-    })
-    .filter(({ similarity }) => similarity >= MIN_SIMILARITY)
-    .sort((a, b) => b.similarity - a.similarity)
-    .map(({ other }) => other)
+  return closestIds
+    .flatMap((id) => byId.get(id) ?? [])
     .filter((other) => {
       const agency = agencyKey(other.agency);
       if (
+        other.schemeId === scheme.schemeId ||
+        !isListed(other) ||
+        !sharesNeed(scheme, other) ||
         seenAgencies.has(agency) ||
         (other.link && seenListings.has(other.link)) ||
         seenListings.has(listing(other))

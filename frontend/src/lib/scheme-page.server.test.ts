@@ -4,9 +4,16 @@ import { makeScheme } from "@/test/fixtures/scheme";
 const reads = vi.hoisted(() => ({
   getAllCatalogSchemes: vi.fn(),
   getCatalogData: vi.fn(),
+  getClosestSchemeIds: vi.fn(),
 }));
 vi.mock("@/lib/schemes.server", () => reads);
-vi.mock("next/cache", () => ({ unstable_cache: <T>(read: T) => read }));
+const cached = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({
+  unstable_cache: (read: () => unknown, key: string[]) => (...args: []) => {
+    cached(key[0]);
+    return read(...args);
+  },
+}));
 
 const carers = { schemeType: ["Caregiver Support"], benefits: ["Respite care"], targetAudience: ["Caregivers"] };
 const scheme = makeScheme({ schemeId: "a", schemeName: "A", agency: "Agency A", link: "https://a.example", ...carers });
@@ -21,6 +28,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   reads.getAllCatalogSchemes.mockReset().mockResolvedValue([scheme, other]);
+  cached.mockReset();
+  reads.getClosestSchemeIds.mockReset().mockImplementation(async (id: string) => (id === "a" ? ["b"] : ["a"]));
   reads.getCatalogData.mockReset().mockResolvedValue({ schemes: [], total: 131, nextCursor: "" });
 });
 afterEach(() => vi.useRealTimers());
@@ -47,6 +56,20 @@ describe("getSchemePageData", () => {
       tags: [{ value: "Seniors & Caregiving", count: undefined }],
     });
     expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
+  });
+
+  it("builds without similar schemes when search cannot rank them, and refreshes the page soon", async () => {
+    const getSchemePageData = await load();
+    reads.getClosestSchemeIds.mockRejectedValueOnce(new Error("not deployed yet"));
+
+    const page = await getSchemePageData(scheme);
+
+    expect(page.similar).toEqual([]);
+    expect(page.tags).toHaveLength(2);
+    expect(cached).toHaveBeenCalledWith("similar-schemes-retry");
+    cached.mockReset();
+    expect((await getSchemePageData(scheme)).similar).toHaveLength(1);
+    expect(cached).not.toHaveBeenCalledWith("similar-schemes-retry");
   });
 
   it("keeps the last good catalogue when a later read fails", async () => {

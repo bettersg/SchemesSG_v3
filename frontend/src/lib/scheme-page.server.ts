@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import {
   type SchemeCategory,
   resolveSchemeCategories,
@@ -11,7 +12,11 @@ import {
   getSchemeTags,
   pickSimilarSchemes,
 } from "@/lib/scheme-relations";
-import { getAllCatalogSchemes, getCatalogData } from "@/lib/schemes.server";
+import {
+  getAllCatalogSchemes,
+  getCatalogData,
+  getClosestSchemeIds,
+} from "@/lib/schemes.server";
 import type { Scheme } from "@/types/types";
 
 export type SimilarScheme = Pick<
@@ -58,15 +63,35 @@ function readCatalogue(): Promise<SchemeSummary[]> {
 }
 
 /**
+ * Reading a cached value makes a page refresh as often as that value does. The
+ * site can deploy minutes before the API it reads, and without this those pages
+ * would go a day without similar schemes.
+ */
+const refreshPageSoon = unstable_cache(async () => true, ["similar-schemes-retry"], {
+  revalidate: 300,
+});
+
+async function readClosestIds(schemeId: string): Promise<string[]> {
+  try {
+    return await getClosestSchemeIds(schemeId);
+  } catch (error) {
+    console.error(`Similar schemes read failed for ${schemeId}`, error);
+    await refreshPageSoon();
+    return [];
+  }
+}
+
+/**
  * Everything a scheme page shows beyond the scheme itself. It reads the public
  * catalogue the build already enumerates, so the links are in the HTML. A failed
  * read costs the page its similar schemes or a count, never the page.
  */
 export async function getSchemePageData(scheme: Scheme): Promise<SchemePageData> {
   const categories = resolveSchemeCategories(scheme.schemeType);
-  const [look, schemes, totals] = await Promise.all([
+  const [look, schemes, closestIds, totals] = await Promise.all([
     getLogoLook(scheme.image),
     readCatalogue(),
+    readClosestIds(scheme.schemeId),
     Promise.all(
       categories.map(async (category) => {
         const page = await getCatalogData(category).catch(() => null);
@@ -75,7 +100,7 @@ export async function getSchemePageData(scheme: Scheme): Promise<SchemePageData>
     ),
   ]);
   const similar = await Promise.all(
-    pickSimilarSchemes(scheme, schemes).map(
+    pickSimilarSchemes(scheme, schemes, closestIds).map(
       async ({ schemeId, schemeName, agency, image, summary }) => ({
         schemeId,
         schemeName,

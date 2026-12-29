@@ -33,12 +33,18 @@ const bursary = scheme("bursary", "Education Agency", ["Financial Assistance"], 
 const mortgage = scheme("mortgage-help", "Home Fund", ["Financial Assistance"], ["Financial assistance for housing"], ["Low income"]);
 const catalogue = [respite, carers, collaborating, legalAid, grief, rentGrant, bursary, mortgage];
 
-const similarIds = (source: Scheme, all: Scheme[] = catalogue) =>
-  pickSimilarSchemes(source, all).map((s) => s.schemeId);
+/** Search ranks every scheme, so the picks come from its order and our rules. */
+const similarIds = (source: Scheme, all: Scheme[] = catalogue, ranked = all.map((s) => s.schemeId)) =>
+  pickSimilarSchemes(source, all, ranked).map((s) => s.schemeId);
 
 describe("pickSimilarSchemes", () => {
-  it("lists schemes for the same Need, closest first", () => {
-    expect(similarIds(collaborating)).toEqual(["carer-support", "respite-care"]);
+  it("lists schemes for the same Need in the order search ranks them", () => {
+    expect(similarIds(collaborating, catalogue, ["legal-aid", "carer-support", "respite-care"])).toEqual(["carer-support", "respite-care"]);
+    expect(similarIds(collaborating, catalogue, ["respite-care", "legal-aid", "carer-support"])).toEqual(["respite-care", "carer-support"]);
+  });
+
+  it("skips a scheme search still knows but the catalogue no longer lists", () => {
+    expect(similarIds(collaborating, catalogue, ["deleted", "respite-care"])).toEqual(["respite-care"]);
   });
 
   it("returns nothing when no scheme shares the Need, rather than padding", () => {
@@ -57,8 +63,8 @@ describe("pickSimilarSchemes", () => {
     const copyOfSource = { ...collaborating, schemeId: "copy-of-source", agency: "Reseller B" };
 
     expect(similarIds(collaborating, [...catalogue, inactive, retired, sameLink, copyOfSource])).toEqual([
-      "carer-support",
       "respite-care",
+      "carer-support",
     ]);
   });
 
@@ -66,7 +72,7 @@ describe("pickSimilarSchemes", () => {
     const own = { ...respite, schemeId: "own", agency: "Touch Community Services (TCS)", link: "https://example.test/own" };
     const second = { ...respite, schemeId: "second", agency: "Loving Heart (LH)", link: "https://example.test/second" };
 
-    expect(similarIds(collaborating, [...catalogue, own, second])).toEqual(["carer-support", "respite-care"]);
+    expect(similarIds(collaborating, [...catalogue, own, second])).toEqual(["respite-care", "carer-support"]);
   });
 
   it("stops at twelve", () => {
