@@ -8,7 +8,7 @@ Code adds them from the checked proof, so a number always opens a page that real
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from app.services import web_reader
 from app.services.fact_check import (
@@ -51,7 +51,10 @@ def _name(given: str, url: str, page: str, title: str, number: int | None) -> st
 
 def _safe(url: str) -> str:
     """The address without characters that would end a Markdown or Slack link early."""
-    return quote(url.split("#")[0], safe="%/:=&?~+!$,;'@*")
+    parts = urlsplit(url)
+    host = parts.netloc if parts.netloc.isascii() else parts.netloc.encode("idna").decode()
+    path, query = (quote(part, safe="%/:=&?~+!$,;'@*") for part in (parts.path, parts.query))
+    return urlunsplit((parts.scheme, host, path, query, ""))
 
 
 def _supporting(line: str, evidence: list) -> list:

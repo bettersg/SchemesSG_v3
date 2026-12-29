@@ -106,7 +106,7 @@ def is_document(url: str, label: str) -> bool:
 
 def _unmark(text: str) -> str:
     """Text that looks like our own page marks would give a citation the wrong page."""
-    return PAGE_MARK.sub(r"(Page \1)", text)
+    return re.sub(r"\[(\s*Page\s+\d+\s*)\]", r"(\1)", text, flags=re.IGNORECASE)  # also as a link: [Page 9](address)
 
 
 def absolute(base: str, href: str) -> str:

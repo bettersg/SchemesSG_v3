@@ -1302,6 +1302,8 @@ def test_a_source_address_cannot_break_the_link():
         "https://charity.sg/fact%20sheet%281%29.pdf?a=b%7Cc&d=%3Ex"
     )
     assert citations._safe("https://charity.sg/a%20b.pdf") == "https://charity.sg/a%20b.pdf"
+    assert citations._safe("https://[2606:4700::1111]/a.pdf") == "https://[2606:4700::1111]/a.pdf"
+    assert citations._safe("https://bücher.sg/a") == "https://xn--bcher-kva.sg/a"
 
 
 def test_a_reworded_line_does_not_cite_the_proof_of_a_rule_with_another_number():
@@ -1321,10 +1323,10 @@ def test_a_page_cannot_fake_our_page_marks(monkeypatch):
     monkeypatch.setattr("pypdf.PdfReader", lambda _file: body)
 
     pdf = web_reader._parse_pdf(b"%PDF", "u").text
-    page = web_reader.parse_html(b"<p>[Page 7]</p><p>Members must be 60.</p>", "https://charity.sg/")
+    page = web_reader.parse_html(b'<p>[Page 7]</p><p><a href="/x">Page 8</a></p><p>Members must be 60.</p>', "https://charity.sg/")
 
     assert web_reader.pdf_page(pdf, pdf.rindex("Members")) == 1
-    assert web_reader.pdf_page(page.text, len(page.text)) is None
+    assert web_reader.pdf_page(fact_check.plain(page.text), len(page.text)) is None
 
 
 def test_citations_never_push_a_field_past_what_the_form_holds():
