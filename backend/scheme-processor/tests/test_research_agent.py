@@ -1352,6 +1352,33 @@ def test_a_rule_quoted_from_another_page_is_cited_even_when_the_own_page_has_the
     assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
 
 
+def numbering_problems(*fields):
+    """Numbers must start at 1 and rise in reading order across the fields, with one number for each address."""
+    seen, problems = {}, []
+    for number, url in re.findall(r'\[(\d+)\]\((https?://[^\s)]+) "[^"]+"\)', "\n".join(fields)):
+        if seen.setdefault(url, len(seen) + 1) != int(number):
+            problems.append(f"[{number}] should be [{seen[url]}]: {url}")
+    return problems
+
+
+def test_citation_numbers_are_consistent_even_when_a_source_has_two_names():
+    run = cited_run()
+    other = "https://charity.sg/guide"
+    run.pages[other] = "Befriending guide. You must live in Rochor. A coordinator will visit you at home."
+    run.draft.evidence[1].source_name = "The partners' leaflet (2022)"  # same address as the first rule
+    for item in run.draft.evidence[2:]:
+        if item.line != "Call the charity's office.":
+            item.url, item.quote, item.source_name = other, item.quote.replace("60 years old and above and live", "must live"), "Guide"
+
+    values = research_result.result(run)
+    eligibility, steps = values["llm_fields"]["eligibility"], values["llm_fields"]["how_to_apply"]
+
+    assert re.findall(r"\[(\d)\]\(", eligibility) == ["1", "2"] and re.findall(r"\[(\d)\]\(", steps) == ["2", "1"]
+    assert numbering_problems(eligibility, steps) == []
+    assert numbering_problems(steps, eligibility) != []  # the check itself works
+    assert [source["number"] for source in values["research"]["citations"]] == [1, 2]
+
+
 def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():
     run = cited_run(eligibility="- Aged 60 or above [1]\n- Living in Rochor [12]")
     run.draft.evidence[0].line = "Aged 60 or above [1]"

@@ -6,7 +6,7 @@ Code adds them from the checked proof, so a number always opens a page that real
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 from urllib.parse import quote, unquote, urlsplit
 
@@ -32,7 +32,7 @@ MOST_PER_LINE = 2
 @dataclass(frozen=True)
 class Source:
     url: str  # opens a PDF at the right page
-    name: str
+    name: str = field(compare=False)  # one address keeps one number, whatever the model calls it
 
 
 def strip(text: str) -> str:
