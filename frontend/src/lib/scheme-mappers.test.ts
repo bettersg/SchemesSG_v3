@@ -19,3 +19,16 @@ describe("the date a record last changed", () => {
     }
   });
 });
+
+describe("contacts", () => {
+  const contacts = (raw: object) => mapToFullScheme({ scheme_id: "clinic", ...raw } as RawScheme).contact;
+
+  it("lists a phone number or email once, however often the record repeats it", () => {
+    const repeated = { phone: ["6801 7494", "6801 7494"], email: "help@clinic.sg, help@clinic.sg" };
+
+    expect(contacts(repeated)).toEqual([{ phones: ["6801 7494"], emails: ["help@clinic.sg"], address: undefined }]);
+    expect(contacts({ ...repeated, planning_area: "Bedok" })).toEqual([
+      { planningArea: "Bedok", phones: ["6801 7494"], emails: ["help@clinic.sg"], address: undefined },
+    ]);
+  });
+});

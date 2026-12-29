@@ -74,13 +74,15 @@ export const mapToScheme = (rawData: RawSchemeData): Scheme => ({
     "",
 });
 
-const splitCsv = (value?: string | null): string[] | undefined => {
-  if (!value) return undefined;
-  const parts = value
+/** One list from a comma-separated string or an array. Records repeat values, so each is kept once. */
+const splitCsv = (value?: string | string[] | null): string[] | undefined => {
+  const parts = [value ?? []]
+    .flat()
+    .join(",")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  return parts.length ? parts : undefined;
+  return parts.length ? [...new Set(parts)] : undefined;
 };
 
 // "No Location" is a dataset placeholder, not a planning-area label.
@@ -129,10 +131,8 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
       return [
         {
           planningArea: cleanPlanningArea(planningAreas[0]),
-          phones: Array.isArray(raw.phone) ? raw.phone : splitCsv(raw.phone),
-          emails: cleanEmails(
-            Array.isArray(raw.email) ? raw.email : splitCsv(raw.email),
-          ),
+          phones: splitCsv(raw.phone),
+          emails: cleanEmails(splitCsv(raw.email)),
           address: Array.isArray(raw.address)
             ? raw.address[0]
             : (raw.address ?? undefined),
@@ -156,12 +156,8 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
     });
   }
 
-  const phones = splitCsv(
-    Array.isArray(raw.phone) ? raw.phone.join(",") : raw.phone,
-  );
-  const emails = cleanEmails(
-    splitCsv(Array.isArray(raw.email) ? raw.email.join(",") : raw.email),
-  );
+  const phones = splitCsv(raw.phone);
+  const emails = cleanEmails(splitCsv(raw.email));
   const address = Array.isArray(raw.address) ? raw.address[0] : raw.address;
 
   return phones || emails || address
