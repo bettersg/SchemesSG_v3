@@ -614,9 +614,10 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
   useEffect(() => {
     const actions = actionsRef.current;
     if (!actions) return;
-    // Below a short window it has not been reached yet, which is not scrolled away.
+    // Out of view below a short window is not reached yet, not scrolled away. The
+    // buttons go under the menu, not the top of the window, so "top" is still positive.
     const observer = new IntersectionObserver(([entry]) =>
-      setActionsInView(entry.isIntersecting || entry.boundingClientRect.top > 0),
+      setActionsInView(entry.isIntersecting || entry.boundingClientRect.top > window.innerHeight / 2),
     );
     observer.observe(actions);
     return () => observer.disconnect();

@@ -48,10 +48,14 @@ export default function Citation({ number, href, title }: { number: string; href
     const [card, button] = [cardRef.current!, buttonRef.current!];
     // The top layer: nothing on the page can cover it or cut it off.
     card.showPopover?.();
+    // Focus scrolls a number into view after Enter opened it, so it can start outside.
+    let wasInView = false;
     const place = () => {
       const at = button.getBoundingClientRect();
       const [width, height] = [document.documentElement.clientWidth, window.innerHeight];
-      if (at.bottom < 0 || at.top > height) return close();
+      const inView = at.bottom >= 0 && at.top <= height;
+      if (wasInView && !inView) return close();
+      wasInView = inView;
       const x = at.left + at.width / 2 - card.offsetWidth / 2;
       const above = at.top - GAP - card.offsetHeight;
       card.style.setProperty("--x", `${Math.max(EDGE, Math.min(x, width - card.offsetWidth - EDGE))}px`);

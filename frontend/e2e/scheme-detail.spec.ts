@@ -166,7 +166,8 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
     height: el.scrollHeight,
     viewport: window.innerHeight,
   }));
-  for (let top = 0; top <= height; top += viewport / 2) {
+  // Small steps first: a jump skips the moment one button hands over to the other.
+  for (let top = 0; top <= height; top += top < viewport ? 30 : viewport / 2) {
     await scroller.evaluate((el, y) => el.scrollTo({ top: y, behavior: "instant" }), top);
     await expect
       .poll(() =>
