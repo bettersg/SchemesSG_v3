@@ -1,0 +1,593 @@
+"""The research agent: what it may open, what it may submit, and what happens when it fails. No network or model."""
+
+import asyncio
+import json
+import re
+import socket
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from app.clients import onemap
+from app.clients.slack_blocks import build_scheme_review_message
+from app.constants import PLANNING_AREAS
+from app.services import fact_check, research_agent, web_reader
+from app.services.fact_check import (
+    ASK_ELIGIBILITY,
+    ASK_STEPS,
+    Evidence,
+    FactCheck,
+    LineCheck,
+)
+from app.services.research_agent import Research, SchemeDraft, check_draft
+from langchain_core.messages import AIMessage, ToolMessage
+
+
+LINK = "https://www.example-charity.sg/befriending"
+PAGE = (
+    "Befriending for seniors. You must be **60 years old and above** and live in [Rochor](https://charity.sg/rochor). "
+    "To join, call our office and a coordinator will visit you at home. "
+    "Call +65 6294-2350 or write to help@charity.sg. 81 Dunlop Street, Singapore 209408."
+)
+GOOD = {
+    "scheme": "Befriending",
+    "link": LINK,
+    "agency": "Example Charity",
+    "address": "81 Dunlop Street, Singapore 209408",
+    "phone": "6294 2350",
+    "email": "help@charity.sg",
+    "summary": "A volunteer visits seniors.",
+    "search_booster": "lonely, befriender",
+    "description": "Befriending pairs a senior with a volunteer. " + "It helps people feel less alone at home. " * 6
+    + "\n\nVolunteers visit each week and call in between visits.",
+    "eligibility": "- Aged 60 or above\n- Living in Rochor",
+    "how_to_apply": "Call the charity's office.\n\n1. A coordinator visits you at home.\n\nEnquiries: 6294 2350",
+    "evidence": [
+        {"line": "Aged 60 or above", "quote": "must be 60 years old and above", "url": LINK},
+        {"line": "Living in Rochor", "quote": "60 years old and above and live in Rochor", "url": LINK},
+        {"line": "Call the charity's office.", "quote": "To join, call our office", "url": LINK},
+        {"line": "A coordinator visits you at home.", "quote": "a coordinator will visit you at home", "url": LINK},
+    ],
+}
+
+
+@pytest.fixture(autouse=True)
+def boundaries(monkeypatch):
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    monkeypatch.setattr(web_reader, "image_problem", lambda _url: None)
+    monkeypatch.setattr(web_reader, "link_works", lambda url: not url.endswith("/dead"))
+    area = MagicMock()
+    area.return_value.get_planning_area.return_value = "ROCHOR"
+    monkeypatch.setattr(research_agent, "PlanningAreaService", area)
+
+
+def run_with_page(**kwargs):
+    links = {"https://charity.sg/rochor", "https://charity.sg/dead"}
+    return Research(
+        listed={"other": {"scheme": "Other", "status": "active"}}, pages={LINK: PAGE}, links=links, compared=True, **kwargs
+    )
+
+
+# --- What it may open
+
+
+@pytest.mark.parametrize(
+    "address", ["127.0.0.1", "10.0.0.5", "169.254.169.254", "192.168.1.1", "::1", "fd00::1", "0.0.0.0", "100.64.0.1"]
+)
+def test_private_hosts_are_never_opened(monkeypatch, address):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(0, 0, 0, "", (address, 443))])
+    monkeypatch.setattr(web_reader.requests, "get", MagicMock(side_effect=AssertionError("must not be requested")))
+
+    assert not web_reader.is_public_url("https://looks-fine.sg/")
+    assert "not a public web address" in web_reader.read_page("https://looks-fine.sg/").error
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://a.sg/", "https://", "http://[bad", "javascript:alert(1)"])
+def test_only_web_addresses_are_opened(url):
+    assert not web_reader.is_public_url(url)
+
+
+def test_a_redirect_to_a_private_host_is_refused(monkeypatch):
+    hosts = {"public.sg": "8.8.8.8", "metadata.internal": "169.254.169.254"}
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: [(0, 0, 0, "", (hosts[host], 80))])
+    hop = MagicMock(is_redirect=True, headers={"location": "http://metadata.internal/token"})
+    hop.__enter__.return_value = hop
+    get = MagicMock(return_value=hop)
+    monkeypatch.setattr(web_reader.requests, "get", get)
+
+    assert "not a public web address" in web_reader.read_page("https://public.sg/").error
+    assert get.call_count == 1
+
+
+def test_page_keeps_footer_contacts_and_decodes_hidden_emails():
+    code = "2a" + "".join(f"{ord(c) ^ 0x2A:02x}" for c in "hi@charity.sg")
+    html = f"""<title>T</title><header><img src="/logo.png"></header><main>Hello</main>
+      <a href="https://other.org/x">Other</a><a href="/apply">Apply</a><script>var a = "6999 9999"</script>
+      <footer>Tel 6294 2350 <span data-cfemail="{code}">[protected]</span></footer>"""
+
+    page = web_reader.parse_html(html.encode(), "https://charity.sg/home")
+
+    assert "6294 2350" in page.text and "hi@charity.sg" in page.text
+    assert "6999 9999" not in page.text
+    assert page.logos == ["https://charity.sg/logo.png"]
+    assert page.links[0] == ("https://charity.sg/apply", "Apply")
+    assert "[Apply](https://charity.sg/apply)" in page.text  # so a step can link the form where it names it
+
+
+def pdf_bytes(*pages):
+    """A small real PDF with one line of text per page."""
+    kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(len(pages)))
+    font = "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"
+    objects = ["<</Type/Catalog/Pages 2 0 R>>", f"<</Type/Pages/Kids[{kids}]/Count {len(pages)}>>"]
+    for i, text in enumerate(pages):
+        stream = f"BT /F1 12 Tf 10 100 Td ({text}) Tj ET"
+        objects.append(f"<</Type/Page/Parent 2 0 R/Contents {4 + 2 * i} 0 R/Resources<</Font<</F1 {font}>>>>/MediaBox[0 0 900 200]>>")
+        objects.append(f"<</Length {len(stream)}>>stream\n{stream}\nendstream")
+    body, offsets = "%PDF-1.4\n", []
+    for number, item in enumerate(objects, 1):
+        offsets.append(len(body))
+        body += f"{number} 0 obj{item}endobj\n"
+    table = "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    size = len(objects) + 1
+    return f"{body}xref\n0 {size}\n0000000000 65535 f \n{table}trailer<</Size {size}/Root 1 0 R>>\nstartxref\n{len(body)}\n%%EOF".encode()
+
+
+def test_a_long_pdf_shows_its_outline_and_the_pages_that_match(monkeypatch):
+    filler = "General information about the company and its history. " * 12
+    pages = [f"Home Care Services {filler}", f"Private nursing {filler}", f"Subsidised nursing for seniors with a means test {filler}"]
+    monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/octet-stream", pdf_bytes(*pages)))
+
+    page = web_reader.read_page("https://charity.sg/booklet.pdf")
+    start, found = web_reader.describe(page, 900), web_reader.describe(page, 900, find="subsidised means test")
+
+    assert "3 Subsidised nursing for seniors" in start and "call read_page again with find" in start
+    assert "[Page 1]" in start and "[Page 3]" not in start
+    assert "[Page 3]" in found and "[Page 1]" not in found
+    assert web_reader.pdf_page(page.text, page.text.index("means test")) == 3
+
+
+def test_a_scanned_pdf_is_reported_not_guessed(monkeypatch):
+    monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/pdf", pdf_bytes("", "")))
+
+    assert "scanned images" in web_reader.read_page("https://charity.sg/scan.pdf").error
+
+
+def test_a_draft_is_sent_back_once_when_the_submitted_pdfs_were_not_opened(monkeypatch):
+    pdf = "https://charity.sg/booklet.pdf"
+    monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} [Brochure]({pdf})")
+    model = ScriptedModel(FIND, ("submit_draft", GOOD), ("revise_draft", {"notes": "The brochure is not about this."}))
+
+    result = research(monkeypatch, model)
+
+    assert pdf in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
+    assert result["research"]["notes"] == "The brochure is not about this."
+
+
+def test_pdfs_on_a_page_are_listed_apart_even_after_many_links():
+    links = "".join(f'<a href="/p{i}">Page {i}</a>' for i in range(60))
+    html = f'{links}<a href="/files/2026%20Booklet.pdf">Full Brochure</a><iframe src="/files/fees.pdf"></iframe>'
+
+    page = web_reader.parse_html(html.encode(), "https://charity.sg/")
+
+    assert [target for target, _ in page.documents] == [
+        "https://charity.sg/files/2026%20Booklet.pdf",
+        "https://charity.sg/files/fees.pdf",
+    ]
+    assert "Full Brochure: https://charity.sg/files/2026%20Booklet.pdf" in web_reader.describe(page, 1000)
+
+
+def test_pdfs_are_found_in_what_the_crawler_returned():
+    page = web_reader.parse_scraped("# Home care\nSee the [brochure](https://charity.sg/b.pdf) or [us](https://charity.sg/).", "u")
+
+    assert page.documents == [("https://charity.sg/b.pdf", "brochure")]
+
+
+# --- What it may submit
+
+
+def test_a_draft_backed_by_the_page_is_accepted():
+    run = run_with_page()
+
+    assert check_draft(SchemeDraft(**GOOD), run) == {}
+    assert run.planning_area == "ROCHOR"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "problem"),
+    [
+        ("phone", "6123 4567", "not on any page"),
+        ("phone", "62942350", "not written like"),
+        ("email", "someone@else.sg", "not on any page"),
+        ("address", "1 Fake Road, Singapore 999999", "not on any page"),
+        ("address", "81 Dunlop Street", "postal code"),
+        ("address", "", "no planning area"),
+        ("how_to_apply", "Call us.\n\nEnquiries: 6123 4567", "61234567 is not on any page"),
+        ("how_to_apply", "Fill in the [form](https://made-up.sg/form).", "is not a link on any page you opened"),
+        ("how_to_apply", "Apply at charity.sg/rochor today.", "can't be clicked"),
+        ("how_to_apply", "Apply [here](https://charity.sg/rochor).", "name the page in the link text"),
+        ("how_to_apply", "Apply through the [Rochor office](https://charity.sg/dead).", "does not open"),
+        ("description", "Long. " * 600, "over 2900 characters"),
+        ("eligibility", "- Write to else@where.sg", "else@where.sg is not on any page"),
+        ("link", "https://www.example-charity.sg/never-opened", "open this page"),
+        ("description", "- Only\n- Bullets\n\n- Here", "opening paragraph"),
+        ("eligibility", "• Aged 60", "bullets"),
+        ("how_to_apply", "", "is empty"),
+    ],
+)
+def test_a_draft_that_breaks_a_rule_is_sent_back(field, value, problem):
+    assert problem in check_draft(SchemeDraft(**{**GOOD, field: value}), run_with_page())[field]
+
+
+def test_a_duplicate_must_name_another_listed_scheme():
+    run = run_with_page(target_id="mine")
+    run.listed["mine"] = {"scheme": "Mine"}
+
+    for other, expected in (("other", False), ("mine", True), ("made-up", True)):
+        draft = SchemeDraft(**GOOD, concern="duplicate", duplicate_of=other)
+        assert ("duplicate_of" in check_draft(draft, run)) is expected
+
+
+def test_it_must_look_for_duplicates_and_search_before_submitting(monkeypatch):
+    monkeypatch.setenv("EXA_API_KEY", "x")
+    run = run_with_page()
+    run.compared = False
+
+    assert {"duplicates", "status"} <= check_draft(SchemeDraft(**GOOD), run).keys()
+
+
+# --- The loop
+
+
+class ScriptedModel:
+    """Plays back tool calls, and records which tools the loop forced. `verdict` answers the second check."""
+
+    def __init__(self, *steps, verdict=lambda line: "supported", missing=(), correction=""):
+        self.steps, self.forced, self.seen, self.checked = list(steps), [], [], []
+        self.verdict, self.missing, self.correction = verdict, list(missing), correction
+
+    def with_structured_output(self, _schema):
+        checker = MagicMock()
+
+        async def ainvoke(messages):
+            prompt = messages[-1].content
+            self.checked.append(prompt)
+            if isinstance(self.verdict, Exception):
+                raise self.verdict
+            lines = re.findall(r"^(\d+)\. (.*)$", prompt.split("Lines:")[1].split("<page")[0], re.MULTILINE)
+            return FactCheck(
+                lines=[
+                    LineCheck(
+                        line=int(i), verdict=self.verdict(line), reason="the page differs", correction=self.correction
+                    )
+                    for i, line in lines
+                ],
+                missing=self.missing,
+            )
+
+        checker.ainvoke = ainvoke
+        return checker
+
+    def bind_tools(self, _tools, tool_choice):
+        bound = MagicMock()
+
+        async def ainvoke(messages):
+            self.forced.append(tool_choice)
+            self.seen.append(messages)
+            step = self.steps.pop(0) if len(self.steps) > 1 else self.steps[0]
+            if isinstance(step, Exception):
+                raise step
+            name, args = step
+            return AIMessage("", tool_calls=[{"name": name, "args": args, "id": str(len(self.forced))}])
+
+        bound.ainvoke = ainvoke
+        return bound
+
+
+def research(monkeypatch, model, **kwargs):
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY_SEA", "x")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://x")
+    monkeypatch.setattr(research_agent, "make_model", lambda: model)
+    monkeypatch.setattr(
+        research_agent, "_listed_schemes", lambda _db: {"other": {"scheme": "Befriending", "agency": "Other", "status": "active"}}
+    )
+    scraped = {"content": PAGE, "pages": [{"url": LINK, "text": PAGE}], "logo_url": None, "error": None}
+    return asyncio.run(research_agent.research_scheme(None, "Various services", LINK, scraped, **kwargs))
+
+
+FIND = ("find_listed_schemes", {"query": "befriending"})
+
+
+def test_problems_go_back_to_the_model_until_the_draft_passes(monkeypatch):
+    # The fix sends only what changed; the rest of the draft, and its evidence, is kept.
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}), ("revise_draft", {"phone": "6294 2350"}))
+
+    result = research(monkeypatch, model)
+
+    feedback = [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert '"id": "other"' in feedback[0]
+    assert "6123 4567 is not on any page you opened" in feedback[1]
+    assert result["llm_fields"]["phone"] == "6294 2350"
+    assert result["planning_area"] == "ROCHOR"
+    assert result["research"]["notes"] is None
+
+
+def test_an_invented_contact_never_reaches_the_reviewer(monkeypatch):
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}))
+
+    result = research(monkeypatch, model)
+
+    assert model.forced.count("required") == 1 + research_agent.MAX_REJECTIONS
+    assert result["llm_fields"]["phone"] is None
+    assert "Check phone: 6123 4567 is not on any page you opened." in result["research"]["notes"]
+
+
+def test_the_loop_ends_and_forces_a_draft_when_turns_run_out(monkeypatch):
+    model = ScriptedModel(FIND)
+
+    assert research(monkeypatch, model) is None
+    assert len(model.forced) == research_agent.MAX_TURNS
+    assert model.forced[-1] == "submit_draft"
+
+
+def test_a_model_failure_returns_no_draft_so_the_pipeline_falls_back(monkeypatch):
+    assert research(monkeypatch, ScriptedModel(RuntimeError("429"))) is None
+
+
+def test_a_blocked_attack_is_reported_and_other_filter_blocks_are_not(monkeypatch):
+    def blocked(category):
+        error = RuntimeError("The response was filtered")
+        results = {"hate": {"filtered": False}, category: {"detected": True, "filtered": True}}
+        error.body = {"code": "content_filter", "content_filters": [{"blocked": True, "content_filter_results": results}]}
+        return ScriptedModel(error)
+
+    with pytest.raises(research_agent.PageAttack):
+        research(monkeypatch, blocked("jailbreak"))
+    assert research(monkeypatch, blocked("self_harm")) is None
+
+
+def test_a_failure_after_a_draft_keeps_that_draft(monkeypatch):
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "description": "Too short."}), RuntimeError("429"))
+
+    result = research(monkeypatch, model)
+
+    assert result["llm_fields"]["phone"] == "6294 2350"
+    assert "Check description" in result["research"]["notes"]
+
+
+# --- Eligibility and how to apply are never invented
+
+
+INVENTED = "Household income of $1,900 or less"
+
+
+def test_a_line_without_a_quote_is_sent_back_and_then_removed(monkeypatch):
+    draft = {**GOOD, "eligibility": f"{GOOD['eligibility']}\n- {INVENTED}"}
+    model = ScriptedModel(FIND, ("submit_draft", draft))
+
+    result = research(monkeypatch, model)
+
+    feedback = [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
+    assert INVENTED in feedback and "has no quote" in feedback
+    assert result["llm_fields"]["eligibility"] == GOOD["eligibility"]
+    assert f'Removed "{INVENTED}"' in result["research"]["notes"]
+
+
+@pytest.mark.parametrize(
+    ("line", "quote", "reason"),
+    [
+        (INVENTED, "household income of $1,900 or less", "its quote is not on any page"),
+        ("Aged 65 or above", "must be 60 years old and above", "65 is not in its quote"),
+        ("Aged 60 or above", "60 years", "its quote is not on any page"),  # too short to prove anything
+    ],
+)
+def test_a_quote_must_be_on_the_page_and_so_must_every_number(line, quote, reason):
+    failed = fact_check.missing_proof([line], [Evidence(line=line, quote=quote, url=LINK)], {LINK: PAGE})
+
+    assert reason in failed[line]
+
+
+def test_a_real_quote_that_says_something_else_is_caught_by_the_second_check(monkeypatch):
+    wrong = "Living in Rochor"
+    model = ScriptedModel(FIND, ("submit_draft", GOOD), verdict=lambda line: "partly" if line == wrong else "supported")
+
+    result = research(monkeypatch, model)
+
+    assert result["llm_fields"]["eligibility"] == "- Aged 60 or above"
+    assert f'Removed "{wrong}": the page differs.' in result["research"]["notes"]
+    assert "60 years old and above" in model.checked[0]  # it reads the page itself, not only the quotes
+
+
+@pytest.mark.parametrize(
+    ("correction", "still_wrong", "used"),
+    [
+        ("Living in Rochor and aged 60 and above", False, True),
+        ("Living in Rochor and aged 60 and above", True, False),  # the rewrite must pass the check too
+        ("Living in Rochor for 5 years", False, False),  # 5 is on no page
+    ],
+)
+def test_a_partly_right_line_is_corrected_only_when_the_correction_checks_out(monkeypatch, correction, still_wrong, used):
+    def verdict(line):
+        return "partly" if line == "Living in Rochor" or (still_wrong and line == correction) else "supported"
+
+    model = ScriptedModel(FIND, ("submit_draft", GOOD), verdict=verdict, correction=correction)
+
+    eligibility = research(monkeypatch, model)["llm_fields"]["eligibility"]
+
+    assert eligibility == (f"- Aged 60 or above\n- {correction}" if used else "- Aged 60 or above")
+
+
+def test_when_nothing_is_proven_the_listing_says_to_ask_and_the_reviewer_is_told(monkeypatch):
+    model = ScriptedModel(FIND, ("submit_draft", GOOD), verdict=lambda _line: "unsupported")
+
+    result = research(monkeypatch, model)
+
+    # It must not claim that the website doesn't say: we only know that we couldn't confirm it.
+    assert result["llm_fields"]["eligibility"] == ASK_ELIGIBILITY
+    assert result["llm_fields"]["how_to_apply"] == f"{ASK_STEPS}\n\nEnquiries: 6294 2350"
+    assert result["research"]["to_check"] == ["eligibility could not be confirmed", "how to apply could not be confirmed"]
+
+
+def test_when_the_agent_finds_nothing_it_must_look_again_and_the_reviewer_is_told(monkeypatch):
+    draft = {**GOOD, "eligibility": ASK_ELIGIBILITY, "how_to_apply": f"{ASK_STEPS}\n\nEnquiries: 6294 2350", "evidence": []}
+
+    model = ScriptedModel(FIND, ("submit_draft", draft), ("revise_draft", {"notes": "Looked again."}))
+
+    result = research(monkeypatch, model)
+
+    # It is told to look again before it may say so.
+    assert "look once more" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
+    assert result["llm_fields"]["eligibility"] == ASK_ELIGIBILITY
+    assert result["research"]["to_check"] == ["eligibility could not be confirmed", "how to apply could not be confirmed"]
+
+
+def test_a_condition_left_out_is_asked_for_once_then_told_to_the_reviewer(monkeypatch):
+    model = ScriptedModel(FIND, ("submit_draft", GOOD), missing=["You must live alone"])
+
+    result = research(monkeypatch, model)
+
+    assert "You must live alone" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][1]
+    assert "Pages also say: You must live alone." in result["research"]["notes"]
+
+
+def test_an_unconfirmed_amount_in_the_description_is_flagged(monkeypatch):
+    page_price = "The fee is $30 for each visit."
+    monkeypatch.setitem(GOOD, "description", GOOD["description"] + " " + page_price)
+    monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} {page_price}")
+
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", GOOD)))
+
+    # The amount is on the page, but the agent gave no quote that ties it to this service.
+    assert result["research"]["to_check"] == ["an amount in the description is not confirmed"]
+
+
+def test_the_source_of_a_field_opens_at_the_pdf_page(monkeypatch):
+    booklet = f"[Page 1]\nWelcome\n[Page 2]\n{PAGE}"
+    monkeypatch.setattr(f"{__name__}.PAGE", booklet)
+
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", GOOD)))
+
+    assert result["research"]["field_sources"]["eligibility"] == f"{LINK}#page=2"
+
+
+def test_a_failed_second_check_is_flagged_to_the_reviewer(monkeypatch):
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", GOOD), verdict=RuntimeError("429")))
+
+    assert result["research"]["to_check"] == ["eligibility and how to apply were not double-checked"]
+
+
+def test_an_invented_number_on_the_enquiries_line_is_removed(monkeypatch):
+    draft = {**GOOD, "how_to_apply": GOOD["how_to_apply"].replace("6294 2350", "6123 4567")}
+
+    how_to_apply = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft)))["llm_fields"]["how_to_apply"]
+
+    assert how_to_apply.endswith("Enquiries: 6294 2350")  # rebuilt from the checked phone number
+    assert "A coordinator visits you at home." in how_to_apply
+
+
+def test_a_quote_may_skip_text_but_every_part_must_be_real():
+    assert fact_check.find_quote(PAGE, "must be 60 years old ... coordinator will visit you")
+    assert not fact_check.find_quote(PAGE, "must be 60 years old ... and earn under $1,900")
+
+
+def test_a_working_link_from_the_page_is_kept_and_a_bad_one_loses_only_its_address(monkeypatch):
+    good, bad = "[Rochor office](https://charity.sg/rochor)", "[online form](https://made-up.sg/form)"
+    draft = {**GOOD, "how_to_apply": f"Call the charity's office.\n\n1. A coordinator visits you at home.\n\nEnquiries: 6294 2350, {good} or {bad}"}
+
+    how_to_apply = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft)))["llm_fields"]["how_to_apply"]
+
+    assert how_to_apply.endswith(f"Enquiries: 6294 2350, {good} or online form")
+
+
+def test_links_do_not_change_what_a_line_says():
+    line = "Apply through the [2026 portal](https://bright.gov.sg/v2/sign-in?x=99)"
+    evidence = [Evidence(line="Apply through the 2026 portal", quote="apply through the 2026 portal", url="u")]
+
+    assert fact_check.missing_proof([line], evidence, {"u": "Doctors apply through the [2026 portal](https://bright.gov.sg)."}) == {}
+
+
+def test_removed_steps_leave_the_rest_numbered_in_order():
+    text = "Apply online.\n\n1. One here.\n2. Two here.\n3. Three here."
+
+    assert fact_check.keep_proven(text, {"Two here.": ""}, ASK_STEPS) == "Apply online.\n\n1. One here.\n2. Three here."
+
+
+# --- Planning area
+
+
+def test_without_an_address_the_reviewer_is_told_there_is_no_planning_area(monkeypatch):
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", {**GOOD, "address": ""})))
+
+    assert result["planning_area"] is None
+    assert result["research"]["to_check"] == ["no confirmed address, so no planning area"]
+
+
+def test_planning_areas_match_the_site_filter():
+    source = (Path(__file__).parents[3] / "frontend/src/lib/catalog-filters.ts").read_text()
+    listed = source.split("PLANNING_AREAS = [")[1].split("] as const")[0]
+
+    assert set(re.findall(r'"([^"]+)"', listed)) == PLANNING_AREAS
+
+
+@pytest.mark.parametrize(
+    ("postal", "area", "expected"),
+    [("209408", "ROCHOR", "ROCHOR"), ("999999", "ROCHOR", None), ("209408", "NOWHERE", None), ("209408", None, None)],
+)
+def test_only_a_real_area_for_the_same_postal_code_is_used(monkeypatch, postal, area, expected):
+    monkeypatch.setattr(onemap.PlanningAreaService, "_get_onemap_token", lambda _self: "token")
+    replies = [{"results": [{"POSTAL": postal, "LATITUDE": "1", "LONGITUDE": "2"}]}, [{"pln_area_n": area}]]
+    monkeypatch.setattr(
+        onemap.requests, "get", MagicMock(side_effect=[MagicMock(**{"json.return_value": reply}) for reply in replies])
+    )
+
+    assert onemap.PlanningAreaService().get_planning_area("81 Dunlop Street, Singapore 209408") == expected
+
+
+def test_running_out_of_time_does_not_raise(monkeypatch):
+    model = MagicMock()
+
+    async def slow(_messages):
+        await asyncio.sleep(5)
+
+    model.bind_tools.return_value.ainvoke = slow
+
+    assert research(monkeypatch, model, budget_seconds=0.05) is None
+
+
+# --- Around it
+
+
+def test_planning_area_search_is_signed_in_and_uses_the_postal_code(monkeypatch):
+    monkeypatch.setattr(onemap.PlanningAreaService, "_get_onemap_token", lambda _self: "token")
+    replies = [{"results": [{"LATITUDE": "1", "LONGITUDE": "2"}]}, [{"pln_area_n": "ROCHOR"}]]
+    get = MagicMock(side_effect=[MagicMock(**{"json.return_value": reply}) for reply in replies])
+    monkeypatch.setattr(onemap.requests, "get", get)
+
+    assert onemap.PlanningAreaService().get_planning_area("81 Dunlop Street, #01-01, Singapore 209408") == "ROCHOR"
+    search = get.call_args_list[0].kwargs
+    assert search["params"]["searchVal"] == "209408"
+    assert search["headers"] == {"Authorization": "token"}
+
+
+def test_the_card_shows_the_concern_and_what_was_submitted():
+    data = {
+        "scheme_name": "Careers & Skills Advisory",
+        "scheme_url": "https://www.swda.gov.sg/advisory",
+        "scraped_text": "raw page text",
+        "processing_status": "completed",
+        "research": {
+            "concern": "duplicate",
+            "duplicate_of": "abc123",
+            "duplicate_name": "Connect by SWDA",
+            "notes": "WSG joined SWDA.",
+            "field_sources": {"eligibility": "https://www.swda.gov.sg/who", "how_to_apply": None},
+            "submitted_name": "Career Matching Services",
+            "submitted_link": "https://www.wsg.gov.sg/career",
+        },
+    }
+
+    card = json.dumps(build_scheme_review_message("doc", data))
+
+    for text in ("Looks like a duplicate", "Connect by SWDA", "abc123", "WSG joined SWDA.", "Career Matching Services", "wsg.gov.sg", "<https://www.swda.gov.sg/who|who can apply>"):
+        assert text in card
+    assert "raw page text" not in card  # the notes replace the raw preview
+    assert "raw page text" in json.dumps(build_scheme_review_message("doc", {**data, "research": None}))
