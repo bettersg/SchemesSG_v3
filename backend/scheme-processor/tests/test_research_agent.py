@@ -471,6 +471,30 @@ def test_a_name_among_the_answers_to_how_did_you_hear_about_us_does_not_count():
     assert fact_check.missing_proof([line], [item], {"u": covers}, schemes=["Befriending"]) == {}
 
 
+def test_a_general_page_cannot_ride_along_on_a_line_that_also_has_a_good_quote(monkeypatch):
+    general = "https://aic.sg/home-nursing"
+    monkeypatch.setattr(web_reader, "read_page", lambda url: web_reader.Page(url=url, text="Home Nursing. Talk to your doctor to apply online."))
+    line = "Call the charity's office, or ask a doctor to apply online."
+    proof = {"line": line, "quote": "Talk to your doctor to apply online", "url": general, "scope": "general", "names_scheme": "Home Nursing"}
+    own = {**proof, "quote": "To join, call our office", "url": LINK, "scope": "scheme", "names_scheme": ""}
+    draft = {**GOOD, "how_to_apply": f"{line}\n\nEnquiries: 6294 2350", "evidence": [*GOOD["evidence"], proof, own]}
+    model = ScriptedModel(FIND, ("read_page", {"url": general}), ("submit_draft", draft))
+
+    research(monkeypatch, model)
+
+    # The second reader sees only the page about this scheme, so it can tell that half of the line has no source.
+    assert "Call +65 6294-2350" in model.checked[0]
+    assert "Talk to your doctor" not in model.checked[0]
+
+
+def test_a_checked_link_lost_in_a_rewrite_is_put_back():
+    links = {"BRIGHT": "https://bright.gov.sg/sign-in", "e-form": "https://shc.sg/form"}
+    text = "1. Use BRIGHT or the [e-form](https://shc.sg/form).\n2. BRIGHT replies."
+
+    assert research_agent._relink(text, links) == text.replace("Use BRIGHT", "Use [BRIGHT](https://bright.gov.sg/sign-in)")
+    assert research_agent._relink("Ask a doctor.", links) == "Ask a doctor."
+
+
 def test_an_amount_about_the_organisation_may_stay_in_the_description():
     line = "The charity says 90% of its clients pay nothing."
     item = Evidence(line=line, quote="90% of clients pay nothing", url="u", scope="organisation")
@@ -606,7 +630,8 @@ def test_a_condition_left_out_is_asked_for_once_then_told_to_the_reviewer(monkey
 
 def test_the_second_check_reads_opened_pages_that_the_draft_ignores(monkeypatch):
     rule, menu = "Only a hospital can refer you to the interim service. " * 5, "Our story and our people. " * 20
-    pages = {"https://charity.sg/interim": rule, "https://charity.sg/story": menu}
+    site = "https://www.example-charity.sg"
+    pages = {f"{site}/interim": rule, f"{site}/story": menu, "https://aic.sg/general": "A doctor must refer every resident. " * 9}
     monkeypatch.setattr(web_reader, "read_page", lambda url: web_reader.Page(url=url, text=pages[url]))
     draft = {**GOOD, "eligibility": ASK_ELIGIBILITY, "how_to_apply": f"{ASK_STEPS}\n\nEnquiries: 6294 2350", "evidence": []}
     model = ScriptedModel(FIND, *(("read_page", {"url": url}) for url in pages), ("submit_draft", draft), missing=["A hospital must refer you"])
@@ -614,7 +639,8 @@ def test_the_second_check_reads_opened_pages_that_the_draft_ignores(monkeypatch)
     research(monkeypatch, model)
 
     assert "Only a hospital can refer you" in model.checked[0] and "Our story" not in model.checked[0]
-    assert "A hospital must refer you" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][3]
+    assert "refer every resident" not in model.checked[0]  # another site's general rule is not something it left out
+    assert "A hospital must refer you" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][4]
 
 
 def test_an_unconfirmed_amount_in_the_description_is_flagged(monkeypatch):
@@ -715,11 +741,11 @@ def test_running_out_of_time_during_a_check_keeps_the_draft_that_was_checked(mon
     model = ScriptedModel(FIND, ("submit_draft", {**GOOD, "phone": "6123 4567"}), ("revise_draft", late))
     checks, real = [], research_agent.check_lines
 
-    async def slow_second_time(*args):
+    async def slow_second_time(*args, **kwargs):
         checks.append(args)
         if len(checks) > 2:  # each check has a call for the lines and one for corrections
             await asyncio.sleep(5)
-        return await real(*args)
+        return await real(*args, **kwargs)
 
     monkeypatch.setattr(research_agent, "check_lines", slow_second_time)
 

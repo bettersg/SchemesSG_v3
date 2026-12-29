@@ -25,6 +25,7 @@ from app.services.fact_check import (
     BLAME,
     PROVEN_FIELDS,
     Evidence,
+    about_scheme,
     amount_sentences,
     check_lines,
     claims,
@@ -144,6 +145,7 @@ class Research:
     last_checked: Optional["Research"] = None  # copy of this state after the last full check
     links: set = field(default_factory=set)
     working_links: Dict[str, bool] = field(default_factory=dict)
+    step_links: Dict[str, str] = field(default_factory=dict)  # link text -> address, from every draft of how_to_apply
     rejections: int = 0
     compared: bool = False
     searched: bool = False
@@ -315,17 +317,25 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
     """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
+    counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name])
     failed, left_out = await check_lines(
-        checker, draft.scheme, listing, lines, draft.evidence, run.pages, first_try or bool(run.left_out), first_try
+        checker,
+        draft.scheme,
+        listing,
+        lines,
+        counted,
+        run.pages,
+        find_missing=first_try or bool(run.left_out),
+        unquoted_from=draft.link if first_try else "",
     )
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
-    better = {line: usable_correction(line, check, draft.evidence, run.pages) for line, check in failed.items()}
+    better = {line: usable_correction(line, check, counted, run.pages) for line, check in failed.items()}
     better = {line: text for line, text in better.items() if text}
     evidence = [
         item.model_copy(update={"line": text})
         for line, text in better.items()
-        for item in evidence_for(line, draft.evidence)
+        for item in evidence_for(line, counted)
     ]
     wrong, _ = await check_lines(checker, draft.scheme, listing, list(better.values()), evidence, run.pages)
     for line, text in better.items():
@@ -429,6 +439,8 @@ def _tools(run: Research, checker) -> List[StructuredTool]:
     async def review(draft: SchemeDraft) -> str:
         run.draft = draft
         run.problems = check_draft(run.draft, run)
+        bad = _bad_links(draft.how_to_apply, run)
+        run.step_links.update({label: url for label, url in LINK.findall(draft.how_to_apply) if url not in bad})
         first_try = run.rejections == 0
         await _prove(run, checker)
         if run.double_checked:
@@ -547,6 +559,19 @@ def _source(text: str, run: Research) -> Optional[str]:
     return max(set(pages), key=pages.count) if pages else None
 
 
+def _relink(text: str, links: Dict[str, str]) -> str:
+    """Put back a checked link that a later rewrite of the same words dropped."""
+    for label, url in links.items():
+        if url not in text:
+            parts = re.split(r"(\[[^\]]+\]\([^)]+\))", text)  # odd items are links already
+            for i in range(0, len(parts), 2):
+                parts[i], done = re.subn(rf"(?<!\w){re.escape(label)}(?!\w)", lambda _: f"[{label}]({url})", parts[i], count=1)
+                if done:
+                    break
+            text = "".join(parts)
+    return text
+
+
 def _result(run: Research) -> Optional[Dict[str, Any]]:
     """The last draft as pipeline values. A contact, link, logo or address that failed its check is left out."""
     draft = run.draft
@@ -565,6 +590,8 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
             for url in _bad_links(value[name], run):
                 lines = [re.sub(rf"\[([^\]]+)\]\({re.escape(url)}\)", r"\1", line) for line in lines]
         value[name] = keep_proven("\n".join(lines), run.unproven, ASK_TEXT[name].format(provider))
+        if name == "how_to_apply":
+            value[name] = _relink(value[name], run.step_links)
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)

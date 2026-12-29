@@ -7,6 +7,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 
 import re
 from typing import Dict, List, Literal, Optional
+from urllib.parse import urlsplit
 
 from app.services.web_reader import visible_text
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -54,13 +55,14 @@ no sense for their age, stage, citizenship or service is unsupported.
 - supported: everything the line says is true of this scheme according to a page. The people, amounts, ages, dates and
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
   detail, unless a reader would then wrongly think that they do, or don't, qualify.
-- partly: the line adds or changes a condition, is more certain than the page, or leaves out such a detail.
+- partly: the line adds or changes a condition, is more certain than the page, or leaves out such a detail. So is a line
+  that rests only on a report, form or page from an earlier year and doesn't say so, such as "REACH's 2023 report says".
 - unsupported: no page says it, a table in the text is too jumbled to tell which row or column a figure belongs to, a page contradicts it, or the page is about a different scheme.
 
 For partly and unsupported, say in reason what the page says instead, in under 25 words. For partly, also write in
-correction the whole line as it should be: true to the page, a full and natural sentence, under 25
-words, with no abbreviation that a member of the public wouldn't know. Keep any [link](address) as it is.
-Otherwise leave correction empty.
+correction the whole line as it should be: true to the page, in full and natural sentences, about as long as the line,
+with no abbreviation that a member of the public wouldn't know. Never squeeze it into fragments. Keep any [link](address)
+as it is. Otherwise leave correction empty.
 
 In missing, list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
@@ -201,6 +203,16 @@ def _scope_problem(item: Evidence, pages: List[str], schemes: List[str], rule: b
     return ""
 
 
+def about_scheme(evidence: List[Evidence], pages: Dict[str, str], schemes: List[str]) -> List[Evidence]:
+    """The entries whose page counts. The second check sees only these, so one good quote can't carry a joined line."""
+    plain_pages = [plain(page) for page in pages.values()]
+    return [
+        item
+        for item in evidence
+        if not _scope_problem(item, [page for page in plain_pages if find_quote(page, item.quote)], schemes, rule=False)
+    ]
+
+
 def missing_proof(
     lines: List[str],
     evidence: List[Evidence],
@@ -251,6 +263,10 @@ def unknown_amounts(text: str, pages: Dict[str, str]) -> List[str]:
     return [amount for amount in amounts if not numbers_in(amount) <= shown]
 
 
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").removeprefix("www.")
+
+
 def _excerpt(page: str, quotes: List[str]) -> str:
     page = plain(page)
     if len(page) <= PAGE_CHARS:
@@ -262,8 +278,10 @@ def _excerpt(page: str, quotes: List[str]) -> str:
     return "\n[...]\n".join(dict.fromkeys(parts))
 
 
-def _unquoted(pages: Dict[str, str], quoted: Dict[str, List[str]]) -> Dict[str, str]:
-    """Pages that were opened but not quoted and that talk about who can apply, so the check can see what was dropped."""
+def _unquoted(pages: Dict[str, str], quoted: Dict[str, List[str]], site: str) -> Dict[str, str]:
+    """Pages that were opened but not quoted and that talk about who can apply, so the check can see what was dropped.
+    Only the provider's own: another site's general rules would look like something the draft left out."""
+    pages = {url: page for url, page in pages.items() if url in quoted or _host(url) == _host(site)}
     words = re.compile("|".join(word[:6] for word in RULE_WORDS.split()), re.IGNORECASE)
     texts = {plain(page): url for url, page in pages.items() if url not in quoted}  # a redirect gives one page two addresses
     for url in quoted:
@@ -280,10 +298,10 @@ async def check_lines(
     evidence: List[Evidence],
     pages: Dict[str, str],
     find_missing: bool = False,
-    show_unquoted: bool = False,
+    unquoted_from: str = "",
 ) -> tuple[Dict[str, LineCheck], List[str]]:
     """Second opinion on these lines. Returns (failed line -> verdict, conditions left out). Raises if the call fails.
-    `show_unquoted` adds opened pages that the draft doesn't quote, to find what it dropped."""
+    `unquoted_from`, the scheme's link, adds opened pages of that site that the draft doesn't quote, to find what it dropped."""
     if not lines and not find_missing:
         return {}, []
     quotes: Dict[str, List[str]] = {}
@@ -293,8 +311,8 @@ async def check_lines(
                 quotes.setdefault(url, []).extend(filter(None, (item.quote, item.names_scheme)))
                 break
     sources = "\n\n".join(f"<page url={url!r}>\n{_excerpt(pages[url], found)}\n</page>" for url, found in quotes.items())
-    if show_unquoted:
-        for url, text in _unquoted(pages, quotes).items():
+    if unquoted_from:
+        for url, text in _unquoted(pages, quotes, unquoted_from).items():
             sources += f"\n\n<page url={url!r} not quoted>\n{text}\n</page>"
     numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
     result: FactCheck = await model.with_structured_output(FactCheck).ainvoke(
