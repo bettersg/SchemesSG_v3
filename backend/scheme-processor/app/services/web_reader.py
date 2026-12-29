@@ -104,6 +104,11 @@ def is_document(url: str, label: str) -> bool:
     )
 
 
+def _unmark(text: str) -> str:
+    """Text that looks like our own page marks would give a citation the wrong page."""
+    return PAGE_MARK.sub(r"(Page \1)", text)
+
+
 def absolute(base: str, href: str) -> str:
     """The full address of a link, or "" when it is malformed. One bad link must not cost us the page."""
     try:
@@ -147,7 +152,7 @@ def parse_html(body: bytes, url: str) -> Page:
     return Page(
         url=url,
         title=title,
-        text=re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True)),
+        text=_unmark(re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True))),
         logos=list(dict.fromkeys(absolute(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
@@ -161,13 +166,13 @@ def parse_scraped(content: str, url: str) -> Page:
         return parse_html(content.encode(), url)
     links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content) if absolute("", target)}
     documents = [link for link in links.items() if is_document(*link)]
-    return Page(url=url, text=content, documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
+    return Page(url=url, text=_unmark(content), documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
 
 
 def _parse_pdf(body: bytes, url: str) -> Page:
     from pypdf import PdfReader
 
-    texts = [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages[:MAX_PDF_PAGES]]
+    texts = [_unmark(page.extract_text() or "") for page in PdfReader(io.BytesIO(body)).pages[:MAX_PDF_PAGES]]
     if sum(map(len, texts)) < MIN_TEXT_CHARS:
         return Page(url=url, error="this PDF is scanned images, so its text can't be read. Tell the reviewer in notes")
     text = "\n".join(f"[Page {number}]\n{text}" for number, text in enumerate(texts, 1))
@@ -218,7 +223,7 @@ def read_page(url: str) -> Page:
         page, error = Page(url=url), str(e)[:200]
     text = exa_page_text(url) if is_public_url(url) else ""
     if text:
-        return Page(url=url, title=page.title, text=text, logos=page.logos, links=page.links)
+        return Page(url=url, title=page.title, text=_unmark(text), logos=page.logos, links=page.links)
     page.error = error
     return page
 

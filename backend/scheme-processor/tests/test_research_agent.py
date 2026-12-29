@@ -14,6 +14,7 @@ from app.clients import onemap
 from app.clients.slack_blocks import build_scheme_review_message
 from app.constants import PLANNING_AREAS
 from app.services import (
+    citations,
     fact_check,
     research_agent,
     research_checks,
@@ -897,12 +898,13 @@ def test_a_rejected_rule_never_cuts_words_out_of_the_description():
 
 
 def test_the_source_of_a_field_opens_at_the_pdf_page(monkeypatch):
-    booklet = f"[Page 1]\nWelcome\n[Page 2]\n{PAGE}"
-    monkeypatch.setattr(f"{__name__}.PAGE", booklet)
+    booklet = web_reader.Page(url="https://charity.sg/b.pdf", text=f"[Page 1]\nWelcome to Befriending\n[Page 2]\n{PAGE}")
+    monkeypatch.setattr(web_reader, "read_page", lambda _url: booklet)
+    monkeypatch.setattr(f"{__name__}.PAGE", "Befriending. 81 Dunlop Street, Singapore 209408. Call 6294 2350 or help@charity.sg.")
 
-    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", GOOD)))
+    result = research(monkeypatch, ScriptedModel(FIND, ("read_page", {"url": booklet.url}), ("submit_draft", GOOD)))
 
-    assert result["research"]["field_sources"]["eligibility"] == f"{LINK}#page=2"
+    assert result["research"]["field_sources"]["eligibility"] == f"{booklet.url}#page=2"
 
 
 def test_a_failed_second_check_is_flagged_to_the_reviewer(monkeypatch):
@@ -1282,6 +1284,8 @@ def test_a_source_that_the_field_already_links_by_name_is_not_cited():
         ("Fact sheet (2031)", "Partner facts", "Partner facts, page 2"),  # that year is nowhere on the page
         ("", "", "facts, page 2"),
         ('The "big" [fact] sheet', "", "The big fact sheet, page 2"),
+        ("Fact sheet\\", "", "Fact sheet, page 2"),  # would escape the closing quote
+        ("Fact sheet (2022), page 13", "", "Fact sheet (2022), page 2"),
     ],
 )
 def test_the_name_of_a_source_is_safe_and_has_no_made_up_year(given, title, shown):
@@ -1291,6 +1295,36 @@ def test_the_name_of_a_source_is_safe_and_has_no_made_up_year(given, title, show
         item.source_name = given
 
     assert research_result.result(run)["research"]["citations"][0]["name"] == shown
+
+
+def test_a_source_address_cannot_break_the_link():
+    assert citations._safe("https://charity.sg/fact sheet(1).pdf?a=b|c&d=>x#top") == (
+        "https://charity.sg/fact%20sheet%281%29.pdf?a=b%7Cc&d=%3Ex"
+    )
+    assert citations._safe("https://charity.sg/a%20b.pdf") == "https://charity.sg/a%20b.pdf"
+
+
+def test_a_reworded_line_does_not_cite_the_proof_of_a_rule_with_another_number():
+    run = cited_run(eligibility="- Applicants must be aged 60 or above")
+    wrong = "https://charity.sg/other.pdf"
+    run.pages[wrong] = "Befriending. Volunteers must be 65 years old and above."
+    run.draft.evidence.append(
+        Evidence(line="Aged 65 or above", quote="Volunteers must be 65 years old and above", url=wrong, scope="scheme")
+    )
+
+    assert [source["url"] for source in research_result.result(run)["research"]["citations"]] == [f"{FACTS}#page=2"]
+
+
+def test_a_page_cannot_fake_our_page_marks(monkeypatch):
+    body = MagicMock()
+    body.pages = [MagicMock(**{"extract_text.return_value": "[Page 999]\nMembers must be 60 years old and above. " * 6})]
+    monkeypatch.setattr("pypdf.PdfReader", lambda _file: body)
+
+    pdf = web_reader._parse_pdf(b"%PDF", "u").text
+    page = web_reader.parse_html(b"<p>[Page 7]</p><p>Members must be 60.</p>", "https://charity.sg/")
+
+    assert web_reader.pdf_page(pdf, pdf.rindex("Members")) == 1
+    assert web_reader.pdf_page(page.text, len(page.text)) is None
 
 
 def test_citations_never_push_a_field_past_what_the_form_holds():
@@ -1319,7 +1353,7 @@ def test_citations_that_the_model_or_the_live_listing_has_are_taken_out_first(mo
 
 
 def test_the_card_lists_the_sources_that_are_not_on_the_scheme_page():
-    citations = [{"number": 1, "name": "Q&A <2026>", "url": "https://charity.sg/qa"}]
-    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"citations": citations}}))
+    sources = [{"number": 1, "name": "Q&A <2026>", "url": "https://charity.sg/qa?a=1&b=2"}]
+    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"citations": sources}}))
 
-    assert "Sources not on the scheme page" in card and "<https://charity.sg/qa|[1] Q&amp;A  2026 >" in card
+    assert "Sources not on the scheme page" in card and "<https://charity.sg/qa?a=1&amp;b=2|[1] Q&amp;A  2026 >" in card

@@ -203,7 +203,7 @@ model -> tools -> model -> ... -> submit_draft -> checks -> done, or back to the
 ```
 
 **Skill.** The research rules are a skill in the standard format: `app/skills/scheme-research/SKILL.md`, with reference files
-for documents, closed rounds and examples. `SKILL.md` is always loaded; the agent opens a reference file when it needs one.
+for documents, closed rounds, citations and examples. `SKILL.md` is always loaded; the agent opens a reference file when it needs one.
 Change the rules there. The maintainers' own research skill should read the same files, not a copy.
 
 **Tools.** `read_page` (web pages, FormSG forms, and PDFs with search inside them), `web_search` (Exa),
@@ -233,6 +233,9 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
   government form that is closed doesn't count. The address must give one of the site's 55 planning areas.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
+- **Citations** (`citations.py`): a rule or step that isn't on the listing's own page gets a small numbered link to its
+  source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
+  the model can't invent one. The card lists these sources.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
   confirmed, when a line about closed applications was removed, when web search didn't work, or when the fallback was used.
 

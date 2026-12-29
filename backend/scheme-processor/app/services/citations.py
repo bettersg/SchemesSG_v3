@@ -8,7 +8,7 @@ Code adds them from the checked proof, so a number always opens a page that real
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from app.services import web_reader
 from app.services.fact_check import (
@@ -17,6 +17,7 @@ from app.services.fact_check import (
     claims,
     evidence_for,
     find_quote,
+    numbers_in,
     plain,
     statement,
 )
@@ -43,21 +44,32 @@ def _name(given: str, url: str, page: str, title: str, number: int | None) -> st
     known = given.strip() and all(year in page or year in url for year in years)
     file = re.sub(r"[-_]+", " ", unquote(urlsplit(url).path.rstrip("/").split("/")[-1]).rsplit(".", 1)[0])
     name = given if known else title or file or urlsplit(url).netloc
-    name = re.sub(r'["\[\]<>\s]+', " ", name).strip()[:110]
+    name = re.sub(r"[\s,(]*\bpage \d+\)?\s*$", "", name, flags=re.IGNORECASE)  # the printed number; ours opens the file
+    name = re.sub(r'["\\\[\]<>|\s]+', " ", name).strip()[:110].strip()
     return f"{name}, page {number}" if number else name
+
+
+def _safe(url: str) -> str:
+    """The address without characters that would end a Markdown or Slack link early."""
+    return quote(url.split("#")[0], safe="%/:=&?~+!$,;'@*")
+
+
+def _supporting(line: str, evidence: list) -> list:
+    """The proof of this line. A reworded line borrows proof by its words, so a rule with another number is left out."""
+    return [item for item in evidence_for(line, evidence) if numbers_in(plain(item.line)) <= numbers_in(plain(line))]
 
 
 def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source]:
     """Where a line comes from, other than the listing's own page."""
     found = {}
-    for item in evidence_for(line, evidence):
+    for item in _supporting(line, evidence):
         own = any(same_page(url, link) and find_quote(plain(page), item.quote) for url, page in run.pages.items())
         if own or item.scope == "contact":
             continue
         page = plain(run.pages[item.url])
         number = web_reader.pdf_page(page, find_quote(page, item.quote).start())
         title = run.opened[item.url].title if item.url in run.opened else ""
-        url = item.url.split("#")[0].replace("(", "%28").replace(")", "%29") + (f"#page={number}" if number else "")
+        url = _safe(item.url) + (f"#page={number}" if number else "")
         found.setdefault(url, Source(url, _name(item.source_name, item.url, page, title, number)))
     return list(found.values())[:MOST_PER_LINE]
 

@@ -136,7 +136,8 @@ def build_scheme_review_message(
         shown = "*Sources not on the scheme page:*"
         for source in sources:
             name = re.sub(r"[<>|]", " ", source["name"]).replace("&", "&amp;")
-            item = f"\n<{source['url']}|[{source['number']}] {name}>"
+            url = source["url"].replace("&", "&amp;")
+            item = f"\n<{url}|[{source['number']}] {name}>"
             if len(shown) + len(item) <= 2900:  # Slack refuses a longer block
                 shown += item
         blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": shown}})
