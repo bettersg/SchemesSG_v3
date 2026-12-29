@@ -66,6 +66,9 @@ LIVE_FIELDS = (
 )  # fmt: skip
 MAX_STEPS_WORDS = 110
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
+SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
+    r"\b(?:appl|round|intake|window|scheme|programme|grant)\w*\b[^.\n]*\b(?:closed|ended|discontinued)\b", re.IGNORECASE
+)
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
@@ -628,7 +631,7 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
-    if run.closing_removed and not CLOSED.search(f"{value['description']} {value['eligibility']} {value['how_to_apply']}"):
+    if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")

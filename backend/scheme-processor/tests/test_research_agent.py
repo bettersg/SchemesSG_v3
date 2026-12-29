@@ -719,6 +719,10 @@ def test_the_reviewer_is_told_when_a_closing_line_was_removed(monkeypatch):
     warning = ["a line that says applications closed or the scheme ended was removed"]
     assert result["research"]["to_check"] == warning
 
+    office = {"description": GOOD["description"] + " The office is closed on Sundays."}
+    model = ScriptedModel(FIND, ("submit_draft", {**draft, **office}))
+    assert research(monkeypatch, model)["research"]["to_check"] == warning
+
     # Also when the agent drops the line itself after it was sent back
     model = ScriptedModel(FIND, ("submit_draft", draft), ("revise_draft", {"how_to_apply": GOOD["how_to_apply"]}))
     assert research(monkeypatch, model)["research"]["to_check"] == warning
