@@ -19,6 +19,7 @@ TAXI = {
     "scheme": "Taxi Subsidy Scheme",
     "agency": "SG Enable",
     "description": "Means-tested subsidies for taxi travel.",
+    "eligibility": 'Income of $3,600 and below [1](https://enablingguide.sg/tss "Taxi Subsidy Scheme")',
     "last_scraped_update": datetime(2025, 9, 1, tzinfo=timezone.utc),
     "approved_by": "reviewer@example.com",
 }
@@ -63,6 +64,7 @@ def test_the_model_reads_the_schemes_public_record_before_the_message(chat):
     content = json.loads(record.content)
     assert content["opened_from_scheme_page"] is True
     assert content["schemes"][0]["scheme"] == "Taxi Subsidy Scheme"
+    assert content["schemes"][0]["eligibility"] == "Income of $3,600 and below"
     assert "reviewer@example.com" not in record.content
     # The record is for the model. The visitor sees only the answer.
     assert [event["data"]["text"] for event in events if event["type"] == "text"] == ["Here are some."]

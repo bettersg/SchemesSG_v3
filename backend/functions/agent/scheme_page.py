@@ -5,7 +5,7 @@ from uuid import uuid4
 from integrations import FirebaseManager
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from loguru import logger
-from search import fetch_schemes_by_ids
+from search import fetch_schemes_by_ids, without_citations
 from utils.json_utils import safe_json_dumps
 
 
@@ -31,7 +31,7 @@ def scheme_page_messages(firebase_manager: FirebaseManager, scheme_id: str) -> l
 
     # analytics/schemes_analytics/export.py knows these calls by "page_", and does not count them as the agent's.
     call = {"name": "retrieve_schemes_by_ids", "args": {"scheme_ids": [scheme_id]}, "id": f"page_{uuid4().hex}"}
-    result = {"opened_from_scheme_page": True, "schemes": schemes}
+    result = {"opened_from_scheme_page": True, "schemes": without_citations(schemes)}
     return [
         AIMessage(content="", tool_calls=[call]),
         ToolMessage(safe_json_dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]),
