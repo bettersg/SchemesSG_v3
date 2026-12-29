@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.services import web_reader
-from app.services.research_draft import DraftChanges, Research, SchemeDraft, result
+from app.services.research_draft import DraftChanges, Research, SchemeDraft, is_address, result
 from app.services.research_hooks import CodeChecks, Limits, SecondReader, Skill, Verdict, turns
 from langchain.agents import create_agent
 from langchain.tools import ToolRuntime, tool
@@ -71,7 +71,8 @@ def read_page(url: str, runtime: ToolRuntime[Research], find: str = "") -> str:
     run = runtime.context
     page = run.opened.get(url) or web_reader.read_page(url)
     if page.error:
-        run.links.update(re.findall(r"https?://[^\s)]+?(?=[.,]?(?:\s|$))", page.error))  # a closed form can name the new one
+        named = re.findall(r"https?://[^\s)]+?(?=[.,]?(?:\s|$))", page.error)  # a closed form can name the new one
+        run.links.update(filter(is_address, named))
         return f"Could not read {url}: {page.error}"
     shown = web_reader.describe(page, PAGE_CHARS, find, run.name)  # can add hidden text to page.text
     run.opened[url] = page

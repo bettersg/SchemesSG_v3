@@ -233,6 +233,21 @@ def test_a_passage_is_not_sent_twice():
     assert web_reader.describe(long, 1000, name="Befriending").count("is for seniors") == 1  # past the part that is shown
 
 
+def test_a_malformed_address_costs_only_itself(monkeypatch):
+    page = web_reader.parse_html(b'<a href="https://[broken/intake">Bad</a><a href="/good">Good</a><p>Text</p>', "https://charity.sg/")
+    assert [url for url, _ in page.links] == ["https://charity.sg/good"] and "Text" in page.text
+
+    assert web_reader.parse_scraped("[Bad](https://[broken/x.pdf) [Good](https://charity.sg/a.pdf)", "u").documents == [
+        ("https://charity.sg/a.pdf", "Good")
+    ]
+
+    closed = web_reader.Page(url="u", error="this form is closed. Its message: use https://[broken/intake or https://go.gov.sg/new")
+    monkeypatch.setattr(web_reader, "read_page", lambda _url: closed)
+    model = ScriptedModel(FIND, ("read_page", {"url": "u"}), ("submit_draft", {**GOOD, "link": "https://[broken"}), ("revise_draft", {"link": LINK}))
+
+    assert research(monkeypatch, model)["scheme_url"] == LINK
+
+
 def test_a_scanned_pdf_is_reported_not_guessed(monkeypatch):
     monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/pdf", pdf_bytes("", "")))
 

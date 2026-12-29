@@ -128,6 +128,14 @@ def same_page(a: str, b: str) -> bool:
     return key(a) == key(b)
 
 
+def is_address(url: str) -> bool:
+    """Whether the text parses as a web address, so later checks can take it apart."""
+    try:
+        return bool(urlsplit(url).hostname)
+    except ValueError:
+        return False
+
+
 def same_site(a: str, b: str) -> bool:
     return (urlsplit(a).hostname or "").removeprefix("www.") == (urlsplit(b).hostname or "").removeprefix("www.")
 

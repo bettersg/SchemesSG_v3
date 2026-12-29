@@ -40,6 +40,7 @@ from app.services.research_draft import (
     SchemeDraft,
     address_key,
     bad_links,
+    is_address,
     on_page,
     same_page,
     same_site,
@@ -76,7 +77,8 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     brackets = r"\]\((https?://[^()\s]*(?:\([^()\s]*\)[^()\s]*)+)\)"
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
-    return draft.model_copy(update={**spaced, **named})
+    link = draft.link if is_address(draft.link) else ""
+    return draft.model_copy(update={**spaced, **named, "link": link})
 
 
 def _link_problems(text: str, run: Research) -> List[str]:

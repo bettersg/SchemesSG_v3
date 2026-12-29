@@ -104,6 +104,16 @@ def is_document(url: str, label: str) -> bool:
     )
 
 
+def absolute(base: str, href: str) -> str:
+    """The full address of a link, or "" when it is malformed. One bad link must not cost us the page."""
+    try:
+        target = urljoin(base, href)
+        urlsplit(target)
+        return target
+    except ValueError:
+        return ""
+
+
 def parse_html(body: bytes, url: str) -> Page:
     """Visible text (header and footer included, since contacts are often there), logo candidates and links."""
     soup = BeautifulSoup(body, "lxml")
@@ -117,16 +127,17 @@ def parse_html(body: bytes, url: str) -> Page:
     ]
     links: Dict[str, str] = {}
     for anchor in soup.select("a[href]"):
-        target = urljoin(url, anchor["href"]).split("#")[0]
+        target = absolute(url, anchor["href"]).split("#")[0]
         if target.startswith(("http://", "https://")) and target != url:
             links.setdefault(target, anchor.get_text(" ", strip=True)[:60])
     for frame in soup.select("iframe[src], embed[src], object[data]"):
-        links.setdefault(urljoin(url, frame.get("src") or frame.get("data")).split("#")[0], "embedded in the page")
+        if target := absolute(url, frame.get("src") or frame.get("data")).split("#")[0]:
+            links.setdefault(target, "embedded in the page")
     host = urlsplit(url).netloc
     ordered = sorted(links.items(), key=lambda item: urlsplit(item[0]).netloc != host)  # same site first
     documents = [link for link in ordered if is_document(*link)]
     for anchor in soup.select("a[href]"):  # keep links in the text, so a form or portal can be linked where it is named
-        label, target = anchor.get_text(" ", strip=True), urljoin(url, anchor["href"])
+        label, target = anchor.get_text(" ", strip=True), absolute(url, anchor["href"])
         if label and target.startswith(("http://", "https://")) and not anchor.find_parent(["nav", "header", "footer"]):
             anchor.replace_with(f"[{label}]({target})")
 
@@ -137,7 +148,7 @@ def parse_html(body: bytes, url: str) -> Page:
         url=url,
         title=title,
         text=re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True)),
-        logos=list(dict.fromkeys(urljoin(url, logo) for logo in logos if logo))[:8],
+        logos=list(dict.fromkeys(absolute(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
         source=body.decode(errors="ignore"),
@@ -148,7 +159,7 @@ def parse_scraped(content: str, url: str) -> Page:
     """The crawler's result as a Page: Markdown from crawl4ai, or raw HTML from the Cloudflare fallback."""
     if re.match(r"\s*<(?:!doctype|html)", content, re.IGNORECASE):
         return parse_html(content.encode(), url)
-    links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content)}
+    links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content) if absolute("", target)}
     documents = [link for link in links.items() if is_document(*link)]
     return Page(url=url, text=content, documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
 
