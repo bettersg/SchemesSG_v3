@@ -29,6 +29,7 @@ def scheme_page_messages(firebase_manager: FirebaseManager, scheme_id: str) -> l
     if not schemes:
         return []
 
+    # analytics/schemes_analytics/export.py knows these calls by "page_", and does not count them as the agent's.
     call = {"name": "retrieve_schemes_by_ids", "args": {"scheme_ids": [scheme_id]}, "id": f"page_{uuid4().hex}"}
     result = {"opened_from_scheme_page": True, "schemes": schemes}
     return [

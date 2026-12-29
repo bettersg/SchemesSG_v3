@@ -197,6 +197,20 @@ def test_similar_schemes_come_best_match_first_without_the_scheme_itself(mocker)
     assert find_nearest.call_args.kwargs["limit"] == SIMILAR_POOL_SIZE + 1
 
 
+def test_a_scheme_that_was_just_unlisted_is_not_similar_and_has_none(mocker):
+    # They keep their embedding until the next reindex.
+    text = {"dialysis": DIALYSIS, "renal": RENAL_CENTRE, "closed": {**RENAL_CENTRE, "status": "inactive"}}
+    nearest = [("dialysis", 0.0), ("closed", 0.1), ("deleted", 0.1), ("renal", 0.2), ("far", 0.6)]
+
+    listed, _ = _similar_db(mocker, own=[1.0], nearest=nearest, text=text)
+    assert similar_scheme_ids(listed, "dialysis") == ["renal"]
+
+    unlisted, _ = _similar_db(
+        mocker, own=[1.0], nearest=nearest, text={**text, "dialysis": {**DIALYSIS, "status": "retired"}}
+    )
+    assert similar_scheme_ids(unlisted, "dialysis") == []
+
+
 def test_similar_schemes_are_none_rather_than_the_least_unlike(mocker):
     """An animal clinic has nearest neighbours too, but nothing like it."""
     manager, _ = _similar_db(

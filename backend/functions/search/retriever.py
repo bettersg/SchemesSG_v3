@@ -53,8 +53,8 @@ SIMILAR_POOL_SIZE = 100
 # from 20% to 5%. Those used an open embedding model, so check real rows after
 # changing ours. Raise it for fewer, surer rows.
 SIMILAR_MIN_MATCH = 0.3
-# What `similar_match` reads.
-SIMILAR_FIELDS = ["scheme", "search_booster", "scheme_type", "what_it_gives", "who_is_it_for"]
+# What `similar_match` reads, and `status`.
+SIMILAR_FIELDS = ["scheme", "search_booster", "scheme_type", "what_it_gives", "who_is_it_for", "status"]
 
 
 def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str]) -> tuple[List[Dict], List[str]]:
@@ -126,13 +126,18 @@ def similar_scheme_ids(firebase_manager: FirebaseManager, scheme_id: str) -> Lis
 
     schemes = db.collection(SCHEMES_COLLECTION)
     refs = [schemes.document(doc_id) for doc_id in [scheme_id, *distances]]
-    details = {doc.id: doc.to_dict() or {} for doc in db.get_all(refs, field_paths=SIMILAR_FIELDS)}
+    # A scheme that was just unlisted or deleted keeps its embedding until the next reindex.
+    found = {doc.id: doc.to_dict() for doc in db.get_all(refs, field_paths=SIMILAR_FIELDS) if doc.exists}
+    details = {doc_id: data for doc_id, data in found.items() if data.get("status") not in NON_SEARCHABLE_STATUSES}
+    if scheme_id not in details:
+        return []
 
     # Distances mean different things in different embedding models. Measured
     # against the furthest of the pool, four models agree on what is close.
     matches = {
-        other_id: similar_match(1 - distance / furthest, details.get(scheme_id, {}), details.get(other_id, {}))
+        other_id: similar_match(1 - distance / furthest, details[scheme_id], details[other_id])
         for other_id, distance in distances.items()
+        if other_id in details
     }
     return sorted(
         (other_id for other_id, match in matches.items() if match >= SIMILAR_MIN_MATCH),
