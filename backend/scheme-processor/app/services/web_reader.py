@@ -350,6 +350,14 @@ def pdf_page(text: str, position: int) -> Optional[int]:
 def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
     """The page as tool output: contacts first, so a long page can't cut them off, then where it names the scheme."""
     named = {words: passages_naming(page, words) for words in dict.fromkeys((name, find)) if words}
+    text = visible_text(page.text, max_chars, find)
+
+    def where(words: str, passages: List[str]) -> str:
+        if not passages:
+            return f'The words "{words}" are not on this page.'
+        unseen = [passage for passage in passages if passage not in text]  # don't send the same text twice
+        return f'The words "{words}" are on this page' + (":\n" + "\n[...]\n".join(unseen) if unseen else ", in the text below.")
+
     contacts = extract_contacts(page.text)
     addresses = re.findall(r"[^\n]{0,120}\bS(?:ingapore)?\s*\(?\d{6}\)?", page.text)
     lines = [
@@ -363,14 +371,8 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.documents),
         "Links:",
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
-        *(
-            f'The words "{words}" are on this page:\n' + "\n[...]\n".join(passages)
-            if passages
-            else f'The words "{words}" are not on this page.'
-            for words, passages in named.items()
-            if passages or words == name
-        ),
+        *(where(words, passages) for words, passages in named.items() if passages or words == name),
         "Text:",
-        visible_text(page.text, max_chars, find),
+        text,
     ]
     return "\n".join(lines)

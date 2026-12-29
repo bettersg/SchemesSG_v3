@@ -607,6 +607,8 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
     notes = [value["notes"]] if value["notes"] else []
     hidden = (*PROVEN_FIELDS, "documents", "form link", "left out")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
+    if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
+        notes.append(f"How to apply is long ({words} words); shorten it.")
     notes += [f'Removed "{line}": {reason}.' for line, reason in run.unproven.items() if line not in value["description"]]
     if run.left_out:
         notes.append(f"Pages also say: {'; '.join(run.left_out)}.")

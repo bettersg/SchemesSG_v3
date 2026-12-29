@@ -198,6 +198,14 @@ def test_hidden_text_is_found_even_when_the_page_also_shows_the_name():
     assert web_reader.HIDDEN_MARK not in plain.text  # nor does a page that hides nothing
 
 
+def test_a_passage_is_not_sent_twice():
+    short = web_reader.Page(url="u", text="Befriending is for seniors.")
+    long = web_reader.Page(url="u", text="General news. " * 200 + "Befriending is for seniors.")
+
+    assert web_reader.describe(short, 1000, name="Befriending").count("is for seniors") == 1
+    assert web_reader.describe(long, 1000, name="Befriending").count("is for seniors") == 1  # past the part that is shown
+
+
 def test_a_scanned_pdf_is_reported_not_guessed(monkeypatch):
     monkeypatch.setattr(web_reader, "fetch", lambda url: (url, "application/pdf", pdf_bytes("", "")))
 
