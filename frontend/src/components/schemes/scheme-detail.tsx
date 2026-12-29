@@ -507,7 +507,7 @@ function MissingFacts({ scheme }: { scheme: Scheme }) {
   );
 }
 
-/** The scheme's name and its one button, once the header's own button has scrolled away. */
+/** The scheme's name and its one button, once the header's own button has scrolled off the top. */
 function PinnedTitle({ scheme }: { scheme: Scheme }) {
   return (
     <div className="absolute inset-x-0 top-0 border-b border-(--schemes-ink)/10 bg-(--tint-band)">
@@ -548,6 +548,8 @@ function SearchEntry({ schemeId, schemeName }: Pick<Scheme, "schemeId" | "scheme
     }
     track("select_content", { content_type: "scheme_search_entry", item_id: schemeId });
     setMessages((messages) => [...messages, { type: "user", text, scheme: { id: schemeId, name: schemeName } }]);
+    // A second press before the page changes finds nothing to send.
+    setQuery("");
     router.push("/");
   };
 
@@ -618,8 +620,9 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
   useEffect(() => {
     const actions = actionsRef.current;
     if (!actions) return;
+    // Below a short window it has not been reached yet, which is not scrolled away.
     const observer = new IntersectionObserver(([entry]) =>
-      setActionsInView(entry.isIntersecting),
+      setActionsInView(entry.isIntersecting || entry.boundingClientRect.top > 0),
     );
     observer.observe(actions);
     return () => observer.disconnect();
@@ -733,7 +736,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               )}
             </div>
             <SchemeLogo
-              agency={scheme.agency}
+              agency={scheme.agency || scheme.schemeName}
               image={scheme.image}
               size="lg"
               onDark={look.onDark}
@@ -750,7 +753,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         <aside className="lg:col-start-2 lg:row-start-1 lg:-mt-24 lg:pb-7">
           <div className="hidden lg:block">
             <SchemeLogo
-              agency={scheme.agency}
+              agency={scheme.agency || scheme.schemeName}
               image={scheme.image}
               size="hero"
               onDark={look.onDark}

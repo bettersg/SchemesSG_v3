@@ -384,13 +384,6 @@ export default function CatalogPageClient({
                 and push Search out of view. */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
               <h1
-                // Audience and agency names are scheme data, which is English.
-                lang={
-                  linkedFilters.length > 0 &&
-                  selectedCategories.length + selectedAreas.length === 0
-                    ? "en"
-                    : undefined
-                }
                 className="order-2 font-(family-name:--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
                 {isLoadingInitial ? (
                   <StatusTextShimmer>
@@ -404,7 +397,18 @@ export default function CatalogPageClient({
                   </StatusTextShimmer>
                 ) : (
                   <>
-                    {heading}
+                    {/* Audience and agency names are scheme data, which is
+                        English. The count after them is not. */}
+                    <span
+                      lang={
+                        linkedFilters.length > 0 &&
+                        selectedCategories.length + selectedAreas.length === 0
+                          ? "en"
+                          : undefined
+                      }
+                    >
+                      {heading}
+                    </span>
                     <span className="ml-2 align-middle text-sm font-semibold text-(--schemes-blue-600)">
                       {totalCount !== null && schemes.length < totalCount
                         ? t`(${shownCount} of ${totalCount})`

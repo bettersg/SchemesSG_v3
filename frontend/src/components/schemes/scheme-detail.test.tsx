@@ -302,6 +302,8 @@ describe("SchemeDetail", () => {
     fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
     expect(push).not.toHaveBeenCalled();
 
+    // A double click sends it once.
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
 
     expect(push).toHaveBeenCalledExactlyOnceWith("/");

@@ -42,7 +42,7 @@ export default function SchemeLogo({
     tileSize,
     className,
   );
-  // A logo that loads or fails before hydration never reaches onError.
+  // A logo can finish before hydration, so it is checked here as well as on its events.
   const settle = (img: HTMLImageElement | null) => {
     // Firefox reports no width for a good SVG that states no size.
     if (!img?.complete) return;

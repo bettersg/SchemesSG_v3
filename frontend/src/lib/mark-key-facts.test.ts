@@ -21,11 +21,15 @@ describe("markKeyFacts", () => {
     ["You must be at least 21 years old", "You must be [at least 21 years old]"],
     ["Sent within 2-4 weeks", "Sent within [2-4 weeks]"],
     ["Processed in 15 working days", "Processed in [15 working days]"],
+    ["Children aged 18 months to 6 years", "Children [aged 18 months to 6 years]"],
+    ["For children aged 1.5 to 6 years", "For children [aged 1.5 to 6 years]"],
+    ["Babies aged 2 to 18 months", "Babies [aged 2 to 18 months]"],
+    ["Pays S$500 a month", "Pays [S$500] a month"],
   ])("highlights %j", (text, expected) => {
     expect(marked(text)).toBe(expected);
   });
 
-  it.each(["at least 1 of 6 Activities of Daily Living", "Singapore 159053", "Call 6506 2187", "since 1965", "Block 12, #01-01", "over 20 centres", "24 hours a day"])(
+  it.each(["at least 1 of 6 Activities of Daily Living", "Singapore 159053", "Call 6506 2187", "since 1965", "Block 12, #01-01", "over 20 centres", "24 hours a day", "the oldest member is aged 100"])(
     "leaves %j alone",
     (text) => {
       expect(marked(text)).toBe(text);

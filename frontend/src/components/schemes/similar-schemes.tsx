@@ -15,7 +15,7 @@ const arrowStyle =
   "absolute -top-2 z-10 hidden size-11 items-center justify-center rounded-full text-(--schemes-blue-900) transition-colors hover:bg-(--schemes-blue-50) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) aria-disabled:cursor-default aria-disabled:text-(--schemes-muted-light) aria-disabled:hover:bg-transparent sm:flex xl:top-[8.25rem]";
 
 /**
- * A shelf of schemes for the same Need. Every cover is the same size, because a
+ * A shelf of close matches, none of them padding. Every cover is the same size, because a
  * bigger one reads as a recommendation. It scrolls natively, so phones swipe
  * and it works without JavaScript; the arrows page through it.
  */
@@ -30,11 +30,14 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
   useEffect(() => {
     const shelf = shelfRef.current;
     if (!shelf) return;
-    const measure = () =>
-      setEdges({
-        start: shelf.scrollLeft < 8,
-        end: shelf.scrollLeft + shelf.clientWidth > shelf.scrollWidth - 8,
-      });
+    const measure = () => {
+      const start = shelf.scrollLeft < 8;
+      const end = shelf.scrollLeft + shelf.clientWidth > shelf.scrollWidth - 8;
+      // This runs on every scroll step, and a new object would redraw every logo.
+      setEdges((edges) =>
+        edges?.start === start && edges.end === end ? edges : { start, end },
+      );
+    };
     measure();
     shelf.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
@@ -63,7 +66,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
       className="relative scroll-mt-20 lg:scroll-mt-6"
     >
       <h2 id="similar-heading" className={cn(sectionHeading, "sm:pr-28 xl:pr-0")}>
-        <Trans comment="Section heading: other schemes for the same need">
+        <Trans comment="Section heading: other schemes like this one">
           Similar schemes
         </Trans>
       </h2>
@@ -126,7 +129,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
                   style={{ background: coverGlow(look.hues) }}
                 />
                 <SchemeLogo
-                  agency={agency}
+                  agency={agency || schemeName}
                   image={image}
                   size="cover"
                   onDark={look.onDark}

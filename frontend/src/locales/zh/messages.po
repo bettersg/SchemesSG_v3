@@ -1482,7 +1482,7 @@ msgstr "显示上一组援助计划"
 msgid "Similar"
 msgstr "类似计划"
 
-#. Section heading: other schemes for the same need
+#. Section heading: other schemes like this one
 #: src/components/schemes/similar-schemes.tsx
 msgid "Similar schemes"
 msgstr "类似的援助计划"

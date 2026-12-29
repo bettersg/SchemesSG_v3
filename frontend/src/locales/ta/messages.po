@@ -1482,7 +1482,7 @@ msgstr "முந்தைய திட்டங்களைக் காட்�
 msgid "Similar"
 msgstr "ஒத்தவை"
 
-#. Section heading: other schemes for the same need
+#. Section heading: other schemes like this one
 #: src/components/schemes/similar-schemes.tsx
 msgid "Similar schemes"
 msgstr "ஒத்த திட்டங்கள்"

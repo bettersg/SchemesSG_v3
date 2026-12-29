@@ -12,6 +12,14 @@ import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
 import { cn } from "@/lib/utils";
 
+/**
+ * A plain link for an address with a section in it: About loads its sections
+ * late, and Next scrolls once, before they exist. The browser waits for them.
+ */
+function FooterLink(props: { href: string; className: string; children: React.ReactNode }) {
+  return props.href.includes("#") ? <a {...props} /> : <Link {...props} />;
+}
+
 function FooterLinkColumn({
   heading,
   links,
@@ -36,20 +44,13 @@ function FooterLinkColumn({
                   </Trans>
                 </span>
               </span>
-            ) : link.href.startsWith("/") ? (
-              <Link
-                href={link.href}
-                className="text-sm hover:text-white transition-colors cursor-pointer"
-              >
-                {link.label}
-              </Link>
             ) : (
-              <a
+              <FooterLink
                 href={link.href}
                 className="text-sm hover:text-white transition-colors cursor-pointer"
               >
                 {link.label}
-              </a>
+              </FooterLink>
             )}
           </li>
         ))}
@@ -141,12 +142,12 @@ export function CompactFooter({ className }: { className?: string }) {
         .filter((link) => !link.comingSoon)
         .map((link) => (
           <li key={link.href}>
-            <Link
+            <FooterLink
               href={link.href}
               className="inline-flex min-h-11 items-center underline-offset-4 hover:text-(--schemes-blue-600) hover:underline focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) lg:pointer-fine:min-h-7"
             >
               {link.label}
-            </Link>
+            </FooterLink>
           </li>
         ))}
     </ul>

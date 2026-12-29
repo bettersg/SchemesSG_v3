@@ -4,14 +4,16 @@
  * missed one costs nothing.
  */
 const AGE_UNIT = String.raw`\s*years?(?:\s+old|\s+of\s+age)?`;
-const RANGE = String.raw`\d{1,2}\s*(?:to|and|-|–)\s*\d{1,2}`;
+/** "18", "1.5" or "18 months", and never part of a longer number. */
+const AGE = String.raw`\d{1,2}(?:\.\d)?(?!\d)(?:\s*(?:months?|weeks?)\b)?`;
+const RANGE = String.raw`(?<![\d.])${AGE}\s*(?:to|and|-|–)\s*${AGE}`;
 const KEY_FACT = new RegExp(
   [
-    String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?(?:million|k)\b)?`,
+    String.raw`(?:\bS)?\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?(?:million|k)\b)?`,
     String.raw`\b\d{1,3}(?:\.\d+)?%`,
-    String.raw`\bage[ds]?\s+(?:between\s+)?(?:${RANGE}|\d{1,2})(?:${AGE_UNIT})?(?:\s+(?:and|or)\s+(?:above|below|older|over|under|younger))?`,
+    String.raw`\bage[ds]?\s+(?:between\s+)?(?:${RANGE}|${AGE})(?:${AGE_UNIT})?(?:\s+(?:and|or)\s+(?:above|below|older|over|under|younger))?`,
     String.raw`\b(?:at least|above|below|over|under)\s+\d{1,2}${AGE_UNIT}`,
-    String.raw`\b${RANGE}${AGE_UNIT}`,
+    String.raw`${RANGE}${AGE_UNIT}`,
     String.raw`\b\d{1,2}\s*years?\s+(?:old|of age|and above|or older)`,
     String.raw`\b(?:\d{1,2}\s*(?:to|-|–)\s*)?\d{1,3}\s*(?:working days|weeks|months)\b`,
   ].join("|"),

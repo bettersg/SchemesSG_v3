@@ -209,3 +209,11 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
   expect(network.chatRequests[0].body).toMatchObject({ message: LANDING_QUERY, schemeID: "family-care-fund" });
   await expect(page.getByRole("link", { name: "Family Care Fund" }).filter({ visible: true })).toHaveAttribute("href", "/schemes/family-care-fund");
 });
+
+test("the footer's FAQ link opens About at the FAQ, which loads late", async ({ context, page }) => {
+  await interceptSchemeDetailJourney(context);
+  await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
+  await page.locator("footer").getByRole("link", { name: "FAQ" }).click();
+  await expect(page).toHaveURL("/about#faq", { timeout: 20_000 });
+  await expect(page.locator("#faq")).toBeInViewport({ timeout: 20_000 });
+});

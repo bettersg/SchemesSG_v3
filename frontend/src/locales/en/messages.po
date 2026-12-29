@@ -1482,7 +1482,7 @@ msgstr "Show previous schemes"
 msgid "Similar"
 msgstr "Similar"
 
-#. Section heading: other schemes for the same need
+#. Section heading: other schemes like this one
 #: src/components/schemes/similar-schemes.tsx
 msgid "Similar schemes"
 msgstr "Similar schemes"
