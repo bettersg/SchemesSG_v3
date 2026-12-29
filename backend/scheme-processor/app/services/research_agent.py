@@ -88,7 +88,8 @@ def web_search(query: str, runtime: ToolRuntime[Research]) -> str:
     try:
         return json.dumps(web_reader.exa_search(query), ensure_ascii=False)
     except Exception as e:
-        logger.warning(f"Exa search failed: {e}")
+        logger.error(f"Exa search failed: {e}")  # 402 means that the account has no credit left
+        runtime.context.search_failed = True
         return "Search is not available. Carry on with read_page."
 
 

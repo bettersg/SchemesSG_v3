@@ -108,6 +108,7 @@ class Research:
     rejections: int = 0
     compared: bool = False
     searched: bool = False
+    search_failed: bool = False
     done: bool = False
 
     @property
@@ -125,6 +126,10 @@ def same_page(a: str, b: str) -> bool:
         return parts.netloc.removeprefix("www.") + parts.path.rstrip("/")
 
     return key(a) == key(b)
+
+
+def same_site(a: str, b: str) -> bool:
+    return (urlsplit(a).hostname or "").removeprefix("www.") == (urlsplit(b).hostname or "").removeprefix("www.")
 
 
 def address_key(url: str) -> str:
@@ -219,7 +224,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
     notes = [value["notes"]] if value["notes"] else []
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
@@ -235,6 +240,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     ]
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
+    if run.search_failed:
+        to_check.append("web search was not available, so check that the scheme still runs")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
     if not (value["address"] and run.planning_area):

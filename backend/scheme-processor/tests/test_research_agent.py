@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import socket
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -1130,6 +1131,51 @@ def test_revising_before_submitting_is_not_checked(monkeypatch):
 
     assert research(monkeypatch, model)["llm_fields"]["phone"] == "6294 2350"
     assert "Nothing to revise yet" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][0]
+
+
+TIMELINE = "https://moe.gov.sg/admissions-timelines"
+
+
+@pytest.mark.parametrize(
+    ("days_ago", "steps", "expected"),
+    [
+        (90, "Fill in the form.", "these dates have passed"),
+        (-30, "Fill in the form.", ""),  # still open
+        (900, "Fill in the form.", ""),  # an old notice
+        (90, "Applications for the last round closed on 1 May.", ""),
+    ],
+)
+def test_a_closing_date_that_has_passed_is_asked_about(days_ago, steps, expected):
+    day = f"{date.today() - timedelta(days=days_ago):%-d %B %Y}"
+    pages = {TIMELINE: f"Befriending. Deadline: 31 February 2026. Application deadline: {day}. " + "Other schools. " * 100 + "Deadline: 1 January 2026."}
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": steps}))
+    run.pages |= pages
+
+    advice = research_checks.closed_dates(run)
+
+    assert advice.startswith(expected) and bool(advice) is bool(expected)
+    assert not expected or day in advice
+    run.draft.how_to_apply = f"Fill in the form. The last deadline was {day}."
+    assert research_checks.closed_dates(run) == ""  # the draft gives the date already
+
+
+def test_a_page_with_dates_that_was_not_opened_is_pointed_out():
+    run = run_with_page(draft=SchemeDraft(**GOOD))
+    run.links = {TIMELINE, "https://charity.sg/about"}
+
+    assert research_checks.closed_dates(run).endswith(f"apply now: {TIMELINE}")
+    run.pages[TIMELINE] = "No dates here."
+    assert research_checks.closed_dates(run) == ""
+
+
+def test_the_reviewer_is_told_when_web_search_did_not_work(monkeypatch):
+    monkeypatch.setenv("EXA_API_KEY", "x")
+    monkeypatch.setattr(web_reader, "exa_search", MagicMock(side_effect=RuntimeError("402 Payment Required")))
+    model = ScriptedModel(FIND, ("web_search", {"query": "Befriending"}), ("submit_draft", GOOD))
+
+    assert research(monkeypatch, model)["research"]["to_check"] == [
+        "web search was not available, so check that the scheme still runs"
+    ]
 
 
 def test_steps_that_another_listing_also_has_are_questioned_once_and_noted(monkeypatch):

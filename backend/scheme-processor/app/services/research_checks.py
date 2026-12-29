@@ -4,7 +4,9 @@ They mirror the checks in the maintainers' submit script: a draft that breaks a 
 """
 
 import re
+from datetime import date, datetime, timedelta
 from typing import Dict, List
+from urllib.parse import urlsplit
 
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
@@ -33,12 +35,14 @@ from app.services.research_draft import (
     CLOSED,
     LINK,
     MAX_STEPS_WORDS,
+    SAYS_CLOSED,
     Research,
     SchemeDraft,
     address_key,
     bad_links,
     on_page,
     same_page,
+    same_site,
     unknown_contacts,
 )
 from loguru import logger
@@ -46,6 +50,12 @@ from loguru import logger
 
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
+CLOSING_DATE = re.compile(
+    r"\b(?:deadline|clos(?:e|es|ed|ing)|submit[^.\n]{0,40} (?:by|before)|appl(?:y|ications?)[^.\n]{0,40} (?:by|before|until))\b"
+    r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
+    re.IGNORECASE,
+)
+DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
 
@@ -267,6 +277,34 @@ def _unlinked_form(run: Research) -> str:
     )
 
 
+def closed_dates(run: Research) -> str:
+    """Closing dates that have passed, and pages with dates that were not opened, when the draft reads as if people can
+    apply now."""
+    steps = run.draft.how_to_apply
+    if SAYS_CLOSED.search(steps):
+        return ""
+    today, passed = date.today(), []
+    for url, page in run.pages.items():
+        names = [match.start() for match in re.finditer(re.escape(run.draft.scheme), page, re.IGNORECASE)]
+        if not (names or same_site(url, run.draft.link)):
+            continue
+        for match in CLOSING_DATE.finditer(page):
+            try:
+                day = datetime.strptime(f"{match[1]} {match[2][:3].title()} {match[3]}", "%d %b %Y").date()
+            except ValueError:  # such as 31 February
+                continue
+            near = same_site(url, run.draft.link) or any(abs(match.start() - at) < 1000 for at in names)
+            if near and timedelta(0) < today - day < timedelta(days=400) and f"{match[1]} {match[2]} {match[3]}" not in steps:
+                passed.append(f'"{" ".join(match.group().split())}" ({url})')
+    if passed:
+        return (
+            f"these dates have passed: {'; '.join(dict.fromkeys(passed[:3]))}. If one is for this scheme, say when applications "
+            "closed and where to look for the next round. If not, change nothing"
+        )
+    links = [url for url in sorted(run.links) if DATES_PAGE.search(urlsplit(url).path) and url not in run.pages]
+    return f"open the page with the dates, to see if people can apply now: {', '.join(links[:3])}" if links else ""
+
+
 def _steps(text: str) -> List[set]:
     """Comparable steps: without links and numbers, and without short general lines."""
     lines = [re.findall(r"[a-z]+", LINK.sub(r"\1", line).lower()) for line in text.splitlines()]
@@ -301,6 +339,7 @@ def reminders(run: Research) -> Dict[str, str]:
                 )
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
+        advice["dates"] = closed_dates(run)
         advice["documents"] = _unopened_pdfs(run)
         if run.shared_steps:
             advice["shared steps"] = (
