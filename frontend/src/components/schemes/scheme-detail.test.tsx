@@ -91,6 +91,17 @@ describe("SchemeDetail", () => {
     }
   });
 
+  it("puts the details straight after the summary, before every other fact", () => {
+    render(page());
+
+    const summary = screen.getByText(kidneyFund.summary);
+    const details = factNamed("Details");
+    expect(summary.nextElementSibling).toBe(details);
+    for (const later of ["Who it’s for", "What you get", "Who can apply", "How to apply", "Phone"]) {
+      expect(details.compareDocumentPosition(factNamed(later))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
   it("answers who it is for and what you get in plain text, once", () => {
     render(page());
 
@@ -134,6 +145,25 @@ describe("SchemeDetail", () => {
 
     expect(within(factNamed("Bedok")).getByRole("link")).toHaveTextContent("6111 1111");
     expect(within(factNamed("Toa Payoh")).getByRole("link")).toHaveTextContent("6222 2222");
+  });
+
+  it("lists every branch even when the scheme has no eligibility or steps", () => {
+    const areas = ["BEDOK", "TOA PAYOH", "YISHUN"];
+    render(
+      page({
+        scheme: makeScheme({
+          schemeId: "branches",
+          schemeName: "Branches",
+          agency: "TOUCH",
+          description: "Centres across the island.",
+          contact: areas.map((planningArea, index) => ({ planningArea, phones: [`6111 000${index}`] })),
+        }),
+      }),
+    );
+
+    expect(within(factNamed("Bedok")).getByRole("link")).toHaveTextContent("6111 0000");
+    expect(within(factNamed("Yishun")).getByRole("link")).toHaveTextContent("6111 0002");
+    expect(factNamed("Not listed yet")).toHaveTextContent("Who can apply and how to apply.");
   });
 
   it("names what is not listed and points to the agency, without empty rows", () => {

@@ -3,7 +3,7 @@
 import styles from "./scheme-detail.module.css";
 import Link from "next/link";
 import Markdown from "react-markdown";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -46,6 +46,8 @@ const columns =
 const rule = "border-t border-(--schemes-ink)/15";
 /** For English scheme data: its own size, so the larger Chinese and Tamil minimum around it does not apply. */
 const englishText = "text-base leading-relaxed";
+/** The summary and details open the page, a step larger than the facts under them. */
+const leadText = "text-[1.0625rem] leading-relaxed text-(--schemes-ink) md:text-lg md:leading-relaxed";
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600)";
 
@@ -83,15 +85,9 @@ function normalizeBulletMarkdown(text: string): string {
 }
 
 /** Text from the scheme's record. It is English whatever language the page is in. */
-function SchemeText({ text }: { text: string }) {
+function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
-    <div
-      lang="en"
-      className={cn(
-        styles.prose,
-        "max-w-[68ch] text-base leading-relaxed wrap-anywhere",
-      )}
-    >
+    <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
       <Markdown>{normalizeBulletMarkdown(text)}</Markdown>
     </div>
   );
@@ -201,19 +197,36 @@ function VisitWebsiteButton({ href, className }: { href: string; className?: str
   );
 }
 
-function Fact({ id, label, children }: { id?: string; label: ReactNode; children: ReactNode }) {
+/**
+ * A label with its answer beside it. Links bring their own 44px of height on
+ * phones, where a branch's links also need the full width.
+ */
+function Fact({ label, links, branch, children }: { label: ReactNode; links?: boolean; branch?: boolean; children: ReactNode }) {
   return (
     <section
-      id={id}
-      // Tamil labels are long single words.
-      className="scroll-mt-20 py-3 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-6 sm:[&:lang(ta)]:grid-cols-[12.5rem_minmax(0,1fr)]"
+      // Tamil labels are long single words, so they get more room, or their own line on narrow screens.
+      className={cn(
+        "grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-4 py-2 not-[:lang(ta)]:grid lg:grid [&:lang(ta)]:grid-cols-[11rem_minmax(0,1fr)]",
+        links && "max-sm:py-0",
+        branch && "max-sm:block! max-sm:pb-0 max-sm:not-first:pt-6",
+      )}
     >
-      <h2 className="mb-1 text-sm leading-relaxed text-(--schemes-muted) sm:mb-0">
-        {label}
-      </h2>
+      <h2 className="text-sm leading-relaxed text-(--schemes-muted)">{label}</h2>
       <div className="min-w-0 text-base leading-relaxed text-(--schemes-ink)">
         {children}
       </div>
+    </section>
+  );
+}
+
+/** Long text under its own heading. */
+function TextSection({ id, heading, text }: { id?: string; heading: ReactNode; text: string }) {
+  return (
+    <section id={id} className="scroll-mt-20">
+      <h2 className="mb-1.5 text-base font-semibold leading-relaxed text-(--schemes-blue-900)">
+        {heading}
+      </h2>
+      <SchemeText text={text} />
     </section>
   );
 }
@@ -258,7 +271,15 @@ function ContactLink({
         focusRing,
       )}
     >
-      {children}
+      {/* A long email breaks after the @, not in the middle of a word. */}
+      <span>
+        {children.split(/(?<=@)/).map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && <wbr />}
+            {part}
+          </Fragment>
+        ))}
+      </span>
       <ChevronRight size={18} className="shrink-0 text-(--schemes-muted)" aria-hidden="true" />
     </a>
   );
@@ -300,6 +321,13 @@ function AddressLink({ contact, schemeName }: { contact: BranchContact; schemeNa
 const isReachable = ({ phones, emails, address }: BranchContact) =>
   Boolean(phones?.length || emails?.length || address);
 
+/** More branches than this go across the page instead of down one column. */
+const MAX_STACKED_BRANCHES = 2;
+
+function hasContactFacts({ contact, serviceArea }: Scheme) {
+  return Boolean(serviceArea) || contact.some((one) => isReachable(one) || one.planningArea);
+}
+
 function ContactFacts({ scheme }: { scheme: Scheme }) {
   const reachable = scheme.contact.filter(isReachable);
   const areaOf = ({ planningArea }: BranchContact) =>
@@ -309,24 +337,23 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
     .filter((contact) => !isReachable(contact))
     .map(areaOf)
     .filter(Boolean);
-  if (!reachable.length && !areas.length && !scheme.serviceArea) return null;
 
   return (
-    <div className={cn(rule, "mt-5 pt-3")}>
+    <div className={cn(reachable.length > MAX_STACKED_BRANCHES && "md:grid md:grid-cols-2 md:gap-x-10 lg:gap-x-16")}>
       {reachable.length === 1 ? (
         <>
           {reachable[0].phones?.length ? (
-            <Fact label={<Trans comment="Row label on a scheme page: phone numbers">Phone</Trans>}>
+            <Fact links label={<Trans comment="Row label on a scheme page: phone numbers">Phone</Trans>}>
               <PhoneAndEmailLinks contact={reachable[0]} only="phone" />
             </Fact>
           ) : null}
           {reachable[0].emails?.length ? (
-            <Fact label={<Trans comment="Row label on a scheme page: email addresses">Email</Trans>}>
+            <Fact links label={<Trans comment="Row label on a scheme page: email addresses">Email</Trans>}>
               <PhoneAndEmailLinks contact={reachable[0]} only="email" />
             </Fact>
           ) : null}
           {reachable[0].address && (
-            <Fact label={<Trans comment="Row label on a scheme page: street address, opens a map">Address</Trans>}>
+            <Fact links label={<Trans comment="Row label on a scheme page: street address, opens a map">Address</Trans>}>
               <AddressLink contact={reachable[0]} schemeName={scheme.schemeName} />
             </Fact>
           )}
@@ -336,6 +363,7 @@ function ContactFacts({ scheme }: { scheme: Scheme }) {
         reachable.map((contact, index) => (
           <Fact
             key={index}
+            branch
             label={
               areaOf(contact) ? (
                 <span lang="en">{areaOf(contact)}</span>
@@ -483,6 +511,31 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
   );
   const hasName = Boolean(scheme.schemeName);
 
+  const manyBranches =
+    scheme.contact.filter(isReachable).length > MAX_STACKED_BRANCHES;
+  // Side by side from tablets up: the first on the left, whatever follows on the right.
+  const [first, ...rest] = [
+    scheme.eligibilityText && (
+      <TextSection
+        key="who"
+        heading={<Trans comment="Section heading on a scheme page: the eligibility rules">Who can apply</Trans>}
+        text={scheme.eligibilityText}
+      />
+    ),
+    scheme.howToApply && (
+      <TextSection
+        key="how"
+        id="how-to-apply"
+        heading={<Trans comment="Section heading: instructions for applying">How to apply</Trans>}
+        text={scheme.howToApply}
+      />
+    ),
+    !manyBranches && hasContactFacts(scheme) && (
+      <ContactFacts key="contact" scheme={scheme} />
+    ),
+  ].filter(Boolean);
+  const hasMore = Boolean(first) || manyBranches;
+
   return (
     <div
       style={logoTint(look.hue)}
@@ -566,7 +619,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
           />
         </aside>
 
-        <div className="min-w-0 pb-12 pt-5 md:col-start-1 md:row-start-1 md:pb-16 md:pt-8">
+        <div className={cn("min-w-0 pb-5 pt-5 md:col-start-1 md:row-start-1 md:pb-7 md:pt-8", !hasMore && "pb-12 md:pb-16")}>
           {scheme.status === "inactive" && (
             <StatusBanner
               variant="alert"
@@ -586,12 +639,20 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
           )}
 
           {scheme.summary && (
-            <p lang="en" className="text-lg leading-relaxed text-(--schemes-ink)">
+            <p lang="en" className={cn(leadText, "font-semibold")}>
               {scheme.summary}
             </p>
           )}
+          {scheme.description && (
+            <section className="mt-3">
+              <h2 className="sr-only">
+                <Trans comment="Heading for screen readers on a scheme page: the full description">Details</Trans>
+              </h2>
+              <SchemeText text={scheme.description} className={leadText} />
+            </section>
+          )}
 
-          <div className={cn(scheme.summary && [rule, "mt-7 pt-3 md:mt-9"])}>
+          <div className={cn((scheme.summary || scheme.description) && [rule, "mt-6 pt-3"])}>
             {scheme.targetAudience.length > 0 && (
               <Fact
                 label={t({
@@ -607,29 +668,29 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
                 <TagSentence tags={scheme.benefits} />
               </Fact>
             )}
-            {scheme.description && (
-              <Fact label={<Trans comment="Row label on a scheme page: the full description">Details</Trans>}>
-                <SchemeText text={scheme.description} />
-              </Fact>
-            )}
-            {scheme.eligibilityText && (
-              <Fact label={<Trans comment="Row label on a scheme page: the eligibility rules">Who can apply</Trans>}>
-                <SchemeText text={scheme.eligibilityText} />
-              </Fact>
-            )}
-            {scheme.howToApply && (
-              <Fact
-                id="how-to-apply"
-                label={<Trans comment="Section heading: instructions for applying">How to apply</Trans>}
-              >
-                <SchemeText text={scheme.howToApply} />
-              </Fact>
-            )}
-            <MissingFacts scheme={scheme} />
+            {!first && <MissingFacts scheme={scheme} />}
           </div>
-          <ContactFacts scheme={scheme} />
         </div>
       </div>
+
+      {hasMore && (
+        <div className={cn(shell, "flex flex-col gap-6 pb-12 md:pb-16")}>
+          {first && (
+            <div className={cn(rule, "grid gap-x-10 gap-y-6 pt-5 md:grid-cols-2 md:pt-7 lg:gap-x-16")}>
+              <div className="min-w-0">{first}</div>
+              <div className="flex min-w-0 flex-col gap-4">
+                {rest}
+                <MissingFacts scheme={scheme} />
+              </div>
+            </div>
+          )}
+          {manyBranches && (
+            <div className={cn(rule, "pt-3")}>
+              <ContactFacts scheme={scheme} />
+            </div>
+          )}
+        </div>
+      )}
 
       {similar.length > 0 && (
         <div className={cn(shell, "pb-16 md:pb-20")}>

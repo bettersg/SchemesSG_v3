@@ -492,7 +492,7 @@ msgstr "Ceritakan keadaan anda dan cari skim yang mungkin anda layak terima. Leb
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "Ceritakan keadaan anda dengan kata-kata anda sendiri. Kami akan mencari skim yang paling sesuai, tanpa istilah yang rumit."
 
-#. Row label on a scheme page: the full description
+#. Heading for screen readers on a scheme page: the full description
 #: src/components/schemes/scheme-detail.tsx
 msgid "Details"
 msgstr "Butiran"
@@ -1814,7 +1814,7 @@ msgstr "Apa yang baharu"
 msgid "who can apply"
 msgstr "siapa yang boleh memohon"
 
-#. Row label on a scheme page: the eligibility rules
+#. Section heading on a scheme page: the eligibility rules
 #: src/components/schemes/scheme-detail.tsx
 msgid "Who can apply"
 msgstr "Siapa yang boleh memohon"

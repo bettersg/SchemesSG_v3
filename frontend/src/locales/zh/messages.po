@@ -492,7 +492,7 @@ msgstr "描述您的情况，寻找您可能符合资格的援助计划。这里
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "用自己的话说说您的情况。我们会用简单易懂的方式，帮您找到最合适的援助计划。"
 
-#. Row label on a scheme page: the full description
+#. Heading for screen readers on a scheme page: the full description
 #: src/components/schemes/scheme-detail.tsx
 msgid "Details"
 msgstr "详情"
@@ -1814,7 +1814,7 @@ msgstr "最新动态"
 msgid "who can apply"
 msgstr "谁可以申请"
 
-#. Row label on a scheme page: the eligibility rules
+#. Section heading on a scheme page: the eligibility rules
 #: src/components/schemes/scheme-detail.tsx
 msgid "Who can apply"
 msgstr "谁可以申请"

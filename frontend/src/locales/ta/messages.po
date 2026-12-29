@@ -492,7 +492,7 @@ msgstr "உங்கள் நிலைமையை விவரித்து,
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "உங்கள் நிலைமையை உங்கள் சொந்த வார்த்தைகளில் விவரிக்கவும். கடினமான சொற்கள் இல்லாமல், உங்களுக்குச் சிறப்பாகப் பொருந்தக்கூடிய திட்டங்களை நாங்கள் கண்டறிகிறோம்."
 
-#. Row label on a scheme page: the full description
+#. Heading for screen readers on a scheme page: the full description
 #: src/components/schemes/scheme-detail.tsx
 msgid "Details"
 msgstr "விவரங்கள்"
@@ -1814,7 +1814,7 @@ msgstr "புதியவை"
 msgid "who can apply"
 msgstr "யார் விண்ணப்பிக்கலாம்"
 
-#. Row label on a scheme page: the eligibility rules
+#. Section heading on a scheme page: the eligibility rules
 #: src/components/schemes/scheme-detail.tsx
 msgid "Who can apply"
 msgstr "யார் விண்ணப்பிக்கலாம்"

@@ -492,7 +492,7 @@ msgstr "Describe your situation and find schemes you may qualify for. Over {sche
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 
-#. Row label on a scheme page: the full description
+#. Heading for screen readers on a scheme page: the full description
 #: src/components/schemes/scheme-detail.tsx
 msgid "Details"
 msgstr "Details"
@@ -1814,7 +1814,7 @@ msgstr "What's new"
 msgid "who can apply"
 msgstr "who can apply"
 
-#. Row label on a scheme page: the eligibility rules
+#. Section heading on a scheme page: the eligibility rules
 #: src/components/schemes/scheme-detail.tsx
 msgid "Who can apply"
 msgstr "Who can apply"

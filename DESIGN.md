@@ -261,9 +261,11 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **Anatomy:** Title (Title role, Lexend 600 1.125rem), description (Body, capped to 2-3 lines), category chip row at the bottom.
 
 ### Scheme Page
-One column of plain text on white, after Libby's title page. No panels, tabs or section menu.
-- **Header:** a slim strip in the logo tint: breadcrumb, name (Headline), agency (Body). The summary opens the page below it at 18px, never cut off.
-- **Facts table:** a muted 14px label on the left, the answer on the right, stacked on phones. Contacts follow a rule. Nothing is hidden behind "read more". When details are missing, one "Not listed yet" row says which and points to the agency.
+Plain text on white, after Libby's title page. No panels, tabs or section menu.
+- **Header:** a slim strip in the logo tint: breadcrumb, name (Headline), agency (Body).
+- **Details first:** the summary (semibold) and the full details open the page as one block at 18px, 17px on phones, with no label. They matter most, so nothing comes between them and the name, and nothing is cut off or hidden behind "read more".
+- **Everything else** is 16px. Short facts are a muted 14px label with the answer beside it. From tablets up, "Who can apply" sits beside "How to apply" and the contacts, across the full page width, so neither side is left empty. More than two branches go across the page too. When details are missing, one "Not listed yet" row says which and points to the agency.
+- **Tamil:** labels sit above their answers below 1024px, because they are long single words.
 - **Beside it (desktop):** the logo tile, then "Visit website" (Solid Amber, the only filled button) with an outlined share icon button, then tags. Phones get the button and share in a pinned bottom bar. On desktop a 56px strip with the name and button takes over once the header's own button has scrolled away, so exactly one is always on screen.
 - **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar" alone uses the logo tint, because it moves within the page. "&" is drawn as Newsreader Italic's ampersand.
 - **Similar schemes:** one row of equal covers with arrows, swiped on phones. Equal, because a larger cover reads as a recommendation. One scheme per agency, so no logo repeats.
