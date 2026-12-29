@@ -116,14 +116,15 @@ def name_provider(text: str, agency: str, scheme: str) -> str:
     words = re.findall(r"\w+", agency)
     initials = {"".join(word[0] for word in words).lower(), "".join(word[0] for word in words if word[0].isupper()).lower()}
     known = {word.lower() for word in [*words, *re.findall(r"\w+", scheme)]} | initials
-    known |= {"the", "provider", "organisation", "school", "centre", "team"}
+    known |= {"the", "provider", "organisation"}
     provider = agency if 2 <= len(agency) <= 90 else "the provider"
 
     def fix(found: re.Match) -> str:
         who = found["who"]
         if {word.lower() for word in re.findall(r"\w+", who)} <= known:
             return found.group()
-        return found.group().replace(who, provider, 1)
+        start, end = found.start("who") - found.start(), found.end("who") - found.start()
+        return found.group()[:start] + provider + found.group()[end:]
 
     return ASK.sub(fix, text)
 

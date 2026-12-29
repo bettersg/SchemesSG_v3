@@ -609,6 +609,7 @@ def test_advice_to_ask_needs_no_proof_but_may_not_carry_a_rule():
     [
         ("the hospital within five days of discharge", "Kidney Dialysis Foundation (KDF)"),
         ("a doctor", "Kidney Dialysis Foundation (KDF)"),
+        ("the school", "Kidney Dialysis Foundation (KDF)"),
         ("KDF", "KDF"),
         ("the Kidney Dialysis Foundation", "the Kidney Dialysis Foundation"),
     ],
@@ -619,6 +620,14 @@ def test_advice_to_ask_always_names_the_provider(who, named):
     fixed = fact_check.name_provider(text, "Kidney Dialysis Foundation (KDF)", "Subsidised Haemodialysis")
 
     assert fixed == f"Contact {named} to ask how to apply.\n\nEnquiries: 6559 2630"
+
+
+def test_only_the_contact_is_renamed_and_a_school_may_be_called_the_school():
+    fixed = fact_check.name_provider("For a doctor, contact a doctor to ask how to apply.", "Example Charity", "Befriending")
+    assert fixed == "For a doctor, contact Example Charity to ask how to apply."
+
+    text = "Contact the school to check if you can apply."
+    assert fact_check.name_provider(text, "APSN", "APSN Delta Senior School") == text
 
 
 def test_the_second_check_reads_the_page_that_counts_not_another_with_the_same_quote():
