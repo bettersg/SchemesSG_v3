@@ -798,8 +798,10 @@ msgid "how to apply"
 msgstr "cara memohon"
 
 #. Section heading: instructions for applying
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "Cara memohon"
 
@@ -1033,14 +1035,10 @@ msgstr "Nama"
 msgid "Narrow down to the schemes that fit"
 msgstr "Kecilkan senarai kepada skim yang sesuai"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "Navigasi"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "Tab navigasi"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1648,7 +1646,7 @@ msgstr "Sambungan terputus sebelum jawapan selesai. Hantar semula apabila anda b
 msgid "The official webpage where details about this scheme can be found"
 msgstr "Halaman web rasmi yang mengandungi maklumat tentang skim ini"
 
-#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
 msgstr "Butiran ini dalam bahasa Inggeris. Anda boleh <0>bertanya dalam sembang</0> menggunakan bahasa anda."
@@ -1711,6 +1709,11 @@ msgstr "Tuas"
 #: src/components/chat/thinking-phrases.ts
 msgid "Turning this over"
 msgstr "Mempertimbangkan perkara ini"
+
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "Jenis bantuan"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
@@ -1805,11 +1808,6 @@ msgstr "Apakah itu Schemes.sg?"
 #: src/components/landing/sections/faq-section.tsx
 msgid "What types of schemes are covered?"
 msgstr "Apakah jenis skim yang dirangkumi?"
-
-#. Row label on a scheme page: the kinds of help a scheme gives
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you get"
-msgstr "Bantuan yang anda terima"
 
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates

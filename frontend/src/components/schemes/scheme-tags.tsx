@@ -48,14 +48,21 @@ function TagText({ text, drawAnd }: { text: string; drawAnd?: boolean }) {
 export default function SchemeTags({
   tags,
   hasSimilar,
+  hasSteps,
   className,
 }: {
   tags: SchemeTag[];
   hasSimilar: boolean;
+  /** Phones and tablets get a way past the details to "How to apply". Desktops show it without much scrolling. */
+  hasSteps: boolean;
   className?: string;
 }) {
   const { t, i18n } = useLingui();
-  if (tags.length === 0 && !hasSimilar) return null;
+  if (tags.length === 0 && !hasSimilar && !hasSteps) return null;
+  const withinPage = cn(
+    tagStyle,
+    "bg-(--tint-band) text-(--tint-text) hover:bg-(--tint-strong)",
+  );
 
   return (
     <ul
@@ -66,15 +73,17 @@ export default function SchemeTags({
       // relative: the visually hidden counts must not escape the swipe row.
       className={cn("no-scrollbar relative flex gap-2 max-md:pb-1", className)}
     >
+      {hasSteps && (
+        <li className="shrink-0 lg:hidden">
+          <a href="#how-to-apply" className={withinPage}>
+            <Trans comment="Section heading: instructions for applying">How to apply</Trans>
+            <ArrowDown size={15} aria-hidden="true" />
+          </a>
+        </li>
+      )}
       {hasSimilar && (
         <li className="shrink-0">
-          <a
-            href="#similar"
-            className={cn(
-              tagStyle,
-              "bg-(--tint-band) text-(--tint-text) hover:bg-(--tint-strong)",
-            )}
-          >
+          <a href="#similar" className={withinPage}>
             <Trans comment="Tag on a scheme page: jumps down to the similar schemes on the same page">
               Similar
             </Trans>

@@ -710,6 +710,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
           <SchemeTags
             tags={tags}
             hasSimilar={similar.length > 0}
+            hasSteps={Boolean(scheme.howToApply)}
             className="pt-4 max-md:-mx-5 max-md:overflow-x-auto max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8 md:flex-wrap lg:pt-6"
           />
         </aside>
@@ -735,9 +736,9 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
 
           {i18n.locale !== "en" && (
             <p className="mb-4 text-sm text-(--schemes-muted)">
-              <Trans comment="Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language">
+              <Trans comment="Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language">
                 These details are in English. You can{" "}
-                <Link href="/#search" target="_blank" rel="noopener noreferrer" className={cn("font-semibold text-(--schemes-blue-600) underline underline-offset-4", focusRing)}>
+                <Link href={`/#${new URLSearchParams({ search: scheme.schemeName })}`} target="_blank" rel="noopener noreferrer" className={cn("font-semibold text-(--schemes-blue-600) underline underline-offset-4", focusRing)}>
                   ask our chat
                 </Link>{" "}
                 about them in your language.
@@ -778,7 +779,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               </Fact>
             )}
             {scheme.benefits.length > 0 && (
-              <Fact label={<Trans comment="Row label on a scheme page: the kinds of help a scheme gives">What you get</Trans>}>
+              <Fact label={<Trans comment="Row label on a scheme page: the kinds of help a scheme gives, as categories">Type of help</Trans>}>
                 <TagSentence tags={scheme.benefits} />
               </Fact>
             )}

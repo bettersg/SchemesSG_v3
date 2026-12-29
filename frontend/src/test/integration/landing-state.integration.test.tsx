@@ -67,6 +67,26 @@ describe("landing state", () => {
     render(landing);
 
     expect(screen.getByRole("textbox")).toHaveFocus();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("types in the scheme a visitor wants to ask about, and sends nothing", () => {
+    const onSubmitSuccess = vi.fn();
+    window.history.replaceState(null, "", "/#search=Seniors%27+Mobility+%26+Enabling+Fund");
+    render(
+      <LanguageProvider>
+        <ChatProvider>
+          <ChatLanding onSubmitSuccess={onSubmitSuccess} />
+          <ChatStateProbe />
+        </ChatProvider>
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByRole("textbox")).toHaveValue("Seniors' Mobility & Enabling Fund");
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    expect(onSubmitSuccess).not.toHaveBeenCalled();
+    expect(screen.getByRole("status", { name: "Saved chat" })).toBeEmptyDOMElement();
     window.history.replaceState(null, "", "/");
   });
 

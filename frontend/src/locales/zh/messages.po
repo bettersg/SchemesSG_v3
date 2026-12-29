@@ -798,8 +798,10 @@ msgid "how to apply"
 msgstr "如何申请"
 
 #. Section heading: instructions for applying
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "如何申请"
 
@@ -1033,14 +1035,10 @@ msgstr "姓名"
 msgid "Narrow down to the schemes that fit"
 msgstr "缩小范围，找到适合您的援助计划"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "导航"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "导航标签页"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1648,7 +1646,7 @@ msgstr "连接在回答完成前中断了。准备好后请重新发送。"
 msgid "The official webpage where details about this scheme can be found"
 msgstr "可查看这项援助计划详情的官方网页"
 
-#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
 msgstr "以下详情只有英文。您可以用自己的语言<0>在对话中询问</0>。"
@@ -1711,6 +1709,11 @@ msgstr "大士"
 #: src/components/chat/thinking-phrases.ts
 msgid "Turning this over"
 msgstr "正在反复斟酌"
+
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "援助类型"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
@@ -1805,11 +1808,6 @@ msgstr "什么是 Schemes.sg？"
 #: src/components/landing/sections/faq-section.tsx
 msgid "What types of schemes are covered?"
 msgstr "涵盖哪些类型的援助计划？"
-
-#. Row label on a scheme page: the kinds of help a scheme gives
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you get"
-msgstr "您可获得的援助"
 
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates

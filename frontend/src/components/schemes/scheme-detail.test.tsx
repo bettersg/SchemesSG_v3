@@ -97,16 +97,16 @@ describe("SchemeDetail", () => {
     const summary = screen.getByText(kidneyFund.summary);
     const details = factNamed("Details");
     expect(summary.nextElementSibling).toBe(details);
-    for (const later of ["Who it’s for", "What you get", "Who can apply", "How to apply", "Phone"]) {
+    for (const later of ["Who it’s for", "Type of help", "Who can apply", "How to apply", "Phone"]) {
       expect(details.compareDocumentPosition(factNamed(later))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
   });
 
-  it("answers who it is for and what you get in plain text, once", () => {
+  it("answers who it is for and the type of help in plain text, once", () => {
     render(page());
 
     expect(factNamed("Who it’s for")).toHaveTextContent("Low income, families");
-    expect(factNamed("What you get")).toHaveTextContent("Financial assistance for healthcare, casework");
+    expect(factNamed("Type of help")).toHaveTextContent("Financial assistance for healthcare, casework");
     expect(screen.getAllByText(/financial assistance for healthcare/i)).toHaveLength(1);
   });
 
@@ -212,7 +212,8 @@ describe("SchemeDetail", () => {
 
     expect(factNamed("Not listed yet")).toHaveTextContent("Check the agency’s website for who can apply and contact details.");
     expect(screen.queryByRole("heading", { name: "Who it’s for" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "What you get" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How to apply" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Type of help" })).not.toBeInTheDocument();
   });
 
   it("shares the page address", async () => {
@@ -235,6 +236,7 @@ describe("SchemeDetail", () => {
     expect(screen.getByRole("link", { name: "Health & Wellbeing, 241 schemes" })).toHaveAttribute("href", "/catalog/health-wellbeing");
     expect(screen.getByRole("link", { name: "Low income, 109 schemes" })).toHaveAttribute("href", "/catalog?audience=Low+income");
     expect(screen.getByRole("link", { name: "Similar" })).toHaveAttribute("href", "#similar");
+    expect(screen.getByRole("link", { name: "How to apply" })).toHaveAttribute("href", `#${factNamed("How to apply").id}`);
   });
 
   it("links to similar schemes and reports which one was opened", () => {
@@ -326,6 +328,7 @@ describe("SchemeDetail", () => {
       expect(screen.getByRole("heading", { name: kidneyFund.schemeName })).toBeVisible();
       expect(screen.getAllByRole("link", { name: /^健康/ }).length).toBeGreaterThan(0);
       expect(screen.getByText(/只有英文/)).toBeVisible();
+      expect(screen.getByRole("link", { name: /对话/ })).toHaveAttribute("href", "/#search=Kidney+Live+Donor+Support+Fund");
     } finally {
       // The saved locale is module state; leave English for other tests.
       fireEvent.click(screen.getByRole("button", { name: "en" }));

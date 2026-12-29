@@ -38,6 +38,9 @@ test("mobile scheme details remain accessible and actionable", async ({
     },
   );
 
+  await page.getByRole("link", { name: "How to apply" }).click();
+  await expect(page.getByRole("heading", { name: "How to apply" })).toBeInViewport();
+
   await page.getByRole("link", { name: "Similar" }).click();
   await expect(page).toHaveURL(/#similar$/);
   await expect(

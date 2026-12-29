@@ -798,8 +798,10 @@ msgid "how to apply"
 msgstr "எப்படி விண்ணப்பிப்பது"
 
 #. Section heading: instructions for applying
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "விண்ணப்பிக்கும் முறை"
 
@@ -1033,14 +1035,10 @@ msgstr "பெயர்"
 msgid "Narrow down to the schemes that fit"
 msgstr "வடிகட்டிகள் மூலம் பொருந்தும் திட்டங்களை மட்டும் காணவும்"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "வழிசெலுத்தல்"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "வழிசெலுத்தல் தாவல்கள்"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1648,7 +1646,7 @@ msgstr "பதில் முடிவதற்குள் இணைப்ப�
 msgid "The official webpage where details about this scheme can be found"
 msgstr "இந்தத் திட்டத்தைப் பற்றிய விவரங்களைக் காணக்கூடிய அதிகாரப்பூர்வ இணையப்பக்கம்"
 
-#. Shown only when the page is not in English. The link opens our chat, which answers in the visitor's language
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
 msgstr "இந்த விவரங்கள் ஆங்கிலத்தில் உள்ளன. இவை பற்றி உங்கள் மொழியில் <0>உரையாடலில் கேட்கலாம்</0>."
@@ -1711,6 +1709,11 @@ msgstr "துவாஸ்"
 #: src/components/chat/thinking-phrases.ts
 msgid "Turning this over"
 msgstr "இதை ஆராய்கிறது"
+
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "உதவி வகை"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
@@ -1805,11 +1808,6 @@ msgstr "Schemes.sg என்றால் என்ன?"
 #: src/components/landing/sections/faq-section.tsx
 msgid "What types of schemes are covered?"
 msgstr "என்ன வகையான திட்டங்கள் உள்ளன?"
-
-#. Row label on a scheme page: the kinds of help a scheme gives
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you get"
-msgstr "உங்களுக்குக் கிடைப்பவை"
 
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates

@@ -74,7 +74,7 @@ for (const locale of LOCALES) {
           const scrolledSideways = window.scrollX;
           window.scrollTo(0, 0);
           const nav = document.querySelector("header nav");
-          const tabs = nav?.querySelector('[role="tablist"]');
+          const tabs = nav?.querySelector("ul");
           const shown =
             tabs && tabs.closest('[aria-hidden="true"]') === null
               ? tabs.getBoundingClientRect()
