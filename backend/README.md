@@ -232,8 +232,9 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
   doesn't publish something. The card gives the reviewer the gap.
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
   government form that is closed doesn't count. The address must give one of the site's 55 planning areas.
+- **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
-  confirmed, when a line about closed applications was removed, or when the fallback was used.
+  confirmed, when a line about closed applications was removed, when web search didn't work, or when the fallback was used.
 
 **Limits and failures**
 
@@ -241,6 +242,7 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - It opens public web addresses only. It can't read scanned PDFs, and it leaves fee tables out.
 - If it returns no draft, the pipeline uses the single extraction call and regex contacts.
 - If Azure finds text that tries to control the model, the entry goes to manual review with nothing filled in.
+- `Exa search failed: 402` in the logs means that the Exa account has no credit left. Research goes on without web search.
 - `EXA_API_KEY` is optional. Without it there is no web search, and sites that block us can't be read. Declare the secret in
   `bettersg/schemessg-infra`; `deploy.sh` adds it once it has a value.
 
