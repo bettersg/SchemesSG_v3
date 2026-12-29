@@ -74,7 +74,8 @@ def build_system_prompt() -> str:
 
 
 # "[2](https://… "title")" after a fact says where it comes from. Titles and addresses can hold brackets.
-# The same pattern is in backend/functions/search/llm_projection.py, which deploys apart from this.
+# The same pattern is in backend/functions/search/llm_projection.py, which deploys apart from this. The one in
+# citations.py needs packages that the backend's tests of this file don't have.
 CITATION = re.compile(r'\s*\[\d+\]\(https?://(?:[^\s()]|\([^\s()]*\))+(?:\s+"(?:\\.|[^"\\])*")?\)', re.IGNORECASE)
 
 
