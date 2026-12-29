@@ -213,6 +213,9 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
+    for sentence in run.unproven:  # an amount that failed its check
+        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
+    value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
     notes = [value["notes"]] if value["notes"] else []
     hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps")
@@ -233,8 +236,6 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
-    elif any(line in value["description"] for line in run.unproven):
-        to_check.append("an amount in the description is not confirmed")
     if not (value["address"] and run.planning_area):
         to_check.append("no confirmed address, so no planning area")
     return {

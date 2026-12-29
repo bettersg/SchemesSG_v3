@@ -852,7 +852,7 @@ def test_the_second_check_reads_opened_pages_that_the_draft_ignores(monkeypatch)
     assert "A hospital must refer you" in [m.content for m in model.seen[-1] if isinstance(m, ToolMessage)][4]
 
 
-def test_an_unconfirmed_amount_in_the_description_is_flagged(monkeypatch):
+def test_an_unconfirmed_amount_is_taken_out_of_the_description(monkeypatch):
     page_price = "The fee is $30 for each visit."
     monkeypatch.setitem(GOOD, "description", GOOD["description"] + " " + page_price)
     monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} {page_price}")
@@ -860,7 +860,8 @@ def test_an_unconfirmed_amount_in_the_description_is_flagged(monkeypatch):
     result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", GOOD)))
 
     # The amount is on the page, but the agent gave no quote that ties it to this service.
-    assert result["research"]["to_check"] == ["an amount in the description is not confirmed"]
+    assert result["llm_fields"]["llm_description"].split() == GOOD["description"].replace(page_price, "").split()
+    assert f'Removed "{page_price}": has no quote in evidence.' in result["research"]["notes"]
 
 
 def test_the_source_of_a_field_opens_at_the_pdf_page(monkeypatch):
