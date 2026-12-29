@@ -289,17 +289,21 @@ def numbers_in(text: str) -> set:
     return {number.replace(",", "").rstrip(".") for number in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
 
 
+CLOCK = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b|\b(\d{1,2}):(\d{2})\b", re.IGNORECASE)
+
+
 def _clock(match: re.Match) -> str:
+    """The time as 2359."""
+    if match[4]:
+        return f"{int(match[4]):02d}{match[5]}"
     hour = int(match[1]) % 12 + (12 if match[3].lower() == "p" else 0)
     return f"{hour:02d}{match[2] or '00'}"
 
 
 def unquoted_numbers(line: str, quotes: str) -> set:
     """Numbers in a line that its quotes don't have. 11.59pm, 11:59 PM and 2359 are the same time."""
-    clock = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b", re.IGNORECASE)
-    known = numbers_in(quotes) | {_clock(match) for match in clock.finditer(quotes)}
-    known |= {number.replace(":", "") for number in re.findall(r"\b\d{1,2}:\d{2}\b", quotes)}
-    rest = clock.sub(lambda match: "" if _clock(match) in known else match.group(), plain(line))
+    known = numbers_in(quotes) | {_clock(match) for match in CLOCK.finditer(quotes)}
+    rest = CLOCK.sub(lambda match: "" if _clock(match) in known else match.group(), plain(line))
     return numbers_in(rest) - known
 
 

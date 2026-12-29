@@ -167,9 +167,15 @@ def _read_form(form_id: str) -> Page:
     copy of the page leaves them out. A closed form still loads as a page, so only this data tells."""
     url = f"https://form.gov.sg/{form_id}"
     api = f"https://form.gov.sg/api/v3/forms/{form_id}"
-    data = requests.get(api, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_SECONDS).json()
+    try:
+        response = requests.get(api, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_SECONDS)
+        data, status = response.json(), response.status_code
+    except (requests.RequestException, ValueError):
+        data, status = {}, 0
     if not (form := data.get("form")):
-        return Page(url=url, error=f"this form is closed. Its message: {str(data.get('message') or 'none')[:400]}")
+        if status in (404, 410):
+            return Page(url=url, error=f"this form is closed. Its message: {str(data.get('message') or 'none')[:400]}")
+        return Page(url=url, error="could not check if this form is open; try once more")
     lines = [form.get("title"), (form.get("startPage") or {}).get("paragraph")]
     for item in form.get("form_fields") or []:
         lines += [item.get("title"), item.get("description")]

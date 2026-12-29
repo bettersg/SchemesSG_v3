@@ -65,6 +65,7 @@ LIVE_FIELDS = (
     "how_to_apply", "summary", "search_booster", "service_area", "status",
 )  # fmt: skip
 MAX_STEPS_WORDS = 110
+CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
@@ -143,6 +144,7 @@ class Research:
     proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
+    closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
     last_checked: Optional["Research"] = None  # copy of this state after the last full check
     links: set = field(default_factory=set)
@@ -194,7 +196,7 @@ def _bad_links(text: str, run: Research) -> Dict[str, str]:
         if _address_key(url) not in known:
             bad[url] = "is not a link on any page you opened"
         elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
-            bad[url] = "does not open, or is a closed form; open it with read_page to see its message"
+            bad[url] = "does not open, or is a form that is closed or can't be checked; open it with read_page to see"
     return bad
 
 
@@ -379,6 +381,7 @@ async def _prove(run: Research, checker) -> None:
         run.double_checked = True
     except Exception as e:
         logger.warning(f"Second check of eligibility and how_to_apply failed: {e}")
+    run.closing_removed |= any(CLOSED.search(line) for line in run.unproven)
     fields = {name: getattr(draft, name) for name in (*PROVEN_FIELDS, "description")}
     for name, text in fields.items():
         wrong = [f'"{line}" {reason}' for line, reason in run.unproven.items() if line in text]
@@ -625,7 +628,7 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
-    if any(re.search(r"\b(?:closed|ended|discontinued)\b", line, re.IGNORECASE) for line in run.unproven):
+    if run.closing_removed and not CLOSED.search(f"{value['description']} {value['eligibility']} {value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")

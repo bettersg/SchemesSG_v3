@@ -178,7 +178,8 @@ def test_a_closed_government_form_does_not_count_as_a_working_link(monkeypatch):
     old = "https://form.gov.sg/62df6ef76916ee001367010f"
     message = {"message": "Please use the new form at https://go.gov.sg/newform. Thank you.", "isPageFound": True}
     monkeypatch.setattr(web_reader, "fetch", lambda url: (old, "text/html", b"<div id=root></div>"))
-    monkeypatch.setattr(web_reader.requests, "get", lambda *_a, **_k: MagicMock(**{"json.return_value": message}))
+    reply = MagicMock(status_code=404, **{"json.return_value": message})
+    monkeypatch.setattr(web_reader.requests, "get", lambda *_a, **_k: reply)
     monkeypatch.setattr(web_reader, "exa_page_text", MagicMock(side_effect=AssertionError("an old copy must not be used")))
     monkeypatch.setattr(web_reader, "link_works", LINK_WORKS)
 
@@ -187,6 +188,10 @@ def test_a_closed_government_form_does_not_count_as_a_working_link(monkeypatch):
 
     assert not web_reader.link_works("https://go.gov.sg/oldform")
     assert "this form is closed" in shown and "https://go.gov.sg/newform" in run.links
+
+    reply.status_code, reply.json.return_value = 500, {"message": "Try again later"}
+    assert "could not check" in web_reader.read_page(old).error  # neither closed nor open
+    assert not web_reader.link_works(old)
 
 
 def test_text_shown_only_after_a_click_is_found_and_can_be_quoted():
@@ -696,6 +701,9 @@ def test_a_missing_condition_stays_known_until_the_draft_has_it(monkeypatch):
         ("Open 7am to 8pm", "Open 7am - 8 p.m.", set()),
         ("Open 7am to 9pm", "Open 7am - 8pm", {"9"}),
         ("Closed at 11.59pm", "closed at 1159", {"11.59"}),  # that is the morning
+        ("Apply by 23:59", "Apply by 11.59pm", set()),
+        ("Opens at 9am", "Opens at 9:00", set()),
+        ("Opens at 9:00", "Opens at 9am", set()),
     ],
 )
 def test_the_same_time_may_be_written_another_way(line, quote, unknown):
@@ -708,7 +716,12 @@ def test_the_reviewer_is_told_when_a_closing_line_was_removed(monkeypatch):
     result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft)))
 
     assert "closed on 13 July" not in result["llm_fields"]["how_to_apply"]
-    assert result["research"]["to_check"] == ["a line that says applications closed or the scheme ended was removed"]
+    warning = ["a line that says applications closed or the scheme ended was removed"]
+    assert result["research"]["to_check"] == warning
+
+    # Also when the agent drops the line itself after it was sent back
+    model = ScriptedModel(FIND, ("submit_draft", draft), ("revise_draft", {"how_to_apply": GOOD["how_to_apply"]}))
+    assert research(monkeypatch, model)["research"]["to_check"] == warning
 
 
 def test_an_address_in_angle_brackets_is_checked_and_made_plain(monkeypatch):
