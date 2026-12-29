@@ -22,3 +22,12 @@ export const capitalize = (str: string) =>
     .split(" ")
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase())
     .join(" ");
+
+/** The website an address belongs to, such as "sgenable.sg". Empty when it is not a web address. */
+export function siteOf(href: string): string {
+  try {
+    return new URL(href).hostname.replace(/^www\d?\./, "");
+  } catch {
+    return "";
+  }
+}

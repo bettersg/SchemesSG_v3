@@ -19,7 +19,7 @@ const scheme = (
     schemeType: needs,
     benefits: interventions,
     targetAudience: audience,
-    link: `https://example.test/${schemeId}`,
+    link: `https://${schemeId}.test`,
     ...overrides,
   });
 
@@ -57,8 +57,8 @@ describe("pickSimilarSchemes", () => {
   });
 
   it("never lists the scheme itself, an unpublished scheme, or a second listing of one already shown", () => {
-    const inactive = { ...carers, schemeId: "inactive", agency: "Closed A", link: "https://example.test/a", status: "inactive" as const };
-    const retired = { ...carers, schemeId: "retired", agency: "Closed B", link: "https://example.test/b", status: "retired" as const };
+    const inactive = { ...carers, schemeId: "inactive", agency: "Closed A", link: "https://closed-a.test", status: "inactive" as const };
+    const retired = { ...carers, schemeId: "retired", agency: "Closed B", link: "https://closed-b.test", status: "retired" as const };
     const sameLink = { ...carers, schemeId: "same-link", agency: "Reseller" };
     const copyOfSource = { ...collaborating, schemeId: "copy-of-source", agency: "Reseller B" };
 
@@ -69,14 +69,29 @@ describe("pickSimilarSchemes", () => {
   });
 
   it("shows one scheme per agency and none from the scheme's own, whatever spelling is stored", () => {
-    const own = { ...respite, schemeId: "own", agency: "Touch Community Services (TCS)", link: "https://example.test/own" };
-    const second = { ...respite, schemeId: "second", agency: "Loving Heart (LH)", link: "https://example.test/second" };
+    const own = { ...respite, schemeId: "own", agency: "Touch Community Services (TCS)", link: "https://own.test" };
+    const second = { ...respite, schemeId: "second", agency: "Loving Heart (LH)", link: "https://second.test" };
 
     expect(similarIds(collaborating, [...catalogue, own, second])).toEqual(["respite-care", "carer-support"]);
   });
 
+  it("treats two names on one website as one agency, but not two pages on a shared site", () => {
+    const at = (schemeId: string, agency: string, link: string) => ({ ...respite, schemeId, agency, link });
+
+    expect(
+      similarIds(collaborating, [
+        collaborating,
+        at("own-under-another-name", "TOUCH Youth", `${collaborating.link}/youth`),
+        at("shine", "SHINE", "https://www.shine.test/a"),
+        at("shine-again", "SHINE Children & Youth Services", "https://shine.test/b"),
+        at("page-one", "Agency One", "https://www.facebook.com/one"),
+        at("page-two", "Agency Two", "https://www.facebook.com/two"),
+      ]),
+    ).toEqual(["shine", "page-one", "page-two"]);
+  });
+
   it("stops at twelve", () => {
-    const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, agency: `Agency ${i}`, link: `https://example.test/c${i}` }));
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, agency: `Agency ${i}`, link: `https://c${i}.test` }));
 
     expect(similarIds(collaborating, [...many, legalAid, grief])).toHaveLength(12);
   });

@@ -3,6 +3,7 @@ import {
   resolveSchemeCategories,
 } from "@/lib/design-system/categories";
 import { getCatalogFilterHref } from "@/lib/catalog-filters";
+import { siteOf } from "@/lib/utils";
 import type { Scheme } from "@/types/types";
 
 /** Needs too wide to make two schemes similar on their own: a rent grant and a bursary share one. */
@@ -44,6 +45,18 @@ const agencyKey = (name: string) =>
     .replace(/\([^)]*\)/g, "")
     .replace(/[^a-z0-9]/g, "");
 
+/** Pages on these belong to whoever made them, so a shared address says nothing. */
+const SHARED_SITES = new Set(["facebook.com", "instagram.com", "linkedin.com", "sites.google.com", "docs.google.com", "forms.gle", "linktr.ee"]);
+
+/**
+ * One agency often has several names: "SHINE" and "SHINE Children & Youth
+ * Services". Its website is the same, so either one matching is enough.
+ */
+const agencyMarks = ({ agency, link }: SchemeSummary) => {
+  const site = siteOf(link);
+  return [agencyKey(agency), SHARED_SITES.has(site) ? "" : site].filter(Boolean);
+};
+
 function sharesNeed(a: SchemeSummary, b: SchemeSummary) {
   const needs = b.schemeType.filter((need) => a.schemeType.includes(need));
   if (needs.some((need) => !BROAD_NEEDS.has(need))) return true;
@@ -66,25 +79,25 @@ export function pickSimilarSchemes(
   closestIds: string[],
 ): SchemeSummary[] {
   const byId = new Map(catalogue.map((other) => [other.schemeId, other]));
-  const seenAgencies = new Set([agencyKey(scheme.agency)]);
+  const seenAgencies = new Set(agencyMarks(scheme));
   const listing = (s: SchemeSummary) => `${s.schemeName}|${s.agency}`.toLowerCase();
   const seenListings = new Set([scheme.link, listing(scheme)]);
 
   return closestIds
     .flatMap((id) => byId.get(id) ?? [])
     .filter((other) => {
-      const agency = agencyKey(other.agency);
+      const marks = agencyMarks(other);
       if (
         other.schemeId === scheme.schemeId ||
         !isListed(other) ||
         !sharesNeed(scheme, other) ||
-        seenAgencies.has(agency) ||
+        marks.some((mark) => seenAgencies.has(mark)) ||
         (other.link && seenListings.has(other.link)) ||
         seenListings.has(listing(other))
       ) {
         return false;
       }
-      seenAgencies.add(agency);
+      marks.forEach((mark) => seenAgencies.add(mark));
       seenListings.add(other.link).add(listing(other));
       return true;
     })

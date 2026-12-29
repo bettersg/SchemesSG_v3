@@ -3,7 +3,16 @@ import type {
   RawScheme,
   RawSchemeData,
   Scheme,
+  ScrapedDate,
 } from "@/types/types";
+
+/** Empty for a date we cannot read: one bad record must not stop the build. */
+function toIsoDate(value?: ScrapedDate): string {
+  const date = new Date(
+    typeof value === "string" ? value : (value?._seconds ?? NaN) * 1_000,
+  );
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
 
 export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   schemeType: rawData.scheme_type || [],
@@ -23,9 +32,7 @@ export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   contact: [],
   howToApply: "",
   eligibilityText: "",
-  lastUpdated: rawData.last_scraped_update
-    ? new Date(rawData.last_scraped_update._seconds * 1_000).toISOString()
-    : "",
+  lastUpdated: toIsoDate(rawData.last_scraped_update),
   serviceArea: "",
   status: rawData.status,
   mergedInto: rawData.merged_into,
@@ -184,7 +191,5 @@ export const mapToFullScheme = (raw: RawScheme): Scheme => ({
     (raw.service_area !== "No Service Boundaries" && raw.service_area) || "",
   status: raw.status,
   mergedInto: raw.merged_into,
-  lastUpdated: raw.last_scraped_update
-    ? new Date(raw.last_scraped_update._seconds * 1000).toISOString()
-    : "",
+  lastUpdated: toIsoDate(raw.last_scraped_update),
 });

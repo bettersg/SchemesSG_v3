@@ -2,7 +2,7 @@
 
 import styles from "./scheme-detail.module.css";
 import Link from "next/link";
-import Markdown, { defaultUrlTransform } from "react-markdown";
+import Markdown from "react-markdown";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -26,7 +26,7 @@ import SchemeTags from "@/components/schemes/scheme-tags";
 import SimilarSchemes from "@/components/schemes/similar-schemes";
 import { track } from "@/lib/analytics";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
-import { linkContacts } from "@/lib/link-contacts";
+import { keepPhoneLinks, linkContacts, phoneHref } from "@/lib/link-contacts";
 import {
   getSchemeCategory,
   resolveSchemeCategory,
@@ -41,7 +41,7 @@ import {
   sectionHeading,
 } from "@/lib/design-system/product-styles";
 import type { SchemePageData } from "@/lib/scheme-page.server";
-import { capitalize, cn } from "@/lib/utils";
+import { capitalize, cn, siteOf } from "@/lib/utils";
 import type { BranchContact, Scheme } from "@/types/types";
 
 const shell = "mx-auto w-full max-w-[68rem] px-5 sm:px-8";
@@ -65,12 +65,15 @@ const focusRing =
 // Scheme descriptions sometimes use literal bullet glyphs (• ● ‣ ·) on their
 // own blank-line-separated lines instead of Markdown list syntax, which
 // react-markdown renders as standalone paragraphs. Rewrite them into real list
-// items so they render as one tight <ul>.
+// items so they render as one tight <ul>. Some use "–", some leave out the space
+// after "•", and some indent their sub-points.
 function normalizeBulletMarkdown(text: string): string {
-  const isBullet = (line: string) => /^\s*[•●‣·]\s+/.test(line);
-  const toItem = (line: string) => line.replace(/^\s*[•●‣·]\s+/, "- ");
+  const BULLET = /^(\s*)(?:[•●‣·]\s*|–\s+)(?=\S)/;
+  const isBullet = (line: string) => BULLET.test(line);
+  const indentOf = (line: string) => BULLET.exec(line)![1].length;
   const out: string[] = [];
   let prevWasBullet = false;
+  let listIndent = 0;
 
   for (const line of text.split("\n")) {
     if (isBullet(line)) {
@@ -80,7 +83,8 @@ function normalizeBulletMarkdown(text: string): string {
       if (!prevWasBullet && prev !== undefined && prev.trim() !== "") {
         out.push("");
       }
-      out.push(toItem(line));
+      if (!prevWasBullet) listIndent = indentOf(line);
+      out.push(line.replace(BULLET, indentOf(line) > listIndent ? "  - " : "- "));
       prevWasBullet = true;
     } else if (line.trim() === "" && prevWasBullet) {
       // Swallow blank lines that merely separated bullets; keeps the list tight.
@@ -94,10 +98,6 @@ function normalizeBulletMarkdown(text: string): string {
   }
   return out.join("\n");
 }
-
-/** Markdown drops every address it does not know is safe, and it does not know "tel:". */
-const keepPhoneLinks = (url: string) =>
-  /^tel:\+?\d+$/.test(url) ? url : defaultUrlTransform(url);
 
 /** A link inside scheme text. */
 function TextLink({ href = "", children }: { href?: string; children?: ReactNode }) {
@@ -228,15 +228,7 @@ function ShareButton({ scheme, className }: { scheme: Scheme; className?: string
   );
 }
 
-/** The site a button leads to, so people can judge it before they tap. */
-function siteOf(href: string) {
-  try {
-    return new URL(href).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
+/** Names the site it opens, so people can judge it before they tap. */
 function VisitWebsiteButton({ href, showSite = true, className }: { href: string; showSite?: boolean; className?: string }) {
   const site = showSite && siteOf(href);
   return (
@@ -363,16 +355,16 @@ function ContactLink({
 
 function PhoneAndEmailLinks({ contact, only }: { contact: BranchContact; only?: "phone" | "email" }) {
   const ways = [
-    { method: "phone", scheme: "tel", icon: Phone, values: contact.phones },
-    { method: "email", scheme: "mailto", icon: Mail, values: contact.emails },
+    { method: "phone", icon: Phone, values: contact.phones },
+    { method: "email", icon: Mail, values: contact.emails },
   ] as const;
   return ways
     .filter(({ method }) => !only || method === only)
-    .flatMap(({ method, scheme, icon, values }) =>
+    .flatMap(({ method, icon, values }) =>
       (values ?? []).map((value) => (
         <ContactLink
           key={value}
-          href={`${scheme}:${value}`}
+          href={method === "phone" ? phoneHref(value) : `mailto:${value}`}
           icon={icon}
           onClick={() => track("agency_contact_click", { contact_method: method })}
         >
@@ -555,6 +547,10 @@ function SearchEntry({ schemeId }: { schemeId: string }) {
   );
 }
 
+/** Roughly how many lines a text takes in one of the two lower columns. */
+const linesOf = (text: string) =>
+  text.split("\n").reduce((lines, line) => lines + Math.ceil(line.length / 55), 0);
+
 type SchemeDetailProps = { scheme: Scheme } & SchemePageData;
 
 export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDetailProps) {
@@ -604,8 +600,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
       year: "numeric",
       timeZone: "Asia/Singapore",
     }).format(new Date(scheme.lastUpdated));
-  // Side by side from tablets up: the first on the left, whatever follows on the right.
-  const [first, ...rest] = [
+  const facts = [
     scheme.eligibilityText && (
       <TextSection
         key="who"
@@ -625,7 +620,16 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
       <ContactFacts key="contact" scheme={scheme} />
     ),
   ].filter(Boolean);
-  const hasMore = Boolean(first) || manyBranches;
+  const hasMore = facts.length > 0 || manyBranches;
+  // Side by side from tablets up: the first on the left, whatever follows on the
+  // right. Contacts go under "Who can apply" when that is clearly the shorter text.
+  const contactsLeft =
+    facts.length === 3 &&
+    linesOf(scheme.howToApply) - linesOf(scheme.eligibilityText) >= 2;
+  const place = (index: number) =>
+    index === (contactsLeft ? 1 : 0)
+      ? cn("md:row-span-2 md:row-start-1", index === 1 && "md:col-start-2")
+      : !contactsLeft && "md:col-start-2";
 
   return (
     <div
@@ -688,7 +692,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         className={cn(shell, "flex flex-col", columns)}
       >
         {/* Below desktop only the tags are left of this column, and they come first. */}
-        <aside className="lg:col-start-2 lg:row-start-1 lg:-mt-24">
+        <aside className="lg:col-start-2 lg:row-start-1 lg:-mt-24 lg:pb-7">
           <div className="hidden lg:block">
             <SchemeLogo
               agency={scheme.agency}
@@ -700,7 +704,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               {scheme.link && (
                 <VisitWebsiteButton href={scheme.link} className="flex-1 px-3 py-1.5" />
               )}
-              <ShareButton scheme={scheme} />
+              <ShareButton scheme={scheme} className="h-auto min-h-12" />
             </div>
           </div>
           <SchemeTags
@@ -783,18 +787,21 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
                 {lastUpdated}
               </Fact>
             )}
-            {!first && <MissingFacts scheme={scheme} />}
+            {facts.length === 0 && <MissingFacts scheme={scheme} />}
           </div>
         </div>
       </div>
 
       {hasMore && (
         <div className={cn(shell, "flex flex-col gap-6 pb-12 md:pb-16")}>
-          {first && (
-            <div className={cn(rule, "grid gap-x-10 gap-y-6 pt-5 md:grid-cols-2 md:pt-7 lg:gap-x-16")}>
-              <div className="min-w-0">{first}</div>
-              <div className="flex min-w-0 flex-col gap-7">
-                {rest}
+          {facts.length > 0 && (
+            <div className={cn(rule, "grid gap-x-10 gap-y-7 pt-5 md:grid-cols-2 md:grid-rows-[auto_1fr] md:pt-7 lg:gap-x-16")}>
+              {facts.map((fact, index) => (
+                <div key={index} className={cn("min-w-0", place(index))}>
+                  {fact}
+                </div>
+              ))}
+              <div className="min-w-0 empty:hidden md:col-start-2">
                 <MissingFacts scheme={scheme} />
               </div>
             </div>

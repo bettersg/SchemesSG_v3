@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 
 const buildScheme = {
   scheme_id: "fixture-public-scheme",
+  // The API sends dates in two forms: this one, and Firestore's object below.
+  last_scraped_update: "2026-12-28T10:47:39.352000+00:00",
   scheme: "Fixture Public Scheme",
   agency: "SchemesSG Test Agency",
   scheme_type: ["Community Support"],
@@ -46,6 +48,7 @@ const e2eSchemes = [
   },
   {
     scheme_id: "daily-needs-grant",
+    last_scraped_update: { _seconds: 1758460100, _nanoseconds: 0 },
     scheme: "Daily Needs Grant",
     agency: "Community Assistance Network",
     scheme_type: ["Financial Assistance"],

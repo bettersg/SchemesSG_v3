@@ -54,8 +54,10 @@ export default function SchemeLogo({
     img.style.maxWidth = `${img.naturalWidth * 2}px`;
   };
 
+  // "Ministry of Health" is MH, not MO.
   const initials = agency
     .split(" ")
+    .filter((word) => /^[\p{L}\p{N}]/u.test(word) && !/^(?:of|the|and|for|in)$/i.test(word))
     .slice(0, 2)
     .map((w) => w[0])
     .join("")

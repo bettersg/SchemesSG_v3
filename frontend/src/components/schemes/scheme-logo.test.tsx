@@ -14,6 +14,12 @@ describe("SchemeLogo", () => {
     await waitFor(() => expect(screen.queryByText("SR")).not.toBeInTheDocument());
   });
 
+  it("skips filler words in the initials", () => {
+    render(<SchemeLogo agency="Ministry of Health (MOH)" />);
+
+    expect(screen.getByText("MH")).toBeVisible();
+  });
+
   it("shows the initials for good when the logo cannot load", () => {
     render(<SchemeLogo agency="Singapore Red Cross" image="https://logos.example/gone.png" />);
 

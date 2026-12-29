@@ -12,7 +12,7 @@ import type { SimilarScheme } from "@/lib/scheme-page.server";
 import { cn } from "@/lib/utils";
 
 const arrowStyle =
-  "absolute -top-2 z-10 hidden size-11 items-center justify-center rounded-full text-(--schemes-blue-900) transition-colors hover:bg-(--schemes-blue-50) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) disabled:pointer-events-none disabled:text-(--schemes-muted-light) sm:flex xl:top-[8.25rem]";
+  "absolute -top-2 z-10 hidden size-11 items-center justify-center rounded-full text-(--schemes-blue-900) transition-colors hover:bg-(--schemes-blue-50) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) aria-disabled:cursor-default aria-disabled:text-(--schemes-muted-light) aria-disabled:hover:bg-transparent sm:flex xl:top-[8.25rem]";
 
 /**
  * A shelf of schemes for the same Need. Every cover is the same size, because a
@@ -60,7 +60,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
     <section
       id="similar"
       aria-labelledby="similar-heading"
-      className="relative scroll-mt-20"
+      className="relative scroll-mt-20 lg:scroll-mt-6"
     >
       <h2 id="similar-heading" className={cn(sectionHeading, "sm:pr-28 xl:pr-0")}>
         <Trans comment="Section heading: other schemes for the same need">
@@ -75,7 +75,8 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
               message: "Show previous schemes",
               comment: "Aria label: arrow that moves the row of similar schemes back",
             })}
-            disabled={edges.start}
+            // Not `disabled`, which drops keyboard focus when the row reaches its end.
+            aria-disabled={edges.start}
             onClick={() => page(-1)}
             className={cn(arrowStyle, "right-12 xl:right-auto xl:-left-15")}
           >
@@ -87,7 +88,7 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
               message: "Show more schemes",
               comment: "Aria label: arrow that moves the row of similar schemes forward",
             })}
-            disabled={edges.end}
+            aria-disabled={edges.end}
             onClick={() => page(1)}
             className={cn(arrowStyle, "right-0 xl:-right-15")}
           >

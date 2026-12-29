@@ -28,7 +28,7 @@ const show = () =>
 afterEach(() => vi.restoreAllMocks());
 
 describe("SimilarSchemes arrows", () => {
-  it("move the row, and stop working at each end", () => {
+  it("move the row, and at each end say so without losing keyboard focus", () => {
     layOut({ content: 2000, visible: 1000 });
     show();
     const row = screen.getByRole("list");
@@ -36,8 +36,9 @@ describe("SimilarSchemes arrows", () => {
     row.scrollBy = scrollBy;
     const next = screen.getByRole("button", { name: "Show more schemes" });
     const previous = screen.getByRole("button", { name: "Show previous schemes" });
-    expect(previous).toBeDisabled();
+    expect(previous).toHaveAttribute("aria-disabled", "true");
 
+    next.focus();
     fireEvent.click(next);
     expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 800 }));
 
@@ -45,8 +46,9 @@ describe("SimilarSchemes arrows", () => {
       row.scrollLeft = 1000;
       fireEvent.scroll(row);
     });
-    expect(next).toBeDisabled();
-    expect(previous).toBeEnabled();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveFocus();
+    expect(previous).toHaveAttribute("aria-disabled", "false");
   });
 
   it("are absent when every scheme already fits", () => {

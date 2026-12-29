@@ -119,11 +119,19 @@ describe("SchemeDetail", () => {
     expect(within(factNamed("Details")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cash assistance", "Case guidance"]);
   });
 
+  it("reads every way a record marks a bullet, and keeps sub-points under their point", () => {
+    render(page({ scheme: { ...kidneyFund, description: "Covers:\n•Taxi fares\n  • To school\n  • To work\n– Wheelchair hire" } }));
+
+    const [outer] = within(factNamed("Details")).getAllByRole("list");
+    expect([...outer.children].map((item) => item.firstChild?.textContent?.trim())).toEqual(["Taxi fares", "Wheelchair hire"]);
+    expect(within(outer).getByRole("list").textContent?.replace(/\s+/g, " ").trim()).toBe("To school To work");
+  });
+
   it("links every contact and reports calls and emails", () => {
     render(page());
 
     const phone = screen.getByRole("link", { name: "6506 2187" });
-    expect(phone).toHaveAttribute("href", "tel:6506 2187");
+    expect(phone).toHaveAttribute("href", "tel:65062187");
     fireEvent.click(phone);
     expect(track).toHaveBeenCalledWith("agency_contact_click", { contact_method: "phone" });
     expect(screen.getByRole("link", { name: "apply@nkf.example" })).toHaveAttribute("href", "mailto:apply@nkf.example");
