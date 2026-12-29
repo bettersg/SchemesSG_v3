@@ -210,7 +210,7 @@ test("a scheme page always leaves a way on: breadcrumb, one button, similar sche
   await expect(page.getByRole("link", { name: "Family Care Fund" }).filter({ visible: true })).toHaveAttribute("href", "/schemes/family-care-fund");
 });
 
-test("the footer's FAQ link opens About at the FAQ, which loads late", async ({ context, page }) => {
+test("the footer's FAQ link opens About at the FAQ", async ({ context, page }) => {
   await interceptSchemeDetailJourney(context);
   await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
   await page.locator("footer").getByRole("link", { name: "FAQ" }).click();

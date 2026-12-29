@@ -13,8 +13,8 @@ import { getCatalogCategoryPath } from "@/lib/catalog-seo";
 import { cn } from "@/lib/utils";
 
 /**
- * A plain link for an address with a section in it: About loads its sections
- * late, and Next scrolls once, before they exist. The browser waits for them.
+ * A plain link for an address with a section in it. Next ignores a second click
+ * on one, after the reader has scrolled away.
  */
 function FooterLink(props: { href: string; className: string; children: React.ReactNode }) {
   return props.href.includes("#") ? <a {...props} /> : <Link {...props} />;
