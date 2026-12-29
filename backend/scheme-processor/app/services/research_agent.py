@@ -317,7 +317,7 @@ async def _second_check(run: Research, checker, lines: List[str], first_try: boo
     """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
-    counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name])
+    counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
     failed, left_out = await check_lines(
         checker,
         draft.scheme,
@@ -358,7 +358,7 @@ async def _prove(run: Research, checker) -> None:
     amounts = amount_sentences(draft.description)
     lines = [line for name in PROVEN_FIELDS for line in claims(getattr(draft, name))] + amounts
     run.unproven.update(
-        missing_proof(lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], description=amounts)
+        missing_proof(lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, amounts)
     )
     run.unproven.update({line: "blames the provider; say who to ask instead" for line in lines if BLAME.search(line)})
     lines = [line for line in lines if line not in run.unproven and line_key(line) not in run.proven]

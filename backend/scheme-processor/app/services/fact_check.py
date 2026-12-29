@@ -57,8 +57,10 @@ no sense for their age, stage, citizenship or service is unsupported.
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
   detail, unless a reader would then wrongly think that they do, or don't, qualify.
 - partly: the line adds or changes a condition, is more certain than the page, or leaves out such a detail. So is a line
-  that rests only on a document dated two or more years ago and doesn't say so, such as "REACH's 2023 report says".
-- unsupported: no page says it, a table in the text is too jumbled to tell which row or column a figure belongs to, a page contradicts it, or the page is about a different scheme.
+  that only an older document says, when it doesn't give that document's date, such as "REACH's 2023 report says". Its age
+  doesn't matter. What matters is whether the scheme's current page, or the latest edition of a report or booklet, says
+  it: then no date is needed.
+- unsupported: no page says it, a table in the text is too jumbled to tell which row or column a figure belongs to, a page contradicts it, a newer page says otherwise, or the page is about a different scheme.
 
 For partly and unsupported, say in reason what the page says instead, in under 25 words. For partly, also write in
 correction the whole line as it should be: true to the page, in full and natural sentences, about as long as the line,
@@ -192,25 +194,31 @@ def _covers(page: str, name: str) -> bool:
     return False
 
 
-def _scope_problem(item: Evidence, pages: List[str], schemes: List[str], rule: bool) -> str:
-    """Why this quote doesn't show that the line is about this scheme, or "" when it does."""
+def _scope_problem(item: Evidence, pages: Dict[str, str], schemes: List[str], site: str, rule: bool) -> str:
+    """Why this quote doesn't show that the line is about this scheme, or "" when it does. `pages` have the quote."""
+    if item.scope == "scheme" and site and not any(
+        _host(url) == _host(site) or any(_covers(page, re.sub(r"\([^)]*\)", "", scheme)) for scheme in schemes)
+        for url, page in pages.items()
+    ):
+        return "comes from another site's page that doesn't have the scheme's name; use a page about this scheme, or remove the line"
     if item.scope == "organisation" and rule:
         return "comes from a page about the organisation, not this scheme"
     if item.scope == "general":
-        if not any(_covers(page, item.names_scheme) for page in pages):
+        if not any(_covers(page, item.names_scheme) for page in pages.values()):
             return "comes from a general page: quote the words there that name this scheme in names_scheme, or remove the line"
         if schemes and not any(names(item.names_scheme, scheme) for scheme in schemes):
             return f'comes from a general page, and "{item.names_scheme[:60]}" doesn\'t name this scheme; remove the line'
     return ""
 
 
-def about_scheme(evidence: List[Evidence], pages: Dict[str, str], schemes: List[str]) -> List[Evidence]:
+def about_scheme(evidence: List[Evidence], pages: Dict[str, str], schemes: List[str], site: str) -> List[Evidence]:
     """The entries whose page counts. The second check sees only these, so one good quote can't carry a joined line."""
-    plain_pages = [plain(page) for page in pages.values()]
+    plain_pages = {url: plain(page) for url, page in pages.items()}
     return [
         item
         for item in evidence
-        if not _scope_problem(item, [page for page in plain_pages if find_quote(page, item.quote)], schemes, rule=False)
+        if (on := {url: page for url, page in plain_pages.items() if find_quote(page, item.quote)})
+        and not _scope_problem(item, on, schemes, site, rule=False)
     ]
 
 
@@ -220,28 +228,29 @@ def missing_proof(
     pages: Dict[str, str],
     proven: set = frozenset(),
     schemes: List[str] = (),
+    site: str = "",
     description: List[str] = (),
 ) -> Dict[str, str]:
     """Lines without a real quote about this scheme, with the reason. Lines that passed the second check before are not
-    checked again. `description` lists the lines that may state facts about the organisation."""
-    plain_pages = [plain(page) for page in pages.values()]
+    checked again. `site` is the scheme's link. `description` lists the lines that may state facts about the organisation."""
+    plain_pages = {url: plain(page) for url, page in pages.items()}
     failed: Dict[str, str] = {}
     for line in lines:
         if line_key(line) in proven:
             continue
         backed = evidence_for(line, evidence)
-        found = [(item, [page for page in plain_pages if find_quote(page, item.quote)]) for item in backed]
-        scopes = [_scope_problem(item, on, schemes, line not in description) for item, on in found if on]
-        real = [item for item, on in found if on and not _scope_problem(item, on, schemes, line not in description)]
+        found = [(item, {url: page for url, page in plain_pages.items() if find_quote(page, item.quote)}) for item in backed]
+        judged = [(item, _scope_problem(item, on, schemes, site, line not in description)) for item, on in found if on]
+        real = [item for item, problem in judged if not problem]
         if not backed:
             failed[line] = "has no quote in evidence"
-        elif not scopes:
+        elif not judged:
             failed[line] = "its quote is not on any page you opened; copy the words exactly, with ... between separate parts"
         elif not real:
-            failed[line] = scopes[0]
+            failed[line] = judged[0][1]
         elif unknown := numbers_in(plain(line)) - numbers_in(" ".join(item.quote for item in real)) - {
             # A page often gives the year only in its title, or on the form it links. The second check still reads the line.
-            number for page in plain_pages for number in numbers_in(page) if re.fullmatch(r"20\d\d", number)
+            number for page in plain_pages.values() for number in numbers_in(page) if re.fullmatch(r"20\d\d", number)
         }:
             failed[line] = f"{', '.join(sorted(unknown))} is not in its quote; add an entry that quotes it"
     return failed

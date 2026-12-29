@@ -462,6 +462,23 @@ def test_a_general_page_counts_only_when_it_names_the_scheme(scope, names_scheme
     assert (reason in failed[line]) if reason else failed == {}
 
 
+@pytest.mark.parametrize(
+    ("url", "page", "counts"),
+    [
+        ("https://aic.sg/home-nursing", "A doctor must refer you.", False),
+        ("https://parent-charity.sg/our-services", "Befriending: a doctor must refer you.", True),
+        ("https://example-charity.sg/enrol", "A doctor must refer you.", True),  # the provider's own site
+    ],
+)
+def test_a_page_on_another_site_counts_only_with_the_name_of_the_scheme(url, page, counts):
+    item = Evidence(line="A doctor must refer you", quote="a doctor must refer you", url=url, scope="scheme")
+
+    failed = fact_check.missing_proof([item.line], [item], {url: page}, schemes=["Befriending"], site=LINK)
+
+    assert (failed == {}) is counts
+    assert bool(fact_check.about_scheme([item], {url: page}, ["Befriending"], LINK)) is counts
+
+
 def test_a_name_among_the_answers_to_how_did_you_hear_about_us_does_not_count():
     line, form = "Pay in full to confirm", "Pay in full to confirm. How did you  hear about us? Friends / Befriending / Others. "
     item = Evidence(line=line, quote=line, url="u", scope="general", names_scheme="Befriending")
