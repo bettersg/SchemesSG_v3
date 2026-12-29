@@ -101,7 +101,7 @@ their age, stage, citizenship or service, it is the wrong process: remove it.
   If the programme has none, use the organisation's own office. The site finds the planning area from it, so look hard:
   contact page, footer, annual report, then web_search. Empty only if you find none, or if it must stay private.
 - phone: one or two numbers for this scheme, comma-separated, written like 6251 4331 or 1800 222 0000. If the programme
-  has none, use the organisation's main line. Use the team's number and email, not those of a named staff member, when
+  has none, use the organisation's main line. Never a fax number. Use the team's number and email, not those of a named staff member, when
   the site gives both.
 - email: one or two for this scheme, comma-separated.
 - service_area: the towns served, or "No Service Boundaries".

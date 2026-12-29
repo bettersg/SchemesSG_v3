@@ -7,7 +7,6 @@ Read-only. The agent picks its own addresses, and page text can try to steer it,
 import html
 import io
 import ipaddress
-import json
 import os
 import re
 import socket
@@ -165,15 +164,19 @@ def _parse_pdf(body: bytes, url: str) -> Page:
 
 def _read_form(form_id: str) -> Page:
     """A FormSG form from the public data its page loads. The drop-downs say which schemes the form covers, and Exa's
-    copy of the page leaves them out."""
-    form = json.loads(fetch(f"https://form.gov.sg/api/v3/forms/{form_id}")[2])["form"]
+    copy of the page leaves them out. A closed form still loads as a page, so only this data tells."""
+    url = f"https://form.gov.sg/{form_id}"
+    api = f"https://form.gov.sg/api/v3/forms/{form_id}"
+    data = requests.get(api, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_SECONDS).json()
+    if not (form := data.get("form")):
+        return Page(url=url, error=f"this form is closed. Its message: {str(data.get('message') or 'none')[:400]}")
     lines = [form.get("title"), (form.get("startPage") or {}).get("paragraph")]
     for item in form.get("form_fields") or []:
         lines += [item.get("title"), item.get("description")]
         if item.get("fieldOptions"):
             lines.append(f"Choices: {' | '.join(item['fieldOptions'])}")
     text = "\n".join(dict.fromkeys(line.strip() for line in lines if line and line.strip()))
-    return Page(url=f"https://form.gov.sg/{form_id}", title=form.get("title") or "", text=text)
+    return Page(url=url, title=form.get("title") or "", text=text)
 
 
 def read_page(url: str) -> Page:
@@ -276,10 +279,10 @@ def exa_search(query: str, count: int = 6) -> List[dict]:
 
 
 def link_works(url: str) -> bool:
-    """Whether a link opens for a reader. A site that blocks us counts when Exa can read it."""
+    """Whether a link opens for a reader. A closed form doesn't. A site that blocks us counts when Exa can read it."""
     try:
-        fetch(url)
-        return True
+        form = FORM.match(fetch(url)[0])
+        return not (form and _read_form(form.group(1)).error)
     except Exception:
         return bool(is_public_url(url) and exa_page_text(url))
 

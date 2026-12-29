@@ -271,7 +271,7 @@ def missing_proof(
             failed[line] = "its quote is not on any page you opened; copy the words exactly, with ... between separate parts"
         elif not real:
             failed[line] = judged[0][1]
-        elif unknown := numbers_in(plain(line)) - numbers_in(" ".join(item.quote for item in real)) - {
+        elif unknown := unquoted_numbers(line, " ".join(item.quote for item in real)) - {
             # A page often gives the year only in its title, or on the form it links. The second check still reads the line.
             number for page in plain_pages.values() for number in numbers_in(page) if re.fullmatch(r"20\d\d", number)
         }:
@@ -287,6 +287,20 @@ def amount_sentences(text: str) -> List[str]:
 
 def numbers_in(text: str) -> set:
     return {number.replace(",", "").rstrip(".") for number in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+
+
+def _clock(match: re.Match) -> str:
+    hour = int(match[1]) % 12 + (12 if match[3].lower() == "p" else 0)
+    return f"{hour:02d}{match[2] or '00'}"
+
+
+def unquoted_numbers(line: str, quotes: str) -> set:
+    """Numbers in a line that its quotes don't have. 11.59pm, 11:59 PM and 2359 are the same time."""
+    clock = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b", re.IGNORECASE)
+    known = numbers_in(quotes) | {_clock(match) for match in clock.finditer(quotes)}
+    known |= {number.replace(":", "") for number in re.findall(r"\b\d{1,2}:\d{2}\b", quotes)}
+    rest = clock.sub(lambda match: "" if _clock(match) in known else match.group(), plain(line))
+    return numbers_in(rest) - known
 
 
 def unknown_amounts(text: str, pages: Dict[str, str]) -> List[str]:
@@ -365,7 +379,7 @@ def usable_correction(line: str, check: LineCheck, evidence: List[Evidence], pag
     if check.verdict != "partly" or not check.correction.strip():
         return ""
     cited = [plain(pages[item.url]) for item in evidence_for(line, evidence) if item.url in pages]
-    return _bare(check.correction) if numbers_in(plain(check.correction)) <= numbers_in(" ".join(cited)) else ""
+    return "" if unquoted_numbers(check.correction, " ".join(cited)) else _bare(check.correction)
 
 
 def keep_proven(text: str, failed: Dict[str, str], placeholder: str) -> str:

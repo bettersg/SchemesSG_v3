@@ -158,6 +158,10 @@ class Research:
         return "\n".join(self.pages.values())
 
 
+def _plain_link(match: re.Match) -> str:
+    return "](" + match[1].replace("(", "%28").replace(")", "%29") + ")"
+
+
 def _split(value: str) -> List[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
@@ -171,7 +175,8 @@ def _same_page(a: str, b: str) -> bool:
 
 
 def _address_key(url: str) -> str:
-    return re.sub(r"^https?://(www\.)?", "", url.lower()).split("#")[0].rstrip("/.,)")
+    url = url.lower().replace("%28", "(").replace("%29", ")")
+    return re.sub(r"^https?://(www\.)?", "", url).split("#")[0].rstrip("/.,)")
 
 
 def _unknown_contacts(text: str, run: Research, digits: str) -> List[str]:
@@ -189,7 +194,7 @@ def _bad_links(text: str, run: Research) -> Dict[str, str]:
         if _address_key(url) not in known:
             bad[url] = "is not a link on any page you opened"
         elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
-            bad[url] = "does not open"
+            bad[url] = "does not open, or is a closed form; open it with read_page to see its message"
     return bad
 
 
@@ -395,6 +400,7 @@ def _tools(run: Research, checker) -> List[StructuredTool]:
         words to look for, such as "home care eligibility subsidy". Also use find for another name of the scheme."""
         page = run.opened.get(url) or web_reader.read_page(url)
         if page.error:
+            run.links.update(re.findall(r"https?://[^\s)]+?(?=[.,]?(?:\s|$))", page.error))  # a closed form can name the new one
             return f"Could not read {url}: {page.error}"
         shown = web_reader.describe(page, PAGE_CHARS, find, run.name)  # can add hidden text to page.text
         run.opened[url] = page
@@ -443,6 +449,8 @@ def _tools(run: Research, checker) -> List[StructuredTool]:
 
     async def review(draft: SchemeDraft) -> str:
         spaced = {name: re.sub(r"[ \t\u00a0]+", " ", getattr(draft, name)) for name in ("description", *PROVEN_FIELDS)}
+        # Markdown also allows (<address>), which the link checks and Slack don't read
+        spaced = {name: re.sub(r"\]\(<([^>\s]+)>\)", _plain_link, text) for name, text in spaced.items()}
         named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
         run.draft = draft = draft.model_copy(update={**spaced, **named})
         run.problems = check_draft(run.draft, run)
@@ -617,6 +625,8 @@ def _result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
+    if any(re.search(r"\b(?:closed|ended|discontinued)\b", line, re.IGNORECASE) for line in run.unproven):
+        to_check.append("a line that says applications closed or the scheme ended was removed")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
     elif any(line in value["description"] for line in run.unproven):

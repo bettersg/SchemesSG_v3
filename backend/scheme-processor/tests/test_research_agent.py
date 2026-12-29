@@ -51,6 +51,9 @@ GOOD = {
 }
 
 
+LINK_WORKS = web_reader.link_works  # the real one; the tests below replace it
+
+
 @pytest.fixture(autouse=True)
 def boundaries(monkeypatch):
     monkeypatch.delenv("EXA_API_KEY", raising=False)
@@ -152,12 +155,13 @@ def test_a_government_form_is_read_with_its_choices_through_a_short_link(monkeyp
     replies = {
         "https://go.gov.sg/apply": f'<p id="url" data-href="https://form.gov.sg/{form_id}">You will be redirected</p>'.encode(),
         f"https://form.gov.sg/{form_id}": b"<div id=root></div>",
-        f"https://form.gov.sg/api/v3/forms/{form_id}": json.dumps({"form": form}).encode(),
+        f"https://form.gov.sg/api/v3/forms/{form_id}": {"form": form},
     }
 
     def get(url, **_kwargs):
         reply = MagicMock(is_redirect=False, status_code=200, headers={"content-type": "text/html"})
         reply.iter_content.return_value = [replies[url]]
+        reply.json.return_value = replies[url]
         reply.__enter__.return_value = reply
         return reply
 
@@ -168,6 +172,21 @@ def test_a_government_form_is_read_with_its_choices_through_a_short_link(monkeyp
 
     assert page.url == f"https://form.gov.sg/{form_id}"
     assert "Choices: Katong School | Delta School" in web_reader.describe(page, 1000, name="Delta School")
+
+
+def test_a_closed_government_form_does_not_count_as_a_working_link(monkeypatch):
+    old = "https://form.gov.sg/62df6ef76916ee001367010f"
+    message = {"message": "Please use the new form at https://go.gov.sg/newform. Thank you.", "isPageFound": True}
+    monkeypatch.setattr(web_reader, "fetch", lambda url: (old, "text/html", b"<div id=root></div>"))
+    monkeypatch.setattr(web_reader.requests, "get", lambda *_a, **_k: MagicMock(**{"json.return_value": message}))
+    monkeypatch.setattr(web_reader, "exa_page_text", MagicMock(side_effect=AssertionError("an old copy must not be used")))
+    monkeypatch.setattr(web_reader, "link_works", LINK_WORKS)
+
+    run = run_with_page()
+    shown = next(tool for tool in research_agent._tools(run, None) if tool.name == "read_page").invoke({"url": old})
+
+    assert not web_reader.link_works("https://go.gov.sg/oldform")
+    assert "this form is closed" in shown and "https://go.gov.sg/newform" in run.links
 
 
 def test_text_shown_only_after_a_click_is_found_and_can_be_quoted():
@@ -667,6 +686,39 @@ def test_a_missing_condition_stays_known_until_the_draft_has_it(monkeypatch):
     first, second = model.checked
     assert "Only a hospital can refer you" in first
     assert "Missing before:\n- A hospital refers" in second and "Only a hospital can refer you" not in second  # quicker
+
+
+@pytest.mark.parametrize(
+    ("line", "quote", "unknown"),
+    [
+        ("Closed at 11.59pm on 13 July", "13 July, 2359 Singapore time", set()),
+        ("Closed at 11.59pm on 13 July", "13 July, 11:59 PM", set()),
+        ("Open 7am to 8pm", "Open 7am - 8 p.m.", set()),
+        ("Open 7am to 9pm", "Open 7am - 8pm", {"9"}),
+        ("Closed at 11.59pm", "closed at 1159", {"11.59"}),  # that is the morning
+    ],
+)
+def test_the_same_time_may_be_written_another_way(line, quote, unknown):
+    assert fact_check.unquoted_numbers(line, quote) == unknown
+
+
+def test_the_reviewer_is_told_when_a_closing_line_was_removed(monkeypatch):
+    draft = {**GOOD, "how_to_apply": f"Applications closed on 13 July 2026.\n\n{GOOD['how_to_apply']}"}
+
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", draft)))
+
+    assert "closed on 13 July" not in result["llm_fields"]["how_to_apply"]
+    assert result["research"]["to_check"] == ["a line that says applications closed or the scheme ended was removed"]
+
+
+def test_an_address_in_angle_brackets_is_checked_and_made_plain(monkeypatch):
+    file = "https://charity.sg/form-(EN).docx"
+    monkeypatch.setattr(f"{__name__}.PAGE", f"{PAGE} [Form](https://charity.sg/form-%28EN%29.docx)")
+    steps = GOOD["how_to_apply"].replace("Call the charity's office.", f"Call the [charity's office](<{file}>).")
+
+    result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", {**GOOD, "how_to_apply": steps})))
+
+    assert "[charity's office](https://charity.sg/form-%28EN%29.docx)" in result["llm_fields"]["how_to_apply"]
 
 
 def test_a_year_may_come_from_elsewhere_on_the_quoted_page_but_no_other_number_may():
