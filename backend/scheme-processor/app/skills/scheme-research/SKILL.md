@@ -53,7 +53,9 @@ someone else" is a guess too.
 **Older sources count.** If a form, FAQ, report, news story or directory names the scheme and nothing newer disagrees, use it
 and give its date in the line, such as "The school's 2023 FAQ gives ages 7 to 16." Don't drop a rule because its source is
 old. If the current page or the latest edition says the same, quote that instead, and no date is needed. When pages disagree,
-follow the newer or more official one and say so in notes.
+follow the newer or more official one and say so in notes. But on who this provider takes, its own page beats a general page
+about the programme, even a ministry's. If a ministry gives ages 60 and above for a kind of centre, and this centre's page
+says 55 and above, write 55.
 
 **Two things may come from a general page,** because they say nothing about the scheme: the organisation's contact details,
 used only to say who to ask, and emergency or abuse helplines from an official page.
@@ -99,7 +101,8 @@ Use it only for the part that is missing, never in place of a rule or step you f
 - **phone:** one or two numbers for this scheme, comma-separated, written like 6251 4331 or 1800 222 0000. If the programme has
   none, use the organisation's main line. Never a fax number. Use the team's number and email, not those of a named staff
   member, when the site gives both.
-- **email:** one or two for this scheme, comma-separated.
+- **email:** one or two for this scheme, comma-separated. Phone and email are the provider's own, never those of another
+  organisation that takes the applications.
 - **service_area:** the towns served, or "No Service Boundaries".
 - **summary:** one or two sentences.
 - **search_booster:** comma-separated phrases people would search for, including everyday words and older names.
@@ -125,8 +128,9 @@ listing differ, or when a check says that a field is too long.
   help someone gets (income, birth year, ward class). Cover the rules that decide most cases. For a scheme that individuals
   can't apply to, say who it is for and who applies.
 - **how_to_apply:** one line on how to apply, then at most five numbered steps ("1. ") of about 15 words, then one contact line,
-  such as "Enquiries: 6251 4633 or name@example.sg". Leave a blank line before the steps and before the contact line. About 80
-  words, or up to 110 when steps differ by service. Point to the form for its own instructions.
+  such as "Enquiries: 6251 4633 or name@example.sg", with the provider's own contacts only. Put another organisation's contact
+  in the step that needs it, with that organisation's name. Leave a blank line before the steps and before the contact line.
+  About 80 words, or up to 110 when steps differ by service. Point to the form for its own instructions.
 
 **Several services in one listing.** Don't merge them into one vague rule. Where they differ in who qualifies, who refers, what
 happens next or what it costs, give each its own bullet. Shortening must not remove a condition that changes what the reader

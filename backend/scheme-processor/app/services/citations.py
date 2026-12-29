@@ -1,4 +1,4 @@
-"""Numbered links to the source of each rule and step that isn't on the listing's own page.
+"""Numbered links to the source of each rule and step quoted from any page but the listing's own.
 
     - No more than 32 weeks pregnant [1](https://charity.sg/facts.pdf#page=2 "Fact sheet for partners (2022), page 2")
 
@@ -24,7 +24,8 @@ from app.services.fact_check import (
 from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, same_page
 
 
-CITATION = re.compile(r'\s*\[\d+\]\(https?://[^\s)]+(?:\s+"[^"]*")?\)')
+# With or without the address: the model sometimes writes a bare [1]
+CITATION = re.compile(r'\s*\[\d{1,2}\](?:\(https?://[^\s)]+(?:\s+"[^"]*")?\)|(?!\())')
 MOST_PER_LINE = 2
 
 
@@ -65,8 +66,7 @@ def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source
     """Where a line comes from, other than the listing's own page."""
     found = {}
     for item in _supporting(line, evidence):
-        own = any(same_page(url, link) and find_quote(plain(page), item.quote) for url, page in run.pages.items())
-        if own or item.scope == "contact" or not _safe(item.url):
+        if same_page(item.url, link) or item.scope == "contact" or not _safe(item.url):
             continue
         page = plain(run.pages[item.url])
         number = web_reader.pdf_page(page, find_quote(page, item.quote).start())

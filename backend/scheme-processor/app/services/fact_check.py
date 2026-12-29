@@ -55,6 +55,12 @@ or abuse helpline needs only an official page that gives it.
 Then ask if it fits. Think of a typical person who meets the eligibility lines and follows the steps. A step that makes
 no sense for their age, stage, citizenship or service is unsupported.
 
+Then look for a page that disagrees. See what each other page, above all the provider's own, says on the same point, such as
+another age, level of need or way to apply. Write what differs in other_pages, with its page, and leave it empty when
+nothing does. A page that says less, or nothing, on the point doesn't disagree. The newer page is right. But on who this
+provider takes, its own page is right against a general page about the programme, even a ministry's. A line that follows the
+wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in.
+
 - supported: everything the line says is true of this scheme according to a page. The people, amounts, ages, dates and
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
   detail, unless a reader would then wrongly think that they do, or don't, qualify.
@@ -102,6 +108,7 @@ class Evidence(BaseModel):
 
 class LineCheck(BaseModel):
     line: int
+    other_pages: str = Field(description="What another page says on the same point, if it differs, and which page, in under 25 words. Else empty")
     verdict: Literal["supported", "partly", "unsupported"]
     reason: str
     correction: str
@@ -276,7 +283,8 @@ def about_scheme(evidence: List[Evidence], pages: Dict[str, str], schemes: List[
     plain_pages = {url: plain(page) for url, page in pages.items()}
     counted = []
     for item in evidence:
-        for url, page in plain_pages.items():  # the same quote can also be on a page that doesn't count
+        # The page the model named first. The same quote can be on another page, about another scheme.
+        for url, page in sorted(plain_pages.items(), key=lambda entry: entry[0] != item.url):
             if find_quote(page, item.quote) and not _scope_problem(item, {url: page}, schemes, site, rule=False):
                 counted.append(item.model_copy(update={"url": url}))
                 break
@@ -388,32 +396,38 @@ async def check_lines(
     pages: Dict[str, str],
     unquoted_from: str = "",
     was_missing: List[str] = (),
-) -> tuple[Dict[str, LineCheck], List[str]]:
-    """Second opinion on these lines, with evidence from about_scheme(). Returns (failed line -> verdict, conditions left out). Raises if the call fails.
+    own_page: str = "",
+) -> tuple[Dict[str, LineCheck], List[str], Dict[str, str]]:
+    """Second opinion on these lines, with evidence from about_scheme(). Returns (failed line -> verdict, conditions left out,
+    line -> what another page says instead). Raises if the call fails.
     `unquoted_from`, the scheme's link, adds opened pages of that site that the draft doesn't quote, to find what it dropped.
-    `was_missing` holds what an earlier check found, so it stays known without reading those pages again."""
+    `was_missing` holds what an earlier check found, so it stays known without reading those pages again.
+    `own_page` is the scheme's page in `pages`. It is always shown, so a rule from elsewhere can't contradict it unseen."""
     if not lines and not (unquoted_from or was_missing):
-        return {}, []
+        return {}, [], {}
     quotes: Dict[str, List[str]] = {}
     for item in evidence:
         if item.url in pages:
             quotes.setdefault(item.url, []).extend(filter(None, (item.quote, item.names_scheme)))
     sources = "\n\n".join(f"<page url={url!r}>\n{_excerpt(pages[url], found)}\n</page>" for url, found in quotes.items())
-    if unquoted_from:
-        for url, text in _unquoted(pages, quotes, unquoted_from).items():
-            sources += f"\n\n<page url={url!r} not quoted>\n{text}\n</page>"
+    unquoted = _unquoted(pages, quotes, unquoted_from) if unquoted_from else {}
+    if own_page and (own_page not in quotes or len(plain(pages[own_page])) > PAGE_CHARS):  # else it is there in full
+        unquoted.setdefault(own_page, visible_text(plain(pages[own_page]), UNQUOTED_CHARS, RULE_WORDS))
+    for url, text in unquoted.items():
+        sources += f"\n\n<page url={url!r} not quoted>\n{text}\n</page>"
     numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
     before = "Missing before:\n" + "\n".join(f"- {item}" for item in was_missing) + "\n\n" if was_missing else ""
     result: FactCheck = await model.with_structured_output(FactCheck).ainvoke(
         [
             SystemMessage(CHECK_PROMPT),
-            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{before}{sources}"),
+            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\nThe provider's own page: {own_page or 'not opened'}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{before}{sources}"),
         ]
     )
     verdicts = {check.line: check for check in result.lines}
-    skipped = LineCheck(line=0, verdict="unsupported", reason="was not checked", correction="")
+    skipped = LineCheck(line=0, other_pages="", verdict="unsupported", reason="was not checked", correction="")
     checked = {line: verdicts.get(i, skipped) for i, line in enumerate(lines, 1)}
-    return {line: check for line, check in checked.items() if check.verdict != "supported"}, result.missing
+    failed = {line: check for line, check in checked.items() if check.verdict != "supported"}
+    return failed, result.missing, {line: check.other_pages for line, check in checked.items() if check.other_pages.strip()}
 
 
 def usable_correction(line: str, check: LineCheck, evidence: List[Evidence], pages: Dict[str, str]) -> str:

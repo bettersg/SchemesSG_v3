@@ -363,15 +363,34 @@ def test_it_must_look_for_duplicates_and_search_before_submitting(monkeypatch):
     assert {"duplicates", "status"} <= check_draft(SchemeDraft(**GOOD), run).keys()
 
 
+@pytest.mark.parametrize(
+    ("page_email", "email", "steps", "asked"),
+    [
+        ("hi@example-charity.sg", "apply@agency.sg", "", True),
+        ("hi@example-charity.sg", "hi@example-charity.sg", "Enquiries: 6294 2350 or apply@agency.sg", True),
+        ("hi@example-charity.sg", "hi@example-charity.sg", "- Enquiries: apply@agency.sg", True),
+        ("hi@example-charity.sg", "hi@example-charity.sg", "1. Email the agency at apply@agency.sg.", False),  # named in a step
+        ("hi@mail.example-charity.sg", "hi@mail.example-charity.sg", "", False),
+        ("nobody", "apply@agency.sg", "", False),  # the provider shows no address of its own
+    ],
+)
+def test_another_organisations_email_is_not_given_as_the_providers(page_email, email, steps, asked):
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "email": email, "how_to_apply": steps}))
+    run.pages[LINK] = f"Write to {page_email}. The agency takes applications at apply@agency.sg."
+
+    assert ("contacts" in research_checks.reminders(run)) is asked
+    assert ("Check contacts: apply@agency.sg may belong" in (research_result.result(run)["research"]["notes"] or "")) is asked
+
+
 # --- The loop
 
 
 class ScriptedModel:
     """Plays back tool calls, and records which tools the loop forced. `verdict` answers the second check."""
 
-    def __init__(self, *steps, verdict=lambda line: "supported", missing=(), correction=""):
+    def __init__(self, *steps, verdict=lambda line: "supported", missing=(), correction="", other_pages=lambda line: ""):
         self.steps, self.forced, self.seen, self.checked = list(steps), [], [], []
-        self.verdict, self.missing, self.correction = verdict, list(missing), correction
+        self.verdict, self.missing, self.correction, self.other_pages = verdict, list(missing), correction, other_pages
 
     def with_structured_output(self, _schema):
         checker = MagicMock()
@@ -385,7 +404,11 @@ class ScriptedModel:
             return FactCheck(
                 lines=[
                     LineCheck(
-                        line=int(i), verdict=self.verdict(line), reason="the page differs", correction=self.correction
+                        line=int(i),
+                        other_pages=self.other_pages(line),
+                        verdict=self.verdict(line),
+                        reason="the page differs",
+                        correction=self.correction,
                     )
                     for i, line in lines
                 ],
@@ -705,6 +728,57 @@ def test_the_second_check_reads_the_page_that_counts_not_another_with_the_same_q
     item = Evidence(line="A doctor must refer you", quote="a doctor must refer you", url=other, scope="scheme")
 
     assert [entry.url for entry in fact_check.about_scheme([item], pages, ["Befriending"], LINK)] == [own]
+
+
+def test_the_page_that_the_model_named_is_used_when_the_same_words_are_on_the_schemes_page_for_another_service():
+    form = "https://charity.sg/form"
+    pages = {LINK: "Day care is for Singapore citizens or permanent residents.", form: "Befriending: Singapore citizens or permanent residents."}
+    item = Evidence(line="Citizen or PR", quote="Singapore citizens or permanent residents", url=form, scope="scheme")
+
+    assert [entry.url for entry in fact_check.about_scheme([item], pages, ["Befriending"], LINK)] == [form]
+
+
+@pytest.mark.parametrize("quoted", [True, False])
+def test_the_second_check_always_sees_the_schemes_own_page(quoted):
+    model, form = ScriptedModel(), "https://charity.sg/form"
+    item = Evidence(line="Aged 65 or above", quote="aged 65 or above", url=form, scope="scheme")
+    own = Evidence(line="Living in Rochor", quote="live in Rochor", url=LINK, scope="scheme")
+    pages = {LINK: PAGE, form: "Befriending is for people aged 65 or above."}
+
+    asyncio.run(
+        fact_check.check_lines(model, "Befriending", "", [item.line], [item, own] if quoted else [item], pages, own_page=LINK)
+    )
+
+    assert f"The provider's own page: {LINK}" in model.checked[0]
+    assert model.checked[0].count("60 years old and above") == 1
+
+
+def test_a_rule_far_from_the_quote_on_a_long_page_is_still_shown_to_the_second_check():
+    model, own = ScriptedModel(), Evidence(line="Call the office.", quote="call our office", url=LINK, scope="scheme")
+    page = "To join, call our office. " + "News of the day.\n" * 3000 + "Who is eligible: you must be 60 years old and above."
+
+    asyncio.run(fact_check.check_lines(model, "Befriending", "", [own.line], [own], {LINK: page}, own_page=LINK))
+
+    assert "you must be 60 years old" in model.checked[0]
+
+
+def test_the_reviewer_is_told_when_another_page_gives_another_amount(monkeypatch):
+    fee = "Each visit costs $60."
+    draft = {**GOOD, "description": f"{GOOD['description']} {fee}"}
+    draft["evidence"] = [*GOOD["evidence"], {"line": fee, "quote": "You must be 60 years old", "url": LINK, "scope": "scheme"}]
+    model = ScriptedModel(FIND, ("submit_draft", draft), other_pages=lambda line: "The 2026 leaflet says $70" if "$60" in line else "")
+
+    assert f'Pages disagree on "{fee}": The 2026 leaflet says $70.' in research(monkeypatch, model)["research"]["notes"]
+
+
+def test_the_reviewer_is_told_when_another_page_disagrees_with_a_rule_that_stays(monkeypatch):
+    model = ScriptedModel(
+        FIND, ("submit_draft", GOOD), other_pages=lambda line: "The ministry's page says 65." if "60" in line else ""
+    )
+
+    notes = research(monkeypatch, model)["research"]["notes"]
+
+    assert notes == 'Pages disagree on "Aged 60 or above": The ministry\'s page says 65.'
 
 
 def test_a_correction_that_was_not_applied_does_not_clear_the_wrong_line(monkeypatch):
@@ -1269,6 +1343,25 @@ def test_a_rule_from_another_page_is_cited_at_the_end_of_its_line_and_the_own_pa
     assert values["research"]["citations"] == [
         {"number": 1, "name": "Fact sheet for partners (2022), page 2", "url": f"{FACTS}#page=2"}
     ]
+
+
+def test_a_rule_quoted_from_another_page_is_cited_even_when_the_own_page_has_the_same_words():
+    run = cited_run()
+    run.pages[LINK] += " Day care: Members must be 60 years old and above."
+
+    assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
+
+
+def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():
+    run = cited_run(eligibility="- Aged 60 or above [1]\n- Living in Rochor [12]")
+    run.draft.evidence[0].line = "Aged 60 or above [1]"
+
+    run.draft = research_checks.tidy(run.draft)
+    research_checks.check_quotes(run)
+
+    assert run.unproven == {} and run.draft.eligibility == "- Aged 60 or above\n- Living in Rochor"
+    assert research_result.result(run)["llm_fields"]["eligibility"].count("[1](") == 1
+    assert citations.strip("See the [1](https://charity.sg/a b) or [form](https://charity.sg/f)").count("(") == 2  # links stay
 
 
 def test_a_source_that_the_field_already_links_by_name_is_not_cited():

@@ -9,6 +9,7 @@ from app.services import web_reader
 from app.services.extraction import extract_contacts
 from app.services.fact_check import (
     Evidence,
+    statement,
 )
 from app.services.web_reader import Page
 from pydantic import BaseModel, Field
@@ -91,6 +92,7 @@ class Research:
     proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
+    disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
     shared_steps: str = ""  # other listings with the same steps or application form
     closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
@@ -149,6 +151,25 @@ def unknown_contacts(text: str, run: Research) -> List[str]:
     found = extract_contacts(LINK.sub(r"\1", text))
     unknown = [phone for phone in found.phones if not on_page(phone, run.text)]
     return unknown + [email for email in found.emails if email.lower() not in run.text.lower()]
+
+
+def other_emails(run: Research) -> str:
+    """Emails of another organisation given as the provider's own, when the provider's pages show one of its own."""
+    draft = run.draft
+    site = (urlsplit(draft.link).hostname or "").removeprefix("www.")
+
+    def own(email: str) -> bool:
+        domain = email.split("@")[1].lower()
+        return f".{domain}".endswith(f".{site}") or f".{site}".endswith(f".{domain}")
+
+    lines = [line for line in draft.how_to_apply.splitlines() if statement(line).lower().startswith("enquir")]
+    given = extract_contacts("\n".join([draft.email, *lines])).emails
+    others = list(dict.fromkeys(email for email in given if not own(email)))
+    shown = {email for url, page in run.pages.items() if same_site(url, draft.link) for email in extract_contacts(page).emails}
+    mine = sorted(filter(own, shown))
+    if not (site and others and mine):
+        return ""
+    return f"{', '.join(others)} may belong to another organisation; {draft.agency}'s own pages show {', '.join(mine[:3])}"
 
 
 def bad_links(text: str, run: Research) -> Dict[str, str]:
