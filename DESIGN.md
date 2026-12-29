@@ -153,12 +153,14 @@ Ten semantic categories, each defined as a `bg / border / text` triplet:
 `Financial Assistance`, `Family & Children`, `Health & Wellbeing`, `Housing & Food`, `Education`, `Employment & Training`, `Seniors & Caregiving`, `Disability & Transport`, `Legal & Safety`, and `Community Support`. Applied via the `getSchemeCategoryChipClassName()` utility on `<CategoryTag>` and `<Tag>`. Specific backend scheme types retain their original labels while borrowing the mapped category color. These are wayfinding labels, not brand colors. They never appear as page backgrounds, gradients, or large fields.
 
 ### Logo Tint: one exception for scheme pages
-A scheme page takes its header color from the agency's logo, so 800 pages built from one template are easy to tell apart. `getLogoLook()` finds the hue most of the logo uses and `logoTint()` turns it into three values, set on an element as CSS variables:
-- `--tint-band`: the pale header strip and the search block that closes the page.
-- `--tint-strong`: the half round behind a cover on the similar schemes shelf, and hover.
-- `--tint-text`: small text and icons on the other two.
+A scheme page takes its header color from the agency's logo, so 800 pages built from one template are easy to tell apart. `getLogoLook()` finds up to four separate hues in the logo, most used first. The first becomes three values, set on an element as CSS variables by `logoTint()`:
+- `--tint-band`: tags that move within the page, the pinned title strip, and the flat color under a glow.
+- `--tint-strong`: highlights in scheme text, the line between steps, and hover.
+- `--tint-text`: small text, icons and step numbers.
 
-**The Our-Lightness Rule.** Only the hue comes from the logo. Lightness and strength are fixed, so text contrast never depends on the artwork (a unit test checks every hue against 4.5:1). Reds get less strength because they read as an alarm first. Black, grey, missing and unreadable logos use the Schemes.sg blue. The tint is identity, not meaning: the kind of help is still said in words, and category colors stay on chips.
+**The Glow.** All the hues together make a pale glow, as soft lights that blend: `headerGlow()` behind the name, `closingGlow()` behind the search box, and `coverGlow()` in the half round behind each similar scheme. It is plain CSS, so it costs no image and no script. A logo of one color glows into the hues beside it, never further than 34 degrees. A logo with no color borrows the blue and orange of the Schemes.sg logo. Keep it pale: at full strength it reads as decoration and competes with the text.
+
+**The Our-Lightness Rule.** Only the hue comes from the logo. Lightness and strength are fixed, so text contrast never depends on the artwork (a unit test checks every pair of hues against 4.5:1). Reds get less strength because they read as an alarm first. Black, grey, missing and unreadable logos use the Schemes.sg blue for text and tags. The tint is identity, not meaning: the kind of help is still said in words, and category colors stay on chips.
 
 ### Neutral
 - **Page Background** (`#fafafa`, `--schemes-bg`): Warm off-white. The page itself.
@@ -262,8 +264,8 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 
 ### Scheme Page
 Plain text on white, after Libby's title page. No panels, tabs or section menu.
-- **Header:** a slim strip in the logo tint: breadcrumb, name (Headline), agency (Body).
-- **Details first:** the summary (semibold) and the full details open the page as one block at 18px, 17px on phones, with no label. They matter most, so nothing is cut off or hidden behind "read more". A summary over about 25 words is not bold. Phones, emails and web addresses typed in the text become links.
+- **Header:** the logo glow behind breadcrumb, name (Lexend 40px, 28px on phones; 30px and 24px when over 60 characters) and agency. A white half round stands behind the logo, the shape behind every similar scheme's cover, and rises once as the page opens.
+- **Details first:** the summary (semibold) and the full details open the page as one block at 18px, 17px on phones, with no label. They matter most, so nothing is cut off or hidden behind "read more". A summary over about 25 words is not bold. Phones, emails and web addresses typed in the text become links. Amounts, ages and waiting times are highlighted (`markKeyFacts()`), strictly: a wrong highlight misleads, a missed one costs nothing. Numbered steps are joined by a line.
 - **Everything else** is 16px. Short facts are a muted 14px label with the answer beside it, ending with the month the record last changed. "Who can apply", "How to apply" and "Contact details" use the same heading as "Similar schemes", because headings are the only signposts. From tablets up, "Who can apply" sits beside "How to apply" and the contacts, across the full page width, so neither side is left empty. Contacts move under "Who can apply" when that is clearly the shorter text. More than two branches go across the page too. When details are missing, one "Not listed yet" row says which and points to the agency.
 - **Tamil:** labels sit above their answers below 1024px, because they are long single words.
 - **Other languages:** one line at the top says the details are in English and links to our chat, with the scheme's name typed in but not sent. The chat answers in the visitor's language.
@@ -419,7 +421,7 @@ as debt, not precedent, when extending the brand surface:
 ### Don't:
 - **Don't** use the gov.sg starchy template. No navy-and-white officialese, no dense policy paragraphs, no mandatory-looking forms.
 - **Don't** use the charity sympathy aesthetic. No stock photos of grief, no donation-CTA framing, no pity hierarchy. We are a wayfinding tool, not a fundraiser.
-- **Don't** reach for SaaS hype: no neon gradients, glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
+- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages is the one gradient), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
 - **Don't** ship identical icon-heading-text card grids. The library is not a SaaS pricing page.
 - **Don't** use `border-left` greater than 1px as a colored accent stripe on cards or callouts. Use a full border or a background tint instead.
 - **Don't** apply gradient text via `background-clip: text`. Solid color, weight contrast.

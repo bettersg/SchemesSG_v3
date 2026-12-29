@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logoTint } from "./logo-tint";
+import { closingGlow, coverGlow, glowColour, headerGlow, logoTint } from "./logo-tint";
 
 /** The two theme colours a page without a logo colour uses, from globals.css. */
 const THEME: Record<string, string> = {
@@ -38,14 +38,36 @@ const contrast = (one: string, two: string) => {
 
 describe("logoTint", () => {
   it("keeps text readable on the header whatever colour the logo is", () => {
-    for (const hue of [null, ...Array.from({ length: 72 }, (_, i) => i * 5)]) {
-      const tint = logoTint(hue);
-      for (const ground of [tint["--tint-band"], tint["--tint-strong"]]) {
+    const everyHue = Array.from({ length: 72 }, (_, i) => i * 5);
+    // Any two colours can meet in one logo, so text of one stands on the light of the rest.
+    const glows = everyHue.map((hue) => glowColour(hue));
+    for (const hue of [undefined, ...everyHue]) {
+      const tint = logoTint(hue === undefined ? [] : [hue]);
+      for (const ground of [tint["--tint-band"], tint["--tint-strong"], ...glows]) {
         expect(contrast(tint["--tint-text"], ground), `text at hue ${hue}`).toBeGreaterThanOrEqual(4.5);
         // The scheme's name is --schemes-blue-900.
         expect(contrast("#042c53", ground), `name at hue ${hue}`).toBeGreaterThanOrEqual(4.5);
       }
       expect(contrast("#ffffff", tint["--tint-text"]), `icon at hue ${hue}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("the glow", () => {
+  const huesIn = (glow: string) => [...glow.matchAll(/oklch\(\S+ \S+ ([\d.]+) \/ /g)].map((match) => Number(match[1]));
+
+  it("uses the logo's own colours, with the main one behind the logo", () => {
+    expect(huesIn(headerGlow([260, 130, 25, 90]))).toEqual([260, 25, 130, 90]);
+    expect(huesIn(coverGlow([260, 130]))).toEqual([260, 130, 260]);
+  });
+
+  it("stays near the only colour of a logo that has one, across 0 degrees too", () => {
+    for (const hue of huesIn(headerGlow([10]))) {
+      expect(Math.min(Math.abs(hue - 10), 360 - Math.abs(hue - 10))).toBeLessThanOrEqual(34);
+    }
+  });
+
+  it("borrows the blue and orange of our own logo when a logo has no colour", () => {
+    expect(new Set([...huesIn(headerGlow([])), ...huesIn(closingGlow([]))])).toEqual(new Set([255, 62]));
   });
 });

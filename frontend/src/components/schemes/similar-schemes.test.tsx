@@ -9,7 +9,7 @@ const schemes = Array.from({ length: 12 }, (_, i) => ({
   agency: `Agency ${i}`,
   image: "",
   summary: "",
-  look: { hue: null, onDark: false },
+  look: { hues: [], onDark: false },
 }));
 
 /** jsdom has no layout, so give the row a width and a scroll position. */

@@ -39,7 +39,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const NO_LOOK = { hue: null, onDark: false };
+const NO_LOOK = { hues: [], onDark: false };
 
 const kidneyFund = makeScheme({
   schemeId: "kidney-fund",
@@ -66,7 +66,7 @@ const kidneyFund = makeScheme({
 
 const similar = [
   { schemeId: "dialysis", schemeName: "Peritoneal Dialysis", agency: "Kidney Dialysis Foundation", image: "", summary: "Dialysis at home.", look: NO_LOOK },
-  { schemeId: "cancer", schemeName: "Cancer Care Fund", agency: "Singapore Cancer Society", image: "", summary: "", look: { hue: 25, onDark: false } },
+  { schemeId: "cancer", schemeName: "Cancer Care Fund", agency: "Singapore Cancer Society", image: "", summary: "", look: { hues: [25], onDark: false } },
 ];
 
 const tags: SchemeTag[] = [

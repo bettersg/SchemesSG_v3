@@ -34,7 +34,7 @@ import {
   resolveSchemeCategory,
 } from "@/lib/design-system/categories";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
-import { logoTint } from "@/lib/design-system/logo-tint";
+import { closingGlow, headerGlow, logoTint } from "@/lib/design-system/logo-tint";
 import { timeout as motionTimeout } from "@/lib/design-system/motion";
 import {
   productButtonProminent,
@@ -43,6 +43,7 @@ import {
   sectionHeading,
 } from "@/lib/design-system/product-styles";
 import { useChat } from "@/providers/chat-provider";
+import { markKeyFacts } from "@/lib/mark-key-facts";
 import type { SchemePageData } from "@/lib/scheme-page.server";
 import { capitalize, cn, siteOf } from "@/lib/utils";
 import type { BranchContact, Scheme } from "@/types/types";
@@ -62,6 +63,8 @@ const englishText = "text-base leading-relaxed";
 const leadText = "text-[1.0625rem] leading-relaxed text-(--schemes-ink) md:text-lg md:leading-relaxed";
 /** Longer than about 25 words, a summary is a paragraph, and bold paragraphs are hard to read. */
 const MAX_BOLD_SUMMARY = 160;
+/** A name longer than this would take four lines at the full size. */
+const LONG_NAME = 60;
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600)";
 
@@ -136,7 +139,7 @@ function OpensInNewTab() {
 function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
     <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
-      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks}>
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[markKeyFacts]}>
         {linkContacts(normalizeBulletMarkdown(text))}
       </Markdown>
     </div>
@@ -668,7 +671,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
 
   return (
     <div
-      style={logoTint(look.hue)}
+      style={logoTint(look.hues)}
       className={cn(
         productPageShell,
         "relative bg-(--schemes-surface) max-lg:scroll-pb-16 motion-safe:scroll-smooth lg:scroll-pt-14",
@@ -678,14 +681,22 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         {scheme.link && !actionsInView && <PinnedTitle scheme={scheme} />}
       </div>
 
-      <header className="bg-(--tint-band)">
-        <div className={shell}>
+      <header className="overflow-hidden bg-(--tint-band)" style={{ background: headerGlow(look.hues) }}>
+        <div className={cn(shell, "relative")}>
+          {/* The half round behind every cover on the similar schemes shelf, here behind this one. */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              styles.arch,
+              "absolute bottom-0 right-1 h-[7.25rem] w-28 rounded-t-full bg-white/50 sm:right-4 lg:right-[6.5rem] lg:h-46 lg:w-60 xl:-right-2 xl:h-50 xl:w-88",
+            )}
+          />
           <nav
             aria-label={t({
               message: "Breadcrumb",
               comment: "Aria label for the breadcrumb navigation at the top of the scheme page",
             })}
-            className="flex items-center gap-1 pt-1 text-sm text-(--tint-text) md:pt-3"
+            className="relative flex items-center gap-1 pt-1 text-sm text-(--tint-text) md:pt-3"
           >
             <Link href="/catalog" className={crumb}>
               <Trans comment="Breadcrumb: link to the main catalog page">
@@ -701,13 +712,21 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               </>
             )}
           </nav>
-          <div className={cn("flex items-start justify-between gap-4 pb-5 pt-1 lg:pb-6 lg:pt-9", columns)}>
+          <div className={cn("relative flex items-end justify-between gap-4 pb-5 pt-3 lg:pb-9 lg:pt-12", columns)}>
             <div lang="en" className="min-w-0">
-              <h1 className="font-(family-name:--font-head) text-2xl font-semibold leading-tight text-pretty wrap-break-word text-(--schemes-blue-900)">
+              <h1
+                className={cn(
+                  "font-(family-name:--font-head) font-semibold text-pretty wrap-break-word text-(--schemes-blue-900)",
+                  scheme.schemeName.length > LONG_NAME
+                    ? "text-2xl lg:text-3xl"
+                    : "text-[1.75rem] lg:text-[2.5rem]",
+                  "leading-[1.15] lg:leading-[1.15]",
+                )}
+              >
                 {hasName ? scheme.schemeName : scheme.agency}
               </h1>
               {hasName && scheme.agency && scheme.agency !== scheme.schemeName && (
-                <p className="mt-1.5 text-base text-(--tint-text)">
+                <p className="mt-1.5 text-base text-(--tint-text) lg:text-lg">
                   {scheme.agency}
                 </p>
               )}
@@ -856,7 +875,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         </div>
       )}
 
-      <section aria-labelledby="search-heading" className="bg-(--tint-band)">
+      <section aria-labelledby="search-heading" className="bg-(--tint-band)" style={{ background: closingGlow(look.hues) }}>
         <div className={cn(shell, "py-12 md:py-14")}>
           <h2 id="search-heading" className={sectionHeading}>
             <Trans comment="Heading above the search box at the end of a scheme page, for people this scheme does not suit">

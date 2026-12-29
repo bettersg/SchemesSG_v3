@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import SchemeLogo from "@/components/schemes/scheme-logo";
 import { track } from "@/lib/analytics";
-import { logoTint } from "@/lib/design-system/logo-tint";
+import { coverGlow } from "@/lib/design-system/logo-tint";
 import { sectionHeading } from "@/lib/design-system/product-styles";
 import type { SimilarScheme } from "@/lib/scheme-page.server";
 import { cn } from "@/lib/utils";
@@ -103,7 +103,6 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
         {schemes.map(({ schemeId, schemeName, agency, image, summary, look }, index) => (
           <li
             key={schemeId}
-            style={logoTint(look.hue)}
             className="w-38 shrink-0 snap-start sm:w-44.5"
           >
             <Link
@@ -122,7 +121,10 @@ export default function SimilarSchemes({ schemes }: { schemes: SimilarScheme[] }
                 aria-hidden="true"
                 className="relative flex h-36 items-end justify-center pb-3 sm:h-40"
               >
-                <span className="absolute inset-x-0 bottom-0 h-[58%] rounded-[4.75rem_4.75rem_0.5rem_0.5rem] bg-[color-mix(in_oklab,var(--tint-strong)_65%,white)] sm:rounded-[5.5rem_5.5rem_0.5rem_0.5rem]" />
+                <span
+                  className="absolute inset-x-0 bottom-0 h-[58%] rounded-[4.75rem_4.75rem_0.5rem_0.5rem] bg-(--tint-band) sm:rounded-[5.5rem_5.5rem_0.5rem_0.5rem]"
+                  style={{ background: coverGlow(look.hues) }}
+                />
                 <SchemeLogo
                   agency={agency}
                   image={image}

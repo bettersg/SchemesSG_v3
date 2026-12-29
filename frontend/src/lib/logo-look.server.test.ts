@@ -55,7 +55,7 @@ describe("getLogoLook", () => {
       ),
     );
 
-    const { hue, onDark } = await getLogoLook(nextUrl());
+    const { hues: [hue], onDark } = await getLogoLook(nextUrl());
 
     // Red sits near 25 degrees in OKLCH, blue near 260.
     expect(hue).toBeGreaterThan(15);
@@ -63,12 +63,31 @@ describe("getLogoLook", () => {
     expect(onDark).toBe(false);
   });
 
+  it("lists every separate colour, most used first, and not two shades of one", async () => {
+    serve(
+      await logo(
+        WHITE,
+        { colour: [30, 90, 200], width: 90 },
+        { colour: [120, 200, 20], width: 50 },
+        { colour: [70, 120, 215], width: 40 },
+        { colour: [220, 40, 40], width: 2 },
+      ),
+    );
+
+    const { hues } = await getLogoLook(nextUrl());
+
+    // Blue, then lime. Not the lighter blue, nor the speck of red.
+    expect(hues).toHaveLength(2);
+    expect(Math.abs(hues[0] - 262)).toBeLessThan(15);
+    expect(Math.abs(hues[1] - 130)).toBeLessThan(15);
+  });
+
   it("averages across 0 degrees, where pinks meet reds", async () => {
     serve(await logo(WHITE, { colour: [226, 0, 122], width: 90 }));
 
-    const { hue } = await getLogoLook(nextUrl());
+    const { hues: [hue] } = await getLogoLook(nextUrl());
 
-    expect(hue! > 340 || hue! < 15).toBe(true);
+    expect(hue > 340 || hue < 15).toBe(true);
   });
 
   it("has no colour for a black and grey logo", async () => {
@@ -80,13 +99,13 @@ describe("getLogoLook", () => {
       ),
     );
 
-    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: false });
+    expect(await getLogoLook(nextUrl())).toEqual({ hues: [], onDark: false });
   });
 
   it("asks for a dark tile when a transparent logo is drawn in white", async () => {
     serve(await logo(CLEAR, { colour: WHITE, width: 70 }));
 
-    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: true });
+    expect(await getLogoLook(nextUrl())).toEqual({ hues: [], onDark: true });
   });
 
   it.each([
@@ -102,13 +121,13 @@ describe("getLogoLook", () => {
   ])("falls back to no colour when the logo %s", async (_, arrange) => {
     arrange();
 
-    expect(await getLogoLook(nextUrl())).toEqual({ hue: null, onDark: false });
+    expect(await getLogoLook(nextUrl())).toEqual({ hues: [], onDark: false });
   });
 
   it.each(["", "http://agency.test/logo.png", "https://127.0.0.1/logo.png", "https://localhost/logo.png", "https://metadata.google.internal/logo.png", "file:///etc/passwd", "not a url"])(
     "never requests %j",
     async (url) => {
-      expect(await getLogoLook(url)).toEqual({ hue: null, onDark: false });
+      expect(await getLogoLook(url)).toEqual({ hues: [], onDark: false });
       expect(fetch).not.toHaveBeenCalled();
     },
   );
@@ -117,7 +136,7 @@ describe("getLogoLook", () => {
     const [working, dead] = [nextUrl(), nextUrl()];
     serve(await logo(WHITE, { colour: [30, 90, 200], width: 80 }));
     await getLogoLook(working);
-    expect((await getLogoLook(working)).hue).toBeGreaterThan(240);
+    expect((await getLogoLook(working)).hues[0]).toBeGreaterThan(240);
 
     vi.mocked(fetch).mockRejectedValue(new TypeError("fetch failed"));
     await getLogoLook(dead);

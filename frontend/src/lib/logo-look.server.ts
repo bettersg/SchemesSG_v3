@@ -11,13 +11,13 @@ sharp.concurrency(1);
 
 /** What a scheme page takes from an agency's logo. */
 export type LogoLook = {
-  /** OKLCH hue of the colour most of the logo uses. Null for black, grey, missing or unreadable logos. */
-  hue: number | null;
-  /** The logo is white on transparent, so it needs a dark tile to be seen. */
+  /** OKLCH hues of its separate colours, most used first. Empty for black, grey, missing or unreadable logos. */
+  hues: number[];
+  /** The logo is white on transparent, so it has to be drawn dark to be seen. */
   onDark: boolean;
 };
 
-const NO_LOOK: LogoLook = { hue: null, onDark: false };
+const NO_LOOK: LogoLook = { hues: [], onDark: false };
 const SAMPLE_PX = 64;
 const MAX_BYTES = 2_000_000;
 const MAX_PIXELS = 16_000_000;
@@ -25,6 +25,9 @@ const TIMEOUT_MS = 4_000;
 const MONTH_SECONDS = 2_592_000;
 /** Hue is counted in 10 degree steps, then averaged over the winner and its neighbours. */
 const BINS = 36;
+const MAX_HUES = 4;
+/** Hues closer than this, in steps, are shades of one colour. */
+const SAME_COLOUR = 4;
 
 /**
  * Logo addresses come from reviewed scheme records but point at about 250 other
@@ -84,29 +87,35 @@ function readPixels(rgba: Buffer): LogoLook {
   const ink = visible - nearWhite;
   // A speck of colour in a black logo is not the logo's colour.
   if (onDark || coloured < 12 || coloured < ink * 0.06) {
-    return { hue: null, onDark };
+    return { hues: [], onDark };
   }
 
   const around = (bin: number) =>
     [-1, 0, 1].map((step) => (bin + step + BINS) % BINS);
   const total = (bin: number) =>
     around(bin).reduce((sum, near) => sum + bins[near], 0);
-  const peak = bins.reduce(
-    (best, _, bin) => (total(bin) > total(best) ? bin : best),
-    0,
-  );
-  // Averaged as angles, because 359 and 1 are neighbours.
-  let x = 0;
-  let y = 0;
-  for (const bin of around(peak)) {
-    const angle = ((bin + 0.5) * 2 * Math.PI) / BINS;
-    x += bins[bin] * Math.cos(angle);
-    y += bins[bin] * Math.sin(angle);
+  const hues: number[] = [];
+  while (hues.length < MAX_HUES) {
+    const peak = bins.reduce(
+      (best, _, bin) => (total(bin) > total(best) ? bin : best),
+      0,
+    );
+    // After the first, a colour has to be more than a speck or a soft edge.
+    if (hues.length > 0 && total(peak) < Math.max(12, coloured * 0.07)) break;
+    // Averaged as angles, because 359 and 1 are neighbours.
+    let x = 0;
+    let y = 0;
+    for (const bin of around(peak)) {
+      const angle = ((bin + 0.5) * 2 * Math.PI) / BINS;
+      x += bins[bin] * Math.cos(angle);
+      y += bins[bin] * Math.sin(angle);
+    }
+    hues.push(Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360));
+    for (let step = -SAME_COLOUR; step <= SAME_COLOUR; step += 1) {
+      bins[(peak + step + BINS) % BINS] = 0;
+    }
   }
-  return {
-    hue: Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360),
-    onDark: false,
-  };
+  return { hues, onDark: false };
 }
 
 /** Null as soon as the body passes the limit: a size header can be absent or wrong. */
@@ -178,7 +187,8 @@ const readLogo = unstable_cache(
       const pixels = await toPixels(image).catch(() => null);
       return pixels ? readPixels(pixels) : NO_LOOK;
     }),
-  ["logo-look"],
+  // Named for what is stored, so an answer kept by an older version is not reused.
+  ["logo-hues"],
   { revalidate: MONTH_SECONDS },
 );
 
