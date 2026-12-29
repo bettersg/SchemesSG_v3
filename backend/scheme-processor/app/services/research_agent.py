@@ -19,8 +19,10 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.services import web_reader
-from app.services.research_draft import DraftChanges, Research, SchemeDraft, is_address, result
+from app.services.citations import strip
+from app.services.research_draft import DraftChanges, Research, SchemeDraft, is_address
 from app.services.research_hooks import CodeChecks, Limits, SecondReader, Skill, Verdict, turns
+from app.services.research_result import result
 from langchain.agents import create_agent
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage, HumanMessage
@@ -48,7 +50,8 @@ Follow the research rules below. You work alone, with these tools:
   long document, or another name of the scheme, call it again with find. Open several pages in one step.
 - web_search (when you have it) finds pages. Its results are leads only: open a page before you use its facts.
 - find_listed_schemes finds listings that may be the same scheme. Call it with the scheme name and again with the organisation.
-- submit_draft hands in the draft. It is checked at once: fix only what comes back, with revise_draft.
+- submit_draft hands in the draft. It is checked at once: fix only what comes back, with revise_draft. Numbered citations are
+  added for you from the evidence, so don't write them. Give each source a name instead.
 - read_skill_file opens a reference file that the rules point to.
 
 You have about ten steps."""
@@ -167,6 +170,7 @@ def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict]
     if live:
         values = {k: live.get(k) for k in LIVE_FIELDS}
         values["description"] = live.get("llm_description") or live.get("description")
+        values |= {k: strip(live.get(k)) for k in ("eligibility", "how_to_apply")}
         parts.append(f"This is an update of a live listing:\n{json.dumps(values, ensure_ascii=False, default=str)}")
     if request_note:
         parts.append(f"Note with the request: {request_note[:1000]}")

@@ -4,6 +4,7 @@ Slack Block Kit builders for new scheme review workflow.
 Builds messages for new scheme submission notifications.
 """
 
+import re
 from typing import Any, Dict
 
 
@@ -130,6 +131,15 @@ def build_scheme_review_message(
     notes = research_text(research) if processed_data.get("research") else ""
     if notes:
         blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": f"*Research notes:*\n{notes}"}})
+
+    if sources := (processed_data.get("research") or {}).get("citations"):
+        shown = "*Sources not on the scheme page:*"
+        for source in sources:
+            name = re.sub(r"[<>|]", " ", source["name"]).replace("&", "&amp;")
+            item = f"\n<{source['url']}|[{source['number']}] {name}>"
+            if len(shown) + len(item) <= 2900:  # Slack refuses a longer block
+                shown += item
+        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": shown}})
 
     if scraped_text and not notes and not scraped_text.startswith(("HTTP Error:", "Scraping Error:")):
         blocks.append(

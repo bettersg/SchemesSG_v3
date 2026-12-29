@@ -144,6 +144,12 @@ such as the [Singapore Hospice Council e-form](https://www.singaporehospice.org.
 - Link each target once. Most belong in how_to_apply; keep them out of the first paragraph of the description.
 - Don't link emails, phone numbers or the listing's own link, unless a step needs that exact page.
 
+**Citations.** A rule or step that comes from anywhere other than the listing's own link carries a small number that opens its
+source, at the end of the line. Only eligibility and how_to_apply have them, never the description. Give each source a name
+that the reader understands: what the document is, with its year, such as "Fact sheet for community partners (2022)". If your
+tools add the numbers from the proof, don't write them. If you write the text yourself, follow
+[citations.md](references/citations.md).
+
 ## For the reviewer
 
 - **concern:** "duplicate" when a listed scheme is the same programme, or its text and link now cover the same service.

@@ -91,6 +91,10 @@ class Evidence(BaseModel):
         "this scheme as one it covers. organisation: a fact about the organisation, for the description only. contact: "
         "the line only tells people to contact the provider. safety: an emergency or abuse helpline from an official page"
     )
+    source_name: str = Field(
+        default="", description="What the source is, for the public, with its year if it has one, such as "
+        "Fact sheet for community partners (2022)"
+    )
     names_scheme: str = Field(
         default="", description="Needed for general: the words on that page that name this scheme, copied exactly"
     )

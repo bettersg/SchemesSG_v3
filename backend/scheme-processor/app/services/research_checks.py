@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
+from app.services.citations import strip
 from app.services.extraction import is_generic_email
 from app.services.fact_check import (
     ASK,
@@ -33,6 +34,7 @@ from app.services.fact_check import (
 )
 from app.services.research_draft import (
     CLOSED,
+    FORM_CHARS,
     LINK,
     MAX_STEPS_WORDS,
     SAYS_CLOSED,
@@ -49,7 +51,6 @@ from app.services.research_draft import (
 from loguru import logger
 
 
-FORM_CHARS = 2900  # the Slack form cuts a longer field off
 PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:/\S*)?", re.IGNORECASE)
 CLOSING_DATE = re.compile(
     r"\b(?:deadline|clos(?:e|es|ed|ing)|submit[^.\n]{0,40} (?:by|before)|appl(?:y|ications?)[^.\n]{0,40} (?:by|before|until))\b"
@@ -69,8 +70,8 @@ def _plain_link(match: re.Match) -> str:
 
 
 def tidy(draft: SchemeDraft) -> SchemeDraft:
-    """Even spacing, plain links, and advice to ask that names the provider."""
-    spaced = {name: re.sub(r"[ \t\u00a0]+", " ", getattr(draft, name)) for name in ("description", *PROVEN_FIELDS)}
+    """Even spacing, plain links, and advice to ask that names the provider. Citations are added at the end, by code."""
+    spaced = {name: re.sub(r"[ \t\u00a0]+", " ", strip(getattr(draft, name))) for name in ("description", *PROVEN_FIELDS)}
     # Markdown also allows (<address>), which the link checks and Slack don't read
     spaced = {name: re.sub(r"\]\(<([^>\s]+)>\)", _plain_link, text) for name, text in spaced.items()}
     # An address with brackets in it, such as form-(EN).docx, would be cut at the first closing one
@@ -319,7 +320,7 @@ def shared_steps(run: Research) -> str:
     forms = {address_key(url) for _, url in LINK.findall(text) if re.search(r"form|apply|enrol|regist", url, re.IGNORECASE)}
     found = []
     for scheme_id, scheme in run.listed.items():
-        theirs = str(scheme.get("how_to_apply") or "")
+        theirs = strip(scheme.get("how_to_apply"))
         if scheme_id in (run.target_id, run.draft.duplicate_of) or not theirs:
             continue
         same = sum(any(len(a & b) >= 0.75 * len(a | b) for b in _steps(theirs)) for a in mine)
