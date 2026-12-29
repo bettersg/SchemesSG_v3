@@ -6,14 +6,6 @@ import { getCatalogFilterHref } from "@/lib/catalog-filters";
 import { siteOf } from "@/lib/utils";
 import type { Scheme } from "@/types/types";
 
-/** Needs too wide to make two schemes similar on their own: a rent grant and a bursary share one. */
-const BROAD_NEEDS = new Set([
-  "Financial Assistance",
-  "Low Income",
-  "General Public Support",
-  "Community Funding",
-  "Referral and Information Services",
-]);
 const MAX_SIMILAR = 12;
 const MAX_AUDIENCE_TAGS = 3;
 
@@ -28,7 +20,6 @@ export type SchemeSummary = Pick<
   | "link"
   | "status"
   | "schemeType"
-  | "benefits"
   | "targetAudience"
 >;
 
@@ -57,21 +48,9 @@ const agencyMarks = ({ agency, link }: SchemeSummary) => {
   return [agencyKey(agency), SHARED_SITES.has(site) ? "" : site].filter(Boolean);
 };
 
-function sharesNeed(a: SchemeSummary, b: SchemeSummary) {
-  const needs = b.schemeType.filter((need) => a.schemeType.includes(need));
-  if (needs.some((need) => !BROAD_NEEDS.has(need))) return true;
-  return (
-    needs.length > 0 &&
-    b.benefits.some(
-      (benefit) => a.benefits.includes(benefit) && !benefit.includes("(general)"),
-    )
-  );
-}
-
 /**
- * Schemes that address the same Need, in the order search ranks them. One per
- * agency and none from the scheme's own, so no logo repeats. Short or empty
- * rather than padded.
+ * The schemes the API found similar enough, best match first: one per agency and
+ * none from the scheme's own, so no logo repeats. Short or empty, never padded.
  */
 export function pickSimilarSchemes(
   scheme: SchemeSummary,
@@ -90,7 +69,6 @@ export function pickSimilarSchemes(
       if (
         other.schemeId === scheme.schemeId ||
         !isListed(other) ||
-        !sharesNeed(scheme, other) ||
         marks.some((mark) => seenAgencies.has(mark)) ||
         (other.link && seenListings.has(other.link)) ||
         seenListings.has(listing(other))

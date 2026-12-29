@@ -46,8 +46,8 @@ function readCatalogue(): Promise<SchemeSummary[]> {
   const schemes = getAllCatalogSchemes()
     .then((all) =>
       all.map(
-        ({ schemeId, schemeName, agency, image, summary, link, status, schemeType, benefits, targetAudience }) => ({
-          schemeId, schemeName, agency, image, summary, link, status, schemeType, benefits, targetAudience,
+        ({ schemeId, schemeName, agency, image, summary, link, status, schemeType, targetAudience }) => ({
+          schemeId, schemeName, agency, image, summary, link, status, schemeType, targetAudience,
         }),
       ),
     )

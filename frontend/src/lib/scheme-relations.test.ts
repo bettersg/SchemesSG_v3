@@ -3,12 +3,11 @@ import { makeScheme } from "@/test/fixtures/scheme";
 import type { Scheme } from "@/types/types";
 import { getSchemeTags, pickSimilarSchemes } from "./scheme-relations";
 
-/** Names follow the 28 Dec 2026 catalogue, cut down to the tags that decide a match. */
+/** Names follow the 28 Dec 2026 catalogue, cut down to what the page reads. */
 const scheme = (
   schemeId: string,
   agency: string,
   needs: string[],
-  interventions: string[],
   audience: string[],
   overrides: Partial<Scheme> = {},
 ) =>
@@ -17,43 +16,31 @@ const scheme = (
     schemeName: schemeId,
     agency,
     schemeType: needs,
-    benefits: interventions,
     targetAudience: audience,
     link: `https://${schemeId}.test`,
     ...overrides,
   });
 
-const respite = scheme("respite-care", "Loving Heart", ["Caregiver Support"], ["Respite care"], ["Caregivers"]);
-const carers = scheme("carer-support", "Apex Day Centre", ["Caregiver Support"], ["Respite care", "Counselling"], ["Caregivers"]);
-const collaborating = scheme("collaborating-with-caregivers", "TOUCH Community Services", ["Caregiver Support"], ["Respite care", "Counselling"], ["Caregivers"]);
-const legalAid = scheme("legal-aid", "Legal Aid Bureau", ["Legal Aid"], ["Legal aid and services"], ["Low income"]);
-const grief = scheme("grief-group", "NCCS", ["Mental Health"], ["Support groups"], ["Individuals struggling with loss"]);
-const rentGrant = scheme("rent-grant", "Housing Agency", ["Financial Assistance"], ["Financial assistance for housing"], ["Low income"]);
-const bursary = scheme("bursary", "Education Agency", ["Financial Assistance"], ["Financial assistance for education"], ["Students"]);
-const mortgage = scheme("mortgage-help", "Home Fund", ["Financial Assistance"], ["Financial assistance for housing"], ["Low income"]);
-const catalogue = [respite, carers, collaborating, legalAid, grief, rentGrant, bursary, mortgage];
+const respite = scheme("respite-care", "Loving Heart", ["Caregiver Support"], ["Caregivers"]);
+const carers = scheme("carer-support", "Apex Day Centre", ["Caregiver Support"], ["Caregivers"]);
+const collaborating = scheme("collaborating-with-caregivers", "TOUCH Community Services", ["Caregiver Support"], ["Caregivers"]);
+const legalAid = scheme("legal-aid", "Legal Aid Bureau", ["Legal Aid"], ["Low income"]);
+const grief = scheme("grief-group", "NCCS", ["Mental Health"], ["Individuals struggling with loss"]);
+const catalogue = [respite, carers, collaborating, legalAid, grief];
 
-/** Search ranks every scheme, so the picks come from its order and our rules. */
-const similarIds = (source: Scheme, all: Scheme[] = catalogue, ranked = all.map((s) => s.schemeId)) =>
-  pickSimilarSchemes(source, all, ranked).map((s) => s.schemeId);
+/** The API sends only close matches, best first. The page takes some away and adds none. */
+const similarIds = (source: Scheme, all: Scheme[], close = all.map((s) => s.schemeId)) =>
+  pickSimilarSchemes(source, all, close).map((s) => s.schemeId);
 
 describe("pickSimilarSchemes", () => {
-  it("lists schemes for the same Need in the order search ranks them", () => {
-    expect(similarIds(collaborating, catalogue, ["legal-aid", "carer-support", "respite-care"])).toEqual(["carer-support", "respite-care"]);
-    expect(similarIds(collaborating, catalogue, ["respite-care", "legal-aid", "carer-support"])).toEqual(["respite-care", "carer-support"]);
+  it("lists the close matches, best first, and nothing else from the catalogue", () => {
+    expect(similarIds(collaborating, catalogue, ["carer-support", "respite-care"])).toEqual(["carer-support", "respite-care"]);
+    expect(similarIds(collaborating, catalogue, ["respite-care"])).toEqual(["respite-care"]);
+    expect(similarIds(legalAid, catalogue, [])).toEqual([]);
   });
 
-  it("skips a scheme search still knows but the catalogue no longer lists", () => {
+  it("skips a scheme the API still knows but the catalogue no longer lists", () => {
     expect(similarIds(collaborating, catalogue, ["deleted", "respite-care"])).toEqual(["respite-care"]);
-  });
-
-  it("returns nothing when no scheme shares the Need, rather than padding", () => {
-    expect(similarIds(legalAid)).toEqual([]);
-  });
-
-  it("needs a shared specific Intervention when the only shared Need is broad", () => {
-    // A rent grant and a bursary are both "Financial Assistance" but solve different problems.
-    expect(similarIds(rentGrant)).toEqual(["mortgage-help"]);
   });
 
   it("never lists the scheme itself, an unpublished scheme, or a second listing of one already shown", () => {
@@ -62,7 +49,7 @@ describe("pickSimilarSchemes", () => {
     const sameLink = { ...carers, schemeId: "same-link", agency: "Reseller" };
     const copyOfSource = { ...collaborating, schemeId: "copy-of-source", agency: "Reseller B" };
 
-    expect(similarIds(collaborating, [...catalogue, inactive, retired, sameLink, copyOfSource])).toEqual([
+    expect(similarIds(collaborating, [respite, carers, collaborating, inactive, retired, sameLink, copyOfSource])).toEqual([
       "respite-care",
       "carer-support",
     ]);
@@ -72,7 +59,7 @@ describe("pickSimilarSchemes", () => {
     const own = { ...respite, schemeId: "own", agency: "Touch Community Services (TCS)", link: "https://own.test" };
     const second = { ...respite, schemeId: "second", agency: "Loving Heart (LH)", link: "https://second.test" };
 
-    expect(similarIds(collaborating, [...catalogue, own, second])).toEqual(["respite-care", "carer-support"]);
+    expect(similarIds(collaborating, [respite, carers, collaborating, own, second])).toEqual(["respite-care", "carer-support"]);
   });
 
   it("treats two names on one website as one agency, but not two pages on a shared site", () => {
@@ -93,7 +80,7 @@ describe("pickSimilarSchemes", () => {
   it("stops at twelve", () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, agency: `Agency ${i}`, link: `https://c${i}.test` }));
 
-    expect(similarIds(collaborating, [...many, legalAid, grief])).toHaveLength(12);
+    expect(similarIds(collaborating, many)).toHaveLength(12);
   });
 });
 
@@ -115,7 +102,7 @@ describe("getSchemeTags", () => {
   });
 
   it("names each category once and keeps to three audiences", () => {
-    const broad = scheme("broad", "Solo", ["Healthcare", "Mental Health"], [], ["Seniors", "Families", "Youth", "Adults"]);
+    const broad = scheme("broad", "Solo", ["Healthcare", "Mental Health"], ["Seniors", "Families", "Youth", "Adults"]);
     const twin = { ...broad, schemeId: "twin", agency: "Other" };
 
     expect(getSchemeTags(broad, [broad, twin], {}).map((tag) => tag.value)).toEqual(["Health & Wellbeing", "Seniors", "Families", "Youth"]);

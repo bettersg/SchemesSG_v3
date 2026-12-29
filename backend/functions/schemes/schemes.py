@@ -32,7 +32,7 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
     Handler for single schemes page endpoint
 
     - GET /{id}: the scheme's public record
-    - GET /{id}/similar: ids of other schemes, closest first
+    - GET /{id}/similar: ids of similar schemes, best match first. Few or none when few are similar
 
     Args:
         req (https_fn.Request): request sent from client
@@ -88,9 +88,9 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
         try:
             ids = similar_scheme_ids(firebase_manager, schemes_id)
         except Exception:
-            logger.exception("Unable to rank similar schemes")
+            logger.exception("Unable to find similar schemes")
             return https_fn.Response(
-                response=safe_json_dumps({"error": "Internal server error, unable to rank similar schemes"}),
+                response=safe_json_dumps({"error": "Internal server error, unable to find similar schemes"}),
                 status=500,
                 mimetype="application/json",
                 headers=headers,

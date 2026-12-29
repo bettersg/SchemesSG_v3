@@ -12,7 +12,7 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import compute_vec_scores, rank_results
+from .scorers import compute_vec_scores, rank_results, similar_match
 
 
 load_dotenv(find_dotenv())
@@ -45,10 +45,16 @@ SAFETY_CEILING = 300  # hard upper bound on results returned, regardless of requ
 # relevant results (the user scrolls); the LLM only needs the top slice, which
 # bounds per-turn token cost as the corpus grows.
 LLM_RESULT_LIMIT = 50
-# How many of the closest schemes `similar_scheme_ids` ranks. On the Dec 2026
-# corpus, 100 gives the same quality as ranking every scheme and leaves enough
-# after the page drops same-agency and off-need ones, for an eighth of the reads.
+# How many of the closest schemes `similar_scheme_ids` considers. On the Dec 2026
+# corpus, 100 finds everything worth showing, for an eighth of the reads.
 SIMILAR_POOL_SIZE = 100
+# Below this, two schemes are not similar enough to say so, and a page shows a
+# short row or none. In blind ratings of 69 schemes it cut useless suggestions
+# from 20% to 5%. Those used an open embedding model, so check real rows after
+# changing ours. Raise it for fewer, surer rows.
+SIMILAR_MIN_MATCH = 0.3
+# What `similar_match` reads.
+SIMILAR_FIELDS = ["scheme", "search_booster", "scheme_type", "what_it_gives", "who_is_it_for"]
 
 
 def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str]) -> tuple[List[Dict], List[str]]:
@@ -100,10 +106,11 @@ def _nearest(db, vector: Vector, limit: int) -> tuple[List[str], List[float]]:
 
 def similar_scheme_ids(firebase_manager: FirebaseManager, scheme_id: str) -> List[str]:
     """
-    Rank other schemes with search's own hybrid score, using this scheme as the query.
+    Schemes similar enough to stand in for this one, best match first. Often few,
+    sometimes none: nothing is added to fill a row.
 
-    It reads the embedding search already stores, so no model is called. Empty when
-    the scheme has no embedding: unknown, unlisted, or not indexed yet.
+    It reads the embedding search already stores, so no model is called. Also empty
+    when the scheme has no embedding: unknown, unlisted, or not indexed yet.
     """
     db = firebase_manager.firestore_client
     own = db.collection(EMBEDDINGS_COLLECTION).document(scheme_id).get()
@@ -112,19 +119,26 @@ def similar_scheme_ids(firebase_manager: FirebaseManager, scheme_id: str) -> Lis
 
     # One extra, because the closest scheme to a scheme is itself.
     nearest = zip(*_nearest(db, own.get("embedding"), SIMILAR_POOL_SIZE + 1))
-    others = {other_id: distance for other_id, distance in nearest if other_id != scheme_id}
-    if not others:
+    distances = {other_id: distance for other_id, distance in nearest if other_id != scheme_id}
+    furthest = max(distances.values(), default=0)
+    if not furthest:
         return []
 
     schemes = db.collection(SCHEMES_COLLECTION)
-    refs = [schemes.document(doc_id) for doc_id in [scheme_id, *others]]
-    text = {doc.id: doc.to_dict() or {} for doc in db.get_all(refs, field_paths=["scheme", "search_booster"])}
-    # Some schemes have no keywords. Their name keeps the BM25 half meaningful.
-    query = text.get(scheme_id, {}).get("search_booster") or text.get(scheme_id, {}).get("scheme") or ""
+    refs = [schemes.document(doc_id) for doc_id in [scheme_id, *distances]]
+    details = {doc.id: doc.to_dict() or {} for doc in db.get_all(refs, field_paths=SIMILAR_FIELDS)}
 
-    candidates = compute_vec_scores(list(others), list(others.values()))
-    candidates["search_booster"] = [text.get(doc_id, {}).get("search_booster") or "" for doc_id in others]
-    return rank_results(query, candidates)["scheme_id"].tolist()
+    # Distances mean different things in different embedding models. Measured
+    # against the furthest of the pool, four models agree on what is close.
+    matches = {
+        other_id: similar_match(1 - distance / furthest, details.get(scheme_id, {}), details.get(other_id, {}))
+        for other_id, distance in distances.items()
+    }
+    return sorted(
+        (other_id for other_id, match in matches.items() if match >= SIMILAR_MIN_MATCH),
+        key=matches.__getitem__,
+        reverse=True,
+    )
 
 
 class SearchModel:

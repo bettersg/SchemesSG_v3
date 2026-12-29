@@ -60,8 +60,7 @@ const e2eSchemes = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    // Shares a specific Need with Bright Start Support, so each lists the other
-    // as similar, and an Audience, so that tag opens a list of two.
+    // Shares an Audience with Bright Start Support, so that tag opens a list of two.
     scheme_type: ["Financial Assistance", "Family"],
     who_is_it_for: ["Families with children"],
     what_it_gives: ["Monthly essentials grant"],
@@ -183,7 +182,7 @@ export function createPublicBuildFixtureServer() {
         });
       }
       if (similar) {
-        // The real API ranks by the search score. Here every other scheme is close.
+        // The real API sends close matches only. Here every other scheme is one.
         return sendJson(response, 200, {
           data: PUBLIC_FIXTURE_SCHEME_IDS.filter((id) => id !== schemeId),
         });

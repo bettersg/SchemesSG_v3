@@ -8,11 +8,13 @@ live index is needed.
 import pytest
 from search.retriever import (
     RETRIEVAL_LIMIT,
+    SIMILAR_MIN_MATCH,
     SIMILAR_POOL_SIZE,
     SearchModel,
     fetch_schemes_by_ids,
     similar_scheme_ids,
 )
+from search.scorers import similar_match
 
 
 def _fake_doc(doc_id, distance):
@@ -157,39 +159,98 @@ def _similar_db(mocker, *, own, nearest, text):
     return mocker.MagicMock(firestore_client=db), embeddings.select.return_value.find_nearest
 
 
-def test_similar_schemes_rank_by_meaning_then_keywords_and_leave_out_the_scheme_itself(mocker):
+DIALYSIS = {
+    "scheme": "Peritoneal Dialysis",
+    "search_booster": "kidney dialysis,home dialysis,kidney failure",
+    "scheme_type": ["Healthcare"],
+    "what_it_gives": ["Medical treatment"],
+    "who_is_it_for": ["Persons with chronic or terminal illnesses"],
+}
+RENAL_CENTRE = {
+    "scheme": "Renal Centre",
+    "search_booster": "kidney dialysis,haemodialysis",
+    "scheme_type": ["Healthcare"],
+    "what_it_gives": ["Medical treatment"],
+    "who_is_it_for": ["Persons with chronic or terminal illnesses"],
+}
+# The same broad tags for a different illness.
+CANCER_FUND = {**RENAL_CENTRE, "scheme": "Cancer Fund", "search_booster": "cancer,chemotherapy"}
+CHOIR = {"scheme": "Choir", "search_booster": "singing", "scheme_type": ["Active Ageing"]}
+
+
+def test_similar_schemes_come_best_match_first_without_the_scheme_itself(mocker):
     manager, find_nearest = _similar_db(
         mocker,
         own=[1.0, 0.0],
-        nearest=[("dialysis", 0.0), ("rent", 0.30), ("renal", 0.31), ("choir", 0.9)],
+        # The home nursing scheme is a hair closer in meaning, but shares no keywords.
+        nearest=[("dialysis", 0.0), ("nursing", 0.30), ("renal", 0.31), ("choir", 0.6)],
         text={
-            "dialysis": {"scheme": "Dialysis", "search_booster": "kidney dialysis subsidy"},
-            "rent": {"scheme": "Rent", "search_booster": "rent flat"},
-            "renal": {"scheme": "Renal Centre", "search_booster": "kidney dialysis centre"},
-            "choir": {"scheme": "Choir", "search_booster": "singing"},
+            "dialysis": DIALYSIS,
+            "nursing": {**RENAL_CENTRE, "search_booster": "wound care,nurse"},
+            "renal": RENAL_CENTRE,
+            "choir": CHOIR,
         },
     )
 
-    # Rent is a hair closer in meaning, but only the renal centre shares the keywords.
-    assert similar_scheme_ids(manager, "dialysis") == ["renal", "rent", "choir"]
+    assert similar_scheme_ids(manager, "dialysis") == ["renal", "nursing"]
     assert find_nearest.call_args.kwargs["query_vector"] == [1.0, 0.0]
     assert find_nearest.call_args.kwargs["limit"] == SIMILAR_POOL_SIZE + 1
 
 
-def test_similar_schemes_fall_back_to_the_name_without_keywords(mocker):
+def test_similar_schemes_are_none_rather_than_the_least_unlike(mocker):
+    """An animal clinic has nearest neighbours too, but nothing like it."""
     manager, _ = _similar_db(
         mocker,
         own=[1.0, 0.0],
-        nearest=[("own", 0.0), ("rent", 0.30), ("renal", 0.31), ("choir", 0.9)],
+        nearest=[("clinic", 0.0), ("teeth", 0.50), ("eyes", 0.52), ("choir", 0.6)],
         text={
-            "own": {"scheme": "kidney dialysis"},
-            "rent": {"search_booster": "rent flat"},
-            "renal": {"search_booster": "kidney dialysis centre"},
-            "choir": {},
+            "clinic": {
+                "scheme": "Animal Clinic",
+                "search_booster": "pet clinic,animal vet",
+                "scheme_type": ["Healthcare"],
+            },
+            "teeth": {"scheme": "Dental Clinic", "search_booster": "dentist clinic", "scheme_type": ["Dental"]},
+            "eyes": {"scheme": "Eye Clinic", "search_booster": "low vision", "scheme_type": ["Disability Support"]},
+            "choir": CHOIR,
         },
     )
 
-    assert similar_scheme_ids(manager, "own") == ["renal", "rent", "choir"]
+    assert similar_scheme_ids(manager, "clinic") == []
+
+
+def test_the_scale_of_an_embedding_model_does_not_change_what_is_similar(mocker):
+    """Models spread their distances differently. Halving them all is the same picture."""
+    text = {"dialysis": DIALYSIS, "renal": RENAL_CENTRE, "cancer": CANCER_FUND, "choir": CHOIR}
+    distances = {"dialysis": 0.0, "renal": 0.2, "cancer": 0.55, "choir": 0.6}
+    wide, _ = _similar_db(mocker, own=[1.0], nearest=list(distances.items()), text=text)
+    narrow, _ = _similar_db(mocker, own=[1.0], nearest=[(k, d / 2) for k, d in distances.items()], text=text)
+
+    assert similar_scheme_ids(wide, "dialysis") == similar_scheme_ids(narrow, "dialysis")
+
+
+def test_a_match_needs_more_than_broad_tags():
+    # Closer than nearly everything, the same subject and the same tags.
+    assert similar_match(0.6, DIALYSIS, RENAL_CENTRE) > 0.6
+    # The same tags, but nothing else says these are alike.
+    assert similar_match(0.02, DIALYSIS, CANCER_FUND) < SIMILAR_MIN_MATCH
+    assert similar_match(0.0, DIALYSIS, CHOIR) == 0
+
+
+def test_a_scheme_is_a_perfect_match_for_itself_and_none_for_an_empty_record():
+    assert similar_match(1, DIALYSIS, DIALYSIS) == pytest.approx(1)
+    assert similar_match(0, {}, {}) == 0
+
+
+def test_a_scheme_without_keywords_is_matched_on_its_name():
+    unnamed = {**DIALYSIS, "search_booster": ""}
+
+    assert similar_match(0, unnamed, {"search_booster": "home dialysis,peritoneal"}) == pytest.approx(0.25)
+
+
+def test_words_every_scheme_uses_do_not_count_as_keywords():
+    one, other = {"search_booster": "financial aid fund,rent"}, {"search_booster": "financial aid fund,choir"}
+
+    assert similar_match(0, one, other) == 0
 
 
 def test_a_scheme_that_is_not_indexed_has_no_similar_schemes(mocker):
