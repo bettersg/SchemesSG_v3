@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
@@ -26,6 +27,13 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
     r"\b(?:applications?|rounds?|intakes?|windows?|period|scheme|programme|grant)\b[^.,;\n]*\b(?:closed|ended|discontinued)\b",
     re.IGNORECASE,
 )
+ROUND_CLOSED = re.compile(
+    r"\bcannot apply now\b|\b(?:applications?|rounds?|intakes?|windows?|registrations?|enrolments?)\b[^.;\n]*\b(?:closed|ended)\b"
+    r"|\b(?:now|currently|already) closed\b|\bclosed now\b",
+    re.IGNORECASE,
+)
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+MONTH_YEAR = re.compile(rf"\b(?:(\d{{1,2}}) )?({'|'.join(MONTHS)})[a-z]* (20\d\d)\b")
 SAYS_PAUSED = re.compile(
     r"suspend|cancel|\bpaus|(?:not|currently not) (?:currently )?(?:running|available|offered|operating|open)|unavailable|on hold|hiatus|temporarily closed"
     r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)|"
@@ -198,6 +206,22 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
         if find_quote(plain(run.pages[url]), notice, least=2):
             return {"notice": notice, "url": url}
     return None
+
+
+def round_closed(draft: SchemeDraft) -> bool:
+    """Whether the draft says that applications have closed and gives no date for the next round. "If the round is closed" and
+    "when applications are open" don't say so."""
+    text = LINK.sub(r"\1", f"{draft.description}\n{draft.how_to_apply}")
+    said = any(
+        (found := ROUND_CLOSED.search(sentence)) and not re.search(r"\b(?:if|when|once|until|unless)\b", sentence[: found.start()], re.I)
+        for sentence in re.split(r"(?<=[.!?])\s+|\n", text)
+    )
+    today = date.today()
+    coming = any(
+        (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
+        for day, month, year in MONTH_YEAR.findall(text)
+    )
+    return said and not coming
 
 
 def local_format(phone: str) -> str:

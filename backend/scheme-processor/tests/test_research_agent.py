@@ -1368,6 +1368,40 @@ def test_a_closing_date_that_has_passed_is_asked_about(days_ago, steps, expected
     assert research_checks.closed_dates(run) == ""  # the draft gives the date already
 
 
+NEXT_ROUND = f"1 February to 21 May {date.today().year + 1}"
+STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
+
+
+@pytest.mark.parametrize(
+    ("steps", "description", "rejected"),
+    [
+        (f"Applications for 2026 are closed.{STEPS}", "", True),
+        (f"They are closed now. Apply on the website when applications are open.{STEPS}", "", True),
+        (f"Apply online.{STEPS}", "The 2024 application window has closed.", True),
+        (f"You cannot apply now. The last round ended on 31 March 2024.{STEPS}", "", True),
+        ("You cannot apply now. The 2024 round closed in March 2024.\n\nIn that round, businesses applied online.", "", False),
+        (f"The last round has closed. The next one is from {NEXT_ROUND}.\n\nWhen it opens:{STEPS}", "", False),
+        (f"Apply on the website when applications are open.{STEPS}", "", False),  # doesn't say that it is closed
+        (f"If the round is closed, ask to join the waiting list.{STEPS}", "", False),
+        (f"Apply online. The office is closed on Sundays.{STEPS}", "", False),
+    ],
+)
+def test_a_closed_round_has_no_numbered_steps_unless_the_next_dates_are_given(steps, description, rejected):
+    draft = SchemeDraft(**{**GOOD, "how_to_apply": steps, "description": f"{GOOD['description']} {description}"})
+
+    assert ("closed round" in check_draft(draft, run_with_page(draft=draft))) is rejected
+
+
+def test_the_form_of_a_closed_round_is_not_asked_for():
+    form = "https://charity.sg/form-2024"
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": "Fill in the application form."}))
+    run.pages[LINK] += f" Fill in the [application form]({form})."
+    assert form in research_checks.reminders(run)["form link"]
+
+    run.draft.how_to_apply = "You cannot apply now. The 2024 round closed in March 2024. In that round, people filled in a form."
+    assert "form link" not in research_checks.reminders(run)
+
+
 def test_a_page_with_dates_that_was_not_opened_is_pointed_out():
     run = run_with_page(draft=SchemeDraft(**GOOD))
     run.links = {TIMELINE, "https://charity.sg/about"}

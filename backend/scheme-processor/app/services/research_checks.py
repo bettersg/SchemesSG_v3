@@ -51,6 +51,7 @@ from app.services.research_draft import (
     other_emails,
     pause_kind,
     paused,
+    round_closed,
     same_page,
     same_site,
     unknown_contacts,
@@ -197,6 +198,11 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
             run.planning_area = area
     if problem := pause_problem(draft, run):
         problems["paused"] = problem
+    if round_closed(draft) and re.search(r"(?m)^\d+[.)] ", draft.how_to_apply):
+        problems["closed round"] = (
+            "the draft says that applications are closed and gives no next dates, so how_to_apply can't have numbered steps. "
+            "Follow references/closed-or-ended.md. If people can apply now, don't say that a round has closed"
+        )
     if draft.concern == "duplicate" and (draft.duplicate_of not in run.listed or draft.duplicate_of == run.target_id):
         problems["duplicate_of"] = "is not the id of another listed scheme; use find_listed_schemes"
     return problems
@@ -423,6 +429,6 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "
                 "service, and that the form covers it. If so, change nothing"
             )
-    if run.rejections < 2 and runs:
+    if run.rejections < 2 and runs and not round_closed(run.draft):  # the form of a closed round must stay out
         advice["form link"] = _unlinked_form(run)
     return {name: text for name, text in advice.items() if text}

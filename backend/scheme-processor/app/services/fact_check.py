@@ -81,11 +81,17 @@ correction the whole line as it should be: true to the page, in full and natural
 with no abbreviation that a member of the public wouldn't know. Never squeeze it into fragments. Keep any [link](address)
 as it is. Otherwise leave correction empty.
 
+When a round of applications has closed, "You cannot apply now" is supported by a page that says so or by a closing date that has
+passed. A line in the past tense about that round, such as "In the 2026 round, businesses applied online", is supported when the
+page describes it, even in the present tense. That the next round may differ, and where to check for it, needs no proof. A
+numbered step that reads as if people can apply now is unsupported, unless it comes after the dates of the next round.
+
 In missing, put first a notice that this scheme isn't running, or isn't taking new people, when the listing doesn't say so. Then
 a kind of applicant or a way to apply that the pages give and the listing leaves out, since people read that as "can't apply".
 Then list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
-apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
+apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. When the
+listing says that applications are closed, leave out the steps and forms of that round. Often it is
 empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
 need its page for that."""
 
