@@ -1,6 +1,6 @@
 ---
 name: priorities-sync
-description: "Update the What to work on first page from GitHub."
+description: "Update the What to work on first page from GitHub, and tidy stale GitHub issues and pull requests."
 disable-model-invocation: true
 ---
 

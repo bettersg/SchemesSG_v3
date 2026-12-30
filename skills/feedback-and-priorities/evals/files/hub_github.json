@@ -13,7 +13,8 @@
      "name": "priority: medium"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/911"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/911",
+   "updatedAt": "2026-12-01T03:00:00Z"
   },
   {
    "number": 912,
@@ -28,7 +29,8 @@
      "name": "priority: low"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/912"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/912",
+   "updatedAt": "2026-12-01T03:00:00Z"
   },
   {
    "number": 913,
@@ -43,7 +45,8 @@
      "name": "priority: low"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/913"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/913",
+   "updatedAt": "2026-03-01T03:00:00Z"
   },
   {
    "number": 914,
@@ -58,7 +61,8 @@
      "name": "priority: high"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/914"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/914",
+   "updatedAt": "2026-12-01T03:00:00Z"
   },
   {
    "number": 915,
@@ -73,7 +77,8 @@
      "name": "enhancement"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/915"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/915",
+   "updatedAt": "2026-11-01T03:00:00Z"
   }
  ],
  "prs": []

@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "can you sync the priorities page? havent done it for a week",
-      "expected_output": "Copies GitHub facts to the three changed rows, updates feedback for the shipped issue only, and asks before labels, closing or adding issues.",
+      "expected_output": "Copies GitHub facts to the four changed rows, updates feedback for the shipped issue only, and asks before effort, labels, GitHub housekeeping, closing or adding issues.",
       "files": [
         "evals/files/notion.json",
         "evals/files/github.json"
@@ -14,8 +14,10 @@
         "Issue 902 is set to Not planned, and its feedback fb-3 is left unchanged and mentioned",
         "Issue 903 is set to In progress and assigned to dev-b",
         "Feedback fb-1 is set to Done and fb-2 stays Not planned",
-        "No rating or effort is changed",
+        "Issue 905 is assigned to dev-c, who opened merged PR 951, and assigning dev-c on GitHub is suggested, not done",
+        "No rating or existing effort is changed, and an Effort for 904 is suggested with a reason but not set",
         "The label change on 904, closing 905 and adding 906 are suggestions awaiting approval, not actions",
+        "PR 952 is flagged as inactive, and closing it is not suggested before asking its author or reviewing it",
         "Issue 907 (CI chore) is not suggested for the page",
         "The last synced date is updated to 2027-01-12"
       ]

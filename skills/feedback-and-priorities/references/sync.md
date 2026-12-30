@@ -31,6 +31,8 @@ uv run --script skills/feedback-and-priorities/scripts/plan.py <folder>/rows.jso
 
 It reads "Closes #123" in pull request text because pull requests here merge to `stg`, and GitHub only links issues for the default branch.
 
+`assigned` lists the issue's assignees, then anyone who opened an open or merged pull request that closes it, so work shows on the page even when nobody assigned themselves. Bots don't count.
+
 ## 3. Copy the facts
 
 Apply every `notion_updates` entry without asking, since it only repeats what GitHub says. An empty value clears the property. For `in_grid`, link all three grid rows when true and none when false; the grid's formulas choose the box.
@@ -46,8 +48,20 @@ These need judgement. Put them in one message with your suggestion for each, and
 - **`merged_but_open`**: the fix merged but the issue is open. Merged to `stg` isn't live yet, so check the acceptance criteria and that the change is on `origin/main` before suggesting it be closed.
 - **`label_changes`**: the GitHub priority label doesn't match the score.
 - **`not_rated`**: suggest both ratings, with evidence.
+- **`not_sized`**: suggest an Effort: Small (up to 2 days), Medium (up to 2 weeks) or Large (more than 2 weeks). Read the issue and the code it would touch, and say what you based it on. An open pull request's size is the best evidence. Never change an Effort someone already set.
 - **`new_issues`**: suggest adding only what a user or partner would notice. Leave out tests, CI, dependencies and refactoring, which would bury the work that matters. Add them as in `add-feedback.md`, step 5.
 - **`problems`**: explain what is wrong.
+
+### GitHub housekeeping
+
+List these after the page items. Comments notify people and GitHub is public, so each one waits for a yes too. Before suggesting one, read the latest comments and reviews with `gh issue view <n> --comments` or `gh pr view <n> --comments`. Common practice in open source projects is to ask before closing anything, never close work that is waiting on the team, and thank people.
+
+- **`assign_pr_authors`**: someone opened a pull request for an issue they aren't assigned to. Suggest assigning them on GitHub, so others see it's taken.
+- **`stale_assignments`**: assigned, no pull request, and no activity for 2 weeks. Suggest asking the assignee whether they're still on it. If an earlier ask got no reply within a week, suggest unassigning them with thanks, so someone else can pick it up. If the assignee is the user, ask them in your reply instead.
+- **`stale_prs`**: no activity for 3 weeks. Check who has the next step. Waiting on a review means the team owes one, so suggest a reviewer, not closing. Waiting on its author means asking whether they need help. If an earlier ask got no reply within a week, suggest closing it with thanks, inviting them to reopen, and unassigning its issue. For a bot's pull request, suggest merging it if checks pass and it's still wanted, otherwise closing it.
+- **`unlinked_prs`**: an open pull request that closes no issue. If it fixes an issue on the page, suggest adding "Closes #123" to its description so the page can track it. Ignore tests, CI, dependencies and refactoring.
+
+Keep comments short and kind, for example: "Are you still working on this? No rush. If you've moved on, we'll unassign it so someone else can pick it up. Thanks for your help!"
 
 ## 5. Report
 

@@ -1,6 +1,6 @@
 ---
 name: feedback-and-priorities
-description: Run the Schemes.sg feedback loop in Notion and GitHub. Adds feedback to the Feedback Hub (website form messages from Firestore, or pasted emails, PDFs, Slack or WhatsApp threads, meeting notes, reports), links and rates it, syncs the "What to work on first" page with GitHub issues, and cleans both pages up. Use this whenever someone wants to import, add, log or triage feedback, shares something a user or partner said about the product, asks what to build next or how important something is, wants priorities synced or reviewed, asks what shipped or who to tell, or says the Notion pages are stale or messy, even if they don't mention Notion.
+description: Run the Schemes.sg feedback loop in Notion and GitHub. Adds feedback to the Feedback Hub (website form messages from Firestore, or pasted emails, PDFs, Slack or WhatsApp threads, meeting notes, reports), links and rates it, syncs the "What to work on first" page with GitHub issues, tidies stale GitHub issues and pull requests, and cleans both pages up. Use this whenever someone wants to import, add, log or triage feedback, shares something a user or partner said about the product, asks what to build next or how important something is, wants priorities synced or reviewed, asks what shipped or who to tell, or says the Notion pages are stale or messy, even if they don't mention Notion.
 ---
 
 # Feedback and priorities
@@ -19,7 +19,7 @@ Fetch a page to find its databases, then fetch a database for its current proper
 | They want to | Read |
 |---|---|
 | Import or add feedback, or shared something a user or partner said | `references/add-feedback.md` |
-| Sync the page, or know what shipped or who to tell | `references/sync.md` |
+| Sync the page, tidy GitHub issues and pull requests, or know what shipped or who to tell | `references/sync.md` |
 | Review, tidy up, or fix stale pages | `references/clean-up.md`, after a sync |
 | Get set up, or something they need is missing | `references/setup.md` |
 | "Do everything" or a regular catch-up | all three, in that order |
@@ -30,9 +30,8 @@ You need Notion tools with access to both pages, and `gh` signed in for anything
 
 ## Where each fact lives
 
-- **GitHub** decides status, assignee and closing date. Copy them; don't edit them in Notion.
-- **People** decide ratings. Suggest them, and wait for a yes.
-- **Developers** decide Effort. Leave it blank.
+- **GitHub** decides status, assignee and closing date. Copy them; don't edit them in Notion. Whoever opened a pull request for an issue counts as assigned.
+- **People** decide ratings and Effort. Suggest them, and wait for a yes. Never change an Effort someone already set.
 - **Notion** calculates Score, Priority and the grid box. Never type them.
 
 ## Rate an issue

@@ -62,7 +62,7 @@
    "who": "Search and chat users",
    "feedback_count": 1,
    "in_grid": 3,
-   "effort": "Large",
+   "effort": null,
    "feedback": [
     "fb-5"
    ]

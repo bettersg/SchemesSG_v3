@@ -17,7 +17,7 @@ In Codex, type `$` instead of `/`, for example `$feedback-setup`. If a command i
 | `/feedback-setup` | Check your tools and access | First time, or when something fails |
 | `/feedback-add` | Add an email, chat, PDF or notes. Paste or attach it after the command | When it arrives |
 | `/feedback-import` | Import new website form messages. Needs access to live feedback | Every 2 weeks |
-| `/priorities-sync` | Update status, assignees and shipped work from GitHub | Weekly |
+| `/priorities-sync` | Update status, assignees and shipped work from GitHub, size new issues, and tidy stale issues and pull requests | Weekly |
 | `/priorities-add 123` | Add GitHub issue 123 with a suggested rating | As needed |
 | `/priorities-shipped` | See what shipped and which partners to tell. Add a date to look further back | Before updating partners |
 | `/priorities-cleanup` | Sync, then tidy both pages | Every 2 weeks |
@@ -33,8 +33,8 @@ Not sure where to start? The usual order is:
 ## What happens when you run one
 
 1. The agent reads Notion and GitHub.
-2. It copies plain facts from GitHub, such as status and assignee, without asking.
-3. It shows everything else as a numbered list: new rows, ratings, labels, and issues to add or close.
+2. It copies plain facts from GitHub, such as status and assignee, without asking. Whoever opened a pull request for an issue counts as assigned.
+3. It shows everything else as a numbered list: new rows, ratings, effort, labels, issues to add or close, and GitHub comments, assignments or pull requests to close.
 4. Reply "yes to all", or say which numbers to change or skip. Nothing on the list is saved before that.
 5. It reports what changed and what needs a person.
 6. It ends with **Next:** and the command to run after this one. It never runs that command by itself.

@@ -6,13 +6,14 @@ Nothing gets deleted. Finished work stays in the Shipped tab, and closed feedbac
 
 ## What to work on first
 
-The `review` part of the script's output lists the first three:
+The `review` part of the script's output lists the first four:
 
 | Check | Suggest |
 |---|---|
 | `do_first`: more than five open issues | Which ones don't really risk harm, and a new rating |
 | `large_unassigned`: Large, nobody assigned | A first useful slice, or leaving it until someone is free |
 | `stale_later`: Later, over six months old, no feedback in that time | Closing it on GitHub as not planned |
+| `stale_issues`: open on GitHub, not on the page, no activity for six months | Adding it to the page if users would notice it, otherwise closing it as not planned with thanks and an invitation to reopen |
 | Two rows for the same problem | Keeping one, moving the feedback to it, and closing the other as a duplicate |
 | Why it matters is out of date or wrong | New wording, from the latest feedback |
 

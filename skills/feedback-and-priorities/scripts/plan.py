@@ -63,15 +63,28 @@ def wanted_labels(points):
 
 def plan(rows, issues, prs, since, today):
     by_number = {i["number"]: i for i in issues}
-    open_pr, merged_pr = {}, {}
+    out = {"notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "not_sized": [], "new_issues": [],
+           "problems": [], "github": {"assign_pr_authors": [], "stale_assignments": [], "stale_prs": [], "unlinked_prs": []},
+           "review": {"do_first": [], "large_unassigned": [], "stale_later": [], "stale_issues": []}}
+    # days without activity: 6 months for old issues; common open source practice for assignments and pull requests
+    old, quiet_assigned, quiet_pr = ((date.fromisoformat(today) - timedelta(days=d)).isoformat() for d in (183, 14, 21))
+    open_pr, merged_pr, authors = {}, {}, {}
     for pr in prs:
+        author = pr.get("author") or {}
+        person = "" if author.get("is_bot") else author.get("login", "")
+        closes = [int(n) for n in CLOSES.findall(f"{pr['title']}\n{pr['body'] or ''}")]
         target = {"OPEN": open_pr, "MERGED": merged_pr}.get(pr["state"])
         if target is not None:
-            for n in CLOSES.findall(f"{pr['title']}\n{pr['body'] or ''}"):
-                target.setdefault(int(n), []).append(pr["number"])
-    out = {"notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "new_issues": [], "problems": [],
-           "review": {"do_first": [], "large_unassigned": [], "stale_later": []}}
-    old = (date.fromisoformat(today) - timedelta(days=183)).isoformat()
+            for n in closes:
+                target.setdefault(n, []).append(pr["number"])
+                if person:
+                    authors.setdefault(n, []).append(person)
+        if pr["state"] == "OPEN":
+            item = {"pr": pr["number"], "title": pr["title"], "author": author.get("login", "")}
+            if sg_date(pr["updatedAt"]) < quiet_pr:
+                out["github"]["stale_prs"].append(item | {"updated": sg_date(pr["updatedAt"]), "draft": pr["isDraft"]})
+            if person and not closes:
+                out["github"]["unlinked_prs"].append(item)
     seen = set()
     for row in rows:
         match = re.search(r"/issues/(\d+)", row.get("issue_url") or "")
@@ -92,7 +105,7 @@ def plan(rows, issues, prs, since, today):
             status = row["status"] if row["status"] in ("To do", "In progress") else "To do"
         want = {
             "status": status,
-            "assigned": ", ".join(a["login"] for a in issue["assignees"]),
+            "assigned": ", ".join(dict.fromkeys([a["login"] for a in issue["assignees"]] + authors.get(n, []))),
             "closed_on": "" if is_open else sg_date(issue["closedAt"]),
             "in_grid": is_open,
         }
@@ -110,7 +123,9 @@ def plan(rows, issues, prs, since, today):
             out["review"]["do_first"].append(item)
         elif 0 < score(row) < 7 and sg_date(issue["createdAt"]) < old and (row.get("last_feedback") or "")[:10] < old:
             out["review"]["stale_later"].append(item | {"last_feedback": row.get("last_feedback")})
-        if row.get("effort") == "Large" and not issue["assignees"]:
+        if not row.get("effort"):
+            out["not_sized"].append(item)
+        elif row["effort"] == "Large" and not want["assigned"]:
             out["review"]["large_unassigned"].append(item)
         labels, wanted = {x["name"] for x in issue["labels"]} & LEVELS, wanted_labels(score(row))
         if wanted is None:
@@ -120,38 +135,63 @@ def plan(rows, issues, prs, since, today):
             out["label_changes"].append({"issue": n, "title": row["title"], "remove": sorted(labels - {keep}),
                                          "add": "" if keep else max(wanted)})
     for i in issues:
-        if i["state"] == "OPEN" and i["number"] not in seen and sg_date(i["createdAt"]) >= since:
-            out["new_issues"].append({"issue": i["number"], "title": i["title"], "labels": [x["name"] for x in i["labels"]], "url": i["url"]})
+        if i["state"] != "OPEN":
+            continue
+        n, item, assignees = i["number"], {"issue": i["number"], "title": i["title"]}, [a["login"] for a in i["assignees"]]
+        missing = [a for a in dict.fromkeys(authors.get(n, [])) if a not in assignees]
+        if missing:
+            out["github"]["assign_pr_authors"].append(item | {"add": missing})
+        if assignees and n not in open_pr and n not in merged_pr and sg_date(i["updatedAt"]) < quiet_assigned:
+            out["github"]["stale_assignments"].append(item | {"assigned": assignees, "updated": sg_date(i["updatedAt"])})
+        if n in seen:
+            continue
+        if sg_date(i["createdAt"]) >= since:
+            out["new_issues"].append(item | {"labels": [x["name"] for x in i["labels"]], "url": i["url"]})
+        elif sg_date(i["updatedAt"]) < old:
+            out["review"]["stale_issues"].append(item | {"updated": sg_date(i["updatedAt"])})
     return out
 
 
 def self_check():
     def issue(n, state="OPEN", reason="", closed=None, labels=(), who=()):
         return {"number": n, "state": state, "stateReason": reason, "closedAt": closed, "createdAt": "2026-12-20T00:00:00Z",
-                "assignees": [{"login": w} for w in who], "labels": [{"name": x} for x in labels], "title": f"i{n}", "url": f"u/{n}"}
+                "updatedAt": "2026-12-20T00:00:00Z", "assignees": [{"login": w} for w in who], "labels": [{"name": x} for x in labels],
+                "title": f"i{n}", "url": f"u/{n}"}
 
     def row(n, status="To do", **kw):
         base = {"url": f"p{n}", "issue_url": f"https://x/issues/{n}", "title": f"r{n}", "status": status,
                 "bad": "Minor", "who": "A small group", "feedback_count": 1, "in_grid": True}
         return base | kw
 
+    def pr(n, body, state="OPEN", by="bob", updated="2026-12-27T00:00:00Z"):
+        return {"number": n, "state": state, "title": f"pr{n}", "body": body, "isDraft": False, "updatedAt": updated,
+                "author": {"login": by, "is_bot": by.startswith("app/")}}
+
     issues = [issue(1, "CLOSED", "COMPLETED", "2026-12-23T17:00:00Z"), issue(2, "CLOSED", "NOT_PLANNED", "2026-12-24T01:00:00Z"),
               issue(3, labels=["priority: low"]), issue(4, who=["ann"], labels=["priority: good-to-have"]),
               issue(5, labels=["priority: low"]), issue(6), issue(7, labels=["priority: medium"]), issue(8)]
     rows = [row(1), row(2), row(3, "Done", in_grid=False), row(4), row(5, "In progress"),
             row(7, bad="Could harm someone"), row(8, bad=None)]
-    prs = [{"number": 90, "state": "OPEN", "title": "x", "body": "Fixes #4"}, {"number": 91, "state": "MERGED", "title": "x", "body": "closes #5, refs #3"}]
+    prs = [pr(90, "Fixes #4"), pr(94, "Closes #4", by="ann"), pr(91, "closes #5, refs #3", "MERGED", "app/ci"),
+           pr(92, "", by="cy", updated="2026-11-01T00:00:00Z")]
     got = plan(rows, issues, prs, "2026-12-01", "2026-12-28")
     sets = {u["issue"]: u["set"] for u in got["notion_updates"]}
     assert sets == {1: {"status": "Done", "closed_on": "2026-12-24", "in_grid": False},
                     2: {"status": "Not planned", "closed_on": "2026-12-24", "in_grid": False},
-                    3: {"status": "To do", "in_grid": True}, 4: {"status": "In progress", "assigned": "ann"}}, sets
+                    3: {"status": "To do", "in_grid": True}, 4: {"status": "In progress", "assigned": "ann, bob"}}, sets
     assert [m["issue"] for m in got["merged_but_open"]] == [5]
     assert got["label_changes"] == [{"issue": 7, "title": "r7", "remove": ["priority: medium"], "add": "priority: high"}]
     assert [x["issue"] for x in got["not_rated"]] == [8] and [x["issue"] for x in got["new_issues"]] == [6]
-    assert got["review"] == {"do_first": [{"issue": 7, "title": "r7"}], "large_unassigned": [], "stale_later": []}
-    later = plan([row(6, effort="Large", last_feedback="2026-12-20")], issues, [], "2027-08-01", "2027-08-01")["review"]
-    assert [x["issue"] for x in later["large_unassigned"]] == [6] and [x["issue"] for x in later["stale_later"]] == [6]
+    assert [x["issue"] for x in got["not_sized"]] == [3, 4, 5, 7, 8]
+    assert got["review"] == {"do_first": [{"issue": 7, "title": "r7"}], "large_unassigned": [], "stale_later": [], "stale_issues": []}
+    quiet = {"pr": 92, "title": "pr92", "author": "cy"}
+    assert got["github"] == {"assign_pr_authors": [{"issue": 4, "title": "i4", "add": ["bob"]}], "stale_assignments": [],
+                             "stale_prs": [quiet | {"updated": "2026-11-01", "draft": False}], "unlinked_prs": [quiet]}, got["github"]
+    later = plan([row(6, effort="Large", last_feedback="2026-12-20")], issues, [], "2027-08-01", "2027-08-01")
+    assert [x["issue"] for x in later["review"]["large_unassigned"]] == [6] and [x["issue"] for x in later["review"]["stale_later"]] == [6]
+    assert [x["issue"] for x in later["review"]["stale_issues"]] == [3, 4, 5, 7, 8]
+    assert [(x["issue"], x["assigned"]) for x in later["github"]["stale_assignments"]] == [(4, ["ann"])]
+    assert not plan([row(6, effort="Large")], issues, [pr(93, "Closes #6")], "2027-08-01", "2027-08-01")["review"]["large_unassigned"]
     assert not plan([row(6, last_feedback="2027-07-01")], issues, [], "2027-08-01", "2027-08-01")["review"]["stale_later"]
     both = plan([row(9)], [issue(9, labels=["priority: low", "priority: good-to-have"])], [], "2026-12-01", "2026-12-28")
     assert both["label_changes"] == [{"issue": 9, "title": "r9", "remove": ["priority: good-to-have"], "add": ""}]
@@ -175,6 +215,6 @@ if __name__ == "__main__":
         if args.github:
             data = json.load(open(args.github, encoding="utf-8"))
         else:
-            fields = "number,state,stateReason,closedAt,createdAt,assignees,labels,title,url"
-            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body")}
+            fields = "number,state,stateReason,closedAt,createdAt,updatedAt,assignees,labels,title,url"
+            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body,author,isDraft,updatedAt")}
         print(json.dumps(plan(json.load(open(args.rows, encoding="utf-8")), data["issues"], data["prs"], args.since, args.today), indent=1, ensure_ascii=False))

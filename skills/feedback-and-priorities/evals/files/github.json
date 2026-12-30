@@ -17,7 +17,8 @@
      "name": "priority: high"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/901"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/901",
+   "updatedAt": "2026-12-10T03:00:00Z"
   },
   {
    "number": 902,
@@ -32,7 +33,8 @@
      "name": "priority: low"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/902"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/902",
+   "updatedAt": "2026-12-10T03:00:00Z"
   },
   {
    "number": 903,
@@ -51,7 +53,8 @@
      "name": "priority: medium"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/903"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/903",
+   "updatedAt": "2026-12-10T03:00:00Z"
   },
   {
    "number": 904,
@@ -66,7 +69,8 @@
      "name": "priority: medium"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/904"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/904",
+   "updatedAt": "2026-12-10T03:00:00Z"
   },
   {
    "number": 905,
@@ -81,7 +85,8 @@
      "name": "priority: medium"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/905"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/905",
+   "updatedAt": "2026-12-10T03:00:00Z"
   },
   {
    "number": 906,
@@ -96,7 +101,8 @@
      "name": "bug"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/906"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/906",
+   "updatedAt": "2027-01-06T03:00:00Z"
   },
   {
    "number": 907,
@@ -111,7 +117,8 @@
      "name": "enhancement"
     }
    ],
-   "url": "https://github.com/bettersg/SchemesSG_v3/issues/907"
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/907",
+   "updatedAt": "2027-01-06T05:00:00Z"
   }
  ],
  "prs": [
@@ -119,13 +126,37 @@
    "number": 950,
    "state": "OPEN",
    "title": "fix(chat): open links in a new tab",
-   "body": "Closes #903"
+   "body": "Closes #903",
+   "author": {
+    "login": "dev-b",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-01-10T02:00:00Z"
   },
   {
    "number": 951,
    "state": "MERGED",
    "title": "fix: tappable phone numbers",
-   "body": "Fixes #905"
+   "body": "Fixes #905",
+   "author": {
+    "login": "dev-c",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-01-09T02:00:00Z"
+  },
+  {
+   "number": 952,
+   "state": "OPEN",
+   "title": "feat(search): show the town in results",
+   "body": "Adds the town to each result card.",
+   "author": {
+    "login": "dev-d",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2026-12-12T02:00:00Z"
   }
  ]
 }
