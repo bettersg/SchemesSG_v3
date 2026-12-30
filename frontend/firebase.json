@@ -10,7 +10,7 @@
       ],
       "frameworksBackend": {
         "region": "asia-southeast1",
-        "memory": "512MiB"
+        "memory": "1GiB"
       },
       "rewrites": [
         {
@@ -53,7 +53,7 @@
       ],
       "frameworksBackend": {
         "region": "asia-southeast1",
-        "memory": "512MiB"
+        "memory": "1GiB"
       },
       "rewrites": [
         {

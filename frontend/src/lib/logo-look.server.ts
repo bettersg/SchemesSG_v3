@@ -19,7 +19,7 @@ async function loadSharp() {
     console.error("Logo colours are off: sharp failed to load", error);
     throw error;
   });
-  // Scheme pages refresh inside a 512 MiB function. libvips would otherwise keep
+  // Scheme pages refresh inside a 1 GiB function. libvips would otherwise keep
   // decoded images and start a thread per core.
   sharp.cache(false);
   sharp.concurrency(1);
@@ -193,7 +193,7 @@ async function toPixels(
 
 /**
  * One logo at a time per server, download included. A page needs up to
- * thirteen, and several pages refreshing together ran the 512 MiB function out
+ * thirteen, and several pages refreshing together ran a 512 MiB function out
  * of memory when their images waited side by side. Builds have the memory, and
  * each page only has a minute.
  */
