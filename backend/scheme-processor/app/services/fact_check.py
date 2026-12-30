@@ -202,13 +202,15 @@ def quote_parts(quote: str) -> List[str]:
 
 def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
     """The quote in the page, ignoring case, spacing, punctuation and Markdown marks. A quote may skip text with "...".
-    Each part needs at least `least` words, or must be a whole table cell, such as the heading "New"."""
+    Each part needs at least `least` words, or must be a whole table cell or line, such as the heading "By Email"."""
+    if len(re.findall(r"[^\W_]+", quote)) < least:
+        return None
     first = None
     for part in quote_parts(quote):
         words = re.findall(r"[^\W_]+", part)
         pattern = r"[\W_]+".join(map(re.escape, words))
         if len(words) < least:
-            pattern = rf"\|[^\w|\n]*{r'[^\w|\n]+'.join(map(re.escape, words))}[^\w|\n]*\|"
+            pattern = rf"(?m)(?:\||^)[^\w|\n]*{r'[^\w|\n]+'.join(map(re.escape, words))}[^\w|\n]*(?:\||$)"
         found = re.search(pattern, page, re.IGNORECASE)
         if not found:
             return None
@@ -331,7 +333,7 @@ def missing_proof(
             failed[line] = "its quote is not on any page you opened; copy the words exactly, with ... between separate parts"
         elif not real:
             failed[line] = judged[0][1]
-        elif unknown := unquoted_numbers(line, " ".join(item.quote for item in real)) - {
+        elif unknown := unquoted_numbers(without_names(line, [page for _, on in found for page in on.values()]), " ".join(item.quote for item in real)) - {
             # A page often gives the year only in its title, or on the form it links. The second check still reads the line.
             number for page in plain_pages.values() for number in numbers_in(page) if re.fullmatch(r"20\d\d", number)
         }:
@@ -358,6 +360,14 @@ def _clock(match: re.Match) -> str:
         return f"{int(match[4]):02d}{match[5]}"
     hour = int(match[1]) % 12 + (12 if match[3].lower() == "p" else 0)
     return f"{hour:02d}{match[2] or '00'}"
+
+
+NAMED = re.compile(r"\b(?:class|type|tier|category|group|form|part|option|band|route) \d{1,2}[a-z]?\b", re.IGNORECASE)
+
+
+def without_names(line: str, pages: List[str]) -> str:
+    """The line without names such as "Class 1" that a page also uses. Their number is a name, not an amount to prove."""
+    return NAMED.sub(lambda found: "" if any(re.search(rf"\b{found.group()}\b", page, re.I) for page in pages) else found.group(), line)
 
 
 def unquoted_numbers(line: str, quotes: str) -> set:

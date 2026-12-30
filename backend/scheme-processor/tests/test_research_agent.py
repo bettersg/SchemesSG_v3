@@ -129,6 +129,41 @@ def test_page_keeps_footer_contacts_and_decodes_hidden_emails():
     assert "[Apply](https://charity.sg/apply)" in page.text  # so a step can link the form where it names it
 
 
+CLASSES = (
+    "Class 1 label for drivers. Online via eService\nLog in with the SingPass of the driver.\nBy Email\nSubmit the documents. "
+    "Fee of 1 dollar."
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "quote", "reason"),
+    [
+        ("Class 1, online: log in with the driver's Singpass", "Log in with the SingPass of the driver", ""),
+        ("Class 3, online: log in with the driver's Singpass", "Log in with the SingPass of the driver", "3 is not in its quote"),
+        ("Class 1, online: pay 5 dollars", "Log in with the SingPass of the driver", "5 is not in its quote"),
+        ("Pay 1 dollar", "Log in with the SingPass of the driver", "1 is not in its quote"),
+        ("Apply online or by email.", "Online via eService ... By Email", ""),  # the second part is a whole line
+        ("Apply online or by email.", "Online via eService ... the driver", "not on any page"),
+        ("Apply by email.", "By Email", "not on any page"),  # too little to prove anything
+    ],
+)
+def test_a_name_with_a_number_and_a_short_heading_can_be_proven(line, quote, reason):
+    item = Evidence(line=line, quote=quote, url=LINK, scope="scheme")
+
+    failed = fact_check.missing_proof([line], [item], {LINK: CLASSES})
+
+    assert (reason in failed[line]) if reason else failed == {}
+
+
+def test_the_card_asks_for_a_review_when_most_steps_were_removed():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**{**GOOD, "how_to_apply": "Step a here.\n\n1. Step b here.\n2. Lost a label?"}))
+    run.unproven = {"Step a here.": "x", "Step b here.": "x"}
+
+    assert "2 lines of how to apply were removed because their proof failed; the notes list them" in research_result.result(run)["research"]["to_check"]
+    run.unproven = {"Step a here.": "x"}
+    assert not any("were removed" in item for item in research_result.result(run)["research"]["to_check"])
+
+
 def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     html = """<main>Documents<table><caption>For drivers</caption>
       <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
@@ -154,7 +189,7 @@ def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     assert fact_check.find_quote(text, "Document New Change of vehicle")
     assert fact_check.find_quote(text, "New ... Mobility report form")  # a short part must be a whole cell
     assert not fact_check.find_quote(text, "Mobility ... Licence copy Type")
-    assert not fact_check.find_quote(text, "About us ... Mobility report form")
+    assert not fact_check.find_quote(text, "About ... Mobility report form")
     assert not fact_check.find_quote("| Not | eligible |", "Not eligible")  # two cells
     assert web_reader.is_document("https://charity.sg/f.pdf", "form") and page.documents[0][0] == "https://charity.sg/f.pdf"
 

@@ -130,6 +130,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
+    for name in PROVEN_FIELDS:  # what is left can mislead, such as only the step for a lost label
+        lost = [line for line in claims(getattr(draft, name)) if line in run.unproven]
+        if len(lost) > 1 and 0 < len(claims(value[name])) <= len(lost):
+            to_check.append(f"{len(lost)} lines of {name.replace('_', ' ')} were removed because their proof failed; the notes list them")
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if run.search_failed:
