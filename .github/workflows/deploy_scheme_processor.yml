@@ -10,6 +10,7 @@ on:
     branches:
       - stg
       - main
+      - ci/deploy-scheme-processor # TEMPORARY: one pre-merge dev run; remove before merge
     paths:
       - "backend/scheme-processor/**"
       - "backend/scripts/app_config.py"
@@ -27,7 +28,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref_name == 'stg' || github.ref_name == 'main'
+    if: github.ref_name == 'stg' || github.ref_name == 'main' || github.ref_name == 'ci/deploy-scheme-processor' # TEMPORARY
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
