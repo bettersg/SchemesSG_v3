@@ -28,8 +28,17 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
     re.IGNORECASE,
 )
 ROUND_CLOSED = re.compile(
-    r"\bcannot apply now\b|\b(?:applications?|rounds?|intakes?|windows?|registrations?|enrolments?)\b[^.;\n]*\b(?<!\bnot )(?<!\bnot yet )(?:closed|ended)\b"
-    r"|\b(?:now|currently|already) closed\b|\bclosed now\b",
+    r"\bcannot apply now\b|\b(?:applications?|submissions?|rounds?|cycles?|intakes?|windows?|(?:grant|open) calls?|registrations?|enrolments?)\b"
+    r"[^.;\n]*\b(?<!\bnot )(?<!\bnot yet )(?:closed|ended)\b|\b(?:now|currently|already) closed\b|\bclosed now\b",
+    re.IGNORECASE,
+)
+NEXT_ROUND = re.compile(  # what a future date must be about. "Payments will be made in January" says nothing about applying
+    r"\b(?:re-?)?open(?:s|ed|ing)?\b|\bnext (?:\w+ )?(?:one|round|intake|window|applications?)\b|\bdeadlines?\b|\bclosing dates?\b"
+    r"|\bappl(?:y|ications?)\b[^.\n]*\b(?:from|by|before|until)\b|\b(?:starts?|begins?)\b",
+    re.IGNORECASE,
+)
+ALL_YEAR = re.compile(
+    r"\b(?:appl|accept|admi|enrol|regist|join|submi|transfer)\w*\b[^.\n]*\b(?:all year|year[- ]round|throughout the year|any ?time|rolling basis)\b",
     re.IGNORECASE,
 )
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -209,21 +218,33 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
 
 
 def round_closed(draft: SchemeDraft) -> bool:
-    """Whether the draft says that applications have closed and gives no date for the next round. "If the round is closed" and
-    "when applications are open" don't say so."""
-    sentences = re.split(r"(?<=[.!?])\s+|\n", LINK.sub(r"\1", f"{draft.description}\n{draft.how_to_apply}"))
+    """Whether the draft says that applications have closed, and not when people can apply next. It goes by common wording, so it
+    can be wrong: never drop or block a draft on it."""
+    steps, description = (re.split(r"(?<=[.!?])\s+|\n", LINK.sub(r"\1", text)) for text in (draft.how_to_apply, draft.description))
+    if any(re.search(r"\bwhen\b.*\bopen", sentence, re.I) for sentence in steps):  # these steps don't read as if it is open now
+        said_in = steps
+    else:
+        said_in = [*steps, *description]
     said = any(
         (found := ROUND_CLOSED.search(sentence)) and not re.search(r"\b(?:if|when|once|until|unless)\b", sentence[: found.start()], re.I)
-        for sentence in sentences
+        for sentence in said_in
     )
     today = date.today()
-    coming = any(  # not just any date: "Payments will be made in January" says nothing about the next round
-        (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
-        for sentence in sentences
-        if re.search(r"\b(?:re-?)?open(?:s|ed|ing)?\b|\bnext (?:\w+ )?(?:one|round|intake|window|applications?)\b", sentence, re.I)
-        for day, month, year in MONTH_YEAR.findall(sentence)
+    coming = any(
+        ALL_YEAR.search(sentence)
+        or NEXT_ROUND.search(sentence)
+        and any(
+            (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
+            for day, month, year in MONTH_YEAR.findall(sentence)
+        )
+        for sentence in [*steps, *description]
     )
     return said and not coming
+
+
+def steps_after_closing(draft: SchemeDraft) -> bool:
+    """A draft that says that applications are closed, and still tells people how to apply step by step."""
+    return round_closed(draft) and bool(re.search(r"(?m)^[ \t]*\d+[.)] ", draft.how_to_apply))
 
 
 def local_format(phone: str) -> str:

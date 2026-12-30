@@ -28,6 +28,7 @@ from app.services.research_draft import (
     other_emails,
     paused,
     same_page,
+    steps_after_closing,
     unknown_contacts,
     unread_notices,
 )
@@ -135,6 +136,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
+    if steps_after_closing(draft.model_copy(update={name: value[name] for name in ("description", "how_to_apply")})):
+        to_check.append("the text says that applications are closed, but also gives steps to apply")
     if run.search_failed:
         to_check.append("web search was not available, so check that the scheme still runs")
     if not run.double_checked:

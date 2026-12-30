@@ -54,6 +54,7 @@ from app.services.research_draft import (
     round_closed,
     same_page,
     same_site,
+    steps_after_closing,
     unknown_contacts,
     unread_notices,
 )
@@ -198,11 +199,6 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
             run.planning_area = area
     if problem := pause_problem(draft, run):
         problems["paused"] = problem
-    if round_closed(draft) and re.search(r"(?m)^[ \t]*\d+[.)] ", draft.how_to_apply):
-        problems["closed round"] = (
-            "the draft says that applications are closed and gives no next dates, so how_to_apply can't have numbered steps. "
-            "Follow references/closed-or-ended.md. If people can apply now, don't say that a round has closed"
-        )
     if draft.concern == "duplicate" and (draft.duplicate_of not in run.listed or draft.duplicate_of == run.target_id):
         problems["duplicate_of"] = "is not the id of another listed scheme; use find_listed_schemes"
     return problems
@@ -417,6 +413,11 @@ def reminders(run: Research) -> Dict[str, str]:
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
         advice["dates"] = closed_dates(run) if runs else ""
+        if steps_after_closing(run.draft):
+            advice["closed round"] = (
+                "the draft says that a round has closed, gives no next dates and still has numbered steps. If nobody can apply now, "
+                "follow references/closed-or-ended.md. If some people can, or the next dates are there, change nothing"
+            )
         if others := other_emails(run):
             advice["contacts"] = (
                 f"{others}. The email field and the Enquiries line are for {run.draft.agency} only. Put another "

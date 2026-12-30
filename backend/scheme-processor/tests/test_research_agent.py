@@ -1373,7 +1373,7 @@ STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
 
 
 @pytest.mark.parametrize(
-    ("steps", "description", "rejected"),
+    ("steps", "description", "asked"),
     [
         (f"Applications for 2026 are closed.{STEPS}", "", True),
         (f"They are closed now. Apply on the website when applications are open.{STEPS}", "", True),
@@ -1385,6 +1385,15 @@ STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
         (f"Applications for this year have not closed.{STEPS}", "", False),
         ("You cannot apply now. The 2024 round closed in March 2024.\n\nIn that round, businesses applied online.", "", False),
         (f"The last round has closed. The next one is from {NEXT_ROUND}.\n\nWhen it opens:{STEPS}", "", False),
+        (f"The grant call has closed.{STEPS}", "", True),
+        (f"The 2026 grant cycle has closed.{STEPS}", "", True),
+        (f"Submissions closed on 1 May 2026.{STEPS}", "", True),
+        (f"The last round has closed. The next deadline is 15 April {date.today().year + 1}.{STEPS}", "", False),
+        (f"The last round has closed. The next closing date is 15 April {date.today().year + 1}.{STEPS}", "", False),
+        (f"Applications for 2026 closed in March 2026. Apply from 1 February {date.today().year + 1}.{STEPS}", "", False),
+        (f"The last window has closed. The new window starts on 1 February {date.today().year + 1}.{STEPS}", "", False),
+        (f"Primary 1 applications closed on 31 August 2026. Transfers from other schools are accepted all year.{STEPS}", "", False),
+        (f"Apply on the website when applications are open.{STEPS}", "The 2026 round closed on 23 March 2026.", False),
         (f"Applications are closed. They will be reopened in January {date.today().year + 1}.{STEPS}", "", False),
         (f"The last round has closed. Applications open in February {date.today().year + 1}.{STEPS}", "", False),
         (f"Apply on the website when applications are open.{STEPS}", "", False),  # doesn't say that it is closed
@@ -1392,10 +1401,13 @@ STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
         (f"Apply online. The office is closed on Sundays.{STEPS}", "", False),
     ],
 )
-def test_a_closed_round_has_no_numbered_steps_unless_the_next_dates_are_given(steps, description, rejected):
-    draft = SchemeDraft(**{**GOOD, "how_to_apply": steps, "description": f"{GOOD['description']} {description}"})
+def test_steps_after_a_closed_round_are_questioned_once_and_flagged(steps, description, asked):
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": steps, "description": f"{GOOD['description']} {description}"}))
 
-    assert ("closed round" in check_draft(draft, run_with_page(draft=draft))) is rejected
+    assert ("closed round" in research_checks.reminders(run)) is asked
+    assert ("applications are closed, but also gives steps" in str(research_result.result(run)["research"]["to_check"])) is asked
+    run.rejections = 1  # a correct draft that was misread keeps its steps
+    assert "closed round" not in research_checks.reminders(run)
 
 
 def test_the_form_of_a_closed_round_is_not_asked_for():
