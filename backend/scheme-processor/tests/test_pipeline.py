@@ -76,8 +76,7 @@ def test_an_update_that_the_agent_did_not_finish_keeps_the_live_centres(monkeypa
     monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_args: {})
     monkeypatch.setattr(pipeline, "post_to_slack_for_review", post)
 
-    original = {"typeOfRequest": "update", "targetSchemeId": "scheme-1"}
-    asyncio.run(pipeline.process_scheme("doc", "Befriending", "https://charity.sg/", original))
+    asyncio.run(pipeline.process_scheme("doc", "Befriending", "https://charity.sg/", {}, "update", "scheme-1"))
 
     assert saved["llm_fields"]["address"] == live["address"] and saved["planning_area"] == ["BEDOK", "TAMPINES"]
     assert post.call_args.args[1]["planning_area"] == ["BEDOK", "TAMPINES"]  # the card shows what the form will save
