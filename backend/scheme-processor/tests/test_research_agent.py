@@ -1426,6 +1426,10 @@ def test_steps_stay_while_a_window_is_open(monkeypatch):
         ("Applications are not open yet. The next window is 1 February to 21 May 2027.", "not open yet, The next window is"),
         ("You cannot apply now.", "cannot apply now"),
         ("The waiting list is currently closed.", "currently closed"),
+        ("Applications will open soon.", "open soon"),
+        ("The window opens next month.", "opens next month"),
+        ("Applications are open.", "Applications are open"),
+        ("Applications are open from 1 February to 21 May 2027.", ""),
         ("Applications are accepted from 1 February to 21 May 2027.", ""),
         ("As of December 2026, the waiting list is currently closed.", ""),
         ("If you are in danger now, call the police on 999.", ""),
@@ -1674,6 +1678,11 @@ def test_a_pause_gets_the_month_we_checked_from_the_clock(monkeypatch, before):
     assert fields["llm_description"].startswith(f"{month}Befriending is temporarily suspended.")
     assert fields["how_to_apply"].startswith(f"{month}Befriending is temporarily suspended.")
     assert "2019" not in str(fields) and result["research"]["paused"]["confirmed"] is True
+
+
+def test_the_sentence_after_the_month_starts_in_lower_case_unless_it_is_a_name():
+    assert ", our service is suspended." in research_draft.dated("Our service is suspended.")
+    assert ", AWARE's groups are cancelled." in research_draft.dated("AWARE's groups are cancelled.")
 
 
 def test_a_pause_from_another_page_keeps_its_citation_and_gets_one_date(monkeypatch):

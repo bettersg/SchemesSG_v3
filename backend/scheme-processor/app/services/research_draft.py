@@ -45,9 +45,13 @@ ALL_YEAR = re.compile(
 )
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 MONTH_YEAR = re.compile(rf"\b(?:(\d{{1,2}}) )?({'|'.join(MONTHS)})[a-z]* (20\d\d)\b")
+OPENERS = {
+    "A", "All", "An", "Applications", "It", "Its", "New", "No", "Our", "Referrals", "Services", "The", "There", "These", "This",
+}  # fmt: skip
 STALE = re.compile(  # true when written, wrong once a round opens or closes
     r"\b(?:cannot|can't) (?:apply|join) now\b|\bnot (?:open yet|yet open)\b|\b(?:open|closed|suspended|paused) (?:right )?now\b|\bnow (?:open|closed)\b"
-    r"|\bcurrently (?:open|closed|suspended|paused|not)\b|\bfor now\b|\bat the moment\b|\bthe next (?:window|round|intake) is\b",
+    r"|\bcurrently (?:open|closed|suspended|paused|not)\b|\bfor now\b|\bat the moment\b|\bthe next (?:window|round|intake) is\b"
+    r"|\bopen(?:s|ing)? (?:soon|next (?:week|month|year))\b|\bapplications are open(?! (?:from|between|until|all year))\b",
     re.IGNORECASE,
 )
 SAYS_PAUSED = re.compile(
@@ -236,7 +240,7 @@ def dated(text: str) -> str:
     if not SAYS_PAUSED.search(SENTENCE_END.split(text)[0]):
         return text
     text = undated(text)
-    if text.split()[0] in ("This", "The", "These", "It", "Its", "No", "New", "All"):
+    if text.split()[0] in OPENERS:  # any other first word may be a name
         text = text[0].lower() + text[1:]
     return f"As of {today():%B %Y}, {text}"
 
