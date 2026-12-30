@@ -66,8 +66,8 @@ User submits scheme (/contribute)
 | `functions/new_scheme/` | Firestore trigger + Slack approval workflow for new submissions |
 | `functions/scripts/` | Setup scripts (populate embeddings, test vector search) |
 | `functions/.env` | Local development (uses local scheme-processor) |
-| `functions/.env.dev` | Dev config for scripts and `scheme-processor/deploy.sh` (`schemessg-v3-dev`) |
-| `functions/.env.prod` | Prod config for scripts and `scheme-processor/deploy.sh` (`schemessg`) |
+| `functions/.env.dev` | Dev config for scripts (`schemessg-v3-dev`) |
+| `functions/.env.prod` | Prod config for scripts (`schemessg`) |
 | `scheme-processor/` | Cloud Run service (Python 3.11) - web scraping, LLM extraction |
 | `scripts/` | Data management scripts - see [scripts/README.md](scripts/README.md) |
 | `firestore.indexes.json` | Firestore indexes including vector search index |
@@ -85,7 +85,7 @@ backend/
 │   └── main.py                  # Functions entry point
 ├── scheme-processor/            # Cloud Run service (Python 3.11)
 │   ├── app/                     # FastAPI application
-│   ├── deploy.sh                # Deployment script (--dev/--prod)
+│   ├── deploy.sh                # Deployment script (dev/prod), run by GitHub Actions
 │   └── Dockerfile
 ├── scripts/                     # Data management scripts
 │   └── README.md                # Detailed script documentation
@@ -340,20 +340,65 @@ For detailed documentation on all scripts, see [scripts/README.md](scripts/READM
 Deployment is handled by GitHub Actions. **Do not use `firebase deploy` manually**.
 
 ### scheme-processor (Cloud Run)
-```bash
-cd backend/scheme-processor
+GitHub Actions deploys it with `scheme-processor/deploy.sh`, in `.github/workflows/deploy_scheme_processor.yml`: to
+`schemessg-v3-dev` on every push to `stg`, and to `schemessg` on every push to `main`, when `scheme-processor/` or its config
+scripts change. Run the workflow again from the Actions tab to redeploy. A dev deploy takes about 5 minutes.
 
-# Deploy to development
-./deploy.sh dev
+The script:
+1. Reads the plain env vars from the project's `SCHEMES_APP_CONFIG` secret, never a local `.env` file, and attaches the
+   secrets in `SECRETS` from Secret Manager.
+2. Builds from source and starts a revision with no traffic, at the `candidate` tag URL.
+3. Checks that revision: an unsigned call must get Cloud Run's 403, `/health` must answer, and `/health/model` must get an
+   answer from the service's model and the content check's model. If a check fails, the deploy stops and traffic stays where it was.
+4. Moves all traffic to that revision, then points the `scheme-content-check` job at the same image.
 
-# Deploy to production
-./deploy.sh prod
+The last lines of the log give the rollback commands, with the revision and image that were live before. To roll back by
+hand: `gcloud run services update-traffic scheme-processor --to-revisions <revision>=100` and
+`gcloud run jobs update scheme-content-check --image <image>`, both with `--region asia-southeast1 --project <project>`.
+
+To deploy by hand, with your own login (project owners for prod): `./deploy.sh dev` or `./deploy.sh prod` from
+`backend/scheme-processor`. It never changes your gcloud default project.
+
+#### One-time setup, per project
+
+Each project needs this once, before its first deploy from GitHub Actions. The service and the job must exist first: a deploy with no traffic cannot create a service.
+
+The deploy account, and the Workload Identity provider that lets only this workflow, on its branch, act as it. There is no key
+to store. For production, use `P=schemessg N=995775173119 BRANCH=main`:
+
+```sh
+P=schemessg-v3-dev N=61669875427 BRANCH=stg
+SA=scheme-processor-deployer@$P.iam.gserviceaccount.com
+gcloud iam service-accounts create scheme-processor-deployer --project $P --display-name "Deploys scheme-processor from GitHub Actions"
+for role in roles/run.sourceDeveloper roles/serviceusage.serviceUsageConsumer roles/secretmanager.viewer; do
+  gcloud projects add-iam-policy-binding $P --condition None --member serviceAccount:$SA --role $role
+done
+gcloud iam service-accounts add-iam-policy-binding $N-compute@developer.gserviceaccount.com --project $P \
+  --member serviceAccount:$SA --role roles/iam.serviceAccountUser
+gcloud iam workload-identity-pools create github-actions --project $P --location global --display-name "GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc schemessg-v3 --project $P --location global \
+  --workload-identity-pool github-actions --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+  --attribute-condition "assertion.repository_id == '812147991' && assertion.workflow_ref == 'bettersg/SchemesSG_v3/.github/workflows/deploy_scheme_processor.yml@refs/heads/$BRANCH'"
+gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github-actions/attribute.repository_id/812147991"
 ```
 
-The deploy script:
-1. Builds container from source
-2. Deploys to Cloud Run
-3. Sets up IAM permissions for Firebase Functions to call it
+The account also reads `SCHEMES_APP_CONFIG`: it is in that secret's accessors in `bettersg/schemessg-infra`.
+
+The monthly schedule for the content check (10:00 SGT on the 1st), and the Firebase service account's right to call the
+service and run the job. For production, `FIREBASE_SA=firebase-adminsdk-jt0tt@schemessg.iam.gserviceaccount.com`:
+
+```sh
+FIREBASE_SA=firebase-adminsdk-fehbb@schemessg-v3-dev.iam.gserviceaccount.com
+gcloud run services add-iam-policy-binding scheme-processor --region asia-southeast1 --project $P \
+  --member serviceAccount:$FIREBASE_SA --role roles/run.invoker
+gcloud run jobs add-iam-policy-binding scheme-content-check --region asia-southeast1 --project $P \
+  --member serviceAccount:$FIREBASE_SA --role roles/run.invoker
+gcloud scheduler jobs create http scheduled-content-check --location asia-southeast1 --project $P \
+  --schedule "0 10 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
+  --uri "https://asia-southeast1-run.googleapis.com/v2/projects/$P/locations/asia-southeast1/jobs/scheme-content-check:run"
+```
 
 ## Firebase Projects
 
@@ -366,12 +411,12 @@ The deploy script:
 
 ### Credential Files
 - `functions/.env` - Local development (uses local scheme-processor)
-- `functions/.env.dev` - Dev config for scripts and `scheme-processor/deploy.sh`. Create the file and run `scripts/pull_secrets.py dev` to populate it.
-- `functions/.env.prod` - Prod config for scripts and `scheme-processor/deploy.sh`; secrets via `scripts/pull_secrets.py prod` (project owners only)
+- `functions/.env.dev` - Dev config for scripts. Create the file and run `scripts/pull_secrets.py dev` to populate it.
+- `functions/.env.prod` - Prod config for scripts; secrets via `scripts/pull_secrets.py prod` (project owners only). `scheme-processor/deploy.sh` reads neither file: it takes its config from Secret Manager.
 - `functions/creds.json` - Dev service account credential generated by the config pull with `--docker`
 - `functions/creds.prod.json` - Prod service account
 
-> **Important**: Scripts like `populate_embeddings.py` and `deploy.sh` require explicit environment flags (`--dev` or `--prod`) to prevent accidental operations on the wrong project.
+> **Important**: Scripts like `populate_embeddings.py` and `deploy.sh` require an explicit environment (`--dev`/`--prod`, or `dev`/`prod` for `deploy.sh`) to prevent accidental operations on the wrong project.
 
 **Never mix credentials between environments.**
 

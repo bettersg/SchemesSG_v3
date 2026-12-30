@@ -1,54 +1,29 @@
 #!/bin/bash
 #
-# Deploy scheme-processor to Cloud Run
+# Deploy scheme-processor to Cloud Run: the service, then the content check job on the same image.
+# GitHub Actions runs this on every push to stg (dev) and main (prod): .github/workflows/deploy_scheme_processor.yml.
+# Run it by hand only to redeploy:
+#   ./deploy.sh dev    # schemessg-v3-dev
+#   ./deploy.sh prod   # schemessg
 #
-# Usage:
-#   ./deploy.sh dev    # Deploy to dev project (schemessg-v3-dev)
-#   ./deploy.sh prod   # Deploy to prod project (schemessg)
+# Config comes from the project's SCHEMES_APP_CONFIG secret, never a local env file. The new revision starts with
+# no traffic, and gets it only after it refuses an unsigned call and its models answer.
+# The Cloud Scheduler job and the invoker grants are one-time setup: backend/README.md, Deployment.
 
-set -e
+set -euo pipefail
 
-# Validate environment argument
+case "${1:-}" in
+    dev) PROJECT_ID="schemessg-v3-dev" ;;
+    prod) PROJECT_ID="schemessg" ;;
+    *) echo "Usage: ./deploy.sh [dev|prod]"; exit 1 ;;
+esac
 ENV=$1
-if [ "$ENV" != "dev" ] && [ "$ENV" != "prod" ]; then
-    echo "Usage: ./deploy.sh [dev|prod]"
-    echo ""
-    echo "  dev  - Deploy to schemessg-v3-dev"
-    echo "  prod - Deploy to schemessg"
-    exit 1
-fi
-
-# Set project-specific variables
-if [ "$ENV" = "prod" ]; then
-    PROJECT_ID="schemessg"
-    ENV_FILE="../functions/.env.prod"
-    # Firebase Admin SDK service account for prod
-    FIREBASE_SA="firebase-adminsdk-jt0tt@schemessg.iam.gserviceaccount.com"
-else
-    PROJECT_ID="schemessg-v3-dev"
-    ENV_FILE="../functions/.env.dev"
-    # Firebase Admin SDK service account for dev
-    FIREBASE_SA="firebase-adminsdk-fehbb@schemessg-v3-dev.iam.gserviceaccount.com"
-fi
-
-REGION="asia-southeast1"
 SERVICE_NAME="scheme-processor"
-
-echo "============================================"
-echo "Deploying scheme-processor to $ENV"
-echo "Project: $PROJECT_ID"
-echo "Region: $REGION"
-echo "============================================"
-
-# Check if env file exists
-if [ ! -f "$ENV_FILE" ]; then
-    echo "Error: Environment file not found: $ENV_FILE"
-    exit 1
-fi
-
-# Set the project
-echo "Setting GCP project..."
-gcloud config set project $PROJECT_ID
+JOB_NAME="scheme-content-check"
+# For this script only, so it never changes your gcloud default project and never stops at a prompt.
+export CLOUDSDK_CORE_PROJECT="$PROJECT_ID" CLOUDSDK_RUN_REGION="asia-southeast1" CLOUDSDK_CORE_DISABLE_PROMPTS=1
+cd "$(dirname "$0")"
+echo "Deploying $SERVICE_NAME to $PROJECT_ID"
 
 # The service and the job read these from Secret Manager (bettersg/schemessg-infra), never the env file.
 # ENV_NAME=SECRET_ID. Every model it calls is on the SEA resource, so AZURE_OPENAI_API_KEY_SEA is its only Azure key.
@@ -56,61 +31,36 @@ SECRETS="FB_PRIVATE_KEY=FB_PRIVATE_KEY AZURE_OPENAI_API_KEY_SEA=AZURE_OPENAI_API
 
 # Optional: web search for the research agent. Added only once the secret has a value: Cloud Run rejects an empty one.
 OPTIONAL_SECRETS="EXA_API_KEY"
-
-# Never send a secret as a plain env var (Cloud Run also rejects a name set as both): skip the names above,
-# every secret in the project, and old copies of the SEA and Japan East keys that env files may still hold.
-# Fail closed: without this list, secrets in the env file would go out as plain env vars.
-PROJECT_SECRETS=$(gcloud secrets list --project "$PROJECT_ID" --format='value(name)')
-[ -n "$PROJECT_SECRETS" ] || { echo "Error: could not list Secret Manager secrets in $PROJECT_ID"; exit 1; }
-SKIP_KEYS=" ${PROJECT_SECRETS//$'\n'/ } APIKEY AZURE_OPENAI_API_KEY AZURE_OPENAI_API_KEY_EMBEDDING AZURE_OPENAI_EMBEDDING_API_KEY "
 for s in $OPTIONAL_SECRETS; do
-    SKIP_KEYS+="$s "
-    state=$(gcloud secrets versions describe latest --secret "$s" --project "$PROJECT_ID" --format='value(state)' 2>/dev/null) || state=""
+    state=$(gcloud secrets versions describe latest --secret "$s" --format='value(state)' 2>/dev/null) || state=""
     if [[ "$state" =~ ^(ENABLED|enabled)$ ]]; then
         SECRETS+=" $s=$s"
     else
         echo "Note: $s has no value in $PROJECT_ID, deploying without it"
     fi
 done
-for s in $SECRETS; do SKIP_KEYS+="${s%%=*} "; done
-
-# Read env vars from .env file and format for Cloud Run
-echo "Reading environment variables..."
-ENV_VARS=""
-while IFS='=' read -r key value || [ -n "$key" ]; do
-    # Env files may write "KEY = value". Trim the spaces, or a secret's name slips past SKIP_KEYS
-    # and values deploy with a leading space.
-    key="${key//[[:space:]]/}"
-    value="${value#"${value%%[![:space:]]*}"}"
-    value="${value%"${value##*[![:space:]]}"}"
-
-    # Skip comments and empty lines
-    [[ $key =~ ^#.*$ ]] && continue
-    [[ -z $key ]] && continue
-
-    # Remove quotes from value if present
-    value=$(echo "$value" | sed 's/^"//;s/"$//')
-
-    # Skip if key or value is empty
-    [[ -z $key || -z $value ]] && continue
-
-    [[ "$SKIP_KEYS" == *" $key "* ]] && continue
-    ENV_VARS="${ENV_VARS:+$ENV_VARS,}$key=$value"
-done < "$ENV_FILE"
-
 SET_SECRETS=$(for s in $SECRETS; do printf '%s:latest,' "$s"; done)
 SET_SECRETS=${SET_SECRETS%,}
 
-# Deploy to Cloud Run from source (auto-builds and creates repo)
-echo "Building and deploying to Cloud Run..."
+# Plain env vars: the backend section of SCHEMES_APP_CONFIG, minus every name in the project's Secret Manager.
+ENV_FILE=$(mktemp)
+BODY=$(mktemp)
+trap 'rm -f "$ENV_FILE" "$BODY"' EXIT
+uv run --no-project python ../scripts/pull_secrets.py "$ENV" --deploy processor --out "$ENV_FILE"
+
+PREVIOUS=$(gcloud run services describe "$SERVICE_NAME" --flatten=status.traffic \
+    --format='value(status.traffic.percent,status.traffic.revisionName)' | awk '$1 == 100 { print $2 }')
+PREVIOUS_IMAGE=$(gcloud run jobs describe "$JOB_NAME" --format='value(spec.template.spec.template.spec.containers[0].image)')
+
+# Build from source and start a revision with no traffic, reachable only at the "candidate" tag URL.
 # One request per instance: each scrape runs a headless browser, and three at once
 # exceeded 2Gi and killed the instance (503s). One heavy site needs about 2.7Gi, and
 # the research agent then opens more pages and PDFs, so 8Gi leaves ample room.
-# Up to 10 scrapes run in parallel.
-gcloud run deploy $SERVICE_NAME \
+# Up to 10 scrapes run in parallel. A research run takes up to about 240 seconds, within the 300-second timeout.
+gcloud run deploy "$SERVICE_NAME" \
     --source . \
-    --region $REGION \
-    --platform managed \
+    --no-traffic \
+    --tag candidate \
     --port 8081 \
     --memory 8Gi \
     --cpu 4 \
@@ -118,112 +68,59 @@ gcloud run deploy $SERVICE_NAME \
     --concurrency 1 \
     --min-instances 0 \
     --max-instances 10 \
-    --set-env-vars "$ENV_VARS" \
-    --set-secrets "$SET_SECRETS" \
-    --no-allow-unauthenticated
+    --env-vars-file "$ENV_FILE" \
+    --set-secrets "$SET_SECRETS"
 
-# Get the service URL and image
-SERVICE_URL=$(gcloud run services describe $SERVICE_NAME --region $REGION --format 'value(status.url)')
-SERVICE_IMAGE=$(gcloud run services describe $SERVICE_NAME --region $REGION --format 'value(spec.template.spec.containers[0].image)')
+REVISION=$(gcloud run services describe "$SERVICE_NAME" --flatten=status.traffic \
+    --format='value(status.traffic.tag,status.traffic.revisionName)' | awk '$1 == "candidate" { print $2 }')
+IMAGE=$(gcloud run revisions describe "$REVISION" --format='value(status.imageDigest)')
+SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --format='value(status.url)')
+CANDIDATE_URL="https://candidate---${SERVICE_URL#https://}"
 
-echo ""
-echo "============================================"
-echo "Deployment complete!"
-echo "============================================"
-echo "Service URL: $SERVICE_URL"
-echo "Image: $SERVICE_IMAGE"
+fail() {
+    echo "Error: $REVISION $1"
+    echo "Traffic stays on ${PREVIOUS:-the current revision}, and the job on its current image."
+    exit 1
+}
+check() {  # check STATUS PATH [CURL_ARGS...]: the candidate must answer PATH with STATUS
+    local expected=$1 path=$2 status
+    shift 2
+    status=$(curl -sS -o "$BODY" -w '%{http_code}' --max-time 180 "$@" "$CANDIDATE_URL$path") || true
+    [ "$status" = "$expected" ] || fail "answered $path with $status, not $expected: $(head -c 300 "$BODY")"
+}
 
-# Deploy Cloud Run Job for monthly content check (reusing the built container image).
-# It runs two headless browsers at once, so it gets the same memory and CPU.
-JOB_NAME="scheme-content-check"
-echo ""
-echo "============================================"
-echo "Deploying Cloud Run Job: $JOB_NAME"
-echo "============================================"
-gcloud run jobs deploy $JOB_NAME \
-    --image "$SERVICE_IMAGE" \
-    --region $REGION \
+# Cloud Run's own gate must refuse an unsigned call, before it reaches the app.
+check 403 /health
+grep -q "does not have permission" "$BODY" || fail "refused an unsigned call, but not with Cloud Run's IAM page"
+# GitHub Actions impersonates the deploy account; its token's audience is the service URL, even for a tag URL.
+# A person's own login takes no audience.
+DEPLOYER=${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT:-}
+if [ -n "$DEPLOYER" ]; then
+    TOKEN=$(gcloud auth print-identity-token --impersonate-service-account "$DEPLOYER" --audiences "$SERVICE_URL")
+else
+    TOKEN=$(gcloud auth print-identity-token)
+fi
+check 200 /health -H "Authorization: Bearer $TOKEN"
+check 200 /health/model -H "Authorization: Bearer $TOKEN"
+echo "$REVISION passed its checks"
+
+gcloud run services update-traffic "$SERVICE_NAME" --to-revisions "$REVISION=100"
+
+# Monthly content check job, on the image that just passed. It runs two headless browsers at once,
+# so it gets the same memory and CPU.
+gcloud run jobs deploy "$JOB_NAME" \
+    --image "$IMAGE" \
     --command "uv" \
     --args "run,python,-m,app.run_content_check" \
     --memory 8Gi \
     --cpu 4 \
     --task-timeout 86400 \
     --max-retries 1 \
-    --set-env-vars "$ENV_VARS" \
+    --env-vars-file "$ENV_FILE" \
     --set-secrets "$SET_SECRETS"
 
-# Schedule the Cloud Run Job with Cloud Scheduler (0 10 1 * * = 10am SGT on 1st of every month)
-SCHEDULER_JOB="scheduled-content-check"
-SCHEDULE="0 10 1 * *"
-TIMEZONE="Asia/Singapore"
-
 echo ""
-echo "============================================"
-echo "Configuring Cloud Scheduler: $SCHEDULER_JOB"
-echo "============================================"
-if gcloud scheduler jobs describe $SCHEDULER_JOB --location=$REGION --project=$PROJECT_ID &>/dev/null; then
-    gcloud scheduler jobs update http $SCHEDULER_JOB \
-        --location=$REGION \
-        --project=$PROJECT_ID \
-        --schedule="$SCHEDULE" \
-        --time-zone="$TIMEZONE" \
-        --uri="https://${REGION}-run.googleapis.com/v2/projects/${PROJECT_ID}/locations/${REGION}/jobs/${JOB_NAME}:run" \
-        --http-method=POST \
-        --oauth-service-account-email="$FIREBASE_SA"
-else
-    gcloud scheduler jobs create http $SCHEDULER_JOB \
-        --location=$REGION \
-        --project=$PROJECT_ID \
-        --schedule="$SCHEDULE" \
-        --time-zone="$TIMEZONE" \
-        --uri="https://${REGION}-run.googleapis.com/v2/projects/${PROJECT_ID}/locations/${REGION}/jobs/${JOB_NAME}:run" \
-        --http-method=POST \
-        --oauth-service-account-email="$FIREBASE_SA"
-fi
-
-# Check and setup IAM binding for Firebase Functions to call Cloud Run
-echo ""
-echo "Checking IAM permissions..."
-
-# Check if the service account already has invoker role
-IAM_CHECK=$(gcloud run services get-iam-policy $SERVICE_NAME --region $REGION --format json 2>/dev/null | grep -c "$FIREBASE_SA" || true)
-
-if [ "$IAM_CHECK" = "0" ]; then
-    echo "First-time setup: Granting Cloud Run invoker role to Firebase service account..."
-    gcloud run services add-iam-policy-binding $SERVICE_NAME \
-        --region=$REGION \
-        --member="serviceAccount:$FIREBASE_SA" \
-        --role="roles/run.invoker" \
-        --project=$PROJECT_ID
-    echo "IAM binding added successfully."
-else
-    echo "IAM binding already exists for $FIREBASE_SA"
-fi
-
-# Ensure service account has invoker role on the Cloud Run Job (for Cloud Scheduler)
-JOB_IAM_CHECK=$(gcloud run jobs get-iam-policy $JOB_NAME --region $REGION --project $PROJECT_ID --format json 2>/dev/null | grep -c "$FIREBASE_SA" || true)
-if [ "$JOB_IAM_CHECK" = "0" ]; then
-    echo "Granting Cloud Run Job invoker role to service account..."
-    gcloud run jobs add-iam-policy-binding $JOB_NAME \
-        --region=$REGION \
-        --member="serviceAccount:$FIREBASE_SA" \
-        --role="roles/run.invoker" \
-        --project=$PROJECT_ID
-fi
-
-echo ""
-echo "============================================"
-echo "Next steps:"
-echo "============================================"
-echo ""
-echo "1. Add PROCESSOR_SERVICE_URL to your .env file:"
-if [ "$ENV" = "prod" ]; then
-    echo "   Edit: functions/.env.prod"
-else
-    echo "   Edit: functions/.env"
-fi
-echo "   Add:  PROCESSOR_SERVICE_URL=$SERVICE_URL"
-echo ""
-echo "2. Deploy Firebase Functions (if needed):"
-echo "   firebase deploy --only functions --project $PROJECT_ID"
-echo ""
+echo "Deployed $REVISION ($IMAGE) to $PROJECT_ID."
+echo "To roll back:"
+echo "  gcloud run services update-traffic $SERVICE_NAME --to-revisions ${PREVIOUS:-REVISION}=100 --region $CLOUDSDK_RUN_REGION --project $PROJECT_ID"
+echo "  gcloud run jobs update $JOB_NAME --image ${PREVIOUS_IMAGE:-IMAGE} --region $CLOUDSDK_RUN_REGION --project $PROJECT_ID"
