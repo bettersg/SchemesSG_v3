@@ -18,7 +18,7 @@ import tempfile
 from collections.abc import Set
 from pathlib import Path
 
-from app_config import APP_CONFIG_SECRET, FUNCTIONS_OPTIONAL, PROCESSOR_ONLY, parse_app_config
+from app_config import APP_CONFIG_SECRET, FUNCTIONS_OPTIONAL, parse_app_config
 
 
 FUNCTIONS = Path(__file__).resolve().parents[1] / "functions"
@@ -135,9 +135,8 @@ def main(argv: list[str] | None = None) -> None:
     project, files = TARGETS[args.env]
     backend, frontend = read_config(project) if args.env == "dev" or args.deploy else ({}, {})
     if args.deploy == "functions":
-        functions = {key: value for key, value in backend.items() if key not in PROCESSOR_ONLY}
-        mask_ci_config(functions)
-        write_private_file(FUNCTIONS / ".env", merge("", functions))
+        mask_ci_config(backend)
+        write_private_file(FUNCTIONS / ".env", merge("", backend))
         return
     if args.deploy == "processor":
         # Never send a Secret Manager name as a plain env var (Cloud Run also rejects a name set as both).

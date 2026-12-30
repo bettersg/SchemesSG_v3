@@ -19,17 +19,6 @@ WHAT_IT_GIVES = [t["name"] for t in TAXONOMY["what_it_gives"]]
 SCHEME_TYPE = [t["name"] for t in TAXONOMY["scheme_type"]]
 
 
-# URA planning areas the site can filter by. Same list as frontend/src/lib/catalog-filters.ts (a test compares them).
-PLANNING_AREAS = {
-    "ANG MO KIO", "BEDOK", "BISHAN", "BOON LAY", "BUKIT BATOK", "BUKIT MERAH", "BUKIT PANJANG", "BUKIT TIMAH",
-    "CENTRAL WATER CATCHMENT", "CHANGI", "CHANGI BAY", "CHOA CHU KANG", "CLEMENTI", "DOWNTOWN CORE", "GEYLANG",
-    "HOUGANG", "JURONG EAST", "JURONG WEST", "KALLANG", "LIM CHU KANG", "MANDAI", "MARINA EAST", "MARINA SOUTH",
-    "MARINE PARADE", "MUSEUM", "NEWTON", "NORTH-EASTERN ISLANDS", "NOVENA", "ORCHARD", "OUTRAM", "PASIR RIS",
-    "PAYA LEBAR", "PIONEER", "PUNGGOL", "QUEENSTOWN", "RIVER VALLEY", "ROCHOR", "SELETAR", "SEMBAWANG", "SENGKANG",
-    "SERANGOON", "SIMPANG", "SINGAPORE RIVER", "SOUTHERN ISLANDS", "STRAITS VIEW", "SUNGEI KADUT", "TAMPINES",
-    "TANGLIN", "TENGAH", "TOA PAYOH", "TUAS", "WESTERN ISLANDS", "WESTERN WATER CATCHMENT", "WOODLANDS", "YISHUN",
-}
-
 
 # =============================================================================
 # Logo Detection Patterns

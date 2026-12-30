@@ -12,7 +12,7 @@ from dotenv import dotenv_values
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import pull_secrets as ps  # noqa: E402
-from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, PROCESSOR_ONLY, URL_KEYS, parse_app_config  # noqa: E402
+from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, URL_KEYS, parse_app_config  # noqa: E402
 
 
 def test_replaces_secret_lines_and_keeps_everything_else():
@@ -73,7 +73,7 @@ DEV_PROJECT = "schemessg-v3-dev"
 def app_config():
     return {
         "backend": {
-            **dict.fromkeys(FUNCTIONS_REQUIRED | PROCESSOR_ONLY, "example"),
+            **dict.fromkeys(FUNCTIONS_REQUIRED, "example"),
             **dict.fromkeys(FUNCTIONS_REQUIRED & URL_KEYS, "https://example.test"),
             "FB_PROJECT_ID": DEV_PROJECT,
         },
@@ -262,9 +262,7 @@ def test_ci_config_is_scoped_to_its_consumer(
     ps.main([environment, "--deploy", consumer])
 
     if consumer == "functions":
-        assert dotenv_values(functions / ".env") == {
-            key: value for key, value in app_config["backend"].items() if key not in PROCESSOR_ONLY
-        }
+        assert dotenv_values(functions / ".env") == app_config["backend"]
         assert not github_env.exists()
     else:
         assert dotenv_values(github_env) == {**app_config["frontend"], "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": ""}

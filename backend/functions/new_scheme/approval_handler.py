@@ -21,6 +21,7 @@ from slack_sdk.errors import SlackApiError
 from slack_sdk.web import WebClient
 from utils.scheme_lifecycle import RETIRED_STATUS, retirement_validation_error
 
+from new_scheme.centres import add_areas, parse_lines, read_centres, to_fields, to_lines, with_live
 from new_scheme.new_scheme_blocks import (
     build_new_scheme_approved_message,
     build_new_scheme_rejected_message,
@@ -62,7 +63,13 @@ def handle_new_scheme_approval(
 
     # Extract form values from modal state
     state = view.get("state", {}).get("values", {})
+    if "centres_block" not in state:  # opened before this box replaced the address, phone and email boxes
+        return {"response_action": "errors", "errors": {"scheme_name_block": "This form is out of date. Close it and open it again."}}
     approved_data = extract_form_data(state)
+    try:
+        centres = parse_lines(approved_data.pop("centres"))
+    except ValueError as e:
+        return {"response_action": "errors", "errors": {"centres_block": str(e)}}
     approved_data["eligibility"], approved_data["how_to_apply"] = renumber_citations(
         approved_data["eligibility"], approved_data["how_to_apply"]
     )
@@ -70,6 +77,9 @@ def handle_new_scheme_approval(
     # Get original pipeline results to include fields not shown in Slack form
     original_data = get_processed_data_from_entry(entry_doc_id)
     original_llm_fields = original_data.get("llm_fields", {})
+    known = original_data.get("centres") or []
+    centres = add_areas([*centres, *to_lines(known)[1]], known)  # and those that didn't fit in the form
+    approved_data.update(to_fields(centres))
 
     # Merge: form data takes precedence, but include LLM-only fields
     llm_only_fields = ["summary", "search_booster", "service_area"]
@@ -251,6 +261,8 @@ def handle_new_scheme_approval(
             except SlackApiError as e:
                 logger.error(f"Failed to update Slack message: {e}")
 
+        no_area = "; ".join(each.address for each in centres if each.address and not each.area)
+
         # Post thank you message
         if channel_id:
             try:
@@ -263,6 +275,11 @@ def handle_new_scheme_approval(
                     thank_text = (
                         f"Thank you <@{reviewer_id}>! New scheme *{approved_data.get('scheme_name', 'Unknown')}* "
                         f"has been added to the database (ID: `{resulting_scheme_id}`)."
+                    )
+                if no_area:
+                    thank_text += (
+                        f"\n:warning: No planning area was found for: {no_area}. It is saved, but the location filter won't show "
+                        "it. Check the postal code, then send an update."
                     )
                 slack_client.chat_postMessage(channel=channel_id, text=thank_text)
             except SlackApiError:
@@ -522,10 +539,7 @@ def extract_form_data(state: dict) -> Dict[str, Any]:
         "scheme_url": get_value("scheme_url_block", "scheme_url"),
         "agency": get_value("agency_block", "agency"),
         "image_url": get_value("image_url_block", "image_url"),
-        "address": get_value("address_block", "address"),
-        "phone": get_value("phone_block", "phone"),
-        "email": get_value("email_block", "email"),
-        "planning_area": get_value("planning_area_block", "planning_area"),
+        "centres": get_value("centres_block", "centres"),
         "who_is_it_for": get_multi_select_as_list("who_is_it_for_block", "who_is_it_for"),
         "what_it_gives": get_multi_select_as_list("what_it_gives_block", "what_it_gives"),
         "scheme_type": get_multi_select_as_list("scheme_type_block", "scheme_type"),
@@ -555,6 +569,10 @@ def get_processed_data_from_entry(entry_doc_id: str) -> Dict[str, Any]:
             return {}
 
         data = entry_doc.to_dict()
+        centres = read_centres(data.get("llm_fields") or {}, data.get("planning_area"))
+        if (data.get("typeOfRequest") or "").lower() == "update" and data.get("targetSchemeId"):
+            live = db.collection("schemes").document(data["targetSchemeId"]).get().to_dict() or {}
+            centres = with_live(centres, read_centres(live, live.get("planning_area")))
 
         return {
             "doc_id": entry_doc_id,
@@ -563,6 +581,7 @@ def get_processed_data_from_entry(entry_doc_id: str) -> Dict[str, Any]:
             "scraped_text": data.get("scraped_text", ""),
             "llm_fields": data.get("llm_fields", {}),
             "planning_area": data.get("planning_area"),
+            "centres": centres,
             "logo_url": data.get("logo_url"),
             "original_data": data,
             "processing_status": data.get("pipeline_status", "unknown"),

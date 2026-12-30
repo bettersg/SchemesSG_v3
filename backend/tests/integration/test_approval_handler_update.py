@@ -7,7 +7,7 @@ import pytest
 
 A, B, C = ('https://a.sg/facts.pdf#page=2 "Fact sheet (2022), page 2"', 'https://b.sg/faq "FAQ"', "https://c.sg/form")
 
-def _approval_event(scheme_url: str = "https://example.com/replacement") -> dict:
+def _approval_event(scheme_url: str = "https://example.com/replacement", centres: Optional[str] = None) -> dict:
     return {
         "user": {"id": "U123"},
         "view": {
@@ -22,10 +22,7 @@ def _approval_event(scheme_url: str = "https://example.com/replacement") -> dict
                     "scheme_url_block": {"scheme_url": {"value": scheme_url}},
                     "agency_block": {"agency": {"value": "SkillsFuture SG"}},
                     "image_url_block": {"image_url": {"value": ""}},
-                    "address_block": {"address": {"value": ""}},
-                    "phone_block": {"phone": {"value": ""}},
-                    "email_block": {"email": {"value": ""}},
-                    "planning_area_block": {"planning_area": {"value": ""}},
+                    "centres_block": {"centres": {"value": centres}},
                     "who_is_it_for_block": {
                         "who_is_it_for": {"selected_options": []}
                     },
@@ -180,6 +177,82 @@ def test_source_numbers_are_counted_again_on_approval(mocker, eligibility, how_t
     assert (saved["eligibility"], saved["how_to_apply"]) == want
     entry = entry_ref.update.call_args.args[0]["llm_fields"]
     assert (entry["eligibility"], entry["how_to_apply"]) == want
+
+
+LIVE = {
+    "status": "active",
+    "address": ["1 Bedok Road, Singapore 460001", "2 Tampines Road, Singapore 520002"],
+    "phone": ["6111 1111", ""],
+    "email": "",
+    "planning_area": ["BEDOK", "TAMPINES"],
+}
+
+
+def _open_and_approve(mocker, entry_data, live, edit=lambda text: text):
+    """Open the form for this entry, change the Centres box, and approve. Returns what was saved, and the Slack client."""
+    from new_scheme import approval_handler as mod
+    from new_scheme.new_scheme_blocks import build_new_scheme_review_modal
+
+    db, entry_ref, scheme_ref = _wire_db(mocker, entry_data)
+    scheme_ref.get.return_value.to_dict.return_value = live
+    mocker.patch.object(mod, "get_firestore_client", return_value=db)
+    modal = build_new_scheme_review_modal("{}", mod.get_processed_data_from_entry("entry-1"))
+    text = next(block for block in modal["blocks"] if block.get("block_id") == "centres_block")["element"]["initial_value"]
+    slack = _mock_slack(mocker)
+
+    answer = mod.handle_new_scheme_approval(slack, _approval_event(centres=edit(text)), "entry-1")
+
+    call = scheme_ref.update.call_args or scheme_ref.set.call_args
+    return answer, call and call.args[0], slack
+
+
+@pytest.mark.parametrize("draft", [{}, {"address": "1 Bedok Road, Singapore 460001", "phone": "6111 1111"}])
+def test_an_unchanged_update_keeps_every_live_centre(mocker, draft):
+    entry = {**_entry_dict(), "llm_fields": draft, "planning_area": "BEDOK" if draft else "No Location"}
+
+    answer, saved, slack = _open_and_approve(mocker, entry, LIVE)
+
+    assert answer == {"response_action": "clear"}
+    assert {name: saved[name] for name in ("address", "phone", "email", "planning_area")} == {
+        name: LIVE[name] for name in ("address", "phone", "email", "planning_area")
+    }
+    assert "No planning area" not in slack.chat_postMessage.call_args.kwargs["text"]
+
+
+def test_a_reviewer_can_add_a_centre_and_is_told_when_it_has_no_area(mocker):
+    mocker.patch("new_scheme.centres._look_up", return_value={"3 Yishun Road, Singapore 760003": "YISHUN"})
+    entry = {**_entry_dict("new", None), "llm_fields": {"address": "1 Bedok Road, Singapore 460001"}, "planning_area": "BEDOK"}
+
+    _, saved, slack = _open_and_approve(
+        mocker, entry, None, lambda text: f"{text}\n3 Yishun Road, Singapore 760003 | 6333 3333\nThe Hut, Pulau Ubin"
+    )
+
+    assert saved["planning_area"] == ["BEDOK", "YISHUN", "No Location"] and saved["phone"] == ["", "6333 3333", ""]
+    assert saved["address"][2] == "The Hut, Pulau Ubin" and "centres" not in saved
+    assert "No planning area was found for: The Hut, Pulau Ubin." in slack.chat_postMessage.call_args.kwargs["text"]
+
+
+def test_a_reviewer_can_remove_a_centre_and_one_centre_is_saved_as_text(mocker):
+    _, saved, _ = _open_and_approve(mocker, _entry_dict(), LIVE, lambda text: text.splitlines()[1])
+
+    assert (saved["address"], saved["planning_area"]) == ("2 Tampines Road, Singapore 520002", "TAMPINES")
+
+
+def test_a_line_that_cannot_be_read_saves_nothing(mocker):
+    answer, saved, _ = _open_and_approve(mocker, _entry_dict(), LIVE, lambda text: "a | b | c | d")
+
+    assert "too many parts" in answer["errors"]["centres_block"] and saved is None
+
+
+def test_a_form_from_before_the_centres_box_saves_nothing(mocker):
+    from new_scheme import approval_handler as mod
+
+    _, _, target_ref = _wire_db(mocker, _entry_dict())
+    event = _approval_event()
+    del event["view"]["state"]["values"]["centres_block"]
+
+    assert "out of date" in mod.handle_new_scheme_approval(_mock_slack(mocker), event, "entry-1")["errors"]["scheme_name_block"]
+    target_ref.update.assert_not_called()
 
 
 def test_update_approval_writes_update_flavored_slack(mocker):

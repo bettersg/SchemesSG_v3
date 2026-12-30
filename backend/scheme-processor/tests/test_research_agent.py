@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from app.clients import onemap
+from app.clients.onemap import PLANNING_AREAS
 from app.clients.slack_blocks import build_scheme_review_message
-from app.constants import PLANNING_AREAS
 from app.services import (
     citations,
     fact_check,
