@@ -2,12 +2,20 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
-import sharp from "sharp";
 
-// Scheme pages refresh inside a 512 MiB function. libvips would otherwise keep
-// decoded images and start a thread per core.
-sharp.cache(false);
-sharp.concurrency(1);
+/**
+ * `turbopackIgnore` makes Node load the installed package. Turbopack would load
+ * it through a link in `.next/node_modules`, which Firebase does not upload, and
+ * then no page can be built after a deploy (vercel/next.js#87737).
+ */
+async function loadSharp() {
+  const { default: sharp } = await import(/* turbopackIgnore: true */ "sharp");
+  // Scheme pages refresh inside a 512 MiB function. libvips would otherwise keep
+  // decoded images and start a thread per core.
+  sharp.cache(false);
+  sharp.concurrency(1);
+  return sharp;
+}
 
 /** What a scheme page takes from an agency's logo. */
 export type LogoLook = {
@@ -162,7 +170,10 @@ async function readBody(response: Response): Promise<Buffer | null> {
   }
 }
 
-function toPixels(image: Buffer): Promise<Buffer> {
+async function toPixels(
+  sharp: Awaited<ReturnType<typeof loadSharp>>,
+  image: Buffer,
+): Promise<Buffer> {
   return sharp(image, { limitInputPixels: MAX_PIXELS })
     .resize(SAMPLE_PX, SAMPLE_PX, { fit: "inside" })
     .toColourspace("srgb")
@@ -206,7 +217,9 @@ const readLogo = unstable_cache(
       }
       const image = response?.ok ? await readBody(response) : null;
       if (!image) return NO_LOOK;
-      const pixels = await toPixels(image).catch(() => null);
+      // Outside the catch: failing to load is not an answer about this logo.
+      const sharp = await loadSharp();
+      const pixels = await toPixels(sharp, image).catch(() => null);
       return pixels ? readPixels(pixels) : NO_LOOK;
     }),
   // Named for what is stored, so an answer kept by an older version is not reused.
