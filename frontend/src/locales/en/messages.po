@@ -498,6 +498,11 @@ msgstr "Describe your situation in your own words. We find the schemes that fit 
 msgid "Details"
 msgstr "Details"
 
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "Details can change. Check the <0>official website</0> for the latest."
+
 #. Footer link
 #: src/components/layout/footer.tsx
 msgid "Developers"
@@ -1270,11 +1275,6 @@ msgstr "River Valley"
 #: src/lib/planning-area-labels.ts
 msgid "Rochor"
 msgstr "Rochor"
-
-#. Disclaimer at the end of a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details can change, so check the agency’s website before you apply."
-msgstr "Scheme details can change, so check the agency’s website before you apply."
 
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts

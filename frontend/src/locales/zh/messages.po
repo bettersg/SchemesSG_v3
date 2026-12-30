@@ -498,6 +498,11 @@ msgstr "用自己的话说说您的情况。我们会用简单易懂的方式，
 msgid "Details"
 msgstr "详情"
 
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "详情可能会有变动，请查看<0>官方网站</0>了解最新信息。"
+
 #. Footer link
 #: src/components/layout/footer.tsx
 msgid "Developers"
@@ -1270,11 +1275,6 @@ msgstr "里峇峇利"
 #: src/lib/planning-area-labels.ts
 msgid "Rochor"
 msgstr "梧槽"
-
-#. Disclaimer at the end of a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details can change, so check the agency’s website before you apply."
-msgstr "援助计划的详情可能会有变动，申请前请先查看机构网站。"
 
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts

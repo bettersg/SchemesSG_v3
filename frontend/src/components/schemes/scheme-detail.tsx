@@ -287,12 +287,31 @@ function Fact({ label, links, branch, children }: { label: ReactNode; links?: bo
 const factHeading = cn(sectionHeading, "mb-2");
 
 /** Long text under its own heading. */
-function TextSection({ id, heading, text }: { id?: string; heading: ReactNode; text: string }) {
+function TextSection({ id, heading, text, children }: { id?: string; heading: ReactNode; text: string; children?: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20">
       <h2 className={factHeading}>{heading}</h2>
       <SchemeText text={text} />
+      {children}
     </section>
+  );
+}
+
+function OfficialWebsite({ href, children }: { href: string; children?: ReactNode }) {
+  return href ? <TextLink href={href}>{children}</TextLink> : children;
+}
+
+/** On every scheme page, next to what people check before they apply. */
+function DetailsCanChange({ link }: { link: string }) {
+  return (
+    // Chinese and Tamil have no italics: browsers only slant them, which is hard to read.
+    <p className="mt-4 max-w-[68ch] text-sm leading-relaxed text-pretty text-(--schemes-muted) italic [&:is(:lang(zh),:lang(ta))]:not-italic">
+      <Trans comment="Disclaimer in small print on every scheme page. The link opens the scheme's own website">
+        Details can change. Check the{" "}
+        <OfficialWebsite href={link}>official website</OfficialWebsite> for the
+        latest.
+      </Trans>
+    </p>
   );
 }
 
@@ -637,13 +656,17 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
       year: "numeric",
       timeZone: "Asia/Singapore",
     }).format(new Date(scheme.lastUpdated));
+  // An unreachable website has its own notice at the top, which says the same.
+  const canChange = scheme.status !== "inactive" && <DetailsCanChange link={scheme.link} />;
   const facts = [
     scheme.eligibilityText && (
       <TextSection
         key="who"
         heading={<Trans comment="Section heading on a scheme page: the eligibility rules">Who can apply</Trans>}
         text={scheme.eligibilityText}
-      />
+      >
+        {canChange}
+      </TextSection>
     ),
     scheme.howToApply && (
       <TextSection
@@ -651,7 +674,9 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         id="how-to-apply"
         heading={<Trans comment="Section heading: instructions for applying">How to apply</Trans>}
         text={scheme.howToApply}
-      />
+      >
+        {!scheme.eligibilityText && canChange}
+      </TextSection>
     ),
     !manyBranches && hasContactFacts(scheme) && (
       <ContactFacts key="contact" scheme={scheme} />
@@ -842,6 +867,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
               </Fact>
             )}
             {facts.length === 0 && <MissingFacts scheme={scheme} />}
+            {!scheme.eligibilityText && !scheme.howToApply && canChange}
           </div>
         </div>
       </div>
@@ -885,17 +911,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         </div>
       </section>
 
-      <div
-        className={cn(
-          shell,
-          "flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 text-sm text-(--schemes-muted)",
-        )}
-      >
-        <p>
-          <Trans comment="Disclaimer at the end of a scheme page">
-            Scheme details can change, so check the agency’s website before you apply.
-          </Trans>
-        </p>
+      <div className={cn(shell, "py-5 text-sm text-(--schemes-muted)")}>
         <FeedbackPrompt
           variant="correction"
           schemeId={scheme.schemeId}
