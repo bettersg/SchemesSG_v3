@@ -145,6 +145,25 @@ describe("getLogoLook", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("logs that the image library is missing, and still answers", async () => {
+    const image = await logo(WHITE, { colour: [30, 90, 200], width: 80 });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.resetModules();
+    vi.doMock("sharp", () => {
+      throw new Error("Cannot find module");
+    });
+    try {
+      const { getLogoLook: getLook } = await import("./logo-look.server");
+      serve(image);
+
+      expect(await getLook(nextUrl())).toEqual({ hues: [], onDark: false });
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining("sharp"), expect.any(Error));
+    } finally {
+      vi.doUnmock("sharp");
+      logged.mockRestore();
+    }
+  });
+
   it("follows a redirect to another public address, and never to a private one", async () => {
     const image = await logo(WHITE, { colour: [200, 30, 30], width: 80 });
     const moved = (location: string) => new Response(null, { status: 302, headers: { location } });

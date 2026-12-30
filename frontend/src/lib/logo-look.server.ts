@@ -7,9 +7,18 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
  * `turbopackIgnore` makes Node load the installed package. Turbopack would load
  * it through a link in `.next/node_modules`, which Firebase does not upload, and
  * then no page can be built after a deploy (vercel/next.js#87737).
+ *
+ * Firebase installs sharp 0.33 whatever package.json says, because the site uses
+ * `next/image`. Only use what 0.33 has.
  */
 async function loadSharp() {
-  const { default: sharp } = await import(/* turbopackIgnore: true */ "sharp");
+  const { default: sharp } = await import(
+    /* turbopackIgnore: true */ "sharp"
+  ).catch((error) => {
+    // The page still loads without its logo's colours, so nothing else would show it.
+    console.error("Logo colours are off: sharp failed to load", error);
+    throw error;
+  });
   // Scheme pages refresh inside a 512 MiB function. libvips would otherwise keep
   // decoded images and start a thread per core.
   sharp.cache(false);
