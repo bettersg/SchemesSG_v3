@@ -220,7 +220,7 @@ def round_closed(draft: SchemeDraft) -> bool:
     coming = any(  # not just any date: "Payments will be made in January" says nothing about the next round
         (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
         for sentence in sentences
-        if re.search(r"\b(?:(?:re-?)?open(?:s|ing)?|next)\b", sentence, re.I)
+        if re.search(r"\b(?:re-?)?open(?:s|ed|ing)?\b|\bnext (?:\w+ )?(?:one|round|intake|window|applications?)\b", sentence, re.I)
         for day, month, year in MONTH_YEAR.findall(sentence)
     )
     return said and not coming
