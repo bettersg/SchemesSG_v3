@@ -34,6 +34,7 @@ You need Notion tools with access to both pages, and `gh` signed in for anything
 - **People** decide ratings. Suggest them, and wait for a yes.
 - **The sync** sets a blank Effort from the issue and the code. Never change an Effort someone already set; a developer can correct it.
 - **Notion** calculates Score, Priority and the grid box. Never type them.
+- **The work** decides when feedback is Done: its GitHub issue is closed with the fix merged, or its Task is Done. A reply or a plan isn't enough. Note the fix in Detail, as "Fixed:" and the pull request.
 
 ## Rate an issue
 

@@ -24,7 +24,7 @@ Query the Feedback rows and look for:
 | Check | Suggest |
 |---|---|
 | New for more than two weeks | Who should reply, or what decision is needed |
-| Triaged with no Issue | An issue to link, or closing it. If it has been checked and needs no work, Done or Not planned |
+| Triaged with no Issue | An issue to link. For a partnership or a question to answer, a Task in the Tasks database instead, with its assignee. Not planned if nobody will act on it |
 | Linked to a Done issue but still open | Done. Do this without asking, as in a sync |
 | The same point from the same person twice | Keeping the clearer row and marking the other Not planned |
 | Personal details in any field | Rewriting it. Raise this first |
