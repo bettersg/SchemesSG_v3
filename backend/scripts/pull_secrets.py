@@ -5,6 +5,7 @@
     uv run python scripts/pull_secrets.py prod   # secrets in functions/.env.prod, project owners only
 
 CI uses --deploy with dev or prod to render one consumer's config and masks its values in GitHub Actions.
+scheme-processor/deploy.sh uses --deploy processor --out FILE for the service's env vars file.
 """
 
 import argparse
@@ -123,17 +124,30 @@ def mask_ci_config(config: dict[str, str]) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Fill env files from Secret Manager.")
     parser.add_argument("env", choices=TARGETS)
-    parser.add_argument("--deploy", choices=("functions", "frontend"), help="render config for a deployment")
+    parser.add_argument("--deploy", choices=("functions", "frontend", "processor"), help="render config for a deployment")
+    parser.add_argument("--out", type=Path, help="with --deploy processor: the Cloud Run env vars file to write")
     parser.add_argument("--docker", action="store_true", help="also generate the local development Firebase credential")
     args = parser.parse_args(argv)
     if args.docker and (args.env != "dev" or args.deploy):
         parser.error("--docker is only for local dev")
+    if (args.deploy == "processor") != bool(args.out):
+        parser.error("--out goes with --deploy processor, and only with it")
     project, files = TARGETS[args.env]
     backend, frontend = read_config(project) if args.env == "dev" or args.deploy else ({}, {})
     if args.deploy == "functions":
         functions = {key: value for key, value in backend.items() if key not in PROCESSOR_ONLY}
         mask_ci_config(functions)
         write_private_file(FUNCTIONS / ".env", merge("", functions))
+        return
+    if args.deploy == "processor":
+        # Never send a Secret Manager name as a plain env var (Cloud Run also rejects a name set as both).
+        # Fail closed: without the list, a config key that became a secret would go out in plain text.
+        names = set(gcloud("secrets", "list", "--project", project, "--format=value(name)").split())
+        if not names:
+            sys.exit(f"Could not list Secret Manager secrets in {project}")
+        processor = {key: value for key, value in backend.items() if key not in names}
+        mask_ci_config(processor)
+        write_private_file(args.out, json.dumps(processor, indent=2) + "\n")  # JSON is YAML, for --env-vars-file
         return
     if args.deploy == "frontend":
         github_env = os.environ.get("GITHUB_ENV")

@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "backend/**"
+      - "!backend/scheme-processor/**" # deploy_scheme_processor.yml
       - ".github/workflows/deploy_functions_prod.yml"
   workflow_dispatch:
 
