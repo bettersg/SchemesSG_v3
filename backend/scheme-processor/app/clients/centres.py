@@ -57,8 +57,8 @@ def read_centres(fields: Dict[str, Any], planning_area: Any) -> List[Centre]:
 
 def same_place(one: Centre, other: Centre) -> bool:
     """Two centres can share a building, and so a postal code: then the unit numbers differ."""
-    units = [re.search(r"#\s?\w+-\w+", each.address) for each in (one, other)]
-    same_unit = not all(units) or units[0].group() == units[1].group()
+    units = [re.search(r"#\s*(\w+-\w+)", each.address) for each in (one, other)]
+    same_unit = not all(units) or units[0][1] == units[1][1]
     return _key(one.address or one.area) == _key(other.address or other.area) and same_unit
 
 
