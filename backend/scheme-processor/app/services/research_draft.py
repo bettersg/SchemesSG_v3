@@ -28,7 +28,7 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
     re.IGNORECASE,
 )
 ROUND_CLOSED = re.compile(
-    r"\bcannot apply now\b|\b(?:applications?|rounds?|intakes?|windows?|registrations?|enrolments?)\b[^.;\n]*\b(?:closed|ended)\b"
+    r"\bcannot apply now\b|\b(?:applications?|rounds?|intakes?|windows?|registrations?|enrolments?)\b[^.;\n]*\b(?<!\bnot )(?<!\bnot yet )(?:closed|ended)\b"
     r"|\b(?:now|currently|already) closed\b|\bclosed now\b",
     re.IGNORECASE,
 )
@@ -211,15 +211,17 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
 def round_closed(draft: SchemeDraft) -> bool:
     """Whether the draft says that applications have closed and gives no date for the next round. "If the round is closed" and
     "when applications are open" don't say so."""
-    text = LINK.sub(r"\1", f"{draft.description}\n{draft.how_to_apply}")
+    sentences = re.split(r"(?<=[.!?])\s+|\n", LINK.sub(r"\1", f"{draft.description}\n{draft.how_to_apply}"))
     said = any(
         (found := ROUND_CLOSED.search(sentence)) and not re.search(r"\b(?:if|when|once|until|unless)\b", sentence[: found.start()], re.I)
-        for sentence in re.split(r"(?<=[.!?])\s+|\n", text)
+        for sentence in sentences
     )
     today = date.today()
-    coming = any(
+    coming = any(  # not just any date: "Payments will be made in January" says nothing about the next round
         (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
-        for day, month, year in MONTH_YEAR.findall(text)
+        for sentence in sentences
+        if re.search(r"\b(?:(?:re-?)?open(?:s|ing)?|next)\b", sentence, re.I)
+        for day, month, year in MONTH_YEAR.findall(sentence)
     )
     return said and not coming
 

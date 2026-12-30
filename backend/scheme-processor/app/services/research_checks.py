@@ -198,7 +198,7 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
             run.planning_area = area
     if problem := pause_problem(draft, run):
         problems["paused"] = problem
-    if round_closed(draft) and re.search(r"(?m)^\d+[.)] ", draft.how_to_apply):
+    if round_closed(draft) and re.search(r"(?m)^[ \t]*\d+[.)] ", draft.how_to_apply):
         problems["closed round"] = (
             "the draft says that applications are closed and gives no next dates, so how_to_apply can't have numbered steps. "
             "Follow references/closed-or-ended.md. If people can apply now, don't say that a round has closed"
