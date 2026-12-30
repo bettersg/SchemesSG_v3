@@ -31,7 +31,8 @@ You need Notion tools with access to both pages, and `gh` signed in for anything
 ## Where each fact lives
 
 - **GitHub** decides status, assignee and closing date. Copy them; don't edit them in Notion. Whoever opened a pull request for an issue counts as assigned.
-- **People** decide ratings and Effort. Suggest them, and wait for a yes. Never change an Effort someone already set.
+- **People** decide ratings. Suggest them, and wait for a yes.
+- **The sync** sets a blank Effort from the issue and the code. Never change an Effort someone already set; a developer can correct it.
 - **Notion** calculates Score, Priority and the grid box. Never type them.
 
 ## Rate an issue

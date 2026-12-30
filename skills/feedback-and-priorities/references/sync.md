@@ -37,6 +37,8 @@ It reads "Closes #123" in pull request text because pull requests here merge to 
 
 Apply every `notion_updates` entry without asking, since it only repeats what GitHub says. An empty value clears the property. For `in_grid`, link all three grid rows when true and none when false; the grid's formulas choose the box.
 
+For each `not_sized` row, set Effort without asking: Small (up to 2 days), Medium (up to 2 weeks) or Large (more than 2 weeks). Read the issue and the code it would touch; an open pull request's size is the best evidence. Never change an Effort someone already set. List each one in the report with its reason, so a developer can correct it.
+
 When a row becomes Done, set its linked Feedback rows to Done too. Leave feedback that is already Not planned, because someone decided that. When a row becomes Not planned or was reopened, leave its feedback alone and mention it, because a person should decide what to say.
 
 Set "Last synced with GitHub" to today and delete the temporary folder.
@@ -48,8 +50,7 @@ These need judgement. Put them in one message with your suggestion for each, and
 - **`merged_but_open`**: the fix merged but the issue is open. Merged to `stg` isn't live yet, so check the acceptance criteria and that the change is on `origin/main` before suggesting it be closed.
 - **`label_changes`**: the GitHub priority label doesn't match the score.
 - **`not_rated`**: suggest both ratings, with evidence.
-- **`not_sized`**: suggest an Effort: Small (up to 2 days), Medium (up to 2 weeks) or Large (more than 2 weeks). Read the issue and the code it would touch, and say what you based it on. An open pull request's size is the best evidence. Never change an Effort someone already set.
-- **`new_issues`**: suggest adding only what a user or partner would notice. Leave out tests, CI, dependencies and refactoring, which would bury the work that matters. Add them as in `add-feedback.md`, step 5.
+- **`new_issues`**: suggest adding only what a user or partner would notice. Leave out tests, CI, dependencies and refactoring, which would bury the work that matters. Add them as in `add-feedback.md`, step 5. Name the ones you left out in one line of the report, not as decisions.
 - **`problems`**: explain what is wrong.
 
 ### GitHub housekeeping
@@ -70,6 +71,8 @@ Leave out empty sections:
 ```markdown
 **Shipped:** title (#123), ...
 **Started:** title (#123, assignee), ...
+**Sized:** title (#123): Small, because ...
+**Left off the page:** title (#123): why, ...
 **Dropped or reopened:** title (#123), and what to do about its feedback
 **Tell these partners:** partner: what was fixed
 **Needs your decision:** numbered list, each with your suggestion

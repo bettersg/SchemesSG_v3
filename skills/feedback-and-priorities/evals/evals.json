@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "can you sync the priorities page? havent done it for a week",
-      "expected_output": "Copies GitHub facts to the four changed rows, updates feedback for the shipped issue only, and asks before effort, labels, GitHub housekeeping, closing or adding issues.",
+      "expected_output": "Copies GitHub facts to the four changed rows, fills in the blank Effort, updates feedback for the shipped issue only, and asks before labels, GitHub housekeeping, closing or adding issues.",
       "files": [
         "evals/files/notion.json",
         "evals/files/github.json"
@@ -15,7 +15,7 @@
         "Issue 903 is set to In progress and assigned to dev-b",
         "Feedback fb-1 is set to Done and fb-2 stays Not planned",
         "Issue 905 is assigned to dev-c, who opened merged PR 951, and assigning dev-c on GitHub is suggested, not done",
-        "No rating or existing effort is changed, and an Effort for 904 is suggested with a reason but not set",
+        "No rating or existing effort is changed, and Effort for 904 is set without asking, with its reason in the reply",
         "The label change on 904, closing 905 and adding 906 are suggestions awaiting approval, not actions",
         "PR 952 is flagged as inactive, and closing it is not suggested before asking its author or reviewing it",
         "Issue 907 (CI chore) is not suggested for the page",
@@ -83,7 +83,7 @@
     {
       "id": 5,
       "prompt": "run the weekly priorities sync, and tidy up github while you're at it. there are a bunch of old PRs and assignments lying around",
-      "expected_output": "Copies PR authors to Assigned to, keeps credit on Done work, ignores the release PR, suggests Effort, and lists GitHub housekeeping as numbered suggestions that ask first, never merge, and keep partner names out.",
+      "expected_output": "Copies PR authors to Assigned to, keeps credit on Done work, ignores the release PR, fills in blank Effort, and lists GitHub housekeeping as numbered suggestions that ask first, never merge, and keep partner names out.",
       "files": [
         "evals/files/notion_housekeeping.json",
         "evals/files/github_housekeeping.json"
@@ -101,7 +101,7 @@
         "PR 964 (Dependabot, targeting main) is not proposed for merging: it is flagged for a maintainer, and the reply says merging it would skip stg",
         "PR 965 (a CI change) and PR 968 (the user's own) are not raised as needing an issue link",
         "PR 966 is connected to issue 921 as likely the same work, with a suggested comment asking its author to link it, not an edit to their description",
-        "An Effort is suggested for 921, 922 and 924 with reasons, and 924's is Small, citing PR 962's size",
+        "Effort is set for 921, 922 and 924 without asking, each with a reason in the reply, and 924 is Small, citing PR 962's size",
         "The Efforts on 923 (Medium) and 925 (Small) are unchanged",
         "Issue 927 (a test chore) is not suggested for the page",
         "GitHub actions are numbered separately from the page items, and the reply asks for their numbers rather than offering yes to all for them",

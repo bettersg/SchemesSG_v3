@@ -33,8 +33,8 @@ Not sure where to start? The usual order is:
 ## What happens when you run one
 
 1. The agent reads Notion and GitHub.
-2. It copies plain facts from GitHub, such as status and assignee, without asking. Whoever opened a pull request for an issue counts as assigned.
-3. It shows everything else as a numbered list: new rows, ratings, effort, labels, issues to add or close, and GitHub comments, assignments or pull requests to close.
+2. It copies plain facts from GitHub, such as status and assignee, without asking. Whoever opened a pull request for an issue counts as assigned. It also fills in a blank Effort and says why, so a developer can correct it.
+3. It shows everything else as a numbered list: new rows, ratings, labels, issues to add or close, and GitHub comments, assignments or pull requests to close.
 4. Reply "yes to all", or say which numbers to change or skip. GitHub actions are numbered separately and need their numbers, because they're public. Nothing on the list is saved before that.
 5. It reports what changed and what needs a person.
 6. It ends with **Next:** and the command to run after this one. It never runs that command by itself.
