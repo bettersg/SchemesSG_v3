@@ -179,8 +179,8 @@ def encode_properties(values: Dict[str, Any], types: Dict[str, str]) -> dict:
             encoded[name] = {"date": {"start": value} if value else None}
         elif kind == "url":
             encoded[name] = {"url": value[:MAX_TEXT] if value else None}
-        elif kind == "files":  # one link; the column's name says what it is
-            link = {"name": name.split(" ")[-1], "type": "external", "external": {"url": value}}
+        elif kind == "files":  # one link
+            link = {"name": name, "type": "external", "external": {"url": value}}
             encoded[name] = {"files": [link] if value else []}
         else:
             encoded[name] = {kind: value}

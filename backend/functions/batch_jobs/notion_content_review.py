@@ -194,10 +194,16 @@ def centre_text(centres: List[Centre]) -> str:
     return "\n".join(filter(None, (to_lines([centre])[0] for centre in centres)))
 
 
+def suggested_centres(record: Dict[str, Any]) -> List[Centre]:
+    """The centres, or the one address, that the AI suggested, with the areas it found."""
+    new = {s["field"]: s.get("new_value") for s in record.get("suggestions") or []}
+    return scheme_centres(new.get("centres") or new)
+
+
 def picked_logo(links: List[str], old: str) -> str:
     """The logo to save: a new one if the volunteer added it, whether or not they removed the old one."""
     new = [link for link in links if link != old]
-    if "" in new:
+    if "" in links:
         raise SendBack(
             "The new logo is an upload, and links to uploads stop working. Add the link of an image instead."
         )
@@ -335,9 +341,9 @@ def _paragraph_text(label: str, value: str) -> List[dict]:
     return [{"type": "text", "text": {"content": label}, "annotations": {"bold": True}}, *rich_text(value)]
 
 
-def _warning(text: str) -> dict:
-    icon = {"type": "emoji", "emoji": "⛔"}
-    return {"type": "callout", "callout": {"icon": icon, "color": "red_background", "rich_text": rich_text(text)}}
+def _box(emoji: str, color: str, text: List[dict]) -> dict:
+    icon = {"type": "emoji", "emoji": emoji}
+    return {"type": "callout", "callout": {"icon": icon, "color": f"{color}_background", "rich_text": text}}
 
 
 def review_blocks(
@@ -350,54 +356,32 @@ def review_blocks(
     that are not in the phone/email fields, then one ✏️ box per changed field (new value, old value, the AI's quote
     when it gave one, source)."""
     blocks = [
-        {
-            "type": "callout",
-            "callout": {
-                "icon": {"type": "emoji", "emoji": "ℹ️"},
-                "color": "gray_background",
-                "rich_text": rich_text(
-                    "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
-                    "the old value, copy it back into the field. Fix any other field you notice. New in the box "
-                    "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
-                    "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
-                    "was). Text in this section is not saved. Only edit the values: don't rename, add or "
-                    "delete columns. If Centres is filled in, write each centre on its own line as "
-                    "address | phone | email, and delete the line of a centre that closed. To add a second "
-                    "centre to a scheme that has one, list both there. To change the logo, add the link of "
-                    "another image to Logo."
-                ),
-            },
-        }
+        _box(
+            "ℹ️",
+            "gray",
+            rich_text(
+                "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
+                "the old value, copy it back into the field. Fix any other field you notice. New in the box "
+                "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
+                "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
+                "was). Text in this section is not saved. Only edit the values: don't rename, add or "
+                "delete columns. If Centres is filled in, write each centre on its own line as "
+                "address | phone | email, and delete the line of a centre that closed. To add a second "
+                "centre to a scheme that has one, list both there. To change the logo, add the link of "
+                "another image to Logo."
+            ),
+        )
     ]
     if review_notes:
-        blocks.append(
-            {
-                "type": "callout",
-                "callout": {
-                    "icon": {"type": "emoji", "emoji": "🔎"},
-                    "color": "orange_background",
-                    "rich_text": _paragraph_text(
-                        "Check before you approve\n", "\n".join(f"- {note}" for note in review_notes)
-                    ),
-                },
-            }
-        )
+        listed = "\n".join(f"- {note}" for note in review_notes)
+        blocks.append(_box("🔎", "orange", _paragraph_text("Check before you approve\n", listed)))
     unlisted = [e["contact"] for e in contact_check if not ({"phone", "email"} & changes.keys())]
     where = "Check the phone/email fields and the scheme's pages."
     if "centres" in changes or stored_value(scheme, "centres"):
         new = sorted({contact for e in contact_check for contact in e.get("replacements", [])})
         where = (f"New on the same pages: {', '.join(new)}. " if new else "") + "Fix the right line in Centres."
     if unlisted:
-        blocks.append(
-            {
-                "type": "callout",
-                "callout": {
-                    "icon": {"type": "emoji", "emoji": "📞"},
-                    "color": "yellow_background",
-                    "rich_text": rich_text("No longer on the website: " + ", ".join(unlisted) + f". {where}"),
-                },
-            }
-        )
+        blocks.append(_box("📞", "yellow", rich_text(f"No longer on the website: {', '.join(unlisted)}. {where}")))
     for field in FIELD_COLUMNS.values():
         if field not in changes:
             continue
@@ -408,28 +392,25 @@ def review_blocks(
         quote = (changes[field].get("quote") or "").strip()
         source = changes[field].get("page_url") or scheme.get("link") or ""
         blocks.append(
-            {
-                "type": "callout",
-                "callout": {
-                    "icon": {"type": "emoji", "emoji": "✏️"},
-                    "color": "yellow_background",
-                    "rich_text": [
-                        {
-                            "type": "text",
-                            "text": {"content": f"{FIELD_TO_COLUMN[field]}: changed by AI\n\n"},
-                            "annotations": {"bold": True},
-                        },
-                        *_paragraph_text("🆕 New: ", new + "\n\n"),
-                        *_paragraph_text("↩️ Old: ", old + "\n\n"),
-                        *(_paragraph_text("💬 Quote: ", f'"{quote}"\n\n') if quote else []),
-                        {"type": "text", "text": {"content": "🔗 Source: "}, "annotations": {"bold": True}},
-                        {
-                            "type": "text",
-                            "text": {"content": source[:2000], "link": {"url": source} if source else None},
-                        },
-                    ],
-                },
-            }
+            _box(
+                "✏️",
+                "yellow",
+                [
+                    {
+                        "type": "text",
+                        "text": {"content": f"{FIELD_TO_COLUMN[field]}: changed by AI\n\n"},
+                        "annotations": {"bold": True},
+                    },
+                    *_paragraph_text("🆕 New: ", new + "\n\n"),
+                    *_paragraph_text("↩️ Old: ", old + "\n\n"),
+                    *(_paragraph_text("💬 Quote: ", f'"{quote}"\n\n') if quote else []),
+                    {"type": "text", "text": {"content": "🔗 Source: "}, "annotations": {"bold": True}},
+                    {
+                        "type": "text",
+                        "text": {"content": source[:2000], "link": {"url": source} if source else None},
+                    },
+                ],
+            )
         )
     return blocks
 
@@ -578,6 +559,7 @@ def approved_update(
     - A column missing from the row is skipped, never blanked.
     - If Firestore also changed the field since the push, the row's value wins (logged).
     - Tag fields keep only allowed options (older tags no longer on the list are dropped).
+    - A new address brings its planning area, unless the volunteer typed one.
     - Planning area stored as a list is saved as a list (the row's text split on commas).
     - Centres, when filled in, stands for four columns and is saved as lists. Areas come from the live
       centres and the ``suggested`` ones; only a new address is looked up.
@@ -612,10 +594,14 @@ def approved_update(
         ):
             logger.warning(f"Notion review {scheme_id}: {field} changed in Firestore since the push; row value saved")
         update[field] = new
+    if update.get("address") and update.get("planning_area") in (None, *(each.area for each in suggested)):
+        # Nobody typed an area, so it follows the address. Otherwise the scheme stays listed in its old town.
+        known = [*scheme_centres(scheme), *suggested]
+        update["planning_area"] = add_areas([Centre(update["address"])], known, AREA_SECONDS)[0].area or NO_AREA
     if "planning_area" in update and isinstance(scheme.get("planning_area"), list):
         update["planning_area"] = [area.strip() for area in update["planning_area"].split(",") if area.strip()]
     if "centres" in update:
-        was_empty = not (base.get("centres") or suggested)
+        was_empty = not (base.get("centres") or len(suggested) > 1)
         update.update(approved_centres(update.pop("centres"), scheme, suggested, was_empty))
     if any(field in update for field in CITED_FIELDS):
         texts = [update.get(field, scheme.get(field)) for field in CITED_FIELDS]
@@ -681,9 +667,7 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
         "last_scraped_update": now,
     }
     if outcome == "approved":
-        suggested = [s["new_value"] for s in record.get("suggestions") or [] if s.get("field") == "centres"]
-        known = [centre for fields in suggested for centre in scheme_centres(fields)]
-        scheme_update.update(approved_update(values, scheme, record.get("pushed_values"), known))
+        scheme_update.update(approved_update(values, scheme, record.get("pushed_values"), suggested_centres(record)))
     batch = db.batch()
     batch.update(scheme_ref, scheme_update)
     batch.update(check_ref, decision)
@@ -726,7 +710,8 @@ def sweep_decided(
             try:
                 # Status first: if it fails, the next run sends the row back again, without a second box
                 notion.update_page(page["id"], encode_properties({"Status": STATUS_PENDING}, COLUMN_TYPES))
-                notion.add_first(page["id"], [_warning(f"Not saved. {e} Then set Status to Approved again.")])
+                text = rich_text(f"Not saved. {e} Then set Status to Approved again.")
+                notion.add_first(page["id"], [_box("⛔", "red", text)])
             except Exception as error:
                 logger.error(f"Notion review could not send back row {page.get('id')}: {error}")
         except Exception as e:

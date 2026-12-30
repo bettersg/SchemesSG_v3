@@ -1005,7 +1005,7 @@ def test_row_shows_the_logo_and_leaves_it_when_nobody_changes_it():
     flag(db)
     push(db, notion)
     assert notion.pages["page-1"]["properties"][C["image"]]["files"] == [
-        {"name": "Logo", "type": "external", "external": {"url": OLD_LOGO}}
+        {"name": C["image"], "type": "external", "external": {"url": OLD_LOGO}}
     ]
     assert notion.schema[C["image"]] == {"files": {}}  # the push adds the column
     result, saved = approve(db, notion)
@@ -1020,6 +1020,8 @@ def test_new_logo_is_saved_whether_or_not_the_old_one_was_removed(links):
 
 def test_scheme_without_a_logo_can_get_one():
     assert approve_logo(None, NEW_LOGO)[1] == NEW_LOGO
+    result, saved, notion = approve_logo(None, "")  # an upload
+    assert result["failed"] == 1 and saved is None and "upload" in notion.body_text("page-1")[:250]
 
 
 def test_wrong_logo_can_be_removed():
@@ -1053,3 +1055,40 @@ def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
     result, saved, notion = approve_logo(OLD_LOGO, *links)
     assert result["failed"] == 1 and saved == OLD_LOGO
     assert notion.row("page-1")["Status"] == "Pending" and reason in notion.body_text("page-1")[:250]
+
+
+#### The planning area follows the address
+
+
+@pytest.mark.parametrize(
+    "found, area", [({OUTRAM: "OUTRAM"}, "OUTRAM"), ({}, "No Location")], ids=["found", "not found"]
+)
+def test_scheme_that_moved_does_not_stay_in_its_old_area(monkeypatch, found, area):
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: found)
+    db, notion = setup(address=BEDOK, planning_area="BEDOK")
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["address"]: OUTRAM})
+    assert (saved["address"], saved["planning_area"]) == (OUTRAM, area)
+
+
+def test_new_unit_in_the_same_building_keeps_its_area(no_lookup):
+    db, notion = setup(address=BEDOK, planning_area=["BEDOK"])
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["address"]: "1 Bedok Road, #02-01, Singapore 460001"})
+    assert saved["planning_area"] == ["BEDOK"] and no_lookup == []
+
+
+def test_area_of_the_suggested_address_is_used_only_for_that_address(monkeypatch):
+    suggested = [{"field": "address", "new_value": OUTRAM}, {"field": "planning_area", "new_value": "OUTRAM"}]
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: {BEDOK: "BEDOK"})
+    for edits, area in (
+        ({}, "OUTRAM"),
+        ({C["address"]: BEDOK}, "BEDOK"),  # the volunteer corrected the address
+        ({C["address"]: BEDOK, C["planning_area"]: "CHANGI"}, "CHANGI"),  # and typed an area
+    ):
+        db, notion = setup()
+        flag(db, suggestions=suggested)
+        push(db, notion)
+        assert approve(db, notion, **edits)[1]["planning_area"] == area

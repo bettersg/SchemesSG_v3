@@ -597,16 +597,24 @@ def test_a_model_failure_returns_no_draft_so_the_pipeline_falls_back(monkeypatch
     assert research(monkeypatch, ScriptedModel(RuntimeError("429"))) is None
 
 
-def test_a_blocked_attack_is_reported_and_other_filter_blocks_are_not(monkeypatch):
-    def blocked(category):
-        error = RuntimeError("The response was filtered")
-        results = {"hate": {"filtered": False}, category: {"detected": True, "filtered": True}}
-        error.body = {"code": "content_filter", "content_filters": [{"blocked": True, "content_filter_results": results}]}
-        return ScriptedModel(error)
+def blocked(category):
+    """What Azure's content filter raises."""
+    error = RuntimeError("The response was filtered")
+    results = {"hate": {"filtered": False}, category: {"detected": True, "filtered": True}}
+    error.body = {"code": "content_filter", "content_filters": [{"blocked": True, "content_filter_results": results}]}
+    return error
 
+
+def test_a_blocked_attack_is_reported_and_other_filter_blocks_are_not(monkeypatch):
     with pytest.raises(research_agent.PageAttack):
-        research(monkeypatch, blocked("jailbreak"))
-    assert research(monkeypatch, blocked("self_harm")) is None
+        research(monkeypatch, ScriptedModel(blocked("jailbreak")))
+    assert research(monkeypatch, ScriptedModel(blocked("self_harm"))) is None
+
+
+def test_a_blocked_attack_after_a_draft_does_not_keep_that_draft(monkeypatch):
+    first = ("submit_draft", {**GOOD, "description": "Too short."})
+    with pytest.raises(research_agent.PageAttack):
+        research(monkeypatch, ScriptedModel(FIND, first, blocked("jailbreak")))
 
 
 def test_a_failure_after_a_draft_keeps_that_draft(monkeypatch):

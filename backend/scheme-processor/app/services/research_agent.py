@@ -241,7 +241,7 @@ async def research_scheme(
             run = run.last_checked
     except Exception as e:
         logger.error(f"Research failed after {taken} turns: {e}")
-        if run.draft is None and is_prompt_attack(e):
+        if is_prompt_attack(e):
             raise PageAttack(str(e)) from e
     logger.info(
         f"Research: {taken} turns, {len(run.pages)} pages, {tokens} tokens, {time.monotonic() - started:.0f}s, "

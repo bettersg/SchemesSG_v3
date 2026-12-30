@@ -437,9 +437,8 @@ def _new_address(
     suggestion, as in the Slack form, because one address must never replace the list."""
     new = read_centres(values, area) if isinstance(values.get("address"), list) else []
     if len(new) > 1 or (new and len(live) > 1):
-        for at, each in enumerate(
-            new
-        ):  # only the address was out of date, so a centre keeps a phone the agent didn't find
+        # Only the address was out of date, so a centre keeps a phone or email that the agent didn't find
+        for at, each in enumerate(new):
             old = next((one for one in live if same_place(each, one)), Centre())
             new[at] = each._replace(phone=each.phone or old.phone, email=each.email or old.email)
         if sorted(each[:3] for each in new) == sorted(each[:3] for each in live):
@@ -476,28 +475,19 @@ async def research_changes(
     except Exception as e:
         logger.error(f"Research failed for {scheme_id}: {e}")
         found = None
-    if not found:
-        changed, concerns = [], []
-        for s in suggestions:
-            new, concern = _new_address(s, {}, None, live) if s["field"] == "address" else ([s], [])
-            changed, concerns = [*changed, *new], [*concerns, *concern]
-        return {"suggestions": changed, "researched": False, "concerns": concerns, "notes": [NOT_RESEARCHED]}
+    values, area, concerns = {}, None, []
+    if found:
+        values, area, concerns = dict(found["llm_fields"]), found["planning_area"], _concerns(found["research"])
+        if set(stale) & set(taxonomy.FIELDS):
+            text = found["link_text"] or scraped.get("content") or ""
+            values |= await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
+        # "Contact X to ask how to apply." is what the agent writes when it found no rule
+        values = {f: v for f, v in values.items() if not (isinstance(v, str) and ASK.search(v) and not claims(v))}
 
-    values, research = dict(found["llm_fields"]), found["research"]
-    if set(stale) & set(taxonomy.FIELDS):
-        text = found["link_text"] or scraped.get("content") or ""
-        values |= await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
-    for (
-        field,
-        value,
-    ) in values.items():  # "Contact X to ask how to apply." is what the agent writes when it found no rule
-        if isinstance(value, str) and ASK.search(value) and not claims(value):
-            values[field] = None
-
-    changed, concerns, notes = [], _concerns(research), []
+    changed, notes = [], []
     for s in suggestions:
         if s["field"] == "address":
-            new, concern = _new_address(s, values, found["planning_area"], live)
+            new, concern = _new_address(s, values, area, live)
             concerns += concern
         else:
             new = [{**s, "new_value": values[s["field"]]}] if values.get(s["field"]) else [s]
@@ -507,6 +497,8 @@ async def research_changes(
             notes.append(
                 f"The new {label} comes from one quick read of the changed page, because research gave no value for it"
             )
+    if not found:
+        return {"suggestions": changed, "researched": False, "concerns": concerns, "notes": [NOT_RESEARCHED]}
 
     name, link = found["scheme_name"], found["scheme_url"]
     if name and _words(name) != _words(scheme.get("scheme")):
@@ -515,6 +507,7 @@ async def research_changes(
         notes.append(f"Research suggests another link: {link}")
     if found["logo_url"] and not scheme.get("image"):
         notes.append(f"This scheme has no logo. Research found one: {found['logo_url']}")
+    research = found["research"]
     if found_notes := [*research["to_check"], *filter(None, [research["notes"]])]:
         notes += [WHOLE_SCHEME, *(MARKDOWN_LINK.sub(r"\1", note) for note in found_notes)]
     return {"suggestions": changed, "researched": True, "concerns": concerns, "notes": notes}

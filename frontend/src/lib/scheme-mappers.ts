@@ -157,10 +157,10 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
 
     const last = planningAreas.length - 1;
     // One value is for every centre. Values left over at the end go to the last one, so none is hidden.
-    const at = (value: string | string[] | null | undefined, index: number) =>
-      Array.isArray(value)
-        ? value.slice(index, index === last ? undefined : index + 1)
-        : value;
+    const at = (value: string | string[] | null | undefined, index: number) => {
+      if (!Array.isArray(value)) return value;
+      return index === last ? value.slice(index) : value[index];
+    };
     const centres = planningAreas.map((planningArea, index) => {
       const phone = at(raw.phone, index);
       const email = at(raw.email, index);
