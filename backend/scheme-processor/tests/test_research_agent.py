@@ -1241,6 +1241,16 @@ def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeyp
     assert "*2 centres:*" in card and "• 3 Bedok Road, Singapore 460003 | 6333 3333 | BEDOK" in card
 
 
+def test_a_paused_scheme_with_several_centres_keeps_them_and_its_date(monkeypatch):
+    monkeypatch.setitem(globals(), "MORE_PAGE", PAUSED_PAGE + MORE_PAGE)
+    result, _ = centres_run(monkeypatch, LIVE_LIST, **{**PAUSED, "more_centres": [SECOND]})
+
+    address, _, _, area = contact(result)
+    assert address == [GOOD["address"], SECOND["address"], LIVE_LIST["address"][1]] and area == ["ROCHOR", "ROCHOR", "BEDOK"]
+    month = f"As of {fact_check.today():%B %Y}, "
+    assert all(result["llm_fields"][name].startswith(month) for name in ("summary", "llm_description", "how_to_apply"))
+
+
 def test_a_live_centre_that_onemap_cannot_find_today_is_kept(monkeypatch):
     research_checks.PlanningAreaService.return_value.get_planning_area.return_value = None
     live = {**LIVE_LIST, "address": [*LIVE_LIST["address"], "4 Yishun Road, Singapore 760004"], "phone": ["", "", ""],
@@ -1468,7 +1478,8 @@ STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
         (f"Applications are closed. Payments will be made in January {date.today().year + 1}.{STEPS}", "", True),
         ("Applications are closed.\n\n 1. Fill in the online form.", "", True),
         (f"Applications for this year have not closed.{STEPS}", "", False),
-        ("You cannot apply now. The 2024 round closed in March 2024.\n\nIn that round, businesses applied online.", "", False),
+        ("The 2024 round closed on 31 March 2024.\n\nIn that round, businesses applied online.", "", False),
+        (f"The 2024 round closed on 31 March 2024. Applications are accepted from {NEXT_ROUND}.{STEPS}", "", False),
         (f"The last round has closed. The next one is from {NEXT_ROUND}.\n\nWhen it opens:{STEPS}", "", False),
         (f"Applications are closed. Payments start in March {date.today().year + 1}.{STEPS}", "", True),
         (f"Registration is closed. The course begins on 4 January {date.today().year + 1}.{STEPS}", "", True),
@@ -1497,13 +1508,52 @@ def test_steps_after_a_closed_round_are_questioned_once_and_flagged(steps, descr
     assert "closed round" not in research_checks.reminders(run)
 
 
+def test_steps_stay_while_a_window_is_open(monkeypatch):
+    draft = SchemeDraft(**{**GOOD, "how_to_apply": f"The 2026 window closed on 21 May 2026. Applications are accepted from 1 February to 21 May 2027.{STEPS}"})
+    for day, closed in ((date(2026, 12, 30), False), (date(2027, 3, 1), False), (date(2027, 5, 22), True)):
+        monkeypatch.setattr(research_draft, "today", lambda day=day: day)
+        assert research_draft.steps_after_closing(draft) is closed
+
+
+@pytest.mark.parametrize(
+    ("text", "phrases"),
+    [
+        ("Applications are not open yet. The next window is 1 February to 21 May 2027.", "not open yet, The next window is"),
+        ("You cannot apply now.", "cannot apply now"),
+        ("The waiting list is currently closed.", "currently closed"),
+        ("Applications will open soon.", "open soon"),
+        ("The window opens next month.", "opens next month"),
+        ("Applications are open.", "Applications are open"),
+        ("Applications are open from 1 February to 21 May 2027.", ""),
+        ("Applications are accepted from 1 February to 21 May 2027.", ""),
+        ("As of December 2026, the waiting list is currently closed.", ""),
+        ("If you are in danger now, call the police on 999.", ""),
+        ("The office is not open on Sundays.", ""),
+    ],
+)
+def test_words_that_go_out_of_date_are_questioned_once_and_flagged(text, phrases):
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "eligibility": text}))
+
+    assert phrases in research_checks.reminders(run).get("stale", "") and ("stale" in research_checks.reminders(run)) is bool(phrases)
+    assert ("will go out of date" in str(research_result.result(run)["research"]["to_check"])) is bool(phrases)
+    run.rejections = 1
+    assert "stale" not in research_checks.reminders(run)
+
+
+def test_the_month_we_checked_needs_no_quote_but_another_month_does():
+    checked = f"As of {fact_check.today():%B %Y}, people aged 60 and above can join."
+
+    assert fact_check.unquoted_numbers(checked, "aged 60 and above") == set()
+    assert fact_check.unquoted_numbers("As of March 2019, people aged 60 and above can join.", "aged 60 and above") == {"2019"}
+
+
 def test_the_form_of_a_closed_round_is_not_asked_for():
     form = "https://charity.sg/form-2024"
     run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": "Fill in the application form."}))
     run.pages[LINK] += f" Fill in the [application form]({form})."
     assert form in research_checks.reminders(run)["form link"]
 
-    run.draft.how_to_apply = "You cannot apply now. The 2024 round closed in March 2024. In that round, people filled in a form."
+    run.draft.how_to_apply = "The 2024 round closed in March 2024. In that round, people filled in a form."
     assert "form link" not in research_checks.reminders(run)
 
 
@@ -1700,17 +1750,61 @@ def test_an_unproven_amount_does_not_come_back_with_the_sentence_about_the_pause
     fields = research_result.result(run)["llm_fields"]
 
     assert "$500" not in fields["how_to_apply"] + fields["llm_description"]
-    assert fields["llm_description"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
+    assert fields["llm_description"].startswith(f"As of {fact_check.today():%B %Y}, Example Charity says: “Befriending (Temporarily suspended)”")
     opening = "Befriending is temporarily suspended for six months."
     run.draft.description, run.unproven = f"{opening} {GOOD['description']}", {opening: "no page says six months", "Befriending is temporarily suspended.": "x"}
     assert "six months" not in research_result.result(run)["llm_fields"]["how_to_apply"]
-    assert fields["how_to_apply"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
+    assert fields["how_to_apply"].startswith(f"As of {fact_check.today():%B %Y}, Example Charity says: “Befriending (Temporarily suspended)”")
 
 
 def paused_run(monkeypatch, verdict, **draft):
     model = ScriptedModel(FIND, ("submit_draft", {**PAUSED, **draft}), verdict=verdict)
     monkeypatch.setitem(globals(), "PAGE", PAUSED_PAGE)
     return research(monkeypatch, model), model
+
+
+@pytest.mark.parametrize("before", ["", "As of March 2019, "])
+def test_a_pause_gets_the_month_we_checked_from_the_clock(monkeypatch, before):
+    text = {name: f"{before}{PAUSED[name]}" for name in ("summary", "description", "how_to_apply")}
+    result, _ = paused_run(monkeypatch, lambda line: "supported", **text)
+
+    fields, month = result["llm_fields"], f"As of {fact_check.today():%B %Y}, "
+    assert fields["summary"].startswith(f"{month}this service is temporarily suspended.")
+    assert fields["llm_description"].startswith(f"{month}Befriending is temporarily suspended.")
+    assert fields["how_to_apply"].startswith(f"{month}Befriending is temporarily suspended.")
+    assert "2019" not in str(fields) and result["research"]["paused"]["confirmed"] is True
+
+
+def test_the_sentence_after_the_month_starts_in_lower_case_unless_it_is_a_name():
+    assert ", our service is suspended." in research_draft.dated("Our service is suspended.")
+    assert ", AWARE's groups are cancelled." in research_draft.dated("AWARE's groups are cancelled.")
+
+
+def test_a_pause_from_another_page_keeps_its_citation_and_gets_one_date(monkeypatch):
+    notice, other = "Befriending (Temporarily suspended)", "https://charity.sg/news"
+    line = "As of March 2019, [Befriending](https://charity.sg/befriending) is temporarily suspended."
+    evidence = [*GOOD["evidence"][:2], {"line": line, "quote": notice, "url": other, "scope": "scheme"}]
+    draft = {**PAUSED, "how_to_apply": f"{line}\n\nEnquiries: 6294 2350", "evidence": evidence, "paused_url": other}
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**draft))
+    run.pages |= {other: PAUSED_PAGE, "https://charity.sg/befriending": PAGE}
+    run.draft, run.pause_agrees = research_checks.tidy(run.draft), True
+
+    steps = research_result.result(run)["llm_fields"]["how_to_apply"].splitlines()[0]
+
+    assert steps.count("As of ") == 1 and "2019" not in steps and f"]({other} " in steps
+
+
+def test_a_first_sentence_without_a_date_is_flagged_when_the_pause_is_rejected():
+    text = "Befriending is currently paused."
+    draft = {**PAUSED, "description": f"{text} {GOOD['description']}", "summary": text, "how_to_apply": f"{text}\n\nEnquiries: 6294 2350"}
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**draft))
+    run.pages[LINK] = PAUSED_PAGE
+    assert "stale" not in research_checks.reminders(run)  # it gets a date
+
+    run.pause_agrees = True
+    assert "will go out of date" not in str(research_result.result(run)["research"]["to_check"])
+    run.pause_agrees = False
+    assert "will go out of date" in str(research_result.result(run)["research"]["to_check"])
 
 
 def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatch):
@@ -1764,7 +1858,7 @@ def test_the_warning_and_the_first_sentence_stay_when_the_line_about_the_pause_f
 
     assert result["research"]["paused"]["confirmed"] is True
     steps = result["llm_fields"]["how_to_apply"]
-    assert steps.startswith("Befriending is temporarily suspended.\n\nContact Example Charity to ask when it restarts.")
+    assert steps.startswith(f"As of {fact_check.today():%B %Y}, Befriending is temporarily suspended.\n\nContact Example Charity to ask when it restarts.")
     assert "nine more" not in steps and "how to apply" not in steps
 
 

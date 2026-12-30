@@ -25,11 +25,13 @@ from app.services.research_draft import (
     SENTENCE_END,
     Research,
     bad_links,
+    dated,
     local_format,
     most_steps_words,
     other_emails,
     paused,
     same_page,
+    stale,
     steps_after_closing,
     unknown_contacts,
     unread_notices,
@@ -105,12 +107,16 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             if not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
                 value[name] = f"{opening}\n\n{value[name]}"
     value["how_to_apply"] = re.sub(r"\b1800(?:[\s-]?\d){7}\b", lambda found: local_format(found.group()), value["how_to_apply"])
-    text = {name: value[name] for name in PROVEN_FIELDS}
-    cited, order, no_room = cite(text, run, value["link"])
+    shown = {name: value[name] for name in ("summary", "description", *PROVEN_FIELDS)}
+    if pause:
+        shown |= {name: dated(shown[name]) for name in ("summary", "description", "how_to_apply")}
+    cited, order, no_room = cite({name: shown[name] for name in PROVEN_FIELDS}, run, value["link"])
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "centres", "running")
+    hidden = (
+        *PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "centres", "running", "stale", "closed round",
+    )  # fmt: skip
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
@@ -140,7 +146,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
-    if steps_after_closing(draft.model_copy(update={name: value[name] for name in ("description", "how_to_apply")})):
+    final = draft.model_copy(update=shown)
+    if phrases := stale(final):
+        to_check.append(f'"{", ".join(phrases)}" will go out of date; give the dates, or say when it was checked')
+    if steps_after_closing(final):
         to_check.append("the text says that applications are closed, but also gives steps to apply")
     if run.search_failed:
         to_check.append("web search was not available, so check that the scheme still runs")
@@ -173,10 +182,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         "planning_area": contact.pop("planning_area"),
         "llm_fields": {
             **{k: v if isinstance(v, list) else v or None for k, v in contact.items()},  # [] says that no centre is missing
-            "summary": value["summary"] or None,
+            "summary": shown["summary"] or None,
             **{k: cited[k] or None for k in PROVEN_FIELDS},
             **{k: value[k] or None for k in ("agency", "service_area", "search_booster")},
-            "llm_description": value["description"] or None,
+            "llm_description": shown["description"] or None,
         },
         "link_text": next((text for url, text in run.pages.items() if same_page(url, value["link"])), ""),
         "research": {

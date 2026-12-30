@@ -13,13 +13,13 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.clients.centres import read_centres
 from app.services import web_reader
+from app.services.fact_check import today
 from app.services.citations import strip
 from app.services.research_draft import DraftChanges, Research, SchemeDraft, is_address
 from app.services.research_hooks import CodeChecks, Limits, SecondReader, Skill, Verdict, turns
@@ -166,8 +166,7 @@ def build_agent(model):
 
 
 def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict], request_note: str) -> str:
-    today = datetime.now(timezone(timedelta(hours=8))).strftime("%d %B %Y")
-    parts = [f"Today is {today}.", f"Submitted name: {scheme_name}", f"Submitted link: {scheme_url}"]
+    parts = [f"Today is {today():%d %B %Y}.", f"Submitted name: {scheme_name}", f"Submitted link: {scheme_url}"]
     if live:
         values = {k: live.get(k) for k in LIVE_FIELDS}
         values["description"] = live.get("llm_description") or live.get("description")
