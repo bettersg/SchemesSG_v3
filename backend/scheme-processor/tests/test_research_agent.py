@@ -1353,6 +1353,7 @@ def test_notices_of_a_pause_are_found_without_everyday_uses_of_the_same_words(te
         ({"summary": "A volunteer visits seniors."}, "summary must say in the first sentence"),
         ({"summary": "We visit seniors. This service is suspended."}, "summary must say in the first sentence"),
         ({"summary": "St. Luke's Befriending is suspended until further notice."}, ""),
+        ({"summary": "This service is cancelled."}, 'in the words of the notice ("Befriending (Temporarily suspended)")'),
         ({"description": GOOD["description"] + "\n\nIt is suspended."}, "description must say in the first sentence"),
         ({"how_to_apply": "Befriending is suspended until further notice.\n\n1. A coordinator visits you."}, "take out the steps"),
         ({"paused_notice": "Befriending is cancelled forever"}, "not on any page you opened"),
@@ -1389,7 +1390,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
     assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
 
-    run.proven = {fact_check.line_key("Befriending is temporarily suspended.")}
+    run.pause_checks = {PAUSED["paused_notice"]: True}
     result = research_result.result(run)
 
     assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
@@ -1398,7 +1399,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     assert card["text"].startswith("PAUSED: ")
 
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
-    run.unproven = {"Befriending is temporarily suspended.": "the notice is about the book club"}
+    run.pause_checks = {PAUSED["paused_notice"]: False}
     rejected = research_result.result(run)["research"]
     assert rejected["paused"] is None and "the check says otherwise" in rejected["notes"]
 
@@ -1408,6 +1409,33 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
 
     running = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"paused": None}})
     assert "paused" not in json.dumps(running).lower()
+
+
+def paused_run(monkeypatch, verdict, **draft):
+    model = ScriptedModel(FIND, ("submit_draft", {**PAUSED, **draft}), verdict=verdict)
+    monkeypatch.setitem(globals(), "PAGE", PAUSED_PAGE)
+    return research(monkeypatch, model), model
+
+
+def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatch):
+    result, model = paused_run(monkeypatch, lambda line: "supported")
+    assert result["research"]["paused"]["confirmed"] is True
+    assert "Befriending is not running now, or takes no new people for now." in model.checked[0]
+
+    result, _ = paused_run(monkeypatch, lambda line: "unsupported" if "not running now" in line else "supported")
+    assert result["research"]["paused"] is None and "the check says otherwise" in result["research"]["notes"]
+
+
+def test_the_warning_and_the_first_sentence_stay_when_the_line_about_the_pause_fails(monkeypatch):
+    joined = "Befriending is temporarily suspended. Other help: the book club and nine more services."
+    result, _ = paused_run(
+        monkeypatch, lambda line: "unsupported" if "nine more" in line else "supported", how_to_apply=f"{joined}\n\nEnquiries: 6294 2350"
+    )
+
+    assert result["research"]["paused"]["confirmed"] is True
+    steps = result["llm_fields"]["how_to_apply"]
+    assert steps.startswith("Befriending is temporarily suspended.\n\nContact Example Charity to ask when it restarts.")
+    assert "nine more" not in steps and "how to apply" not in steps
 
 
 # --- Citations

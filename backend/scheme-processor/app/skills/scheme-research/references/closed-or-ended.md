@@ -5,7 +5,10 @@
 - Make sure that the notice is about this scheme. One page often covers several, and only one may be paused. One centre closed
   for renovation is not a pause when the others are open.
 - When pages disagree, such as a page that says suspended and a schedule that still lists it, treat it as paused. Say so in notes.
-- Start the description, the summary and how_to_apply with this, in the source's own word: "This group is temporarily suspended."
+- Start the description, the summary and how_to_apply with this, in the source's own words. "Cancelled until further notice"
+  becomes "This group is cancelled until further notice." "No new referrals" becomes "This service is not taking new referrals."
+  Don't write "suspended" unless the page does.
+- In how_to_apply, keep that sentence on a line of its own. Put who to ask and other help on the next lines, each with its proof.
 - Give no session times and no steps to join. Say who to ask, and what other help the provider names.
 - Give the notice and its page with the draft. The reviewer sees them at the top of the card.
 - A pause is not an ending: keep the listing, and the concern stays "none". If it has no restart date and is over a year old, ask

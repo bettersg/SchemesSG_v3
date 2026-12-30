@@ -5,7 +5,7 @@ They mirror the checks in the maintainers' submit script: a draft that breaks a 
 
 import re
 from datetime import date, datetime, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 
 from app.clients.onemap import PlanningAreaService
@@ -16,6 +16,7 @@ from app.services.fact_check import (
     ASK,
     BLAME,
     PROVEN_FIELDS,
+    Evidence,
     about_scheme,
     amount_sentences,
     check_lines,
@@ -38,7 +39,9 @@ from app.services.research_draft import (
     LINK,
     MAX_STEPS_WORDS,
     SAYS_CLOSED,
+    PAUSE_WORDS,
     SAYS_PAUSED,
+    SENTENCE_END,
     Research,
     SchemeDraft,
     address_key,
@@ -61,7 +64,6 @@ CLOSING_DATE = re.compile(
     r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
     re.IGNORECASE,
 )
-SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
@@ -105,9 +107,16 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
     if not paused(run):
         return "paused_notice is not on any page you opened; copy the words exactly, or clear it if the scheme runs"
     first = {name: SENTENCE_END.split(getattr(draft, name).strip())[0] for name in ("description", "summary", "how_to_apply")}
-    silent = [name for name, sentence in first.items() if not SAYS_PAUSED.search(sentence)]
+    kind = {word.lower() for word in PAUSE_WORDS.findall(draft.paused_notice)}
+    silent = [
+        name for name, sentence in first.items()
+        if not SAYS_PAUSED.search(sentence) or (kind and not kind & {word.lower() for word in PAUSE_WORDS.findall(sentence)})
+    ]  # fmt: skip
     if silent:
-        return f"{', '.join(silent)} must say in the first sentence that the scheme is paused, in the source's own word"
+        return (
+            f"{', '.join(silent)} must say in the first sentence that the scheme is paused, in the words of the notice "
+            f'("{draft.paused_notice.strip()}"), not another word for it'
+        )
     if re.search(r"^\s*\d+\.\s", draft.how_to_apply, re.MULTILINE):
         return "take out the steps to join. Say who to ask, and what other help the provider names"
     return ""
@@ -207,23 +216,40 @@ def check_quotes(run: Research) -> None:
     run.unproven.update({line: "blames the provider; say who to ask instead" for line in lines if BLAME.search(line)})
 
 
+def _pause_claim(run: Research) -> Optional[Evidence]:
+    """The pause as a line of its own to check, once for each notice. It decides the warning on the card, so it can't depend on
+    how the rest of the text is written."""
+    if not (pause := paused(run)) or pause["notice"] in run.pause_checks:
+        return None
+    line = f"{run.draft.scheme} is not running now, or takes no new people for now."
+    return Evidence(line=line, quote=pause["notice"], url=pause["url"], scope="scheme")
+
+
 async def _compare(run: Research, lines: List[str]) -> tuple:
     """Check lines against the pages. A partly right line is replaced by the checker's wording once that passes too."""
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
-    counted = about_scheme(draft.evidence, run.pages, [draft.scheme, run.name], draft.link)
+    pause = _pause_claim(run)
+    entries = [*draft.evidence, pause] if pause else draft.evidence
+    counted = about_scheme(entries, run.pages, [draft.scheme, run.name], draft.link)
     own_page = next((url for url in run.pages if same_page(url, draft.link)), "")
     failed, left_out, differ = await check_lines(
         run.checker,
         draft.scheme,
         listing,
-        lines,
+        [*lines, pause.line] if pause else lines,
         counted,
         run.pages,
         unquoted_from=draft.link if run.first_try else "",
         was_missing=run.left_out,
         own_page=own_page,
     )
+    if pause:
+        verdict = failed.pop(pause.line, None)
+        differ.pop(pause.line, None)
+        run.pause_checks[pause.quote] = not (verdict and verdict.verdict == "unsupported")
+        if not run.pause_checks[pause.quote]:
+            run.problems["paused"] = f"the notice may be about something else: {verdict.reason} If so, clear paused_notice"
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
     better = {line: usable_correction(line, check, counted, run.pages) for line, check in failed.items()}

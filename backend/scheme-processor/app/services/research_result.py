@@ -21,6 +21,7 @@ from app.services.research_draft import (
     MAX_STEPS_WORDS,
     SAYS_CLOSED,
     SAYS_PAUSED,
+    SENTENCE_END,
     Research,
     bad_links,
     other_emails,
@@ -73,6 +74,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump(exclude={"evidence"}).items()}
     sources = {}
     provider = value["agency"] if 2 <= len(value["agency"]) <= 90 else "the provider"
+    notice = value["paused_notice"]
+    pause = {**found, "confirmed": run.pause_checks.get(notice, False)} if (found := paused(run)) else None
+    if run.pause_checks.get(notice) is False:  # the second reader says that it is about something else
+        pause = None
     for name in PROVEN_FIELDS:
         # An unknown contact can sit on the enquiries line, which has no quote of its own
         lines = value[name].splitlines()
@@ -81,9 +86,13 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             lines = [line for line in lines if not any(contact in line.replace(" ", "") for contact in bad)]
             for url in bad_links(value[name], run):
                 lines = [re.sub(rf"\[([^\]]+)\]\({re.escape(url)}\)", r"\1", line) for line in lines]
-        value[name] = keep_proven("\n".join(lines), run.unproven, ASK_TEXT[name].format(provider))
+        ask = "Contact {} to ask when it restarts." if pause and name == "how_to_apply" else ASK_TEXT[name]
+        value[name] = keep_proven("\n".join(lines), run.unproven, ask.format(provider))
         if name == "how_to_apply":
             value[name] = _relink(value[name], run.step_links)
+        if pause and name == "how_to_apply" and not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
+            opening = SENTENCE_END.split(value["description"])[0]
+            value[name] = f"{opening if SAYS_PAUSED.search(opening) else f'{provider} says: “{notice}”'}\n\n{value[name]}"
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
@@ -104,11 +113,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
-    # The line in how_to_apply went through the second reader, who may say that the notice is about something else
-    said = [line_key(line) for line in claims(value["how_to_apply"]) if SAYS_PAUSED.search(line)]
-    pause = {**found, "confirmed": bool(run.proven & {*said})} if said and (found := paused(run)) else None
-    if draft.paused_notice.strip() and not pause:
-        notes.append(f'The draft says that this scheme is paused ("{draft.paused_notice.strip()}"), but the check says otherwise. Look at the page.')
+    if notice and not pause:
+        notes.append(f'The draft says that this scheme is paused ("{notice}"), but the check says otherwise. Look at the page.')
     if found := unread_notices(run):
         notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):

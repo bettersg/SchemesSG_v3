@@ -30,6 +30,10 @@ SAYS_PAUSED = re.compile(
     r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
     re.IGNORECASE,
 )
+PAUSE_WORDS = re.compile(  # what kind of pause: a service that takes no new referrals isn't "suspended"
+    r"suspend|cancel|paus|hiatus|hold|clos|unavailable|booked|subscribed|referral|enquir|applicat|admission|accept|taking", re.IGNORECASE
+)
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 
@@ -107,6 +111,7 @@ class Research:
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
     disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
+    pause_checks: Dict[str, bool] = field(default_factory=dict)  # notice -> whether the second reader says it is about this scheme
     shared_steps: str = ""  # other listings with the same steps or application form
     closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
