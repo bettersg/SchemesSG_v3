@@ -68,9 +68,8 @@ function show(locale: Locale) {
   listeners.forEach((notify) => notify())
 }
 
-// The Chinese face's 90 @font-face rules stay out of the bundle: Next inlines
-// bundled CSS into every prerendered page, so English visitors would pay for
-// them. The stylesheet is linked the first time a visitor picks Chinese.
+// The Chinese face's 90 @font-face rules stay out of the bundle that every page
+// loads, so English visitors don't pay for them. The stylesheet is linked the first time a visitor picks Chinese.
 const CHINESE_FACE_HREF = "/fonts/noto-sans-sc/noto-sans-sc.css"
 
 function linkChineseFace() {
