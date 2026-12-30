@@ -9,9 +9,11 @@ const nextConfig = {
   outputFileTracingRoot: configDirectory,
 
   experimental: {
-    // Three first-party stylesheets blocked first paint (~1.3s of the 4.8s
-    // mobile LCP on a scheme page). Inlining removes the round trip.
-    inlineCss: true,
+    // Keep `inlineCss` off until https://github.com/vercel/next.js/issues/95141
+    // is fixed. It paints about 0.6s sooner on a slow phone's first visit, but
+    // writes the stylesheet into every page file up to eight times. The server
+    // keeps the pages it refreshes in its 512 MiB of memory, so it ran out after
+    // about 60 of them and sent pages cut off half way.
     swcPlugins: [["@lingui/swc-plugin", {}]],
   },
 
