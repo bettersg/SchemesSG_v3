@@ -6,7 +6,7 @@
 
 Usage: uv run --script plan.py rows.json --since YYYY-MM-DD [--github github.json]
        uv run --script plan.py --self-check
-github.json ({"issues": [...], "prs": [...]}, gh JSON fields) replaces the live GitHub read, for evals.
+github.json ({"issues": [...], "prs": [...], "viewer": login}, gh JSON fields) replaces the live GitHub read, for evals.
 rows.json: list of rows with url, issue_url, title, status, assigned, closed_on, bad, who, effort, feedback_count,
 last_feedback, in_grid
 """
@@ -61,15 +61,17 @@ def wanted_labels(points):
     return {"priority: medium"} if points >= 4 else {"priority: low", "priority: good-to-have"}
 
 
-def plan(rows, issues, prs, since, today):
+def plan(rows, issues, prs, since, today, me=""):
     by_number = {i["number"]: i for i in issues}
-    out = {"notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "not_sized": [], "new_issues": [],
+    out = {"me": me, "notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "not_sized": [], "new_issues": [],
            "problems": [], "github": {"assign_pr_authors": [], "stale_assignments": [], "stale_prs": [], "unlinked_prs": []},
            "review": {"do_first": [], "large_unassigned": [], "stale_later": [], "stale_issues": []}}
     # days without activity: 6 months for old issues; common open source practice for assignments and pull requests
     old, quiet_assigned, quiet_pr = ((date.fromisoformat(today) - timedelta(days=d)).isoformat() for d in (183, 14, 21))
     open_pr, merged_pr, authors = {}, {}, {}
     for pr in prs:
+        if pr.get("headRefName") == "stg":  # a release to main repeats its fixes' "Closes #123" but fixes nothing itself
+            continue
         author = pr.get("author") or {}
         person = "" if author.get("is_bot") else author.get("login", "")
         closes = [int(n) for n in CLOSES.findall(f"{pr['title']}\n{pr['body'] or ''}")]
@@ -80,10 +82,10 @@ def plan(rows, issues, prs, since, today):
                 if person:
                     authors.setdefault(n, []).append(person)
         if pr["state"] == "OPEN":
-            item = {"pr": pr["number"], "title": pr["title"], "author": author.get("login", "")}
+            item = {"pr": pr["number"], "title": pr["title"], "author": author.get("login", ""), "base": pr.get("baseRefName", "")}
             if sg_date(pr["updatedAt"]) < quiet_pr:
                 out["github"]["stale_prs"].append(item | {"updated": sg_date(pr["updatedAt"]), "draft": pr["isDraft"]})
-            if person and not closes:
+            if person and person != me and not closes:
                 out["github"]["unlinked_prs"].append(item)
     seen = set()
     for row in rows:
@@ -97,15 +99,19 @@ def plan(rows, issues, prs, since, today):
             out["problems"].append(f"#{n} is on the page twice")
         seen.add(n)
         is_open = issue["state"] == "OPEN"
+        assigned = [a["login"] for a in issue["assignees"]] + authors.get(n, [])
+        if not is_open:  # only add names, so credit already given for finished work stays
+            assigned = [x.strip() for x in (row.get("assigned") or "").split(",") if x.strip()] + assigned
+        assigned = ", ".join(dict.fromkeys(assigned))
         if not is_open:
             status = "Not planned" if issue["stateReason"] in ("NOT_PLANNED", "DUPLICATE") else "Done"
         elif n in open_pr:
             status = "In progress"
-        else:  # keep a hand-set In progress; anything closed was reopened
-            status = row["status"] if row["status"] in ("To do", "In progress") else "To do"
+        else:  # keep a hand-set In progress while someone is on it; anything closed was reopened
+            status = "In progress" if row["status"] == "In progress" and assigned else "To do"
         want = {
             "status": status,
-            "assigned": ", ".join(dict.fromkeys([a["login"] for a in issue["assignees"]] + authors.get(n, []))),
+            "assigned": assigned,
             "closed_on": "" if is_open else sg_date(issue["closedAt"]),
             "in_grid": is_open,
         }
@@ -138,9 +144,9 @@ def plan(rows, issues, prs, since, today):
         if i["state"] != "OPEN":
             continue
         n, item, assignees = i["number"], {"issue": i["number"], "title": i["title"]}, [a["login"] for a in i["assignees"]]
-        missing = [a for a in dict.fromkeys(authors.get(n, [])) if a not in assignees]
+        missing = [a for a in dict.fromkeys(authors.get(n, [])) if a not in assignees and a != me]
         if missing:
-            out["github"]["assign_pr_authors"].append(item | {"add": missing})
+            out["github"]["assign_pr_authors"].append(item | {"add": missing, "assigned": assignees})
         if assignees and n not in open_pr and n not in merged_pr and sg_date(i["updatedAt"]) < quiet_assigned:
             out["github"]["stale_assignments"].append(item | {"assigned": assignees, "updated": sg_date(i["updatedAt"])})
         if n in seen:
@@ -163,9 +169,10 @@ def self_check():
                 "bad": "Minor", "who": "A small group", "feedback_count": 1, "in_grid": True}
         return base | kw
 
-    def pr(n, body, state="OPEN", by="bob", updated="2026-12-27T00:00:00Z"):
+    def pr(n, body, state="OPEN", by="bob", updated="2026-12-27T00:00:00Z", head="feat"):
         return {"number": n, "state": state, "title": f"pr{n}", "body": body, "isDraft": False, "updatedAt": updated,
-                "author": {"login": by, "is_bot": by.startswith("app/")}}
+                "author": {"login": by, "is_bot": by.startswith("app/")}, "headRefName": head,
+                "baseRefName": "main" if head == "stg" else "stg"}
 
     issues = [issue(1, "CLOSED", "COMPLETED", "2026-12-23T17:00:00Z"), issue(2, "CLOSED", "NOT_PLANNED", "2026-12-24T01:00:00Z"),
               issue(3, labels=["priority: low"]), issue(4, who=["ann"], labels=["priority: good-to-have"]),
@@ -178,15 +185,25 @@ def self_check():
     sets = {u["issue"]: u["set"] for u in got["notion_updates"]}
     assert sets == {1: {"status": "Done", "closed_on": "2026-12-24", "in_grid": False},
                     2: {"status": "Not planned", "closed_on": "2026-12-24", "in_grid": False},
-                    3: {"status": "To do", "in_grid": True}, 4: {"status": "In progress", "assigned": "ann, bob"}}, sets
+                    3: {"status": "To do", "in_grid": True}, 4: {"status": "In progress", "assigned": "ann, bob"},
+                    5: {"status": "To do"}}, sets  # In progress with nobody on it, since the merged PR is a bot's
     assert [m["issue"] for m in got["merged_but_open"]] == [5]
     assert got["label_changes"] == [{"issue": 7, "title": "r7", "remove": ["priority: medium"], "add": "priority: high"}]
     assert [x["issue"] for x in got["not_rated"]] == [8] and [x["issue"] for x in got["new_issues"]] == [6]
     assert [x["issue"] for x in got["not_sized"]] == [3, 4, 5, 7, 8]
     assert got["review"] == {"do_first": [{"issue": 7, "title": "r7"}], "large_unassigned": [], "stale_later": [], "stale_issues": []}
-    quiet = {"pr": 92, "title": "pr92", "author": "cy"}
-    assert got["github"] == {"assign_pr_authors": [{"issue": 4, "title": "i4", "add": ["bob"]}], "stale_assignments": [],
+    quiet = {"pr": 92, "title": "pr92", "author": "cy", "base": "stg"}
+    assert got["github"] == {"assign_pr_authors": [{"issue": 4, "title": "i4", "add": ["bob"], "assigned": ["ann"]}], "stale_assignments": [],
                              "stale_prs": [quiet | {"updated": "2026-11-01", "draft": False}], "unlinked_prs": [quiet]}, got["github"]
+    mine = plan(rows, issues, prs, "2026-12-01", "2026-12-28", me="bob")["github"]
+    assert not mine["assign_pr_authors"] and plan(rows, issues, prs, "2026-12-01", "2026-12-28", me="cy")["github"]["unlinked_prs"] == []
+    release = plan([row(6)], issues, [pr(95, "Closes #6", "MERGED", by="rel", head="stg")], "2026-12-01", "2026-12-28")
+    assert not release["merged_but_open"] and not release["notion_updates"] and not release["github"]["assign_pr_authors"]
+    done = row(1, "Done", assigned="x, y", closed_on="2026-12-24", in_grid=False)
+    assert not plan([done], issues, [], "2026-12-01", "2026-12-28")["notion_updates"]  # credit isn't cleared
+    added = plan([done], issues, [pr(96, "Fixes #1", "MERGED", by="z")], "2026-12-01", "2026-12-28")["notion_updates"]
+    assert [u["set"] for u in added] == [{"assigned": "x, y, z"}]
+    assert [u["set"] for u in plan([row(4, "In progress")], issues, [], "2026-12-01", "2026-12-28")["notion_updates"]] == [{"assigned": "ann"}]
     later = plan([row(6, effort="Large", last_feedback="2026-12-20")], issues, [], "2027-08-01", "2027-08-01")
     assert [x["issue"] for x in later["review"]["large_unassigned"]] == [6] and [x["issue"] for x in later["review"]["stale_later"]] == [6]
     assert [x["issue"] for x in later["review"]["stale_issues"]] == [3, 4, 5, 7, 8]
@@ -216,5 +233,7 @@ if __name__ == "__main__":
             data = json.load(open(args.github, encoding="utf-8"))
         else:
             fields = "number,state,stateReason,closedAt,createdAt,updatedAt,assignees,labels,title,url"
-            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body,author,isDraft,updatedAt")}
-        print(json.dumps(plan(json.load(open(args.rows, encoding="utf-8")), data["issues"], data["prs"], args.since, args.today), indent=1, ensure_ascii=False))
+            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body,author,isDraft,updatedAt,baseRefName,headRefName"),
+                    "viewer": subprocess.run([shutil.which("gh"), "api", "user", "--jq", ".login"], capture_output=True, encoding="utf-8").stdout.strip()}
+        rows = json.load(open(args.rows, encoding="utf-8"))
+        print(json.dumps(plan(rows, data["issues"], data["prs"], args.since, args.today, data.get("viewer", "")), indent=1, ensure_ascii=False))

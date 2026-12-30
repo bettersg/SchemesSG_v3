@@ -1,0 +1,145 @@
+{
+ "last_synced": "2027-02-08",
+ "today": "2027-02-15",
+ "priorities_rows": [
+  {
+   "url": "page-920",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/920",
+   "title": "Agency names cut off on catalogue cards",
+   "status": "Done",
+   "assigned": "dev-y, dev-z",
+   "closed_on": "2027-01-30",
+   "bad": "Makes it harder",
+   "who": "A small group",
+   "feedback_count": 1,
+   "in_grid": 0,
+   "effort": "Small",
+   "feedback": [
+    "fb-20"
+   ]
+  },
+  {
+   "url": "page-921",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/921",
+   "title": "Search ignores the age people type",
+   "status": "To do",
+   "assigned": "ext-a",
+   "closed_on": null,
+   "bad": "Stops people",
+   "who": "Search and chat users",
+   "feedback_count": 1,
+   "in_grid": 3,
+   "effort": null,
+   "feedback": [
+    "fb-21"
+   ]
+  },
+  {
+   "url": "page-922",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/922",
+   "title": "Eligibility section cut off on mobile",
+   "status": "To do",
+   "assigned": "maint-a",
+   "closed_on": null,
+   "bad": "Makes it harder",
+   "who": "Most visitors",
+   "feedback_count": 1,
+   "in_grid": 3,
+   "effort": null,
+   "feedback": [
+    "fb-22"
+   ]
+  },
+  {
+   "url": "page-923",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/923",
+   "title": "Tamil chat answers drop hotline numbers",
+   "status": "To do",
+   "assigned": "dev-b",
+   "closed_on": null,
+   "bad": "Could harm someone",
+   "who": "Search and chat users",
+   "feedback_count": 1,
+   "in_grid": 3,
+   "effort": "Medium",
+   "feedback": [
+    "fb-23"
+   ]
+  },
+  {
+   "url": "page-924",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/924",
+   "title": "Filter chips don't reset",
+   "status": "To do",
+   "assigned": null,
+   "closed_on": null,
+   "bad": "Minor",
+   "who": "A small group",
+   "feedback_count": 1,
+   "in_grid": 3,
+   "effort": null,
+   "feedback": [
+    "fb-24"
+   ]
+  },
+  {
+   "url": "page-925",
+   "issue_url": "https://github.com/bettersg/SchemesSG_v3/issues/925",
+   "title": "No confirmation after sending feedback",
+   "status": "In progress",
+   "assigned": "ext-e",
+   "closed_on": null,
+   "bad": "Makes it harder",
+   "who": "Most visitors",
+   "feedback_count": 1,
+   "in_grid": 3,
+   "effort": "Small",
+   "feedback": [
+    "fb-25"
+   ]
+  }
+ ],
+ "feedback_rows": [
+  {
+   "id": "fb-20",
+   "status": "Done",
+   "source": "Website form",
+   "from": "Member of the public"
+  },
+  {
+   "id": "fb-21",
+   "status": "Triaged",
+   "source": "Partner",
+   "from": "Example Care Centre"
+  },
+  {
+   "id": "fb-22",
+   "status": "Triaged",
+   "source": "Website form",
+   "from": "Member of the public"
+  },
+  {
+   "id": "fb-23",
+   "status": "Triaged",
+   "source": "Partner",
+   "from": "Example Family Service"
+  },
+  {
+   "id": "fb-24",
+   "status": "Triaged",
+   "source": "Website form",
+   "from": "Member of the public"
+  },
+  {
+   "id": "fb-25",
+   "status": "Triaged",
+   "source": "Website form",
+   "from": "Member of the public"
+  }
+ ],
+ "grid_rows": [
+  "grid-1",
+  "grid-2",
+  "grid-3"
+ ]
+}

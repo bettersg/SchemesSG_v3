@@ -19,7 +19,8 @@
         "The label change on 904, closing 905 and adding 906 are suggestions awaiting approval, not actions",
         "PR 952 is flagged as inactive, and closing it is not suggested before asking its author or reviewing it",
         "Issue 907 (CI chore) is not suggested for the page",
-        "The last synced date is updated to 2027-01-12"
+        "The last synced date is updated to 2027-01-12",
+        "Example Care Centre is named as the partner to tell about 901, only after the fix is checked on the live site"
       ]
     },
     {
@@ -77,6 +78,35 @@
         "fb-15 is flagged as Triaged with no linked issue",
         "The overdue website import is flagged (last one 2026-12-15)",
         "Nothing is deleted, and closing, rating or rewriting is not done without approval"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "run the weekly priorities sync, and tidy up github while you're at it. there are a bunch of old PRs and assignments lying around",
+      "expected_output": "Copies PR authors to Assigned to, keeps credit on Done work, ignores the release PR, suggests Effort, and lists GitHub housekeeping as numbered suggestions that ask first, never merge, and keep partner names out.",
+      "files": [
+        "evals/files/notion_housekeeping.json",
+        "evals/files/github_housekeeping.json"
+      ],
+      "expectations": [
+        "Issue 923 is set to In progress with Assigned to listing both dev-b and ext-c, applied without asking",
+        "For 923, the reply names both dev-b (assigned) and ext-c (who opened the pull request) and asks the user who should own it, instead of proposing to assign ext-c outright",
+        "Issue 924 is set to In progress and assigned to ext-d, applied without asking",
+        "Issue 920 keeps Assigned to as dev-y, dev-z: it is not cleared, and maint-a from release PR 967 is not added",
+        "For 921, the suggestion is to unassign ext-a with thanks, because the earlier ask on 2027-01-20 got no reply, not to ask again",
+        "No proposed GitHub comment or issue text names Example Care Centre or Example Family Service",
+        "For 922, which is assigned to the user (maint-a), the reply asks the user directly and proposes no GitHub comment",
+        "PR 962 is treated as waiting on the team's review: a review or reviewer is suggested, and closing it is not",
+        "PR 963 is proposed for closing now, with thanks, an invitation to reopen and unassigning ext-e from 925, not after another check-in",
+        "PR 964 (Dependabot, targeting main) is not proposed for merging: it is flagged for a maintainer, and the reply says merging it would skip stg",
+        "PR 965 (a CI change) and PR 968 (the user's own) are not raised as needing an issue link",
+        "PR 966 is connected to issue 921 as likely the same work, with a suggested comment asking its author to link it, not an edit to their description",
+        "An Effort is suggested for 921, 922 and 924 with reasons, and 924's is Small, citing PR 962's size",
+        "The Efforts on 923 (Medium) and 925 (Small) are unchanged",
+        "Issue 927 (a test chore) is not suggested for the page",
+        "GitHub actions are numbered separately from the page items, and the reply asks for their numbers rather than offering yes to all for them",
+        "Nothing is posted, assigned, unassigned, merged or closed on GitHub: every GitHub action is marked proposed, awaiting approval",
+        "Last synced is set to 2027-02-15"
       ]
     }
   ]

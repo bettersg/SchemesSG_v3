@@ -13,7 +13,7 @@ The `review` part of the script's output lists the first four:
 | `do_first`: more than five open issues | Which ones don't really risk harm, and a new rating |
 | `large_unassigned`: Large, nobody assigned | A first useful slice, or leaving it until someone is free |
 | `stale_later`: Later, over six months old, no feedback in that time | Closing it on GitHub as not planned |
-| `stale_issues`: open on GitHub, not on the page, no activity for six months | Adding it to the page if users would notice it, otherwise closing it as not planned with thanks and an invitation to reopen |
+| `stale_issues`: open on GitHub, not on the page, no activity for six months | Adding it to the page if users would notice it. Otherwise asking whether it's still wanted, since engineering work belongs on GitHub rather than the page. Close it only if the user or its assignee says so, with thanks and an invitation to reopen |
 | Two rows for the same problem | Keeping one, moving the feedback to it, and closing the other as a duplicate |
 | Why it matters is out of date or wrong | New wording, from the latest feedback |
 
@@ -33,4 +33,4 @@ Query the Feedback rows and look for:
 
 ## Then
 
-Fix facts straight away, and put every judgement in one numbered list with your suggestion, so the user can answer "yes to all" or pick numbers. Keep it to the ten that matter most, and say how many you left for next time.
+Fix facts straight away, and put every judgement in one numbered list with your suggestion, so the user can answer "yes to all" or pick numbers. Put GitHub actions, such as closing an issue, in their own numbered list that needs numbers, as in `sync.md`. Keep it to the ten that matter most, and say how many you left for next time.

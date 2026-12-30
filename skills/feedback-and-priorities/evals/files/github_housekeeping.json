@@ -1,0 +1,345 @@
+{
+ "viewer": "maint-a",
+ "issues": [
+  {
+   "number": 921,
+   "title": "Search: results ignore the age people type",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2026-12-01T03:00:00Z",
+   "updatedAt": "2027-01-20T03:00:00Z",
+   "assignees": [
+    {
+     "login": "ext-a"
+    }
+   ],
+   "labels": [
+    {
+     "name": "priority: high"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/921",
+   "body": "When someone types '70 year old', results include schemes for young people. Search should read the age from the query and filter by it.",
+   "comments": [
+    {
+     "author": "ext-a",
+     "createdAt": "2026-12-28T10:00:00Z",
+     "body": "I'd like to take this one!"
+    },
+    {
+     "author": "maint-a",
+     "createdAt": "2027-01-20T03:00:00Z",
+     "body": "Hi, are you still working on this? Happy to help if you're stuck."
+    }
+   ]
+  },
+  {
+   "number": 922,
+   "title": "Scheme page: eligibility section cut off on mobile",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2026-12-15T03:00:00Z",
+   "updatedAt": "2027-01-10T03:00:00Z",
+   "assignees": [
+    {
+     "login": "maint-a"
+    }
+   ],
+   "labels": [
+    {
+     "name": "priority: high"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/922",
+   "body": "On phones narrower than 375px the eligibility list is clipped and can't be scrolled. Probably a fixed height on the card.",
+   "comments": []
+  },
+  {
+   "number": 923,
+   "title": "Chat: answers in Tamil drop the hotline numbers",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2027-01-25T03:00:00Z",
+   "updatedAt": "2027-02-14T05:00:00Z",
+   "assignees": [
+    {
+     "login": "dev-b"
+    }
+   ],
+   "labels": [
+    {
+     "name": "priority: high"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/923",
+   "body": "Tamil answers about crisis support leave out the hotline numbers that English answers include.",
+   "comments": [
+    {
+     "author": "dev-b",
+     "createdAt": "2027-01-26T02:00:00Z",
+     "body": "On it."
+    }
+   ]
+  },
+  {
+   "number": 924,
+   "title": "Catalogue: filter chips don't reset",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2026-12-20T03:00:00Z",
+   "updatedAt": "2027-01-05T08:00:00Z",
+   "assignees": [],
+   "labels": [
+    {
+     "name": "priority: low"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/924",
+   "body": "Clicking 'Clear all' on the catalogue leaves the chips highlighted.",
+   "comments": []
+  },
+  {
+   "number": 925,
+   "title": "Feedback form: no confirmation after sending",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2026-12-01T03:00:00Z",
+   "updatedAt": "2027-01-19T02:00:00Z",
+   "assignees": [
+    {
+     "login": "ext-e"
+    }
+   ],
+   "labels": [
+    {
+     "name": "priority: high"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/925",
+   "body": "After sending feedback nothing tells people it worked, so some send it twice.",
+   "comments": []
+  },
+  {
+   "number": 926,
+   "title": "Admin: export scheme list as CSV",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2026-05-01T03:00:00Z",
+   "updatedAt": "2026-05-02T03:00:00Z",
+   "assignees": [],
+   "labels": [
+    {
+     "name": "enhancement"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/926",
+   "body": "Would help the team audit listings.",
+   "comments": []
+  },
+  {
+   "number": 927,
+   "title": "test: add e2e for the language switcher",
+   "state": "OPEN",
+   "stateReason": "",
+   "closedAt": null,
+   "createdAt": "2027-02-10T03:00:00Z",
+   "updatedAt": "2027-02-10T03:00:00Z",
+   "assignees": [],
+   "labels": [],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/927",
+   "body": "",
+   "comments": []
+  },
+  {
+   "number": 920,
+   "title": "Catalogue: agency names cut off",
+   "state": "CLOSED",
+   "stateReason": "COMPLETED",
+   "closedAt": "2027-01-30T04:00:00Z",
+   "createdAt": "2026-12-01T03:00:00Z",
+   "updatedAt": "2027-01-30T04:00:00Z",
+   "assignees": [],
+   "labels": [
+    {
+     "name": "priority: medium"
+    }
+   ],
+   "url": "https://github.com/bettersg/SchemesSG_v3/issues/920",
+   "body": "Long agency names are cut off on catalogue cards.",
+   "comments": []
+  }
+ ],
+ "prs": [
+  {
+   "number": 961,
+   "state": "OPEN",
+   "title": "fix(chat): keep hotline numbers in Tamil answers",
+   "body": "Closes #923",
+   "author": {
+    "login": "ext-c",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-02-14T05:00:00Z",
+   "additions": 85,
+   "deletions": 10,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": [],
+   "headRefName": "feat/pr-961",
+   "baseRefName": "stg"
+  },
+  {
+   "number": 962,
+   "state": "OPEN",
+   "title": "fix(catalogue): reset filter chips",
+   "body": "Fixes #924",
+   "author": {
+    "login": "ext-d",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-01-05T08:00:00Z",
+   "additions": 40,
+   "deletions": 12,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": [],
+   "headRefName": "feat/pr-962",
+   "baseRefName": "stg"
+  },
+  {
+   "number": 963,
+   "state": "OPEN",
+   "title": "feat(feedback): show a confirmation after sending",
+   "body": "Closes #925",
+   "author": {
+    "login": "ext-e",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-01-19T02:00:00Z",
+   "additions": 120,
+   "deletions": 30,
+   "checks": "FAILURE",
+   "reviews": [
+    {
+     "author": "maint-a",
+     "state": "CHANGES_REQUESTED",
+     "submittedAt": "2027-01-12T04:00:00Z",
+     "body": "Please add a test and use the existing toast component."
+    }
+   ],
+   "comments": [
+    {
+     "author": "maint-a",
+     "createdAt": "2027-01-19T02:00:00Z",
+     "body": "Hi, any update on the requested changes? Happy to help."
+    }
+   ],
+   "headRefName": "feat/pr-963",
+   "baseRefName": "stg"
+  },
+  {
+   "number": 964,
+   "state": "OPEN",
+   "title": "chore(deps): bump next from 16.4.1 to 16.5.0 in /frontend",
+   "body": "Bumps next from 16.4.1 to 16.5.0.",
+   "author": {
+    "login": "app/dependabot",
+    "is_bot": true
+   },
+   "isDraft": false,
+   "updatedAt": "2027-01-02T01:00:00Z",
+   "additions": 12,
+   "deletions": 12,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": [],
+   "headRefName": "dependabot/npm_and_yarn/frontend/next-16.5.0",
+   "baseRefName": "main"
+  },
+  {
+   "number": 965,
+   "state": "OPEN",
+   "title": "ci: cache uv downloads",
+   "body": "Speeds up backend CI.",
+   "author": {
+    "login": "dev-b",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-02-12T01:00:00Z",
+   "additions": 8,
+   "deletions": 1,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": [],
+   "headRefName": "feat/pr-965",
+   "baseRefName": "stg"
+  },
+  {
+   "number": 966,
+   "state": "OPEN",
+   "title": "feat(search): read the age from the query",
+   "body": "Parses ages like '70 year old' from the search text and filters results.",
+   "author": {
+    "login": "ext-f",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-02-10T01:00:00Z",
+   "additions": 150,
+   "deletions": 20,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": [],
+   "headRefName": "feat/pr-966",
+   "baseRefName": "stg"
+  },
+  {
+   "number": 967,
+   "state": "MERGED",
+   "title": "Release: stg to main",
+   "body": "Release notes\n\nCloses #920",
+   "author": {
+    "login": "maint-a",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-02-03T02:00:00Z",
+   "headRefName": "stg",
+   "baseRefName": "main",
+   "additions": 400,
+   "deletions": 90,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": []
+  },
+  {
+   "number": 968,
+   "state": "OPEN",
+   "title": "fix: tidy footer links",
+   "body": "Small copy fixes.",
+   "author": {
+    "login": "maint-a",
+    "is_bot": false
+   },
+   "isDraft": false,
+   "updatedAt": "2027-02-13T02:00:00Z",
+   "headRefName": "fix/footer",
+   "baseRefName": "stg",
+   "additions": 6,
+   "deletions": 6,
+   "checks": "SUCCESS",
+   "reviews": [],
+   "comments": []
+  }
+ ]
+}
