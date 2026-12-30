@@ -26,6 +26,26 @@ A doctor must refer you, from a hospital, home care service or GP. You cannot su
 
 Enquiries: 6832 2650 or assisi@assisihospice.org.sg
 
+## Two ways to apply, and three kinds of applicant
+
+This scheme is made up.
+
+Apply online or by post. Choose one.
+
+Online. Fill in the form on screen in the [grants portal](https://example.sg/portal). There is no form to download:
+- Parents: use your own Singpass
+- Guardians: use your own Singpass, and upload the court order
+- Schools: use the school's Corppass
+
+By post. Complete the [family form](https://example.sg/family.pdf) or the [school form](https://example.sg/school.pdf), and send
+it with your documents to the address on the form.
+
+Documents, either way:
+- Parents and guardians: the child's birth certificate and a doctor's report
+- Schools: a list of the students, and their consent forms
+
+Enquiries: 6123 4567 or grants@example.sg
+
 ## Steps at the right length
 
 Apply to NKF after a referral from a public hospital.

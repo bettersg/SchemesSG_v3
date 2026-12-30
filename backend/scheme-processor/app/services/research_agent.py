@@ -34,7 +34,7 @@ API_VERSION = "2025-04-01-preview"
 MODEL_TIMEOUT_SECONDS = 120  # a full draft is up to 8,000 tokens, about 60 seconds; a call that is cut off starts again
 WRAP_UP_SECONDS = 90  # kept back so the model can still write and submit a draft when time runs short
 PAGE_CHARS = 7000
-SUBMITTED_PAGE_CHARS = 12000
+SUBMITTED_PAGE_CHARS = 20000
 LIVE_FIELDS = (
     "scheme", "agency", "link", "image", "address", "planning_area", "phone", "email", "description", "eligibility",
     "how_to_apply", "summary", "search_booster", "service_area", "status",

@@ -18,19 +18,19 @@ from app.services.fact_check import (
 )
 from app.services.research_draft import (
     LINK,
-    MAX_STEPS_WORDS,
     SAYS_CLOSED,
+    SAYS_PAUSED,
+    SENTENCE_END,
     Research,
     bad_links,
+    local_format,
+    most_steps_words,
     other_emails,
+    paused,
     same_page,
     unknown_contacts,
+    unread_notices,
 )
-
-
-def _toll_free(match: re.Match) -> str:
-    digits = re.sub(r"\D", "", match.group(1))
-    return f"1800 {digits[:3]} {digits[3:]}"
 
 
 def _source(text: str, run: Research) -> Optional[str]:
@@ -70,6 +70,13 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump(exclude={"evidence"}).items()}
     sources = {}
     provider = value["agency"] if 2 <= len(value["agency"]) <= 90 else "the provider"
+    notice = value["paused_notice"]
+    pause = paused(run) if run.pause_agrees is not False else None  # False: the notice is about something else
+    if pause:
+        pause["confirmed"] = bool(run.pause_agrees)
+    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
+        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
+    value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     for name in PROVEN_FIELDS:
         # An unknown contact can sit on the enquiries line, which has no quote of its own
         lines = value[name].splitlines()
@@ -78,29 +85,36 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             lines = [line for line in lines if not any(contact in line.replace(" ", "") for contact in bad)]
             for url in bad_links(value[name], run):
                 lines = [re.sub(rf"\[([^\]]+)\]\({re.escape(url)}\)", r"\1", line) for line in lines]
-        value[name] = keep_proven("\n".join(lines), run.unproven, ASK_TEXT[name].format(provider))
+        ask = "Contact {} to ask when it restarts." if pause and name == "how_to_apply" else ASK_TEXT[name]
+        value[name] = keep_proven("\n".join(lines), run.unproven, ask.format(provider))
         if name == "how_to_apply":
             value[name] = _relink(value[name], run.step_links)
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
-    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
-        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
-    value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
-    value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
+    if pause:  # both start with it, even when the line that said so was removed
+        opening = SENTENCE_END.split(value["description"])[0]
+        if not SAYS_PAUSED.search(opening) or line_key(opening) in {line_key(line) for line in run.unproven}:
+            opening = f"{provider} says: “{notice}”"
+        for name in ("description", "how_to_apply"):
+            if not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
+                value[name] = f"{opening}\n\n{value[name]}"
+    value["how_to_apply"] = re.sub(r"\b1800(?:[\s-]?\d){7}\b", lambda found: local_format(found.group()), value["how_to_apply"])
     text = {name: value[name] for name in PROVEN_FIELDS}
     cited, order, no_room = cite(text, run, value["link"])
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
-    if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
+    if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
     notes += [f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in value["description"]]
     kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
+    if found := unread_notices(run):
+        notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):
         notes.append(f"Check contacts: {others}.")
     if run.shared_steps:
@@ -112,6 +126,13 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
+    for name in PROVEN_FIELDS:  # what is left can mislead, such as only the step for a lost label
+        lost = [line for line in claims(getattr(draft, name)) if line in run.unproven]
+        if 0 < len(claims(value[name])) <= len(lost):
+            to_check.append(f"half or more of {name.replace('_', ' ')} was removed because its proof failed; the notes list the lines")
+    if notice and not pause:
+        why = "the second check says otherwise" if run.pause_agrees is False else "no opened page has that notice"
+        to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if run.search_failed:
@@ -134,6 +155,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         "link_text": next((text for url, text in run.pages.items() if same_page(url, value["link"])), ""),
         "research": {
             "concern": draft.concern,
+            "paused": pause,
             "duplicate_of": value["duplicate_of"] or None,
             "duplicate_name": (run.listed.get(value["duplicate_of"]) or {}).get("scheme"),
             "notes": " ".join(notes) or None,

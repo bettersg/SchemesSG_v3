@@ -9,6 +9,8 @@ from app.services import web_reader
 from app.services.extraction import extract_contacts
 from app.services.fact_check import (
     Evidence,
+    find_quote,
+    plain,
     statement,
 )
 from app.services.web_reader import Page
@@ -17,12 +19,21 @@ from pydantic import BaseModel, Field
 
 MAX_REJECTIONS = 3
 MAX_STEPS_WORDS = 110
+MAX_ROUTES_WORDS = 200  # with several ways to apply or kinds of applicant, each in its own labelled bullet
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
     r"\b(?:applications?|rounds?|intakes?|windows?|period|scheme|programme|grant)\b[^.,;\n]*\b(?:closed|ended|discontinued)\b",
     re.IGNORECASE,
 )
+SAYS_PAUSED = re.compile(
+    r"suspend|cancel|\bpaus|(?:not|currently not) (?:currently )?(?:running|available|offered|operating|open)|unavailable|on hold|hiatus|temporarily closed"
+    r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)|"
+    + web_reader.NOTICE.pattern,  # a notice copied as it is must count
+    re.IGNORECASE,
+)
+PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|halt|ceas|stop|hold|clos|available|running|offered|booked|subscribed|accept|taking", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 
@@ -47,6 +58,11 @@ class SchemeDraft(BaseModel):
     )
     concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
+    paused_notice: str = Field(
+        default="", description="Only when this scheme isn't running now, or takes no new people until further notice: the "
+        "notice, copied exactly. Empty when it runs, and when only an application round has closed"
+    )
+    paused_url: str = Field(default="", description="The page with that notice")
     notes: str = ""
 
 
@@ -69,6 +85,8 @@ class DraftChanges(BaseModel):
     evidence: Optional[List[Evidence]] = None
     concern: Optional[Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"]] = None
     duplicate_of: Optional[str] = None
+    paused_notice: Optional[str] = None
+    paused_url: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -93,6 +111,7 @@ class Research:
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
     disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
+    pause_agrees: Optional[bool] = None  # whether the second reader says that this scheme is paused; None when not checked
     shared_steps: str = ""  # other listings with the same steps or application form
     closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
@@ -170,6 +189,43 @@ def other_emails(run: Research) -> str:
     if not (site and others and mine):
         return ""
     return f"{', '.join(others)} may belong to another organisation; {draft.agency}'s own pages show {', '.join(mine[:3])}"
+
+
+def paused(run: Research) -> Optional[Dict[str, Any]]:
+    """The notice that this scheme is paused and the page that has it, or None when no opened page does."""
+    notice = run.draft.paused_notice.strip()
+    for url in sorted(run.pages, key=lambda page: page != run.draft.paused_url) if notice else []:
+        if find_quote(plain(run.pages[url]), notice, least=2):
+            return {"notice": notice, "url": url}
+    return None
+
+
+def local_format(phone: str) -> str:
+    """6294 2350 or 1800 858 5885, however the page spaces it. Anything else stays as it is, for the check to reject."""
+    digits = re.sub(r"[\s-]|^\+?65(?=[\s-]?\d{4}[\s-]?\d{4}$)", "", phone)
+    if re.fullmatch(r"[3689]\d{7}", digits):
+        return f"{digits[:4]} {digits[4:]}"
+    return f"{digits[:4]} {digits[4:7]} {digits[7:]}" if re.fullmatch(r"1[89]00\d{7}", digits) else phone
+
+
+def most_steps_words(steps: str) -> int:
+    """How long how_to_apply may be. Labelled bullets, such as "- Schools: use Corppass", show that it differs by route or person."""
+    return MAX_ROUTES_WORDS if len(re.findall(r"(?m)^- [^:\n]{2,60}: ", steps)) > 1 else MAX_STEPS_WORDS
+
+
+def pause_kind(text: str) -> set:
+    """How the text words a pause. A service that takes no new referrals isn't "suspended"."""
+    return {word.lower().replace("taking", "accept") for word in PAUSE_WORDS.findall(text)}
+
+
+def unread_notices(run: Research) -> str:
+    """Notices on the pages behind a draft that reads as if the scheme is running."""
+    if run.draft.paused_notice.strip():
+        return ""
+    found = {
+        notice: url for url, page in run.pages.items() if same_site(url, run.draft.link) for notice in web_reader.notices(page)
+    }
+    return "; ".join(f'"{notice}" ({url})' for notice, url in list(found.items())[:3])
 
 
 def bad_links(text: str, run: Research) -> Dict[str, str]:

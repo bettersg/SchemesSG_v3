@@ -7,7 +7,7 @@ import socket
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from app.clients import onemap
@@ -127,6 +127,116 @@ def test_page_keeps_footer_contacts_and_decodes_hidden_emails():
     assert page.logos == ["https://charity.sg/logo.png"]
     assert page.links[0] == ("https://charity.sg/apply", "Apply")
     assert "[Apply](https://charity.sg/apply)" in page.text  # so a step can link the form where it names it
+
+
+CLASSES = (
+    "Class 1 label for drivers. Online via eService\nLog in with the SingPass of the driver.\nBy Email\nSubmit the documents. "
+    "Fee of 1 dollar."
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "quote", "reason"),
+    [
+        ("Class 1, online: log in with the driver's Singpass", "Log in with the SingPass of the driver", ""),
+        ("Class 3, online: log in with the driver's Singpass", "Log in with the SingPass of the driver", "3 is not in its quote"),
+        ("Class 1, online: pay 5 dollars", "Log in with the SingPass of the driver", "5 is not in its quote"),
+        ("Pay 1 dollar", "Log in with the SingPass of the driver", "1 is not in its quote"),
+        ("Apply online or by email.", "Online via eService ... By Email", ""),  # the second part is a whole line
+        ("Apply online or by email.", "Online via eService ... the driver", "not on any page"),
+        ("Apply by email.", "By Email", "not on any page"),  # too little to prove anything
+    ],
+)
+def test_a_name_with_a_number_and_a_short_heading_can_be_proven(line, quote, reason):
+    item = Evidence(line=line, quote=quote, url=LINK, scope="scheme")
+
+    failed = fact_check.missing_proof([line], [item], {LINK: CLASSES})
+
+    assert (reason in failed[line]) if reason else failed == {}
+
+
+def test_the_card_asks_for_a_review_when_most_steps_were_removed():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**{**GOOD, "how_to_apply": "Step a here.\n\n1. Step b here.\n2. Lost a label?"}))
+    run.unproven = {"Step a here.": "x", "Step b here.": "x"}
+
+    assert any("half or more of how to apply was removed" in item for item in research_result.result(run)["research"]["to_check"])
+    run.unproven = {"Step a here.": "x"}
+    assert not any("was removed" in item for item in research_result.result(run)["research"]["to_check"])
+
+
+def test_an_address_with_a_stray_bracket_can_be_linked():
+    page = web_reader.parse_html(b'<main><a href="/form-editable)-final.pdf">SSA form</a></main>', "https://charity.sg/")
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": f"Complete the {page.text}."}))
+    run.links = {target for target, _ in page.documents}
+
+    assert page.text == "[SSA form](https://charity.sg/form-editable%29-final.pdf)"
+    assert "how_to_apply" not in check_draft(research_checks.tidy(run.draft), run)
+
+
+@pytest.mark.parametrize(
+    ("written", "phone"),
+    [
+        ("1800 8585 885", "1800 858 5885"),
+        ("62942350, +65 6294-2350", "6294 2350, 6294 2350"),
+        ("6562 9423", "6562 9423"),  # not a country code
+        ("12345", "12345"),
+    ],
+)
+def test_phones_are_written_in_the_local_format(written, phone):
+    assert research_checks.tidy(SchemeDraft(**{**GOOD, "phone": written})).phone == phone
+
+
+@pytest.mark.parametrize("kind", ["html", "markdown"])
+def test_a_long_page_names_the_parts_that_it_does_not_show(kind):
+    row = "<tr><td>Copy of the vehicle registration</td><td colspan=3>To submit if there are changes from the last application</td></tr>"
+    if kind == "html":
+        body = f"<h2>For <b>Drivers</b></h2><table>{row * 50}</table><h2>For <b>Agencies</b></h2><p>Log in with CorpPass</p>{'<p>More words</p>' * 400}"
+        page = web_reader.parse_scraped(f"<html><body>{body}</body></html>", LINK)
+    else:
+        page = web_reader.parse_scraped(
+            "## For Drivers\n" + "A line of text\n" * 700 + "## For Agencies\nLog in with CorpPass\n" + "More words\n" * 400
+            + "\n\n---PAGE BREAK---\n\n## Another page", LINK
+        )
+
+    start = web_reader.describe(page, 7000)
+    assert "CorpPass" not in start and "Headings of parts not shown below" in start
+    named = next(line for line in start.splitlines() if line.startswith("Headings of parts"))
+    assert named.endswith("find: For Agencies")
+    assert "Log in with CorpPass" in web_reader.describe(page, 7000, find="For Agencies")
+    assert "Headings of parts" not in web_reader.describe(page, 100_000)
+
+
+def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
+    html = """<main>Documents<table><caption>For drivers</caption>
+      <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
+      <tr><td>Mobility report <a href="/f.pdf">form</a></td><td>✓</td><td>✘</td></tr><tr><td>Licence | copy</td><td colspan=2>✓</td></tr></table>
+      <table><tr><td rowspan=0>Class 1</td><td>Report</td></tr><tr><td>Licence</td></tr></table>
+      <table><tr><td>Menu</td></tr><tr><td>About us</td></tr></table>
+      <table><tr><td><table><tr><td>Name</td><td>Call</td></tr><tr><td>Ann</td><td>6294 2350</td></tr></table></td></tr></table></main>"""
+
+    page = web_reader.parse_html(html.encode(), "https://charity.sg/docs")
+
+    assert page.text.splitlines() == [
+        "Documents",
+        "For drivers",
+        "| Document | Type of application | Type of application |",
+        "| Document | New | Change of vehicle |",
+        "| Mobility report [form](https://charity.sg/f.pdf) | ✓ | ✘ |",
+        "| Licence / copy | ✓ | ✓ |",
+        "| Class 1 | Report |",
+        "| Class 1 | Licence |",
+        "Menu",
+        "About us",
+        "| Name | Call |",
+        "| Ann | 6294 2350 |",
+    ]
+    text = fact_check.plain(page.text)
+    assert fact_check.find_quote(text, "Document New Change of vehicle")
+    assert fact_check.find_quote(text, "New ... Mobility report form")  # a short part must be a whole cell
+    assert not fact_check.find_quote(text, "Mobility ... Licence copy Type")
+    assert not fact_check.find_quote(text, "About ... Mobility report form")
+    assert not fact_check.find_quote("| Not | eligible |", "Not eligible")  # two cells
+    assert web_reader.is_document("https://charity.sg/f.pdf", "form") and page.documents[0][0] == "https://charity.sg/f.pdf"
 
 
 def pdf_bytes(*pages):
@@ -1309,6 +1419,216 @@ def test_digits_inside_a_longer_number_or_an_id_are_not_a_phone(text, shown):
     assert research_draft.on_page("6294 2350", text) is shown
 
 
+@pytest.mark.parametrize(
+    ("line", "times", "problem"),
+    [
+        ("Call the office to join us soon.", 20, "never over 110"),
+        ("- Parents: use your own Singpass here.\n- Schools: use the Corppass there.", 13, ""),
+        ("- Parents: use your own Singpass here.\n- Schools: use the Corppass there.", 20, "never over 200"),
+    ],
+)
+def test_steps_may_be_longer_when_they_differ_by_route_or_applicant(line, times, problem):
+    draft = SchemeDraft(**{**GOOD, "how_to_apply": "\n".join([line] * times)})
+
+    found = check_draft(draft, run_with_page()).get("how_to_apply", "")
+
+    assert problem in found and bool(found) is bool(problem)
+
+
+# --- Paused schemes
+
+
+PAUSED_PAGE = PAGE + " Befriending (Temporarily suspended). Book club: every Tuesday at 3pm."
+PAUSED = {
+    **GOOD,
+    "summary": "This service is temporarily suspended. A volunteer visits seniors.",
+    "description": "Befriending is temporarily suspended. " + GOOD["description"],
+    "how_to_apply": "Befriending is temporarily suspended.\n\nEnquiries: 6294 2350",
+    "evidence": [
+        *GOOD["evidence"][:2],
+        {"line": "Befriending is temporarily suspended.", "quote": "Befriending (Temporarily suspended)", "url": LINK, "scope": "scheme"},
+    ],
+    "paused_notice": "Befriending (Temporarily suspended)",
+    "paused_url": LINK,
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("AWARE’s support groups have been cancelled until further notice.", True),
+        ("Family and Friends Support Group (Temporarily suspended) This support group", True),
+        ("From 16 September, new referrals and enquiries will no longer be accepted until further notice.", True),
+        ("We are not accepting new referrals. Our clinic is currently fully booked.", True),
+        ("The programme has been put on hold.", True),
+        ("Intake is temporarily on hold.", True),
+        ("We have stopped taking new referrals.", True),
+        ("This service is currently not available.", True),
+        ("The group is not currently running.", True),
+        ("This service is temporarily halted.", True),
+        ("We no longer accept Singapore-dollar cheques issued by companies.", False),
+        ("Can I sue my husband for not taking responsibility for our baby?", False),
+        ("[Page 3]\nExpansion plans that are currently on hold.", False),  # an annual report
+        ("Applications are not taken by phone. The centre is open.", False),
+    ],
+)
+def test_notices_of_a_pause_are_found_without_everyday_uses_of_the_same_words(text, found):
+    assert bool(web_reader.notices(text)) is found
+    if found:  # so a draft can repeat the notice, whatever its wording
+        assert research_draft.SAYS_PAUSED.search(text)
+    shown = web_reader.describe(web_reader.Page(url="https://charity.sg/", text=text), 7000)
+    assert ("Notice that something here is paused" in shown) is found
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({}, ""),
+        ({"summary": "A volunteer visits seniors."}, "summary must say in the first sentence"),
+        ({"summary": "We visit seniors. This service is suspended."}, "summary must say in the first sentence"),
+        ({"summary": "St. Luke's Befriending is suspended until further notice."}, ""),
+        ({"summary": "This service is cancelled."}, 'in the words of the notice ("Befriending (Temporarily suspended)")'),
+        ({"description": GOOD["description"] + "\n\nIt is suspended."}, "description must say in the first sentence"),
+        ({"how_to_apply": "Befriending is suspended until further notice.\n\n1. A coordinator visits you."}, "take out the steps"),
+        ({"paused_notice": "Befriending is cancelled forever"}, "not on any page you opened"),
+        ({"paused_notice": ""}, ""),
+    ],
+)
+def test_a_paused_scheme_says_so_first_and_gives_no_steps(change, problem):
+    draft = SchemeDraft(**{**PAUSED, **change})
+    run = run_with_page(draft=draft)
+    run.pages[LINK] = PAUSED_PAGE
+
+    found = check_draft(draft, run).get("paused", "")
+
+    assert problem in found and bool(found) is bool(problem)
+
+
+def test_a_notice_is_asked_about_once_and_the_reviewer_sees_it_if_the_draft_says_running():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**GOOD))
+    run.pages[LINK] = PAUSED_PAGE
+
+    assert "Temporarily suspended" in research_checks.reminders(run)["running"]
+    assert "a page has a notice" in research_result.result(run)["research"]["notes"]
+    run.rejections = 1
+    assert "running" not in research_checks.reminders(run)
+
+    run.rejections, run.draft = 0, SchemeDraft(**PAUSED)
+    assert not {"running", "how_to_apply", "dates", "form link"} & research_checks.reminders(run).keys()
+
+
+def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED))
+    run.pages[LINK] = PAUSED_PAGE
+    unchecked = research_result.result(run)["research"]  # the second reader failed
+    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
+    assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
+
+    run.pause_agrees = True
+    result = research_result.result(run)
+
+    assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
+    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": result["research"]})
+    assert "*This scheme is paused.*" in card["blocks"][1]["text"]["text"] and LINK in card["blocks"][1]["text"]["text"]
+    assert card["text"].startswith("PAUSED: ")
+
+    # The second reader says that the notice is about another service: no warning, but the reviewer is told
+    run.pause_agrees = False
+    rejected = research_result.result(run)["research"]
+    assert rejected["paused"] is None and "the second check says otherwise" in str(rejected["to_check"])
+
+    odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
+    text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]
+    assert "<https://a.sg/?a=1&amp;b=2|The provider says>" in text and "<b>" not in text
+
+    running = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"paused": None}})
+    assert "paused" not in json.dumps(running).lower()
+
+
+def test_the_kind_of_pause_is_compared_not_what_it_is_about():
+    notice = research_draft.pause_kind("We are not accepting new referrals")
+
+    assert notice & research_draft.pause_kind("This service is not taking new referrals.")
+    assert not notice & research_draft.pause_kind("Referrals are suspended.")
+
+
+def test_an_unproven_amount_does_not_come_back_with_the_sentence_about_the_pause():
+    opening = "The $500 Befriending grant is temporarily suspended."
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**{**PAUSED, "description": f"{opening} {GOOD['description']}"}))
+    run.pages[LINK] = PAUSED_PAGE
+    run.unproven = {opening: "no page says it", "Befriending is temporarily suspended.": "has no quote in evidence"}
+
+    fields = research_result.result(run)["llm_fields"]
+
+    assert "$500" not in fields["how_to_apply"] + fields["llm_description"]
+    assert fields["llm_description"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
+    opening = "Befriending is temporarily suspended for six months."
+    run.draft.description, run.unproven = f"{opening} {GOOD['description']}", {opening: "no page says six months", "Befriending is temporarily suspended.": "x"}
+    assert "six months" not in research_result.result(run)["llm_fields"]["how_to_apply"]
+    assert fields["how_to_apply"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
+
+
+def paused_run(monkeypatch, verdict, **draft):
+    model = ScriptedModel(FIND, ("submit_draft", {**PAUSED, **draft}), verdict=verdict)
+    monkeypatch.setitem(globals(), "PAGE", PAUSED_PAGE)
+    return research(monkeypatch, model), model
+
+
+def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatch):
+    result, model = paused_run(monkeypatch, lambda line: "supported")
+    assert result["research"]["paused"]["confirmed"] is True
+    assert "Befriending is not running now, or takes no new people for now." in model.checked[0]
+
+    result, _ = paused_run(monkeypatch, lambda line: "partly" if "not running now" in line else "supported")
+    assert result["research"]["paused"]["confirmed"] is False
+
+    result, model = paused_run(monkeypatch, lambda line: "supported", paused_notice="Temporarily suspended")
+    assert result["research"]["paused"]["confirmed"] is True and "Befriending (Temporarily suspended)" in model.checked[0]
+
+    result, _ = paused_run(monkeypatch, lambda line: "unsupported" if "not running now" in line else "supported")
+    assert result["research"]["paused"] is None and "the second check says otherwise" in str(result["research"]["to_check"])
+
+    result, _ = paused_run(monkeypatch, lambda line: "supported", paused_notice="Closed for renovation works")
+    assert result["research"]["paused"] is None and "no opened page has that notice" in str(result["research"]["to_check"])
+
+
+def test_steps_are_checked_again_once_the_scheme_turns_out_to_be_paused(monkeypatch):
+    steps = "Befriending is temporarily suspended.\n\n- Call our office to join."
+    monkeypatch.setitem(globals(), "PAGE", PAUSED_PAGE)
+    proof = {"line": "Call our office to join.", "quote": "To join, call our office", "url": LINK, "scope": "scheme"}
+    first = {**GOOD, "how_to_apply": "- Call our office to join.\n\nEnquiries: 6294 2350", "evidence": [*GOOD["evidence"][:2], proof]}
+    revised = {k: PAUSED[k] for k in ("summary", "description", "paused_notice", "paused_url", "evidence")} | {"how_to_apply": steps}
+    model = ScriptedModel(FIND, ("submit_draft", first), ("revise_draft", revised))
+
+    research(monkeypatch, model)
+
+    asked = [prompt.split("Lines:")[1].split("<page")[0] for prompt in model.checked]
+    assert "Call our office to join." in asked[0] and any("Call our office to join." in lines and "not running now" in lines for lines in asked[1:])
+
+
+def test_a_verdict_that_the_second_reader_left_out_is_not_a_rejection(monkeypatch):
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED), checker=MagicMock())
+    run.pages[LINK] = PAUSED_PAGE
+    run.checker.with_structured_output.return_value.ainvoke = AsyncMock(return_value=FactCheck(lines=[], missing=[]))
+
+    asyncio.run(research_checks.second_read(run))
+
+    assert run.pause_agrees is None and "paused" not in run.problems
+    assert research_result.result(run)["research"]["paused"]["confirmed"] is False
+
+
+def test_the_warning_and_the_first_sentence_stay_when_the_line_about_the_pause_fails(monkeypatch):
+    joined = "Befriending is temporarily suspended. Other help: the book club and nine more services."
+    result, _ = paused_run(
+        monkeypatch, lambda line: "unsupported" if "nine more" in line else "supported", how_to_apply=f"{joined}\n\nEnquiries: 6294 2350"
+    )
+
+    assert result["research"]["paused"]["confirmed"] is True
+    steps = result["llm_fields"]["how_to_apply"]
+    assert steps.startswith("Befriending is temporarily suspended.\n\nContact Example Charity to ask when it restarts.")
+    assert "nine more" not in steps and "how to apply" not in steps
+
+
 # --- Citations
 
 
@@ -1377,6 +1697,53 @@ def test_citation_numbers_are_consistent_even_when_a_source_has_two_names():
     assert numbering_problems(eligibility, steps) == []
     assert numbering_problems(steps, eligibility) != []  # the check itself works
     assert [source["number"] for source in values["research"]["citations"]] == [1, 2]
+
+
+def test_a_line_with_facts_on_two_pages_cites_both():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}"
+    run.draft.evidence[0].quote = "Welcome to the 2022 fact sheet ... Members must be 60 years old and above"
+
+    marks = re.findall(r"\[(\d)\]\([^ ]+#page=(\d)", research_result.result(run)["llm_fields"]["eligibility"])
+
+    assert marks == [("1", "1"), ("2", "2")]
+
+
+def test_the_second_page_of_a_quote_does_not_push_out_another_source():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}"
+    first = run.draft.evidence[0]
+    first.quote = "Welcome to the 2022 fact sheet ... Members must be 60 years old and above"
+    for url in ("https://charity.sg/faq", "https://charity.sg/join"):
+        run.pages[url] = "Befriending. Members must be 60 years old and above."
+        run.draft.evidence.append(first.model_copy(update={"url": url, "quote": "Members must be 60 years old and above"}))
+
+    line = research_result.result(run)["llm_fields"]["eligibility"].splitlines()[0]
+
+    assert "charity.sg/faq" in line and "charity.sg/join" in line and "#page=1" in line and "#page=2" not in line
+
+
+def test_a_short_heading_on_another_page_can_be_cited():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}\nBy Email"
+    run.draft.evidence[0].quote = "By Email ... Members must be 60 years old and above"
+
+    assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
+
+
+def test_every_line_from_another_page_is_cited_but_a_helpline_is_not():
+    steps = "Bring your identity card.\n\n1. Aged members bring their identity card.\n2. In danger, call the helpline on 1800 777 0000."
+    run = cited_run(how_to_apply=steps)
+    run.pages[FACTS] += " In danger, call the helpline on 1800 777 0000."
+    both = {"quote": "Bring your identity card to the first visit", "url": FACTS, "scope": "scheme"}
+    run.draft.evidence += [
+        Evidence(line="Aged members bring their identity card.", **both),
+        Evidence(line="In danger, call the helpline on 1800 777 0000.", quote="call the helpline on 1800 777 0000", url=FACTS, scope="safety"),
+    ]
+
+    lines = research_result.result(run)["llm_fields"]["how_to_apply"].splitlines()
+
+    assert "[1](" in lines[0] and "[1](" in lines[2] and "](" not in lines[3]
 
 
 def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():
