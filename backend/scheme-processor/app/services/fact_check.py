@@ -61,7 +61,8 @@ nothing does. A page that says less, or nothing, on the point doesn't disagree. 
 provider takes, its own page is right against a general page about the programme, even a ministry's. A line that follows the
 wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in. If any page of
 the provider says that this scheme is suspended, cancelled until further notice or not taking new people, that is right, even
-when a schedule or another page still lists it. Make sure that the notice is about this scheme, not another on the same page.
+when a schedule or another page still lists it, and a step to join it is unsupported. Make sure that the notice is about this
+scheme, not another on the same page. If it isn't, a line that says this scheme is paused is unsupported.
 
 - supported: everything the line says is true of this scheme according to a page. The people, amounts, ages, dates and
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out

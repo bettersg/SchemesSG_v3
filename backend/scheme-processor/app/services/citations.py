@@ -27,7 +27,7 @@ from app.services.research_draft import FORM_CHARS, LINK, Research, address_key,
 
 # With or without the address: the model sometimes writes a bare [1]
 CITATION = re.compile(r'\s*\[\d{1,2}\](?:\(https?://[^\s)]+(?:\s+"[^"]*")?\)|(?!\())')
-MOST_PER_LINE = 2
+MOST_PER_LINE = 3
 
 
 @dataclass(frozen=True)

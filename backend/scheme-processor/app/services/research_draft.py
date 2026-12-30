@@ -25,6 +25,11 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
     r"\b(?:applications?|rounds?|intakes?|windows?|period|scheme|programme|grant)\b[^.,;\n]*\b(?:closed|ended|discontinued)\b",
     re.IGNORECASE,
 )
+SAYS_PAUSED = re.compile(
+    r"suspend|cancel|\bpaus|not (?:currently )?running|on hold|hiatus|temporarily closed"
+    r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
+    re.IGNORECASE,
+)
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 

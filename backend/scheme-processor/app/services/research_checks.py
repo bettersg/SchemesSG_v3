@@ -38,6 +38,7 @@ from app.services.research_draft import (
     LINK,
     MAX_STEPS_WORDS,
     SAYS_CLOSED,
+    SAYS_PAUSED,
     Research,
     SchemeDraft,
     address_key,
@@ -58,11 +59,6 @@ PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:
 CLOSING_DATE = re.compile(
     r"\b(?:deadline|clos(?:e|es|ed|ing)|submit[^.\n]{0,40} (?:by|before)|appl(?:y|ications?)[^.\n]{0,40} (?:by|before|until))\b"
     r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
-    re.IGNORECASE,
-)
-SAYS_PAUSED = re.compile(
-    r"suspend|cancel|\bpaus|not (?:currently )?running|on hold|hiatus|temporarily closed"
-    r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
     re.IGNORECASE,
 )
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
@@ -107,14 +103,11 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
         return ""
     if not paused(run):
         return "paused_notice is not on any page you opened; copy the words exactly, or clear it if the scheme runs"
-    first = {
-        "description": draft.description.strip().split("\n\n")[0],
-        "summary": draft.summary,
-        "how_to_apply": draft.how_to_apply.strip().split("\n")[0],
-    }
-    silent = [name for name, text in first.items() if not SAYS_PAUSED.search(text)]
+    # The first sentence. At least 25 characters, so "St. Luke's" doesn't end one
+    first = {name: re.match(r".{25,}?[.!?](?=\s|$)|.*", getattr(draft, name).strip()) for name in ("description", "summary", "how_to_apply")}
+    silent = [name for name, sentence in first.items() if not SAYS_PAUSED.search(sentence.group())]
     if silent:
-        return f"{', '.join(silent)} must say at the start that the scheme is paused, in the source's own word"
+        return f"{', '.join(silent)} must say in the first sentence that the scheme is paused, in the source's own word"
     if re.search(r"^\s*\d+\.\s", draft.how_to_apply, re.MULTILINE):
         return "take out the steps to join. Say who to ask, and what other help the provider names"
     return ""
