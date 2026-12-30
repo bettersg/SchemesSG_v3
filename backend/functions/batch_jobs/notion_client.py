@@ -110,6 +110,10 @@ class NotionClient:
         """Move a row to Notion's trash (restorable there for ~30 days)."""
         return self._call("PATCH", f"/pages/{page_id}", {"in_trash": True})
 
+    def add_first(self, page_id: str, children: List[dict]) -> None:
+        """Add blocks at the top of a page's body."""
+        self._call("PATCH", f"/blocks/{page_id}/children", {"children": children, "position": {"type": "start"}})
+
     def replace_children(self, page_id: str, children: List[dict]) -> None:
         """Replace a page's body: delete its top-level blocks, then append `children`."""
         cursor: Optional[str] = None

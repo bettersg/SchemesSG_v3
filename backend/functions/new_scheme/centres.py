@@ -8,7 +8,7 @@ This file is copied as it is to scheme-processor/app/clients/centres.py, which d
 import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Thread
-from typing import Any, Dict, List, NamedTuple, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from .onemap import PLANNING_AREAS, PlanningAreaService
 
@@ -120,7 +120,7 @@ def parse_lines(text: str) -> List[Centre]:
     return centres
 
 
-def _look_up(addresses: List[str]) -> Dict[str, str]:
+def _look_up(addresses: List[str], seconds: Optional[float] = None) -> Dict[str, str]:
     """Areas from OneMap, for as many addresses as it answers in time."""
     found: Dict[str, str] = {}
 
@@ -132,17 +132,17 @@ def _look_up(addresses: List[str]) -> Dict[str, str]:
 
     worker = Thread(target=run, daemon=True)
     worker.start()
-    worker.join(LOOKUP_SECONDS)
+    worker.join(seconds or LOOKUP_SECONDS)
     return dict(found)
 
 
-def add_areas(centres: List[Centre], known: List[Centre]) -> List[Centre]:
-    """Each centre with its planning area. Only addresses that the reviewer added or changed are looked up."""
+def add_areas(centres: List[Centre], known: List[Centre], seconds: Optional[float] = None) -> List[Centre]:
+    """Each centre with its planning area. Only addresses that the reviewer added or changed are looked up, for `seconds` at most."""
     typed = {each.area for each in known if not each.address}  # old listings have areas such as "South East District"
     centres = [Centre("", each.phone, each.email, each.address) if each.address in typed else each for each in centres]
     areas = {_key(each.address): each.area for each in known if each.address and each.area not in ("", NO_AREA)}
     new = list(dict.fromkeys(each.address for each in centres if each.address and _key(each.address) not in areas))
-    found = _look_up(new) if new else {}
+    found = _look_up(new, seconds) if new else {}
     return [each._replace(area=each.area or areas.get(_key(each.address)) or found.get(each.address) or "") for each in centres]
 
 
