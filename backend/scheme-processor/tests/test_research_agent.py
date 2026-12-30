@@ -1676,6 +1676,33 @@ def test_a_pause_gets_the_month_we_checked_from_the_clock(monkeypatch, before):
     assert "2019" not in str(fields) and result["research"]["paused"]["confirmed"] is True
 
 
+def test_a_pause_from_another_page_keeps_its_citation_and_gets_one_date(monkeypatch):
+    notice, other = "Befriending (Temporarily suspended)", "https://charity.sg/news"
+    line = "As of March 2019, [Befriending](https://charity.sg/befriending) is temporarily suspended."
+    evidence = [*GOOD["evidence"][:2], {"line": line, "quote": notice, "url": other, "scope": "scheme"}]
+    draft = {**PAUSED, "how_to_apply": f"{line}\n\nEnquiries: 6294 2350", "evidence": evidence, "paused_url": other}
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**draft))
+    run.pages |= {other: PAUSED_PAGE, "https://charity.sg/befriending": PAGE}
+    run.draft, run.pause_agrees = research_checks.tidy(run.draft), True
+
+    steps = research_result.result(run)["llm_fields"]["how_to_apply"].splitlines()[0]
+
+    assert steps.count("As of ") == 1 and "2019" not in steps and f"]({other} " in steps
+
+
+def test_a_first_sentence_without_a_date_is_flagged_when_the_pause_is_rejected():
+    text = "Befriending is currently paused."
+    draft = {**PAUSED, "description": f"{text} {GOOD['description']}", "summary": text, "how_to_apply": f"{text}\n\nEnquiries: 6294 2350"}
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**draft))
+    run.pages[LINK] = PAUSED_PAGE
+    assert "stale" not in research_checks.reminders(run)  # it gets a date
+
+    run.pause_agrees = True
+    assert "will go out of date" not in str(research_result.result(run)["research"]["to_check"])
+    run.pause_agrees = False
+    assert "will go out of date" in str(research_result.result(run)["research"]["to_check"])
+
+
 def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatch):
     result, model = paused_run(monkeypatch, lambda line: "supported")
     assert result["research"]["paused"]["confirmed"] is True

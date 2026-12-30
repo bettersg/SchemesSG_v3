@@ -91,13 +91,14 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     brackets = r"\]\((https?://[^()\s]*(?:\([^()\s]*\)[^()\s]*)+)\)"
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
+    evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
     if draft.paused_notice.strip():
         spaced["summary"] = undated(draft.summary)
         spaced["description"] = undated(spaced["description"])
         named["how_to_apply"] = undated(named["how_to_apply"])
+        evidence = [item.model_copy(update={"line": undated(item.line)}) for item in evidence]
     link = draft.link if is_address(draft.link) else ""
     phone = ", ".join(local_format(part) for part in _split(draft.phone))
-    evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
     return draft.model_copy(update={**spaced, **named, "link": link, "phone": phone, "evidence": evidence})
 
 
@@ -420,7 +421,7 @@ def reminders(run: Research) -> Dict[str, str]:
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
         advice["dates"] = closed_dates(run) if runs else ""
-        if phrases := stale(run.draft):
+        if phrases := stale(run.draft, will_be_dated=bool(paused(run))):
             advice["stale"] = (
                 f'"{", ".join(phrases)}" will be wrong when someone reads it later. Give full dates with the year instead. If there '
                 f'is no date to give, start the sentence with "As of {today():%B %Y},"'

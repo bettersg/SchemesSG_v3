@@ -227,7 +227,8 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
 
 def undated(text: str) -> str:
     """Without "As of December 2026," at the start. dated() adds it back at the end, so the model can't get the month wrong."""
-    return re.sub(rf"^{CHECKED_ON.pattern},?\s*(\w)", lambda found: found[2].upper(), text, flags=re.IGNORECASE)
+    text = re.sub(rf"^{CHECKED_ON.pattern},?\s*", "", text, flags=re.IGNORECASE)
+    return text[:1].upper() + text[1:]
 
 
 def dated(text: str) -> str:
@@ -240,13 +241,14 @@ def dated(text: str) -> str:
     return f"As of {today():%B %Y}, {text}"
 
 
-def stale(draft: SchemeDraft) -> List[str]:
-    """Phrases that will be wrong when someone reads them later, such as "not open yet"."""
+def stale(draft: SchemeDraft, will_be_dated: bool = False) -> List[str]:
+    """Phrases that will be wrong when someone reads them later, such as "not open yet". `will_be_dated`: dated() is still to
+    come, and covers the first sentence of all but eligibility."""
     found = []
     for name in ("summary", "description", "eligibility", "how_to_apply"):
         sentences = re.split(r"(?<=[.!?])\s+|\n", getattr(draft, name))
-        if draft.paused_notice.strip() and name != "eligibility":
-            sentences = sentences[1:]  # dated() covers the first one
+        if will_be_dated and name != "eligibility":
+            sentences = sentences[1:]
         found += [match.group() for each in sentences if (match := STALE.search(each)) and not CHECKED_ON.search(each)]
     return list(dict.fromkeys(found))
 
@@ -254,7 +256,7 @@ def stale(draft: SchemeDraft) -> List[str]:
 def round_closed(draft: SchemeDraft) -> bool:
     """Whether the draft says that applications have closed, and not when people can apply next. It goes by common wording, so it
     can be wrong: never drop or block a draft on it."""
-    steps, description = (re.split(r"(?<=[.!?])\s+|\n", LINK.sub(r"\1", text)) for text in (draft.how_to_apply, draft.description))
+    steps, description = (re.split(r"(?<=[.!?])\s+|\n", CHECKED_ON.sub("", LINK.sub(r"\1", text))) for text in (draft.how_to_apply, draft.description))
     if any(re.search(r"\bwhen\b.*\bopen", sentence, re.I) for sentence in steps):  # these steps don't read as if it is open now
         said_in = steps
     else:
