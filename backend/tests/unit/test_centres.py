@@ -45,6 +45,7 @@ def approve_unchanged(fields):
         {"address": "", "phone": "", "email": "a@b.sg", "planning_area": "No Location"},
         {"address": "", "phone": "", "email": "", "planning_area": "No Location"},
         {"address": "", "phone": "", "email": "", "planning_area": ["BEDOK", "TAMPINES"]},  # areas only
+        {"address": "", "phone": "", "email": "", "planning_area": "South East District"},  # not one of the 55 areas
         {"address": "", "phone": ["6038 4040", "6111 2222"], "email": "", "planning_area": ["BEDOK", "TAMPINES"]},
         {"address": [AMK, "Tent @ City Square"], "phone": "", "email": "", "planning_area": ["ANG MO KIO", "No Location"]},
     ],
