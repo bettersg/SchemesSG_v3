@@ -66,8 +66,9 @@ def _supporting(line: str, evidence: list) -> list:
 def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source]:
     """Where a line comes from, other than the listing's own page."""
     found = {}
-    # A joined quote can span two pages of a PDF
-    for item, part in ((item, part) for item in _supporting(line, evidence) for part in quote_parts(item.quote)):
+    # A joined quote can span two pages of a PDF. Every source comes before the second page of any.
+    parts = [(at, item, part) for item in _supporting(line, evidence) for at, part in enumerate(quote_parts(item.quote))]
+    for _, item, part in sorted(parts, key=lambda entry: entry[0]):
         if same_page(item.url, link) or item.scope in ("contact", "safety") or not _safe(item.url):
             continue
         page = plain(run.pages[item.url])

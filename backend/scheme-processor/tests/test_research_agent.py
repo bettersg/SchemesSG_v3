@@ -1709,6 +1709,20 @@ def test_a_line_with_facts_on_two_pages_cites_both():
     assert marks == [("1", "1"), ("2", "2")]
 
 
+def test_the_second_page_of_a_quote_does_not_push_out_another_source():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}"
+    first = run.draft.evidence[0]
+    first.quote = "Welcome to the 2022 fact sheet ... Members must be 60 years old and above"
+    for url in ("https://charity.sg/faq", "https://charity.sg/join"):
+        run.pages[url] = "Befriending. Members must be 60 years old and above."
+        run.draft.evidence.append(first.model_copy(update={"url": url, "quote": "Members must be 60 years old and above"}))
+
+    line = research_result.result(run)["llm_fields"]["eligibility"].splitlines()[0]
+
+    assert "charity.sg/faq" in line and "charity.sg/join" in line and "#page=1" in line and "#page=2" not in line
+
+
 def test_a_short_heading_on_another_page_can_be_cited():
     run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
     run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}\nBy Email"
