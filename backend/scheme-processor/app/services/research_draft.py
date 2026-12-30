@@ -28,10 +28,11 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
 )
 SAYS_PAUSED = re.compile(
     r"suspend|cancel|\bpaus|(?:not|currently not) (?:currently )?(?:running|available|offered|operating|open)|unavailable|on hold|hiatus|temporarily closed"
-    r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
+    r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)|"
+    + web_reader.NOTICE.pattern,  # a notice copied as it is must count
     re.IGNORECASE,
 )
-PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|hold|clos|available|running|offered|booked|subscribed|accept|taking", re.IGNORECASE)
+PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|halt|ceas|stop|hold|clos|available|running|offered|booked|subscribed|accept|taking", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 

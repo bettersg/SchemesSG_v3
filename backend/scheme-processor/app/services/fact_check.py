@@ -206,8 +206,10 @@ def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
     first = None
     for part in quote_parts(quote):
         words = re.findall(r"[^\W_]+", part)
-        text = r"[\W_]+".join(map(re.escape, words))
-        found = re.search(text if len(words) >= least else rf"\|[^\w|]*{text}[^\w|]*\|", page, re.IGNORECASE)
+        pattern = r"[\W_]+".join(map(re.escape, words))
+        if len(words) < least:
+            pattern = rf"\|[^\w|\n]*{r'[^\w|\n]+'.join(map(re.escape, words))}[^\w|\n]*\|"
+        found = re.search(pattern, page, re.IGNORECASE)
         if not found:
             return None
         first = first or found

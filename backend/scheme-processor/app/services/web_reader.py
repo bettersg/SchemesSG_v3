@@ -146,7 +146,8 @@ def _write_tables(soup: BeautifulSoup) -> None:
         width = max((x for _, x in grid), default=0) + 1
         if width > 1:
             lines = (" | ".join(grid.get((y, x), "") for x in range(width)) for y in range(len(rows)))
-            table.replace_with("\n" + "\n".join(f"| {line} |" for line in lines) + "\n")
+            caption = table.caption.get_text(" ", strip=True) + "\n" if table.caption else ""
+            table.replace_with(f"\n{caption}" + "\n".join(f"| {line} |" for line in lines) + "\n")
 
 
 def parse_html(body: bytes, url: str) -> Page:

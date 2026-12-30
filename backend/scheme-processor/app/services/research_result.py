@@ -96,7 +96,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             value[name] = _relink(value[name], run.step_links)
         if pause and name == "how_to_apply" and not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
             opening = SENTENCE_END.split(value["description"])[0]
-            value[name] = f"{opening if SAYS_PAUSED.search(opening) else f'{provider} says: “{notice}”'}\n\n{value[name]}"
+            usable = SAYS_PAUSED.search(opening) and line_key(opening) not in {line_key(line) for line in run.unproven}
+            value[name] = f"{opening if usable else f'{provider} says: “{notice}”'}\n\n{value[name]}"
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)

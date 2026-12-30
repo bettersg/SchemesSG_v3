@@ -72,7 +72,7 @@ def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source
         if same_page(item.url, link) or item.scope in ("contact", "safety") or not _safe(item.url):
             continue
         page = plain(run.pages[item.url])
-        number = web_reader.pdf_page(page, find_quote(page, part, least=1).start())
+        number = web_reader.pdf_page(page, find_quote(page, part).start())
         title = run.opened[item.url].title if item.url in run.opened else ""
         url = _safe(item.url) + (f"#page={number}" if number else "")
         found.setdefault(url, Source(url, _name(item.source_name, item.url, page, title, number)))

@@ -250,9 +250,10 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
     if pause:
         verdict = failed.pop(pause.line, None)
         differ.pop(pause.line, None)
-        if not verdict or verdict.verdict == "unsupported":  # "partly" stays open: the card says that it may be paused
-            run.pause_checks[pause_key(run, paused(run))] = not verdict
-        if verdict and verdict.verdict == "unsupported":
+        rejected = bool(verdict and verdict.line and verdict.verdict == "unsupported")  # line 0: the reader left it out
+        if rejected or not verdict:  # otherwise it stays open, and the card says that the scheme may be paused
+            run.pause_checks[pause_key(run, paused(run))] = not rejected
+        if rejected:
             run.problems["paused"] = f"the notice may be about something else: {verdict.reason} If so, clear paused_notice"
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
@@ -285,6 +286,8 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
 async def second_read(run: Research) -> None:
     """A second model call that sees only the lines and the pages compares each line with what the page says."""
     draft, run.double_checked = run.draft, False
+    if _pause_claim(run):  # steps that passed when the scheme seemed to run may not fit a paused one
+        run.proven -= {line_key(line) for line in claims(draft.how_to_apply)}
     lines = [line for line in _checked_lines(run)[0] if line not in run.unproven and line_key(line) not in run.proven]
     try:
         failed, left_out = await _compare(run, lines)

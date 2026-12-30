@@ -7,7 +7,7 @@ import socket
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from app.clients import onemap
@@ -130,7 +130,7 @@ def test_page_keeps_footer_contacts_and_decodes_hidden_emails():
 
 
 def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
-    html = """<main>Documents<table>
+    html = """<main>Documents<table><caption>For drivers</caption>
       <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
       <tr><td>Mobility report <a href="/f.pdf">form</a></td><td>✓</td><td>✘</td></tr><tr><td>Licence | copy</td><td colspan=2>✓</td></tr></table>
       <table><tr><td>Menu</td></tr><tr><td>About us</td></tr></table>
@@ -140,6 +140,7 @@ def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
 
     assert page.text.splitlines() == [
         "Documents",
+        "For drivers",
         "| Document | Type of application | Type of application |",
         "| Document | New | Change of vehicle |",
         "| Mobility report [form](https://charity.sg/f.pdf) | ✓ | ✘ |",
@@ -154,6 +155,7 @@ def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     assert fact_check.find_quote(text, "New ... Mobility report form")  # a short part must be a whole cell
     assert not fact_check.find_quote(text, "Mobility ... Licence copy Type")
     assert not fact_check.find_quote(text, "About us ... Mobility report form")
+    assert not fact_check.find_quote("| Not | eligible |", "Not eligible")  # two cells
     assert web_reader.is_document("https://charity.sg/f.pdf", "form") and page.documents[0][0] == "https://charity.sg/f.pdf"
 
 
@@ -1383,6 +1385,7 @@ PAUSED = {
         ("We have stopped taking new referrals.", True),
         ("This service is currently not available.", True),
         ("The group is not currently running.", True),
+        ("This service is temporarily halted.", True),
         ("We no longer accept Singapore-dollar cheques issued by companies.", False),
         ("Can I sue my husband for not taking responsibility for our baby?", False),
         ("[Page 3]\nExpansion plans that are currently on hold.", False),  # an annual report
@@ -1478,6 +1481,9 @@ def test_an_unproven_amount_does_not_come_back_with_the_sentence_about_the_pause
     fields = research_result.result(run)["llm_fields"]
 
     assert "$500" not in fields["how_to_apply"] + fields["llm_description"]
+    opening = "Befriending is temporarily suspended for six months."
+    run.draft.description, run.unproven = f"{opening} {GOOD['description']}", {opening: "no page says six months", "Befriending is temporarily suspended.": "x"}
+    assert "six months" not in research_result.result(run)["llm_fields"]["how_to_apply"]
     assert fields["how_to_apply"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
 
 
@@ -1500,6 +1506,31 @@ def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatc
 
     result, _ = paused_run(monkeypatch, lambda line: "unsupported" if "not running now" in line else "supported")
     assert result["research"]["paused"] is None and "the check says otherwise" in result["research"]["notes"]
+
+
+def test_steps_are_checked_again_once_the_scheme_turns_out_to_be_paused(monkeypatch):
+    steps = "Befriending is temporarily suspended.\n\n- Call our office to join."
+    monkeypatch.setitem(globals(), "PAGE", PAUSED_PAGE)
+    proof = {"line": "Call our office to join.", "quote": "To join, call our office", "url": LINK, "scope": "scheme"}
+    first = {**GOOD, "how_to_apply": "- Call our office to join.\n\nEnquiries: 6294 2350", "evidence": [*GOOD["evidence"][:2], proof]}
+    revised = {k: PAUSED[k] for k in ("summary", "description", "paused_notice", "paused_url", "evidence")} | {"how_to_apply": steps}
+    model = ScriptedModel(FIND, ("submit_draft", first), ("revise_draft", revised))
+
+    research(monkeypatch, model)
+
+    asked = [prompt.split("Lines:")[1].split("<page")[0] for prompt in model.checked]
+    assert "Call our office to join." in asked[0] and any("Call our office to join." in lines and "not running now" in lines for lines in asked[1:])
+
+
+def test_a_verdict_that_the_second_reader_left_out_is_not_a_rejection(monkeypatch):
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED), checker=MagicMock())
+    run.pages[LINK] = PAUSED_PAGE
+    run.checker.with_structured_output.return_value.ainvoke = AsyncMock(return_value=FactCheck(lines=[], missing=[]))
+
+    asyncio.run(research_checks.second_read(run))
+
+    assert run.pause_checks == {} and "paused" not in run.problems
+    assert research_result.result(run)["research"]["paused"]["confirmed"] is False
 
 
 def test_the_warning_and_the_first_sentence_stay_when_the_line_about_the_pause_fails(monkeypatch):
