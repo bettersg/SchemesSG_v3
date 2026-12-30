@@ -51,8 +51,10 @@ from app.services.research_draft import (
     other_emails,
     pause_kind,
     paused,
+    round_closed,
     same_page,
     same_site,
+    steps_after_closing,
     unknown_contacts,
     unread_notices,
 )
@@ -399,7 +401,7 @@ def reminders(run: Research) -> Dict[str, str]:
             advice["running"] = (
                 f"pages you opened have a notice: {found}. If one is about this scheme, it is paused, even if another page still "
                 "lists it: fill in paused_notice and paused_url, and follow references/closed-or-ended.md. If it is about "
-                "something else on that page, or one centre of several, change nothing"
+                "something else on that page, one centre of several, or one group of applicants such as non-citizens, change nothing"
             )
         for name in PROVEN_FIELDS if runs else ():
             if ASK.search(getattr(run.draft, name)):
@@ -411,6 +413,11 @@ def reminders(run: Research) -> Dict[str, str]:
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
         advice["dates"] = closed_dates(run) if runs else ""
+        if steps_after_closing(run.draft):
+            advice["closed round"] = (
+                "the draft says that a round has closed, gives no next dates and still has numbered steps. If nobody can apply now, "
+                "follow references/closed-or-ended.md. If some people can, or the next dates are there, change nothing"
+            )
         if others := other_emails(run):
             advice["contacts"] = (
                 f"{others}. The email field and the Enquiries line are for {run.draft.agency} only. Put another "
@@ -423,6 +430,6 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "
                 "service, and that the form covers it. If so, change nothing"
             )
-    if run.rejections < 2 and runs:
+    if run.rejections < 2 and runs and not round_closed(run.draft):  # the form of a closed round must stay out
         advice["form link"] = _unlinked_form(run)
     return {name: text for name, text in advice.items() if text}

@@ -136,6 +136,8 @@ listing differ, or when a check says that a field is too long.
   such as "Enquiries: 6251 4633 or name@example.sg", with the provider's own contacts only. Put another organisation's contact
   in the step that needs it, with that organisation's name. Leave a blank line before the steps and before the contact line.
   About 80 words, up to 110 when steps differ by service, or 200 for several ways to apply (below). Point to the form for its own instructions.
+  When a round has closed and no next dates are published, give no numbered steps: see
+  [closed-or-ended.md](references/closed-or-ended.md).
 
 **Several ways to apply, or several kinds of applicant.** Before you write how_to_apply, list every way the source gives (online,
 email, post, in person) and every kind of applicant that it names. Tables hold much of this. Read them cell by cell, with their
