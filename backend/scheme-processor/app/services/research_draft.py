@@ -30,9 +30,7 @@ SAYS_PAUSED = re.compile(
     r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
     re.IGNORECASE,
 )
-PAUSE_WORDS = re.compile(  # what kind of pause: a service that takes no new referrals isn't "suspended"
-    r"suspend|cancel|paus|hiatus|hold|clos|unavailable|booked|subscribed|referral|enquir|applicat|admission|accept|taking", re.IGNORECASE
-)
+PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|hold|clos|unavailable|booked|subscribed|accept|taking", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
@@ -111,7 +109,7 @@ class Research:
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
     disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
-    pause_checks: Dict[str, bool] = field(default_factory=dict)  # notice -> whether the second reader says it is about this scheme
+    pause_checks: Dict[tuple, bool] = field(default_factory=dict)  # pause_key() -> whether the second reader agrees
     shared_steps: str = ""  # other listings with the same steps or application form
     closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
@@ -198,6 +196,16 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
         if find_quote(plain(run.pages[url]), notice, least=2):
             return {"notice": notice, "url": url}
     return None
+
+
+def pause_key(run: Research, pause: Dict[str, Any]) -> tuple:
+    """A verdict holds for one notice, on one page, about one scheme."""
+    return run.draft.scheme, pause["url"], pause["notice"]
+
+
+def pause_kind(text: str) -> set:
+    """How the text words a pause. A service that takes no new referrals isn't "suspended"."""
+    return {word.lower().replace("taking", "accept") for word in PAUSE_WORDS.findall(text)}
 
 
 def unread_notices(run: Research) -> str:

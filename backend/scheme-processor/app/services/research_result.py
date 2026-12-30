@@ -25,6 +25,7 @@ from app.services.research_draft import (
     Research,
     bad_links,
     other_emails,
+    pause_key,
     paused,
     same_page,
     unknown_contacts,
@@ -75,9 +76,12 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     sources = {}
     provider = value["agency"] if 2 <= len(value["agency"]) <= 90 else "the provider"
     notice = value["paused_notice"]
-    pause = {**found, "confirmed": run.pause_checks.get(notice, False)} if (found := paused(run)) else None
-    if run.pause_checks.get(notice) is False:  # the second reader says that it is about something else
-        pause = None
+    pause = paused(run)
+    agrees = run.pause_checks.get(pause_key(run, pause)) if pause else None
+    pause = {**pause, "confirmed": bool(agrees)} if pause and agrees is not False else None  # False: about something else
+    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
+        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
+    value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     for name in PROVEN_FIELDS:
         # An unknown contact can sit on the enquiries line, which has no quote of its own
         lines = value[name].splitlines()
@@ -96,9 +100,6 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
-    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
-        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
-    value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
     text = {name: value[name] for name in PROVEN_FIELDS}
     cited, order, no_room = cite(text, run, value["link"])

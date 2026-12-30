@@ -39,7 +39,6 @@ from app.services.research_draft import (
     LINK,
     MAX_STEPS_WORDS,
     SAYS_CLOSED,
-    PAUSE_WORDS,
     SAYS_PAUSED,
     SENTENCE_END,
     Research,
@@ -49,6 +48,8 @@ from app.services.research_draft import (
     is_address,
     on_page,
     other_emails,
+    pause_key,
+    pause_kind,
     paused,
     same_page,
     same_site,
@@ -107,11 +108,10 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
     if not paused(run):
         return "paused_notice is not on any page you opened; copy the words exactly, or clear it if the scheme runs"
     first = {name: SENTENCE_END.split(getattr(draft, name).strip())[0] for name in ("description", "summary", "how_to_apply")}
-    kind = {word.lower() for word in PAUSE_WORDS.findall(draft.paused_notice)}
+    kind = pause_kind(draft.paused_notice)
     silent = [
-        name for name, sentence in first.items()
-        if not SAYS_PAUSED.search(sentence) or (kind and not kind & {word.lower() for word in PAUSE_WORDS.findall(sentence)})
-    ]  # fmt: skip
+        name for name, sentence in first.items() if not SAYS_PAUSED.search(sentence) or (kind and not kind & pause_kind(sentence))
+    ]
     if silent:
         return (
             f"{', '.join(silent)} must say in the first sentence that the scheme is paused, in the words of the notice "
@@ -219,10 +219,12 @@ def check_quotes(run: Research) -> None:
 def _pause_claim(run: Research) -> Optional[Evidence]:
     """The pause as a line of its own to check, once for each notice. It decides the warning on the card, so it can't depend on
     how the rest of the text is written."""
-    if not (pause := paused(run)) or pause["notice"] in run.pause_checks:
+    if not (pause := paused(run)) or pause_key(run, pause) in run.pause_checks:
         return None
+    page = plain(run.pages[pause["url"]])
+    found = find_quote(page, pause["notice"], least=2)  # quoted with the words around it, which say what is paused
     line = f"{run.draft.scheme} is not running now, or takes no new people for now."
-    return Evidence(line=line, quote=pause["notice"], url=pause["url"], scope="scheme")
+    return Evidence(line=line, quote=page[max(0, found.start() - 120) : found.end() + 60], url=pause["url"], scope="scheme")
 
 
 async def _compare(run: Research, lines: List[str]) -> tuple:
@@ -247,8 +249,9 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
     if pause:
         verdict = failed.pop(pause.line, None)
         differ.pop(pause.line, None)
-        run.pause_checks[pause.quote] = not (verdict and verdict.verdict == "unsupported")
-        if not run.pause_checks[pause.quote]:
+        if not verdict or verdict.verdict == "unsupported":  # "partly" stays open: the card says that it may be paused
+            run.pause_checks[pause_key(run, paused(run))] = not verdict
+        if verdict and verdict.verdict == "unsupported":
             run.problems["paused"] = f"the notice may be about something else: {verdict.reason} If so, clear paused_notice"
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
