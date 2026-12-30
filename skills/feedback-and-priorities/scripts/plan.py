@@ -23,6 +23,7 @@ REPO = "bettersg/SchemesSG_v3"
 BAD = {"Could harm someone": 4, "Stops people": 3, "Makes it harder": 2, "Minor": 1}
 WHO = {"Most visitors": 3, "Search and chat users": 2, "A small group": 1}
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:bettersg/SchemesSG_v3)?#(\d+)", re.I)
+MENTION = re.compile(r"(?:#|/issues/)(\d+)\b")
 LEVELS = {"priority: high", "priority: medium", "priority: low", "priority: good-to-have"}
 LIMIT = 2000
 
@@ -64,17 +65,23 @@ def wanted_labels(points):
 def plan(rows, issues, prs, since, today, me=""):
     by_number = {i["number"]: i for i in issues}
     out = {"me": me, "notion_updates": [], "label_changes": [], "merged_but_open": [], "not_rated": [], "not_sized": [], "new_issues": [],
-           "problems": [], "github": {"assign_pr_authors": [], "stale_assignments": [], "stale_prs": [], "unlinked_prs": []},
+           "problems": [], "github": {"assign_pr_authors": [], "mentioned_by_prs": [], "stale_assignments": [], "stale_prs": [],
+                                      "unlinked_prs": []},
            "review": {"do_first": [], "large_unassigned": [], "stale_later": [], "stale_issues": []}}
     # days without activity: 6 months for old issues; common open source practice for assignments and pull requests
     old, quiet_assigned, quiet_pr = ((date.fromisoformat(today) - timedelta(days=d)).isoformat() for d in (183, 14, 21))
-    open_pr, merged_pr, authors = {}, {}, {}
+    open_pr, merged_pr, authors, mentioned = {}, {}, {}, {}
     for pr in prs:
         if pr.get("headRefName") == "stg":  # a release to main repeats its fixes' "Closes #123" but fixes nothing itself
             continue
         author = pr.get("author") or {}
         person = "" if author.get("is_bot") else author.get("login", "")
-        closes = [int(n) for n in CLOSES.findall(f"{pr['title']}\n{pr['body'] or ''}")]
+        text = f"{pr['title']}\n{pr['body'] or ''}"
+        closes = [int(n) for n in CLOSES.findall(text)]
+        when = pr.get("mergedAt") if pr["state"] == "MERGED" else pr.get("createdAt") if pr["state"] == "OPEN" else None
+        if person and when and sg_date(when) >= since:  # only new mentions, so each is raised once
+            for n in sorted({int(n) for n in MENTION.findall(text)} - set(closes)):
+                mentioned.setdefault(n, []).append(pr["number"])
         target = {"OPEN": open_pr, "MERGED": merged_pr}.get(pr["state"])
         if target is not None:
             for n in closes:
@@ -147,6 +154,8 @@ def plan(rows, issues, prs, since, today, me=""):
         missing = [a for a in dict.fromkeys(authors.get(n, [])) if a not in assignees and a != me]
         if missing:
             out["github"]["assign_pr_authors"].append(item | {"add": missing, "assigned": assignees})
+        if n in mentioned:
+            out["github"]["mentioned_by_prs"].append(item | {"prs": mentioned[n]})
         if assignees and n not in open_pr and n not in merged_pr and sg_date(i["updatedAt"]) < quiet_assigned:
             out["github"]["stale_assignments"].append(item | {"assigned": assignees, "updated": sg_date(i["updatedAt"])})
         if n in seen:
@@ -172,6 +181,7 @@ def self_check():
     def pr(n, body, state="OPEN", by="bob", updated="2026-12-27T00:00:00Z", head="feat"):
         return {"number": n, "state": state, "title": f"pr{n}", "body": body, "isDraft": False, "updatedAt": updated,
                 "author": {"login": by, "is_bot": by.startswith("app/")}, "headRefName": head,
+                "createdAt": updated, "mergedAt": updated if state == "MERGED" else None,
                 "baseRefName": "main" if head == "stg" else "stg"}
 
     issues = [issue(1, "CLOSED", "COMPLETED", "2026-12-23T17:00:00Z"), issue(2, "CLOSED", "NOT_PLANNED", "2026-12-24T01:00:00Z"),
@@ -193,8 +203,12 @@ def self_check():
     assert [x["issue"] for x in got["not_sized"]] == [3, 4, 5, 7, 8]
     assert got["review"] == {"do_first": [{"issue": 7, "title": "r7"}], "large_unassigned": [], "stale_later": [], "stale_issues": []}
     quiet = {"pr": 92, "title": "pr92", "author": "cy", "base": "stg"}
-    assert got["github"] == {"assign_pr_authors": [{"issue": 4, "title": "i4", "add": ["bob"], "assigned": ["ann"]}], "stale_assignments": [],
+    assert got["github"] == {"assign_pr_authors": [{"issue": 4, "title": "i4", "add": ["bob"], "assigned": ["ann"]}], "mentioned_by_prs": [],
+                             "stale_assignments": [],
                              "stale_prs": [quiet | {"updated": "2026-11-01", "draft": False}], "unlinked_prs": [quiet]}, got["github"]
+    ment = [pr(97, "Refs #3, see https://x/issues/6, closes #7", by="dee"), pr(98, "see #8", "MERGED", by="eve", updated="2026-11-01T00:00:00Z")]
+    ment = plan([], issues + [issue(7)], ment, "2026-12-01", "2026-12-28")["github"]["mentioned_by_prs"]
+    assert [(x["issue"], x["prs"]) for x in ment] == [(3, [97]), (6, [97])], ment  # not 7 (closed by it), not 8 (old)
     mine = plan(rows, issues, prs, "2026-12-01", "2026-12-28", me="bob")["github"]
     assert not mine["assign_pr_authors"] and plan(rows, issues, prs, "2026-12-01", "2026-12-28", me="cy")["github"]["unlinked_prs"] == []
     release = plan([row(6)], issues, [pr(95, "Closes #6", "MERGED", by="rel", head="stg")], "2026-12-01", "2026-12-28")
@@ -233,7 +247,7 @@ if __name__ == "__main__":
             data = json.load(open(args.github, encoding="utf-8"))
         else:
             fields = "number,state,stateReason,closedAt,createdAt,updatedAt,assignees,labels,title,url"
-            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body,author,isDraft,updatedAt,baseRefName,headRefName"),
+            data = {"issues": gh("issue", fields), "prs": gh("pr", "number,state,title,body,author,isDraft,createdAt,mergedAt,updatedAt,baseRefName,headRefName"),
                     "viewer": subprocess.run([shutil.which("gh"), "api", "user", "--jq", ".login"], capture_output=True, encoding="utf-8").stdout.strip()}
         rows = json.load(open(args.rows, encoding="utf-8"))
         print(json.dumps(plan(rows, data["issues"], data["prs"], args.since, args.today, data.get("viewer", "")), indent=1, ensure_ascii=False))
