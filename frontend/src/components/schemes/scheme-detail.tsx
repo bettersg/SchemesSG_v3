@@ -110,7 +110,7 @@ function normalizeBulletMarkdown(text: string): string {
 /** A link inside scheme text, or the source of a fact in it. */
 function TextLink({ href = "", title, children }: { href?: string; title?: string; children?: ReactNode }) {
   if (isCitation(children, href)) return <Citation number={String(children)} href={href} title={title} />;
-  const external = /^https?:/.test(href);
+  const external = /^\s*https?:/i.test(href);
   // Web links are left to Enhanced Measurement, like the address link below.
   const onClick = () => {
     if (href.startsWith("tel:")) track("agency_contact_click", { contact_method: "phone" });
@@ -911,7 +911,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
         </div>
       </section>
 
-      <div className={cn(shell, "py-5 text-sm text-(--schemes-muted)")}>
+      <div className={cn(shell, "py-5")}>
         <FeedbackPrompt
           variant="correction"
           schemeId={scheme.schemeId}

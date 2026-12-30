@@ -366,6 +366,7 @@ describe("SchemeDetail", () => {
 
     const reminder = within(factNamed(section)).getByText(/Details can change/);
     expect(screen.getAllByText(/can change/)).toEqual([reminder]);
+    expect(factNamed(section).lastElementChild).toBe(reminder);
     const link = within(reminder).getByRole("link", { name: /^official website ?\(opens in a new tab\)$/ });
     expect(link).toHaveAttribute("href", kidneyFund.link);
     expect(link).toHaveAttribute("target", "_blank");
@@ -377,6 +378,13 @@ describe("SchemeDetail", () => {
     const reminder = screen.getByText(/Details can change/);
     expect(reminder).toHaveTextContent("Details can change. Check the official website for the latest.");
     expect(within(reminder).queryByRole("link")).not.toBeInTheDocument();
+    expect(factNamed("Type of help").parentElement!.lastElementChild).toBe(reminder);
+  });
+
+  it("opens the official website in a new tab however its address is typed", () => {
+    render(page({ scheme: { ...kidneyFund, link: " Https://nkf.example/fund" } }));
+
+    expect(screen.getByRole("link", { name: /^official website/ })).toHaveAttribute("target", "_blank");
   });
 
   it("does not send people to a website that failed our last check", () => {
