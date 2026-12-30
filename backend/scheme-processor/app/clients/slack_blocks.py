@@ -127,6 +127,15 @@ def build_scheme_review_message(
         {"type": "divider"},
     ]
 
+    if paused := (processed_data.get("research") or {}).get("paused"):
+        safe = {key: re.sub(r"[<>|]", " ", value).replace("&", "&amp;") for key, value in paused.items()}
+        warning = (
+            f":warning: *This scheme is paused.* <{safe['url']}|The provider says>: “{truncate_text(safe['notice'], 300)}”\n"
+            "The text starts with this. Keep the listing: a pause is not an ending."
+        )
+        blocks.insert(1, {"type": "section", "text": {"type": "mrkdwn", "text": warning}})
+        summary_text = f"PAUSED: {summary_text}"
+
     research = {**(processed_data.get("research") or {}), "name": scheme_name, "link": scheme_url}
     notes = research_text(research) if processed_data.get("research") else ""
     if notes:

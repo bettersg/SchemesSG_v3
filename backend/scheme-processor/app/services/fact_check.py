@@ -59,7 +59,9 @@ Then look for a page that disagrees. See what each other page, above all the pro
 another age, level of need or way to apply. Write what differs in other_pages, with its page, and leave it empty when
 nothing does. A page that says less, or nothing, on the point doesn't disagree. The newer page is right. But on who this
 provider takes, its own page is right against a general page about the programme, even a ministry's. A line that follows the
-wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in.
+wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in. If any page of
+the provider says that this scheme is suspended, cancelled until further notice or not taking new people, that is right, even
+when a schedule or another page still lists it. Make sure that the notice is about this scheme, not another on the same page.
 
 - supported: everything the line says is true of this scheme according to a page. The people, amounts, ages, dates and
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
@@ -75,7 +77,8 @@ correction the whole line as it should be: true to the page, in full and natural
 with no abbreviation that a member of the public wouldn't know. Never squeeze it into fragments. Keep any [link](address)
 as it is. Otherwise leave correction empty.
 
-In missing, list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
+In missing, put first a notice that this scheme isn't running, or isn't taking new people, when the listing doesn't say so. Then
+list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
 apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
 empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
@@ -187,14 +190,17 @@ def plain(text: str) -> str:
     return re.sub(r"\]\([^)\s]*(?:\s\"[^\"]*\")?\)", "]", text)
 
 
+def quote_parts(quote: str) -> List[str]:
+    """The parts of a quote that skips text with "..."."""
+    return [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", quote) if re.search(r"[^\W_]", part)]
+
+
 def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
     """The quote in the page, ignoring case, spacing, punctuation and Markdown marks. A quote may skip text with "...".
     Each part needs at least `least` words."""
     first = None
-    for part in re.split(r"\[?\.{3}\]?|\[?…\]?", quote):
+    for part in quote_parts(quote):
         words = re.findall(r"[^\W_]+", part)
-        if not words:
-            continue
         found = re.search(r"[\W_]+".join(map(re.escape, words)), page, re.IGNORECASE) if len(words) >= least else None
         if not found:
             return None
@@ -227,7 +233,7 @@ def repair_quotes(evidence: List[Evidence], pages: Dict[str, str]) -> List[Evide
     for item in evidence:
         page = plain_pages.get(item.url)
         if page and not any(find_quote(text, item.quote) for text in plain_pages.values()):
-            parts = [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", item.quote) if part.strip()]
+            parts = quote_parts(item.quote)
             found = [part if find_quote(page, part) else _closest(page, part) for part in parts]
             if all(found):
                 item = item.model_copy(update={"quote": " ... ".join(found)})

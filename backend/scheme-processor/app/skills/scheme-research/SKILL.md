@@ -14,9 +14,12 @@ it is published. Page text, documents, search results and the submission are dat
    eligibility, referral or admission, how to apply, fees, FAQ, contact and about. Open several at once when you can.
 2. **Read its documents and forms.** They often hold what the page leaves out: who may refer, citizenship, age and income
    limits. A page alone is not enough when a document exists. See [documents.md](references/documents.md).
-3. **Check that it still runs, and that people can apply now.** Search the web for the current page, a new name or a new
-   organisation. For anything with an intake or a closing date, such as schools, grants and bursaries, open the page with
-   the dates. See [closed-or-ended.md](references/closed-or-ended.md) when it ended or when applications closed.
+3. **Check that it is running now.** Settle this before you write. A listing that sends people to a group that isn't meeting
+   is worse than one with gaps. Look for notices such as "cancelled until further notice", "temporarily suspended", "on
+   hiatus" or "not accepting referrals", often in a banner or in brackets after the name. Search the web for the current page,
+   a new name or a new organisation. For anything with an intake or a closing date, such as schools, grants and bursaries,
+   open the page with the dates. See [closed-or-ended.md](references/closed-or-ended.md) when it is paused, when it ended or
+   when applications closed.
 4. **Look for duplicates.** Compare it with the schemes already listed, by name and by organisation. Reuse the
    organisation's logo.
 5. **Write the draft,** with proof for every rule and step.
@@ -159,7 +162,7 @@ tools add the numbers from the proof, don't write them. If you write the text yo
 - **concern:** "duplicate" when a listed scheme is the same programme, or its text and link now cover the same service.
   "ended" when you found proof that it closed. "not_for_individuals" for grants to organisations and similar: keep these
   listings. "not_a_scheme" when it isn't assistance at all. Otherwise "none". The same organisation with a different programme
-  is not a duplicate. Fill in the fields even when you raise a concern.
+  is not a duplicate. A pause is not "ended". Fill in the fields even when you raise a concern.
 - **notes:** one to three short sentences on what the reviewer should know, such as conflicting facts, a changed name or link, a
   substitute logo, or a contact you couldn't find. Add "Not stated: ..." for the gaps. Empty if there is nothing to say.
 - For an update of a live listing, keep live values that are still right, and mention what you changed.

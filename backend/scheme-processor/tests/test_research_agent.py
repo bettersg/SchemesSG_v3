@@ -1309,6 +1309,95 @@ def test_digits_inside_a_longer_number_or_an_id_are_not_a_phone(text, shown):
     assert research_draft.on_page("6294 2350", text) is shown
 
 
+# --- Paused schemes
+
+
+PAUSED_PAGE = PAGE + " Befriending (Temporarily suspended). Book club: every Tuesday at 3pm."
+PAUSED = {
+    **GOOD,
+    "summary": "This service is temporarily suspended. A volunteer visits seniors.",
+    "description": "Befriending is temporarily suspended. " + GOOD["description"],
+    "how_to_apply": "Befriending is temporarily suspended.\n\nEnquiries: 6294 2350",
+    "evidence": [
+        *GOOD["evidence"][:2],
+        {"line": "Befriending is temporarily suspended.", "quote": "Befriending (Temporarily suspended)", "url": LINK, "scope": "scheme"},
+    ],
+    "paused_notice": "Befriending (Temporarily suspended)",
+    "paused_url": LINK,
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("AWARE’s support groups have been cancelled until further notice.", True),
+        ("Family and Friends Support Group (Temporarily suspended) This support group", True),
+        ("From 16 September, new referrals and enquiries will no longer be accepted until further notice.", True),
+        ("We are not accepting new referrals. Our clinic is currently fully booked.", True),
+        ("We no longer accept Singapore-dollar cheques issued by companies.", False),
+        ("Can I sue my husband for not taking responsibility for our baby?", False),
+        ("[Page 3]\nExpansion plans that are currently on hold.", False),  # an annual report
+        ("Applications are not taken by phone. The centre is open.", False),
+    ],
+)
+def test_notices_of_a_pause_are_found_without_everyday_uses_of_the_same_words(text, found):
+    assert bool(web_reader.notices(text)) is found
+    shown = web_reader.describe(web_reader.Page(url="https://charity.sg/", text=text), 7000)
+    assert ("Notice that something here is paused" in shown) is found
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({}, ""),
+        ({"summary": "A volunteer visits seniors."}, "summary must say at the start"),
+        ({"description": GOOD["description"] + "\n\nIt is suspended."}, "description must say at the start"),
+        ({"how_to_apply": "Call the charity's office. It is suspended.\n\n1. A coordinator visits you."}, "take out the steps"),
+        ({"paused_notice": "Befriending is cancelled forever"}, "not on any page you opened"),
+        ({"paused_notice": ""}, ""),
+    ],
+)
+def test_a_paused_scheme_says_so_first_and_gives_no_steps(change, problem):
+    draft = SchemeDraft(**{**PAUSED, **change})
+    run = run_with_page(draft=draft)
+    run.pages[LINK] = PAUSED_PAGE
+
+    found = check_draft(draft, run).get("paused", "")
+
+    assert problem in found and bool(found) is bool(problem)
+
+
+def test_a_notice_is_asked_about_once_and_the_reviewer_sees_it_if_the_draft_says_running():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**GOOD))
+    run.pages[LINK] = PAUSED_PAGE
+
+    assert "Temporarily suspended" in research_checks.reminders(run)["running"]
+    assert "a page has a notice" in research_result.result(run)["research"]["notes"]
+    run.rejections = 1
+    assert "running" not in research_checks.reminders(run)
+
+    run.rejections, run.draft = 0, SchemeDraft(**PAUSED)
+    assert not {"running", "how_to_apply", "dates", "form link"} & research_checks.reminders(run).keys()
+
+
+def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
+    run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED))
+    run.pages[LINK] = PAUSED_PAGE
+    result = research_result.result(run)
+
+    assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK}
+    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": result["research"]})
+    assert "*This scheme is paused.*" in card["blocks"][1]["text"]["text"] and LINK in card["blocks"][1]["text"]["text"]
+    assert card["text"].startswith("PAUSED: ")
+
+    odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
+    text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]
+    assert "<https://a.sg/?a=1&amp;b=2|The provider says>" in text and "<b>" not in text
+
+    running = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"paused": None}})
+    assert "paused" not in json.dumps(running).lower()
+
+
 # --- Citations
 
 
@@ -1377,6 +1466,31 @@ def test_citation_numbers_are_consistent_even_when_a_source_has_two_names():
     assert numbering_problems(eligibility, steps) == []
     assert numbering_problems(steps, eligibility) != []  # the check itself works
     assert [source["number"] for source in values["research"]["citations"]] == [1, 2]
+
+
+def test_a_line_with_facts_on_two_pages_cites_both():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}"
+    run.draft.evidence[0].quote = "Welcome to the 2022 fact sheet ... Members must be 60 years old and above"
+
+    marks = re.findall(r"\[(\d)\]\([^ ]+#page=(\d)", research_result.result(run)["llm_fields"]["eligibility"])
+
+    assert marks == [("1", "1"), ("2", "2")]
+
+
+def test_every_line_from_another_page_is_cited_but_a_helpline_is_not():
+    steps = "Bring your identity card.\n\n1. Aged members bring their identity card.\n2. In danger, call the helpline on 1800 777 0000."
+    run = cited_run(how_to_apply=steps)
+    run.pages[FACTS] += " In danger, call the helpline on 1800 777 0000."
+    both = {"quote": "Bring your identity card to the first visit", "url": FACTS, "scope": "scheme"}
+    run.draft.evidence += [
+        Evidence(line="Aged members bring their identity card.", **both),
+        Evidence(line="In danger, call the helpline on 1800 777 0000.", quote="call the helpline on 1800 777 0000", url=FACTS, scope="safety"),
+    ]
+
+    lines = research_result.result(run)["llm_fields"]["how_to_apply"].splitlines()
+
+    assert "[1](" in lines[0] and "[1](" in lines[2] and "](" not in lines[3]
 
 
 def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():

@@ -9,6 +9,8 @@ from app.services import web_reader
 from app.services.extraction import extract_contacts
 from app.services.fact_check import (
     Evidence,
+    find_quote,
+    plain,
     statement,
 )
 from app.services.web_reader import Page
@@ -47,6 +49,11 @@ class SchemeDraft(BaseModel):
     )
     concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
+    paused_notice: str = Field(
+        default="", description="Only when this scheme isn't running now, or takes no new people until further notice: the "
+        "notice, copied exactly. Empty when it runs, and when only an application round has closed"
+    )
+    paused_url: str = Field(default="", description="The page with that notice")
     notes: str = ""
 
 
@@ -69,6 +76,8 @@ class DraftChanges(BaseModel):
     evidence: Optional[List[Evidence]] = None
     concern: Optional[Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"]] = None
     duplicate_of: Optional[str] = None
+    paused_notice: Optional[str] = None
+    paused_url: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -170,6 +179,25 @@ def other_emails(run: Research) -> str:
     if not (site and others and mine):
         return ""
     return f"{', '.join(others)} may belong to another organisation; {draft.agency}'s own pages show {', '.join(mine[:3])}"
+
+
+def paused(run: Research) -> Optional[Dict[str, str]]:
+    """The notice that this scheme is paused and the page that has it, or None when no opened page does."""
+    notice = run.draft.paused_notice.strip()
+    for url in sorted(run.pages, key=lambda page: page != run.draft.paused_url) if notice else []:
+        if find_quote(plain(run.pages[url]), notice, least=2):
+            return {"notice": notice, "url": url}
+    return None
+
+
+def unread_notices(run: Research) -> str:
+    """Notices on the pages behind a draft that reads as if the scheme is running."""
+    if run.draft.paused_notice.strip():
+        return ""
+    found = {
+        notice: url for url, page in run.pages.items() if same_site(url, run.draft.link) for notice in web_reader.notices(page)
+    }
+    return "; ".join(f'"{notice}" ({url})' for notice, url in list(found.items())[:3])
 
 
 def bad_links(text: str, run: Research) -> Dict[str, str]:

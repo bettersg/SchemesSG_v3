@@ -23,8 +23,10 @@ from app.services.research_draft import (
     Research,
     bad_links,
     other_emails,
+    paused,
     same_page,
     unknown_contacts,
+    unread_notices,
 )
 
 
@@ -93,7 +95,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
@@ -101,6 +103,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
+    if found := unread_notices(run):
+        notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):
         notes.append(f"Check contacts: {others}.")
     if run.shared_steps:
@@ -134,6 +138,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         "link_text": next((text for url, text in run.pages.items() if same_page(url, value["link"])), ""),
         "research": {
             "concern": draft.concern,
+            "paused": paused(run),
             "duplicate_of": value["duplicate_of"] or None,
             "duplicate_name": (run.listed.get(value["duplicate_of"]) or {}).get("scheme"),
             "notes": " ".join(notes) or None,

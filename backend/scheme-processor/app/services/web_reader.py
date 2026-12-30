@@ -28,6 +28,13 @@ MAX_PDF_PAGES = 100
 MIN_TEXT_CHARS = 200  # less than this is a block page or an empty shell that needs JavaScript
 MAX_LINKS = 40
 MAX_DOCUMENTS = 12
+NOTICE = re.compile(  # that something on the page isn't running, or isn't taking new people
+    r"until further notice|temporar\w+ (?:suspend|clos|unavail|ceas|halt|stop)\w*|on hiatus"
+    r"|\b(?:is|are|been|currently|now) (?:suspended|cancelled|canceled|paused|on hold|fully (?:booked|subscribed))\b"
+    r"|\b(?:not|no longer) (?:currently )?(?:be )?(?:accept|tak)(?:ing|ed)? (?:any |on |in )*(?:new |more )?"
+    r"(?:referral|application|case|client|patient|enquir|registration|student|admission|resident|member|participant)",
+    re.IGNORECASE,
+)
 PAGE_MARK = re.compile(r"^\[Page (\d+)\]$", re.MULTILINE)  # start of each PDF page in Page.text
 EXA_URL = "https://api.exa.ai"
 FORM = re.compile(r"https://form\.gov\.sg/(?:#!/)?([0-9a-f]{24})")
@@ -375,6 +382,14 @@ def pdf_page(text: str, position: int) -> Optional[int]:
     return int(marks[-1].group(1)) if marks else None
 
 
+def notices(text: str) -> List[str]:
+    """Notices such as "temporarily suspended", with the words around them. Not from PDFs: a report's "on hold" is about funds."""
+    if PAGE_MARK.search(text):
+        return []
+    flat = re.sub(r"\s+", " ", text)
+    return list(dict.fromkeys(flat[max(0, m.start() - 110) : m.end() + 70].strip() for m in NOTICE.finditer(flat)))[:4]
+
+
 def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
     """The page as tool output: contacts first, so a long page can't cut them off, then where it names the scheme."""
     named = {words: passages_naming(page, words) for words in dict.fromkeys((name, find)) if words}
@@ -399,6 +414,7 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.documents),
         "Links:",
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
+        *(f'Notice that something here is paused; check if it is about this scheme: "{notice}"' for notice in notices(page.text)),
         *(where(words, passages) for words, passages in named.items() if passages or words == name),
         "Text:",
         text,

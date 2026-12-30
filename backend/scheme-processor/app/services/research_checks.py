@@ -45,9 +45,11 @@ from app.services.research_draft import (
     is_address,
     on_page,
     other_emails,
+    paused,
     same_page,
     same_site,
     unknown_contacts,
+    unread_notices,
 )
 from loguru import logger
 
@@ -56,6 +58,11 @@ PLAIN_ADDRESS = re.compile(r"https?://\S+|\b(?:[\w-]+\.)+(?:sg|com|org|net)\b(?:
 CLOSING_DATE = re.compile(
     r"\b(?:deadline|clos(?:e|es|ed|ing)|submit[^.\n]{0,40} (?:by|before)|appl(?:y|ications?)[^.\n]{0,40} (?:by|before|until))\b"
     r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
+    re.IGNORECASE,
+)
+SAYS_PAUSED = re.compile(
+    r"suspend|cancel|\bpaus|not (?:currently )?running|on hold|hiatus|temporarily closed"
+    r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
     re.IGNORECASE,
 )
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
@@ -92,6 +99,25 @@ def _link_problems(text: str, run: Research) -> List[str]:
     if re.search(r"\[(?:click )?(?:here|link|this link)\]\(", text, re.IGNORECASE):
         problems.append("name the page in the link text, not here")
     return problems
+
+
+def pause_problem(draft: SchemeDraft, run: Research) -> str:
+    """A reader must learn at once that a scheme is paused, and must not be told how to join it."""
+    if not draft.paused_notice.strip():
+        return ""
+    if not paused(run):
+        return "paused_notice is not on any page you opened; copy the words exactly, or clear it if the scheme runs"
+    first = {
+        "description": draft.description.strip().split("\n\n")[0],
+        "summary": draft.summary,
+        "how_to_apply": draft.how_to_apply.strip().split("\n")[0],
+    }
+    silent = [name for name, text in first.items() if not SAYS_PAUSED.search(text)]
+    if silent:
+        return f"{', '.join(silent)} must say at the start that the scheme is paused, in the source's own word"
+    if re.search(r"^\s*\d+\.\s", draft.how_to_apply, re.MULTILINE):
+        return "take out the steps to join. Say who to ask, and what other help the provider names"
+    return ""
 
 
 def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
@@ -165,6 +191,8 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
             problems["address"] = "OneMap can't find it; check the postal code"
         else:
             run.planning_area = area
+    if problem := pause_problem(draft, run):
+        problems["paused"] = problem
     if draft.concern == "duplicate" and (draft.duplicate_of not in run.listed or draft.duplicate_of == run.target_id):
         problems["duplicate_of"] = "is not the id of another listed scheme; use find_listed_schemes"
     return problems
@@ -338,9 +366,15 @@ def shared_steps(run: Research) -> str:
 
 def reminders(run: Research) -> Dict[str, str]:
     """Things worth one more look. They are asked once (a form link twice), and never block a draft for good."""
-    advice = {}
+    advice, runs = {}, not run.draft.paused_notice.strip()
     if run.first_try:
-        for name in PROVEN_FIELDS:
+        if found := unread_notices(run):
+            advice["running"] = (
+                f"pages you opened have a notice: {found}. If one is about this scheme, it is paused, even if another page still "
+                "lists it: fill in paused_notice and paused_url, and follow references/closed-or-ended.md. If it is about "
+                "something else on that page, or one centre of several, change nothing"
+            )
+        for name in PROVEN_FIELDS if runs else ():
             if ASK.search(getattr(run.draft, name)):
                 advice[name] = (
                     "look once more: open pages on referral, admission, services, FAQ and forms, and any page linked as apply, "
@@ -349,7 +383,7 @@ def reminders(run: Research) -> Dict[str, str]:
                 )
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
-        advice["dates"] = closed_dates(run)
+        advice["dates"] = closed_dates(run) if runs else ""
         if others := other_emails(run):
             advice["contacts"] = (
                 f"{others}. The email field and the Enquiries line are for {run.draft.agency} only. Put another "
@@ -362,6 +396,6 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "
                 "service, and that the form covers it. If so, change nothing"
             )
-    if run.rejections < 2:
+    if run.rejections < 2 and runs:
         advice["form link"] = _unlinked_form(run)
     return {name: text for name, text in advice.items() if text}

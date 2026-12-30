@@ -19,6 +19,7 @@ from app.services.fact_check import (
     find_quote,
     numbers_in,
     plain,
+    quote_parts,
     statement,
 )
 from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, same_page
@@ -65,11 +66,13 @@ def _supporting(line: str, evidence: list) -> list:
 def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source]:
     """Where a line comes from, other than the listing's own page."""
     found = {}
-    for item in _supporting(line, evidence):
-        if same_page(item.url, link) or item.scope == "contact" or not _safe(item.url):
+    # A joined quote can span two pages of a PDF. Every source comes before the second page of any.
+    parts = [(at, item, part) for item in _supporting(line, evidence) for at, part in enumerate(quote_parts(item.quote))]
+    for _, item, part in sorted(parts, key=lambda entry: entry[0]):
+        if same_page(item.url, link) or item.scope in ("contact", "safety") or not _safe(item.url):
             continue
         page = plain(run.pages[item.url])
-        number = web_reader.pdf_page(page, find_quote(page, item.quote).start())
+        number = web_reader.pdf_page(page, find_quote(page, part, least=1).start())
         title = run.opened[item.url].title if item.url in run.opened else ""
         url = _safe(item.url) + (f"#page={number}" if number else "")
         found.setdefault(url, Source(url, _name(item.source_name, item.url, page, title, number)))

@@ -236,6 +236,9 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
   government form that is closed doesn't count. The email field and the Enquiries line are for the provider's own contacts:
   the agent is asked about another organisation's email, and the card says so if it stays. The address must give one of the site's 55 planning areas.
+- **Paused schemes**: when a page has a notice such as "temporarily suspended", the agent is asked whether it is about this
+  scheme. If so, the description, summary and how to apply start with it and give no steps, and the card has a warning at the
+  top. If the draft says that the scheme is running, the card shows the notice. This is on the card only; #589 adds the field.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
 - **Citations** (`citations.py`): a rule or step quoted from any page but the listing's own gets a small numbered link to its
   source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
