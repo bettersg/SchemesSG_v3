@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 MAX_REJECTIONS = 3
 MAX_STEPS_WORDS = 110
 MAX_ROUTES_WORDS = 200  # with several ways to apply or kinds of applicant, each in its own labelled bullet
+NOT_ON_ONEMAP = "OneMap can't find it; check the postal code"
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays

@@ -1241,6 +1241,18 @@ def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeyp
     assert "*2 centres:*" in card and "• 3 Bedok Road, Singapore 460003 | 6333 3333 | BEDOK" in card
 
 
+def test_a_live_centre_that_onemap_cannot_find_today_is_kept(monkeypatch):
+    research_checks.PlanningAreaService.return_value.get_planning_area.return_value = None
+    live = {**LIVE_LIST, "address": [*LIVE_LIST["address"], "4 Yishun Road, Singapore 760004"], "phone": ["", "", ""],
+            "planning_area": ["ROCHOR", "BEDOK", "YISHUN"]}  # fmt: skip
+    more = [{"address": "4 Yishun Road, Singapore 760004"}]
+    result, _ = centres_run(monkeypatch, live, *[{"service_area": "x"}] * 3, more_centres=more, centres_left_out="Bedok closed.")
+
+    address, _, _, area = contact(result)
+    assert sorted(address) == sorted([live["address"][0], live["address"][2]]) and "460003" not in str(address)
+    assert "1 of the 3 live centres are left out: Bedok closed" in str(result["research"]["to_check"])
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [

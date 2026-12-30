@@ -33,7 +33,7 @@ def _values(value: Any) -> List[str]:
 
 def _key(address: str) -> str:
     """What makes two addresses the same place: the postal code, or else the words."""
-    postal = re.search(r"\b\d{6}\b", address)
+    postal = re.search(r"(?<!\d)\d{6}(?!\d)", address)  # also S460005
     return postal.group() if postal else " ".join(re.findall(r"\w+", address.lower()))
 
 
@@ -55,28 +55,38 @@ def read_centres(fields: Dict[str, Any], planning_area: Any) -> List[Centre]:
     return [Centre(*each) for each in zip(address, column(fields.get("phone")), column(fields.get("email")), areas)]
 
 
+def same_place(one: Centre, other: Centre) -> bool:
+    """Two centres can share a building, and so a postal code: then the unit numbers differ."""
+    units = [re.search(r"#\s?\w+-\w+", each.address) for each in (one, other)]
+    same_unit = not all(units) or units[0].group() == units[1].group()
+    return _key(one.address or one.area) == _key(other.address or other.area) and same_unit
+
+
+def left_out(draft: List[Centre], live: List[Centre]) -> List[Centre]:
+    """The live centres that the draft doesn't have, when there are several."""
+    missing = list(live) if len(live) > 1 else []
+    for each in draft:
+        if found := next((one for one in missing if same_place(each, one)), None):
+            missing.remove(found)
+    return missing
+
+
 def with_live(draft: List[Centre], live: List[Centre]) -> List[Centre]:
-    """The draft's centres and the live ones that it leaves out, so that approving never drops one by accident. The reviewer
-    removes those that closed. Not for a draft that gives a list, even of one: that is complete (is_complete)."""
+    """The live centres with what the draft says about them, and the draft's new ones, so that approving never drops one by
+    accident. The reviewer removes those that closed. Not for a draft that gives a list, even of one: that is complete."""
     if len(live) < 2:
         return draft
-    merged = {(_key(each.address or each.area) or str(at)): each for at, each in enumerate(live)}
-    for each in draft:
-        if each.address:
-            old = merged.get(_key(each.address), Centre())
-            merged[_key(each.address)] = Centre(each.address, each.phone or old.phone, each.email or old.email, each.area or old.area)
-    return list(merged.values())
+    merged = list(live)
+    for each in filter(lambda one: one.address, draft):
+        at = next((at for at, one in enumerate(merged) if same_place(each, one)), len(merged))
+        old = merged[at] if at < len(merged) else Centre()
+        merged[at:at + 1] = [Centre(each.address, each.phone or old.phone, each.email or old.email, each.area or old.area)]
+    return merged
 
 
 def is_complete(fields: Dict[str, Any]) -> bool:
     """A list of addresses, even with one or none in it, is every centre that should stay. Plain text is only what was found."""
     return isinstance(fields.get("address"), list)
-
-
-def left_out(draft: List[Centre], live: List[Centre]) -> List[Centre]:
-    """The live centres that the draft doesn't have, when there are several."""
-    here = {_key(each.address or each.area) for each in draft}
-    return [each for each in live if _key(each.address or each.area) not in here] if len(live) > 1 else []
 
 
 def to_lines(centres: List[Centre]) -> Tuple[str, List[Centre]]:

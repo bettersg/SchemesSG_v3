@@ -35,6 +35,7 @@ from app.services.fact_check import (
     usable_correction,
 )
 from app.services.research_draft import (
+    NOT_ON_ONEMAP,
     CLOSED,
     FORM_CHARS,
     LINK,
@@ -69,7 +70,6 @@ CLOSING_DATE = re.compile(
     re.IGNORECASE,
 )
 MAX_CENTRES = 20
-NOT_ON_ONEMAP = "OneMap can't find it; check the postal code"
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
@@ -129,7 +129,7 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
 
 
 def _address_problem(address: str, run: Research) -> str:
-    if not (postal := re.search(r"\b\d{6}\b", address)):
+    if not (postal := re.search(r"(?<!\d)\d{6}(?!\d)", address)):
         return "needs a 6-digit postal code"
     if postal.group() in run.text or any(postal.group() in str(s.get("address")) for s in run.listed.values()):
         return ""

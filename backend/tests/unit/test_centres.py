@@ -132,6 +132,15 @@ def test_the_form_has_one_box_for_centres():
     assert not {"address_block", "phone_block", "email_block", "planning_area_block"} & set(boxes)
 
 
+def test_two_centres_in_one_building_both_stay():
+    live = [Centre("5 Bedok Road #01-01, Singapore 460005", "6111 1111"), Centre("5 Bedok Road #02-02, Singapore 460005", "6222 2222")]
+    second = Centre("Blk 5 Bedok Road #02-02 S460005", "6999 9999")
+
+    assert [each.phone for each in with_live([second], live)] == ["6111 1111", "6999 9999"]
+    assert centres.left_out([second], live) == live[:1]
+    assert len(with_live([Centre("5 Bedok Road, Singapore 460005")], live)) == 2
+
+
 def test_a_list_of_one_or_none_is_complete():
     one = [Centre(AMK, "6038 4040", "", "ANG MO KIO")]
 

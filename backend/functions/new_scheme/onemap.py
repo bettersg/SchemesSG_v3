@@ -76,7 +76,7 @@ class PlanningAreaService:
 
         try:
             # Prefer the postal code; it usually comes last, so look before cutting at the first comma
-            postal_match = re.search(r"\b(\d{6})\b", address)
+            postal_match = re.search(r"(?<!\d)(\d{6})(?!\d)", address)
             search_value = postal_match.group(1) if postal_match else address.split(",")[0].strip()
 
             # Step 1: Geocode address to get coordinates
