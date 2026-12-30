@@ -6,7 +6,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 """
 
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from typing import Dict, List, Literal, Optional
 from urllib.parse import urlsplit
@@ -81,10 +81,12 @@ correction the whole line as it should be: true to the page, in full and natural
 with no abbreviation that a member of the public wouldn't know. Never squeeze it into fragments. Keep any [link](address)
 as it is. Otherwise leave correction empty.
 
-When a round of applications has closed, "You cannot apply now" is supported by a page that says so or by a closing date that has
-passed. A line in the past tense about that round, such as "In the 2026 round, businesses applied online", is supported when the
-page describes it, even in the present tense. That the next round may differ, and where to check for it, needs no proof. A
-numbered step that reads as if people can apply now is unsupported, unless it comes after the dates of the next round.
+The listing may be read months from now, so it gives dates instead of words such as "now". "The 2026 round closed on 13 July
+2026" is supported by a closing date that has passed. A line in the past tense about that round, such as "In the 2026 round,
+businesses applied online", is supported when the page describes it, even in the present tense. That later rounds may work
+differently, and where to check for them, needs no proof. Steps for a round that has closed are unsupported. Steps that come with
+the dates of a round that is open or still to come are fine, whatever today's date is. "As of" with this month and year is when we
+checked: it needs no proof, so judge the rest of the line.
 
 In missing, put first a notice that this scheme isn't running, or isn't taking new people, when the listing doesn't say so. Then
 a kind of applicant or a way to apply that the pages give and the listing leaves out, since people read that as "can't apply".
@@ -369,6 +371,14 @@ def _clock(match: re.Match) -> str:
 NAMED = re.compile(r"\b(?:class|type|tier|category|group|form|part|option|band|route) \d{1,2}[a-z]?\b", re.IGNORECASE)
 
 
+def today() -> date:
+    """The date in Singapore. The service's clock is UTC, a day behind until 8am."""
+    return datetime.now(timezone(timedelta(hours=8))).date()
+
+
+CHECKED_ON = re.compile(r"\bas of (?:\d{1,2} )?([a-z]+ 20\d\d)\b", re.IGNORECASE)
+
+
 def without_names(line: str, pages: List[str]) -> str:
     """The line without names such as "Class 1" that a page also uses. Their number is a name, not an amount to prove."""
     return NAMED.sub(lambda found: "" if any(re.search(rf"\b{found.group()}\b", page, re.I) for page in pages) else found.group(), line)
@@ -377,7 +387,9 @@ def without_names(line: str, pages: List[str]) -> str:
 def unquoted_numbers(line: str, quotes: str) -> set:
     """Numbers in a line that its quotes don't have. 11.59pm, 11:59 PM and 2359 are the same time."""
     known = numbers_in(quotes) | {_clock(match) for match in CLOCK.finditer(quotes)}
-    rest = CLOCK.sub(lambda match: "" if _clock(match) in known else match.group(), plain(line))
+    this_month = f"{today():%B %Y}".lower()  # "As of December 2026" says when we checked, so no page has it
+    rest = CHECKED_ON.sub(lambda match: "" if match[1].lower() == this_month else match.group(), plain(line))
+    rest = CLOCK.sub(lambda match: "" if _clock(match) in known else match.group(), rest)
     return numbers_in(rest) - known
 
 
@@ -448,7 +460,7 @@ async def check_lines(
     result: FactCheck = await model.with_structured_output(FactCheck).ainvoke(
         [
             SystemMessage(CHECK_PROMPT),
-            HumanMessage(f"Today is {date.today():%d %B %Y}.\nScheme: {scheme}\nThe provider's own page: {own_page or 'not opened'}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{before}{sources}"),
+            HumanMessage(f"Today is {today():%d %B %Y}.\nScheme: {scheme}\nThe provider's own page: {own_page or 'not opened'}\n\nWhole listing, for context:\n{listing}\n\nLines:\n{numbered}\n\n{before}{sources}"),
         ]
     )
     verdicts = {check.line: check for check in result.lines}
