@@ -237,7 +237,7 @@ def slack_scan_and_notify(req: https_fn.Request) -> https_fn.Response:
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
-    secrets=RUNTIME_SECRETS,
+    secrets=[*RUNTIME_SECRETS, "ONEMAP_EMAIL_PASSWORD"],  # to find the planning area of a new address
 )
 def slack_interactive(req: https_fn.Request) -> https_fn.Response:
     """

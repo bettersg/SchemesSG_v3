@@ -26,6 +26,7 @@ def _approval_event(entry_id: str) -> dict:
                     "scheme_name_block": {"scheme_name": {"value": "New Support"}},
                     "scheme_url_block": {"scheme_url": {"value": "https://example.gov.sg/support"}},
                     "agency_block": {"agency": {"value": "Example Agency"}},
+                    "centres_block": {"centres": {"value": None}},
                     "llm_description_block": {"llm_description": {"value": "Support for residents."}},
                 }
             },

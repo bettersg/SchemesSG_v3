@@ -7,6 +7,8 @@ Builds messages for new scheme submission notifications.
 import re
 from typing import Any, Dict
 
+from app.clients.centres import read_centres
+
 
 def truncate_text(text: str, max_length: int = 500) -> str:
     """Truncate text to max_length with ellipsis."""
@@ -195,9 +197,8 @@ def build_scheme_review_message(
                 }
             )
 
-        if planning_area:
-            pa_text = planning_area if isinstance(planning_area, str) else ", ".join(planning_area)
-            fields.append({"type": "mrkdwn", "text": f"*Planning Area:*\n{pa_text}"})
+        if isinstance(planning_area, str) and planning_area:  # several are in the list of centres
+            fields.append({"type": "mrkdwn", "text": f"*Planning Area:*\n{planning_area}"})
 
         if fields:
             blocks.append(
@@ -206,6 +207,18 @@ def build_scheme_review_message(
                     "fields": fields[:4],
                 }
             )
+
+        centres = read_centres(llm_fields, planning_area)
+        if len(centres) > 1:
+            text, hidden = f"*{len(centres)} centres:*", 0
+            for centre in centres:
+                line = "\n• " + re.sub(r"[<>]", " ", " | ".join(filter(None, centre))).replace("&", "&amp;")
+                if len(text) + len(line) > 2800:  # Slack refuses a longer block
+                    hidden += 1
+                else:
+                    text += line
+            text += f"\n…and {hidden} more, in the form" if hidden else ""
+            blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": text}})
 
         if llm_fields.get("llm_description"):
             blocks.append(

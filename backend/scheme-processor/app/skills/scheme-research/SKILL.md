@@ -103,6 +103,10 @@ Use it only for the part that is missing, never in place of a rule or step you f
 - **address:** one Singapore address with its 6-digit postal code, where the service runs or the organisation is based. If the
   programme has none, use the organisation's own office. The site finds the planning area from it, so look hard: contact
   page, footer, annual report, then a web search. Empty only if you find none, or if it must stay private.
+- **more_centres:** people filter by town, so a centre that is missing here can't be found. When the scheme runs from several
+  centres, give each one its own entry, with the phone and email that the provider lists for it. The first goes in address, phone and
+  email. Count only centres that run this scheme. With more than 20, give the main office and link to the provider's own list in
+  how_to_apply. When you update a listing that has several, account for all of them: add each one, or say in centres_left_out why not.
 - **phone:** one or two numbers for this scheme, comma-separated, written like 6251 4331 or 1800 222 0000. If the programme has
   none, use the organisation's main line. Never a fax number. Use the team's number and email, not those of a named staff
   member, when the site gives both.

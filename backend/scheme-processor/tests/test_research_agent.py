@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from app.clients import onemap
+from app.clients.onemap import PLANNING_AREAS
 from app.clients.slack_blocks import build_scheme_review_message
-from app.constants import PLANNING_AREAS
 from app.services import (
     citations,
     fact_check,
@@ -544,12 +544,15 @@ class ScriptedModel:
         return bound
 
 
+LISTED = {"other": {"scheme": "Befriending", "agency": "Other", "status": "active"}}
+
+
 def research(monkeypatch, model, **kwargs):
     monkeypatch.setenv("AZURE_OPENAI_API_KEY_SEA", "x")
     monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://x")
     monkeypatch.setattr(research_agent, "make_model", lambda: model)
     monkeypatch.setattr(
-        research_agent, "_listed_schemes", lambda _db: {"other": {"scheme": "Befriending", "agency": "Other", "status": "active"}}
+        research_agent, "_listed_schemes", lambda _db: LISTED
     )
     scraped = {"content": PAGE, "pages": [{"url": LINK, "text": PAGE}], "logo_url": None, "error": None}
     return asyncio.run(research_agent.research_scheme(None, "Various services", LINK, scraped, **kwargs))
@@ -1181,8 +1184,100 @@ def test_removed_steps_leave_the_rest_numbered_in_order():
 def test_without_an_address_the_reviewer_is_told_there_is_no_planning_area(monkeypatch):
     result = research(monkeypatch, ScriptedModel(FIND, ("submit_draft", {**GOOD, "address": ""})))
 
-    assert result["planning_area"] is None
+    assert result["planning_area"] == "No Location"
     assert result["research"]["to_check"] == ["no confirmed address, so no planning area"]
+
+
+SECOND = {"address": "2 Yishun Road, Singapore 760002", "phone": "6111 2222"}
+MORE_PAGE = PAGE + " Our Yishun centre: 2 Yishun Road, Singapore 760002, call 6111 2222."
+LIVE_LIST = {
+    "scheme": "Befriending", "agency": "Example Charity", "status": "active",
+    "address": ["81 Dunlop Street, Singapore 209408", "3 Bedok Road, Singapore 460003"],
+    "phone": ["6294 2350", "6333 3333"], "email": "", "planning_area": ["ROCHOR", "BEDOK"],
+}  # fmt: skip
+
+
+def centres_run(monkeypatch, live=None, *revisions, **draft):
+    monkeypatch.setitem(globals(), "PAGE", MORE_PAGE)
+    model = ScriptedModel(FIND, ("submit_draft", {**GOOD, **draft}), *(("revise_draft", each) for each in revisions))
+    schemes = {"other": {"scheme": "Other", "agency": "Other", "status": "active"}, **({"target": live} if live else {})}
+    monkeypatch.setitem(globals(), "LISTED", schemes)
+    return research(monkeypatch, model, **({"target_scheme_id": "target"} if live else {})), model
+
+
+def contact(result):
+    fields = result["llm_fields"]
+    return fields["address"], fields["phone"], fields["email"], result["planning_area"]
+
+
+def test_each_centre_keeps_its_own_contacts_and_area(monkeypatch):
+    made_up = {"address": "9 Fake Road, Singapore 999999"}
+    wrong_phone = {**SECOND, "phone": "6999 9999"}
+    result, model = centres_run(monkeypatch, None, {"more_centres": [SECOND]}, more_centres=[wrong_phone, made_up])
+
+    asked = str([message.content for message in model.seen[-1] if isinstance(message, ToolMessage)])
+    assert "6999 9999 is not on any page" in asked and "postal code 999999 is not on any page" in asked
+    assert contact(result) == (
+        [GOOD["address"], SECOND["address"]], [GOOD["phone"], "6111 2222"], [GOOD["email"], ""] if GOOD.get("email") else "", ["ROCHOR", "ROCHOR"]
+    )  # fmt: skip
+
+
+def test_a_made_up_centre_or_phone_never_reaches_the_form(monkeypatch):
+    made_up, wrong_phone = {"address": "9 Fake Road, Singapore 999999"}, {**SECOND, "phone": "6999 9999"}
+    result, _ = centres_run(monkeypatch, None, *[{"notes": "x"}] * 3, more_centres=[wrong_phone, made_up])
+
+    assert "999999" not in str(contact(result)) and "6999" not in str(contact(result))
+    assert contact(result)[0] == [GOOD["address"], SECOND["address"]] and "Check other centres:" in result["research"]["notes"]
+
+
+def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeypatch):
+    result, model = centres_run(monkeypatch, LIVE_LIST, {"notes": "x"})
+
+    assert "3 Bedok Road, Singapore 460003" in str([message.content for message in model.seen[-1] if isinstance(message, ToolMessage)])
+    address, phone, _, area = contact(result)
+    assert address == LIVE_LIST["address"] and phone == ["6294 2350", "6333 3333"] and area == ["ROCHOR", "BEDOK"]
+    assert "remove any that closed: 3 Bedok Road" in str(result["research"]["to_check"])
+    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, **result}), ensure_ascii=False)
+    assert "*2 centres:*" in card and "• 3 Bedok Road, Singapore 460003 | 6333 3333 | BEDOK" in card
+
+
+def test_a_paused_scheme_with_several_centres_keeps_them_and_its_date(monkeypatch):
+    monkeypatch.setitem(globals(), "MORE_PAGE", PAUSED_PAGE + MORE_PAGE)
+    result, _ = centres_run(monkeypatch, LIVE_LIST, **{**PAUSED, "more_centres": [SECOND]})
+
+    address, _, _, area = contact(result)
+    assert address == [GOOD["address"], SECOND["address"], LIVE_LIST["address"][1]] and area == ["ROCHOR", "ROCHOR", "BEDOK"]
+    month = f"As of {fact_check.today():%B %Y}, "
+    assert all(result["llm_fields"][name].startswith(month) for name in ("summary", "llm_description", "how_to_apply"))
+
+
+def test_a_live_centre_that_onemap_cannot_find_today_is_kept(monkeypatch):
+    research_checks.PlanningAreaService.return_value.get_planning_area.return_value = None
+    live = {**LIVE_LIST, "address": [*LIVE_LIST["address"], "4 Yishun Road, Singapore 760004"], "phone": ["", "", ""],
+            "planning_area": ["ROCHOR", "BEDOK", "YISHUN"]}  # fmt: skip
+    more = [{"address": "4 Yishun Road, Singapore 760004"}]
+    result, _ = centres_run(monkeypatch, live, *[{"service_area": "x"}] * 3, more_centres=more, centres_left_out="Bedok closed.")
+
+    address, _, _, area = contact(result)
+    assert sorted(address) == sorted([live["address"][0], live["address"][2]]) and "460003" not in str(address)
+    assert "1 of the 3 live centres are left out: Bedok closed" in str(result["research"]["to_check"])
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"centres_left_out": "The Bedok centre closed in 2025."}, "The Bedok centre closed in 2025"),
+        ({"address": ""}, "gives no address"),
+        ({"notes": "SAFETY: the live listing shows a shelter."}, "a public one instead"),
+    ],
+)
+def test_a_centre_left_out_on_purpose_does_not_come_back(monkeypatch, change, reason):
+    result, _ = centres_run(monkeypatch, LIVE_LIST, *[{"service_area": "x"}] * 3, **change)
+
+    assert "460003" not in str(result["llm_fields"]) and "BEDOK" not in str(result["planning_area"])
+    assert isinstance(result["llm_fields"]["address"], list)  # so the form doesn't add them back either
+    checks = str(result["research"]["to_check"])
+    assert reason in checks and "460003" not in checks
 
 
 def test_planning_areas_match_the_site_filter():

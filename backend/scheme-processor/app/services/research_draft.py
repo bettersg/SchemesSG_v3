@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
+from app.clients.centres import Centre
 from app.services import web_reader
 from app.services.extraction import extract_contacts
 from app.services.fact_check import (
@@ -22,6 +23,7 @@ from pydantic import BaseModel, Field
 MAX_REJECTIONS = 3
 MAX_STEPS_WORDS = 110
 MAX_ROUTES_WORDS = 200  # with several ways to apply or kinds of applicant, each in its own labelled bullet
+NOT_ON_ONEMAP = "OneMap can't find it; check the postal code"
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
@@ -65,6 +67,12 @@ SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 
+class OtherCentre(BaseModel):
+    address: str = Field(description="With its 6-digit postal code")
+    phone: str = Field(default="", description="This centre's own number. Empty when the provider gives none")
+    email: str = Field(default="", description="This centre's own email. Empty when the provider gives none")
+
+
 class SchemeDraft(BaseModel):
     """The draft listing. Leave a field empty only where the instructions allow it."""
 
@@ -75,6 +83,14 @@ class SchemeDraft(BaseModel):
     address: str = ""
     phone: str = ""
     email: str = ""
+    more_centres: List[OtherCentre] = Field(
+        default_factory=list, description="When the scheme runs from several centres: all but the first, which goes in address, "
+        "phone and email"
+    )
+    centres_left_out: str = Field(
+        default="", description="Only for an update: why centres of the live listing are not in this draft, such as closed, not "
+        "for this scheme, or private"
+    )
     service_area: str = ""
     summary: str
     search_booster: str
@@ -105,6 +121,8 @@ class DraftChanges(BaseModel):
     address: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
+    more_centres: Optional[List[OtherCentre]] = None
+    centres_left_out: Optional[str] = None
     service_area: Optional[str] = None
     summary: Optional[str] = None
     search_booster: Optional[str] = None
@@ -136,6 +154,9 @@ class Research:
     wrap_up_at: float = float("inf")  # when only submitting is still allowed
     problems: Dict[str, str] = field(default_factory=dict)
     planning_area: Optional[str] = None
+    areas: Dict[str, Optional[str]] = field(default_factory=dict)  # address -> planning area, so each is looked up once
+    centres: List[Centre] = field(default_factory=list)  # the draft's more_centres that passed the check
+    live_centres: List[Centre] = field(default_factory=list)
     proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
