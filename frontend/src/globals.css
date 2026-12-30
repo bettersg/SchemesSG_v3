@@ -1,9 +1,10 @@
 @import "tailwindcss";
 /*
  * HeroUI, with the styles of only the components we use. The whole library is
- * 77 components and more than half of our CSS. Add a line here with each new
+ * 83 stylesheets and more than half of our CSS. Add a line here with each new
  * component, in the order of @heroui/styles/dist/components/index.css.
- * heroui-styles.test.ts fails when one is missing.
+ * heroui-styles.test.ts fails when one is missing, also for the parts a
+ * component renders itself.
  */
 @layer theme, base, components, utilities;
 @import "tw-animate-css";
