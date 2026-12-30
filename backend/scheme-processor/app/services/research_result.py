@@ -105,9 +105,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
     # The line in how_to_apply went through the second reader, who may say that the notice is about something else
-    pause = paused(run) if SAYS_PAUSED.search(value["how_to_apply"]) else None
+    said = [line_key(line) for line in claims(value["how_to_apply"]) if SAYS_PAUSED.search(line)]
+    pause = {**found, "confirmed": bool(run.proven & {*said})} if said and (found := paused(run)) else None
     if draft.paused_notice.strip() and not pause:
-        notes.append(f'The draft says that this scheme is paused ("{draft.paused_notice.strip()}"), but the check didn\'t confirm it. Look at the page.')
+        notes.append(f'The draft says that this scheme is paused ("{draft.paused_notice.strip()}"), but the check says otherwise. Look at the page.')
     if found := unread_notices(run):
         notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):

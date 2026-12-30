@@ -61,6 +61,7 @@ CLOSING_DATE = re.compile(
     r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
     re.IGNORECASE,
 )
+SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
@@ -103,9 +104,8 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
         return ""
     if not paused(run):
         return "paused_notice is not on any page you opened; copy the words exactly, or clear it if the scheme runs"
-    # The first sentence. At least 25 characters, so "St. Luke's" doesn't end one
-    first = {name: re.match(r".{25,}?[.!?](?=\s|$)|.*", getattr(draft, name).strip()) for name in ("description", "summary", "how_to_apply")}
-    silent = [name for name, sentence in first.items() if not SAYS_PAUSED.search(sentence.group())]
+    first = {name: SENTENCE_END.split(getattr(draft, name).strip())[0] for name in ("description", "summary", "how_to_apply")}
+    silent = [name for name, sentence in first.items() if not SAYS_PAUSED.search(sentence)]
     if silent:
         return f"{', '.join(silent)} must say in the first sentence that the scheme is paused, in the source's own word"
     if re.search(r"^\s*\d+\.\s", draft.how_to_apply, re.MULTILINE):

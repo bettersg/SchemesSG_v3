@@ -128,9 +128,10 @@ def build_scheme_review_message(
     ]
 
     if paused := (processed_data.get("research") or {}).get("paused"):
-        safe = {key: re.sub(r"[<>|]", " ", value).replace("&", "&amp;") for key, value in paused.items()}
+        safe = {key: re.sub(r"[<>|]", " ", paused[key]).replace("&", "&amp;") for key in ("notice", "url")}
+        state = "is paused" if paused.get("confirmed") else "may be paused. This was not double-checked"
         warning = (
-            f":warning: *This scheme is paused.* <{safe['url']}|The provider says>: “{truncate_text(safe['notice'], 300)}”\n"
+            f":warning: *This scheme {state}.* <{safe['url']}|The provider says>: “{truncate_text(safe['notice'], 300)}”\n"
             "The text starts with this. Keep the listing: a pause is not an ending."
         )
         blocks.insert(1, {"type": "section", "text": {"type": "mrkdwn", "text": warning}})

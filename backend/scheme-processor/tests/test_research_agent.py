@@ -1351,7 +1351,7 @@ def test_notices_of_a_pause_are_found_without_everyday_uses_of_the_same_words(te
     [
         ({}, ""),
         ({"summary": "A volunteer visits seniors."}, "summary must say in the first sentence"),
-        ({"summary": "Volunteers visit seniors weekly. This service is suspended."}, "summary must say in the first sentence"),
+        ({"summary": "We visit seniors. This service is suspended."}, "summary must say in the first sentence"),
         ({"summary": "St. Luke's Befriending is suspended until further notice."}, ""),
         ({"description": GOOD["description"] + "\n\nIt is suspended."}, "description must say in the first sentence"),
         ({"how_to_apply": "Befriending is suspended until further notice.\n\n1. A coordinator visits you."}, "take out the steps"),
@@ -1385,9 +1385,14 @@ def test_a_notice_is_asked_about_once_and_the_reviewer_sees_it_if_the_draft_says
 def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED))
     run.pages[LINK] = PAUSED_PAGE
+    unchecked = research_result.result(run)["research"]  # the second reader failed
+    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
+    assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
+
+    run.proven = {fact_check.line_key("Befriending is temporarily suspended.")}
     result = research_result.result(run)
 
-    assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK}
+    assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
     card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": result["research"]})
     assert "*This scheme is paused.*" in card["blocks"][1]["text"]["text"] and LINK in card["blocks"][1]["text"]["text"]
     assert card["text"].startswith("PAUSED: ")
@@ -1395,7 +1400,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
     run.unproven = {"Befriending is temporarily suspended.": "the notice is about the book club"}
     rejected = research_result.result(run)["research"]
-    assert rejected["paused"] is None and "the check didn't confirm it" in rejected["notes"]
+    assert rejected["paused"] is None and "the check says otherwise" in rejected["notes"]
 
     odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
     text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]

@@ -186,7 +186,7 @@ def other_emails(run: Research) -> str:
     return f"{', '.join(others)} may belong to another organisation; {draft.agency}'s own pages show {', '.join(mine[:3])}"
 
 
-def paused(run: Research) -> Optional[Dict[str, str]]:
+def paused(run: Research) -> Optional[Dict[str, Any]]:
     """The notice that this scheme is paused and the page that has it, or None when no opened page does."""
     notice = run.draft.paused_notice.strip()
     for url in sorted(run.pages, key=lambda page: page != run.draft.paused_url) if notice else []:
