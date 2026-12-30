@@ -129,6 +129,34 @@ def test_page_keeps_footer_contacts_and_decodes_hidden_emails():
     assert "[Apply](https://charity.sg/apply)" in page.text  # so a step can link the form where it names it
 
 
+def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
+    html = """<main>Documents<table>
+      <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
+      <tr><td>Mobility report <a href="/f.pdf">form</a></td><td>✓</td><td>✘</td></tr><tr><td>Licence | copy</td><td colspan=2>✓</td></tr></table>
+      <table><tr><td>Menu</td></tr><tr><td>About us</td></tr></table>
+      <table><tr><td><table><tr><td>Name</td><td>Call</td></tr><tr><td>Ann</td><td>6294 2350</td></tr></table></td></tr></table></main>"""
+
+    page = web_reader.parse_html(html.encode(), "https://charity.sg/docs")
+
+    assert page.text.splitlines() == [
+        "Documents",
+        "| Document | Type of application | Type of application |",
+        "| Document | New | Change of vehicle |",
+        "| Mobility report [form](https://charity.sg/f.pdf) | ✓ | ✘ |",
+        "| Licence / copy | ✓ | ✓ |",
+        "Menu",
+        "About us",
+        "| Name | Call |",
+        "| Ann | 6294 2350 |",
+    ]
+    text = fact_check.plain(page.text)
+    assert fact_check.find_quote(text, "Document New Change of vehicle")
+    assert fact_check.find_quote(text, "New ... Mobility report form")  # a short part must be a whole cell
+    assert not fact_check.find_quote(text, "Mobility ... Licence copy Type")
+    assert not fact_check.find_quote(text, "About us ... Mobility report form")
+    assert web_reader.is_document("https://charity.sg/f.pdf", "form") and page.documents[0][0] == "https://charity.sg/f.pdf"
+
+
 def pdf_bytes(*pages):
     """A small real PDF with one line of text per page."""
     kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(len(pages)))
@@ -1309,6 +1337,22 @@ def test_digits_inside_a_longer_number_or_an_id_are_not_a_phone(text, shown):
     assert research_draft.on_page("6294 2350", text) is shown
 
 
+@pytest.mark.parametrize(
+    ("line", "times", "problem"),
+    [
+        ("Call the office to join us soon.", 20, "never over 110"),
+        ("- Parents: use your own Singpass here.\n- Schools: use the Corppass there.", 13, ""),
+        ("- Parents: use your own Singpass here.\n- Schools: use the Corppass there.", 20, "never over 200"),
+    ],
+)
+def test_steps_may_be_longer_when_they_differ_by_route_or_applicant(line, times, problem):
+    draft = SchemeDraft(**{**GOOD, "how_to_apply": "\n".join([line] * times)})
+
+    found = check_draft(draft, run_with_page()).get("how_to_apply", "")
+
+    assert problem in found and bool(found) is bool(problem)
+
+
 # --- Paused schemes
 
 
@@ -1334,6 +1378,11 @@ PAUSED = {
         ("Family and Friends Support Group (Temporarily suspended) This support group", True),
         ("From 16 September, new referrals and enquiries will no longer be accepted until further notice.", True),
         ("We are not accepting new referrals. Our clinic is currently fully booked.", True),
+        ("The programme has been put on hold.", True),
+        ("Intake is temporarily on hold.", True),
+        ("We have stopped taking new referrals.", True),
+        ("This service is currently not available.", True),
+        ("The group is not currently running.", True),
         ("We no longer accept Singapore-dollar cheques issued by companies.", False),
         ("Can I sue my husband for not taking responsibility for our baby?", False),
         ("[Page 3]\nExpansion plans that are currently on hold.", False),  # an annual report
@@ -1342,6 +1391,8 @@ PAUSED = {
 )
 def test_notices_of_a_pause_are_found_without_everyday_uses_of_the_same_words(text, found):
     assert bool(web_reader.notices(text)) is found
+    if found:  # so a draft can repeat the notice, whatever its wording
+        assert research_draft.SAYS_PAUSED.search(text)
     shown = web_reader.describe(web_reader.Page(url="https://charity.sg/", text=text), 7000)
     assert ("Notice that something here is paused" in shown) is found
 

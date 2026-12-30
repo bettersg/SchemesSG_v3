@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 MAX_REJECTIONS = 3
 MAX_STEPS_WORDS = 110
+MAX_ROUTES_WORDS = 200  # with several ways to apply or kinds of applicant, each in its own labelled bullet
 FORM_CHARS = 2900  # the Slack form cuts a longer field off
 CLOSED = re.compile(r"\b(?:closed|ended|discontinued)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office that is closed on Sundays
@@ -26,11 +27,11 @@ SAYS_CLOSED = re.compile(  # about applications or the scheme, not an office tha
     re.IGNORECASE,
 )
 SAYS_PAUSED = re.compile(
-    r"suspend|cancel|\bpaus|not (?:currently )?running|on hold|hiatus|temporarily closed"
-    r"|\b(?:not|no longer|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
+    r"suspend|cancel|\bpaus|(?:not|currently not) (?:currently )?(?:running|available|offered|operating|open)|unavailable|on hold|hiatus|temporarily closed"
+    r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)",
     re.IGNORECASE,
 )
-PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|hold|clos|unavailable|booked|subscribed|accept|taking", re.IGNORECASE)
+PAUSE_WORDS = re.compile(r"suspend|cancel|paus|hiatus|hold|clos|available|running|offered|booked|subscribed|accept|taking", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bNo\.)\s+")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
@@ -196,6 +197,11 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
         if find_quote(plain(run.pages[url]), notice, least=2):
             return {"notice": notice, "url": url}
     return None
+
+
+def most_steps_words(steps: str) -> int:
+    """How long how_to_apply may be. Labelled bullets, such as "- Schools: use Corppass", show that it differs by route or person."""
+    return MAX_ROUTES_WORDS if len(re.findall(r"(?m)^- [^:\n]{2,60}: ", steps)) > 1 else MAX_STEPS_WORDS
 
 
 def pause_key(run: Research, pause: Dict[str, Any]) -> tuple:

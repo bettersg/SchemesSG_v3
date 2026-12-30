@@ -18,12 +18,12 @@ from app.services.fact_check import (
 )
 from app.services.research_draft import (
     LINK,
-    MAX_STEPS_WORDS,
     SAYS_CLOSED,
     SAYS_PAUSED,
     SENTENCE_END,
     Research,
     bad_links,
+    most_steps_words,
     other_emails,
     pause_key,
     paused,
@@ -108,7 +108,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
     hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
-    if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > MAX_STEPS_WORDS + 10:  # a few come from our own edits
+    if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
     notes += [f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in value["description"]]
     kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])

@@ -53,7 +53,10 @@ the organisation's own pages, one that only tells people to contact the provider
 or abuse helpline needs only an official page that gives it.
 
 Then ask if it fits. Think of a typical person who meets the eligibility lines and follows the steps. A step that makes
-no sense for their age, stage, citizenship or service is unsupported.
+no sense for their age, stage, citizenship or service is unsupported. When there are several ways to apply or several kinds of
+applicant, walk one person of each kind through each way. A step that reads as if everyone needs it, but that only one way or
+one kind of applicant needs, is partly right: say in the correction who it is for. Someone who fills in a form on screen
+doesn't download one.
 
 Then look for a page that disagrees. See what each other page, above all the provider's own, says on the same point, such as
 another age, level of need or way to apply. Write what differs in other_pages, with its page, and leave it empty when
@@ -79,7 +82,8 @@ with no abbreviation that a member of the public wouldn't know. Never squeeze it
 as it is. Otherwise leave correction empty.
 
 In missing, put first a notice that this scheme isn't running, or isn't taking new people, when the listing doesn't say so. Then
-list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
+a kind of applicant or a way to apply that the pages give and the listing leaves out, since people read that as "can't apply".
+Then list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
 apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
 empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
@@ -198,11 +202,12 @@ def quote_parts(quote: str) -> List[str]:
 
 def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
     """The quote in the page, ignoring case, spacing, punctuation and Markdown marks. A quote may skip text with "...".
-    Each part needs at least `least` words."""
+    Each part needs at least `least` words, or must be a whole table cell, such as the heading "New"."""
     first = None
     for part in quote_parts(quote):
         words = re.findall(r"[^\W_]+", part)
-        found = re.search(r"[\W_]+".join(map(re.escape, words)), page, re.IGNORECASE) if len(words) >= least else None
+        text = r"[\W_]+".join(map(re.escape, words))
+        found = re.search(text if len(words) >= least else rf"\|[^\w|]*{text}[^\w|]*\|", page, re.IGNORECASE)
         if not found:
             return None
         first = first or found

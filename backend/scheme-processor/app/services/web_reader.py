@@ -31,7 +31,8 @@ MAX_DOCUMENTS = 12
 NOTICE = re.compile(  # that something on the page isn't running, or isn't taking new people
     r"until further notice|temporar\w+ (?:suspend|clos|unavail|ceas|halt|stop)\w*|on hiatus"
     r"|\b(?:is|are|been|currently|now) (?:suspended|cancelled|canceled|paused|on hold|fully (?:booked|subscribed))\b"
-    r"|\b(?:not|no longer) (?:currently )?(?:be )?(?:accept|tak)(?:ing|ed)? (?:any |on |in )*(?:new |more )?"
+    r"|\b(?:put|placed|temporarily) on hold\b|\b(?:currently not|not currently) (?:available|running|offered|operating|open)\b"
+    r"|\b(?:not|no longer|stopped) (?:currently )?(?:be )?(?:accept|tak)(?:ing|ed)? (?:any |on |in )*(?:new |more )?"
     r"(?:referral|application|case|client|patient|enquir|registration|student|admission|resident|member|participant)",
     re.IGNORECASE,
 )
@@ -126,6 +127,28 @@ def absolute(base: str, href: str) -> str:
         return ""
 
 
+def _write_tables(soup: BeautifulSoup) -> None:
+    """Each table as rows of cells, with merged cells repeated. Plain text would lose which row and column a tick belongs to."""
+    for table in soup("table"):
+        rows = table("tr")
+        if table.find("table") or len(rows) < 2:  # layout, not data
+            continue
+        grid: Dict[tuple, str] = {}
+        for y, row in enumerate(rows):
+            x = 0
+            for cell in row(["td", "th"]):
+                while (y, x) in grid:  # taken by a merged cell from above
+                    x += 1
+                down, across = (max(1, min(int(cell.get(k)), 30)) if str(cell.get(k)).isdigit() else 1 for k in ("rowspan", "colspan"))
+                text = re.sub(r"\s+", " ", cell.get_text(" ", strip=True)).replace("|", "/")
+                grid |= {(y + j, x + i): text for j in range(down) for i in range(across)}
+                x += across
+        width = max((x for _, x in grid), default=0) + 1
+        if width > 1:
+            lines = (" | ".join(grid.get((y, x), "") for x in range(width)) for y in range(len(rows)))
+            table.replace_with("\n" + "\n".join(f"| {line} |" for line in lines) + "\n")
+
+
 def parse_html(body: bytes, url: str) -> Page:
     """Visible text (header and footer included, since contacts are often there), logo candidates and links."""
     soup = BeautifulSoup(body, "lxml")
@@ -156,6 +179,7 @@ def parse_html(body: bytes, url: str) -> Page:
     title = soup.title.get_text(strip=True) if soup.title else ""
     for tag in soup(["script", "style", "noscript", "svg", "template"]):
         tag.decompose()
+    _write_tables(soup)
     return Page(
         url=url,
         title=title,

@@ -37,7 +37,6 @@ from app.services.research_draft import (
     CLOSED,
     FORM_CHARS,
     LINK,
-    MAX_STEPS_WORDS,
     SAYS_CLOSED,
     SAYS_PAUSED,
     SENTENCE_END,
@@ -46,6 +45,7 @@ from app.services.research_draft import (
     address_key,
     bad_links,
     is_address,
+    most_steps_words,
     on_page,
     other_emails,
     pause_key,
@@ -140,8 +140,9 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
         problems["description"] = f"is {words} words; aim for 80 to 150"
     if len(re.findall(r"^- ", draft.eligibility, re.MULTILINE)) > 5:
         problems["eligibility"] = "has more than five bullets"
-    if (words := len(LINK.sub(r"\1", draft.how_to_apply).split())) > MAX_STEPS_WORDS:
-        problems["how_to_apply"] = f"is {words} words; aim for 80, and never over {MAX_STEPS_WORDS}. Leave out what the form explains"
+    most = most_steps_words(draft.how_to_apply)
+    if (words := len(LINK.sub(r"\1", draft.how_to_apply).split())) > most:
+        problems["how_to_apply"] = f"is {words} words; aim for 80, and never over {most}. Leave out what the form explains"
     for name in ("description", *PROVEN_FIELDS):
         if len(getattr(draft, name)) > FORM_CHARS:
             problems[name] = f"is over {FORM_CHARS} characters, and the form cuts the rest off"

@@ -133,7 +133,20 @@ listing differ, or when a check says that a field is too long.
 - **how_to_apply:** one line on how to apply, then at most five numbered steps ("1. ") of about 15 words, then one contact line,
   such as "Enquiries: 6251 4633 or name@example.sg", with the provider's own contacts only. Put another organisation's contact
   in the step that needs it, with that organisation's name. Leave a blank line before the steps and before the contact line.
-  About 80 words, or up to 110 when steps differ by service. Point to the form for its own instructions.
+  About 80 words, up to 110 when steps differ by service, or 200 for several ways to apply (below). Point to the form for its own instructions.
+
+**Several ways to apply, or several kinds of applicant.** Before you write how_to_apply, list every way the source gives (online,
+email, post, in person) and every kind of applicant that it names. Tables hold much of this. Read them cell by cell, with their
+row and column headings.
+
+- Say first that the reader chooses one way. Put each step under the way it belongs to. A step for one way must never read as if
+  everyone needs it: people who apply online fill in the form on screen, so they don't download the one for email.
+- Say once what every way needs, such as a doctor's report. Check the online guide for this too: a way may drop the form but
+  still need the report.
+- Name every kind of applicant, organisations included, with its own login, form and documents.
+- Then walk one person of each kind through each way. Fix anything that they would do for nothing, or miss.
+- Use short labelled bullets, such as "- Schools: use Corppass", instead of one numbered list. Up to 200 words. See
+  [examples.md](references/examples.md).
 
 **Several services in one listing.** Don't merge them into one vague rule. Where they differ in who qualifies, who refers, what
 happens next or what it costs, give each its own bullet. Shortening must not remove a condition that changes what the reader
