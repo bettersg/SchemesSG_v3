@@ -53,13 +53,19 @@ the organisation's own pages, one that only tells people to contact the provider
 or abuse helpline needs only an official page that gives it.
 
 Then ask if it fits. Think of a typical person who meets the eligibility lines and follows the steps. A step that makes
-no sense for their age, stage, citizenship or service is unsupported.
+no sense for their age, stage, citizenship or service is unsupported. When there are several ways to apply or several kinds of
+applicant, walk one person of each kind through each way. A step that reads as if everyone needs it, but that only one way or
+one kind of applicant needs, is partly right: say in the correction who it is for. Someone who fills in a form on screen
+doesn't download one.
 
 Then look for a page that disagrees. See what each other page, above all the provider's own, says on the same point, such as
 another age, level of need or way to apply. Write what differs in other_pages, with its page, and leave it empty when
 nothing does. A page that says less, or nothing, on the point doesn't disagree. The newer page is right. But on who this
 provider takes, its own page is right against a general page about the programme, even a ministry's. A line that follows the
-wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in.
+wrong one is unsupported: it would turn away people whom the provider takes, or send people who can't get in. If any page of
+the provider says that this scheme is suspended, cancelled until further notice or not taking new people, that is right, even
+when a schedule or another page still lists it, and a step to join it is unsupported. Make sure that the notice is about this
+scheme, not another on the same page. If it isn't, a line that says this scheme is paused is unsupported.
 
 - supported: everything the line says is true of this scheme according to a page. The people, amounts, ages, dates and
   limits are the same, and so is the strength (must, may, usually; and, or). Simpler wording is fine. So is leaving out
@@ -75,9 +81,17 @@ correction the whole line as it should be: true to the page, in full and natural
 with no abbreviation that a member of the public wouldn't know. Never squeeze it into fragments. Keep any [link](address)
 as it is. Otherwise leave correction empty.
 
-In missing, list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
+When a round of applications has closed, "You cannot apply now" is supported by a page that says so or by a closing date that has
+passed. A line in the past tense about that round, such as "In the 2026 round, businesses applied online", is supported when the
+page describes it, even in the present tense. That the next round may differ, and where to check for it, needs no proof. A
+numbered step that reads as if people can apply now is unsupported, unless it comes after the dates of the next round.
+
+In missing, put first a notice that this scheme isn't running, or isn't taking new people, when the listing doesn't say so. Then
+a kind of applicant or a way to apply that the pages give and the listing leaves out, since people read that as "can't apply".
+Then list at most three conditions or steps of this exact scheme, or of one of its services, that the pages give and
 the listing doesn't. Only those that decide whether most applicants for it qualify, who must refer them, or how they must
-apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. Often it is
+apply. Look for citizenship or residency, age, means test, who refers, and the steps from referral to the decision. Read the pages marked not quoted for this too. Leave out special cases, paperwork and general advice. When the
+listing says that applications are closed, leave out the steps and forms of that round. Often it is
 empty. When you get conditions that were missing before, repeat each one that the listing still doesn't give. You don't
 need its page for that."""
 
@@ -187,19 +201,25 @@ def plain(text: str) -> str:
     return re.sub(r"\]\([^)\s]*(?:\s\"[^\"]*\")?\)", "]", text)
 
 
+def quote_parts(quote: str) -> List[str]:
+    """The parts of a quote that skips text with "..."."""
+    return [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", quote) if re.search(r"[^\W_]", part)]
+
+
+def find_part(page: str, part: str, least: int = 3) -> Optional[re.Match]:
+    """One part of a quote in the page, ignoring case, spacing, punctuation and Markdown marks. A part with fewer than `least`
+    words must be a whole table cell or line, such as the heading "By Email"."""
+    words = [re.escape(word) for word in re.findall(r"[^\W_]+", part)]
+    if len(words) >= least:
+        return re.search(r"[\W_]+".join(words), page, re.IGNORECASE)
+    gap = r"[^\w|\n]"  # stays in one cell and on one line
+    return re.search(rf"(?m)(?:\||^){gap}*" + f"{gap}+".join(words) + rf"{gap}*(?:\||$)", page, re.IGNORECASE)
+
+
 def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
-    """The quote in the page, ignoring case, spacing, punctuation and Markdown marks. A quote may skip text with "...".
-    Each part needs at least `least` words."""
-    first = None
-    for part in re.split(r"\[?\.{3}\]?|\[?…\]?", quote):
-        words = re.findall(r"[^\W_]+", part)
-        if not words:
-            continue
-        found = re.search(r"[\W_]+".join(map(re.escape, words)), page, re.IGNORECASE) if len(words) >= least else None
-        if not found:
-            return None
-        first = first or found
-    return first
+    """Where the quote starts in the page, or None. It may skip text with "...", and needs at least `least` words in all."""
+    parts = [find_part(page, part, least) for part in quote_parts(quote)]
+    return parts[0] if parts and all(parts) and len(re.findall(r"[^\W_]+", quote)) >= least else None
 
 
 def _closest(page: str, quote: str) -> str:
@@ -227,7 +247,7 @@ def repair_quotes(evidence: List[Evidence], pages: Dict[str, str]) -> List[Evide
     for item in evidence:
         page = plain_pages.get(item.url)
         if page and not any(find_quote(text, item.quote) for text in plain_pages.values()):
-            parts = [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", item.quote) if part.strip()]
+            parts = quote_parts(item.quote)
             found = [part if find_quote(page, part) else _closest(page, part) for part in parts]
             if all(found):
                 item = item.model_copy(update={"quote": " ... ".join(found)})
@@ -317,7 +337,7 @@ def missing_proof(
             failed[line] = "its quote is not on any page you opened; copy the words exactly, with ... between separate parts"
         elif not real:
             failed[line] = judged[0][1]
-        elif unknown := unquoted_numbers(line, " ".join(item.quote for item in real)) - {
+        elif unknown := unquoted_numbers(without_names(line, [page for _, on in found for page in on.values()]), " ".join(item.quote for item in real)) - {
             # A page often gives the year only in its title, or on the form it links. The second check still reads the line.
             number for page in plain_pages.values() for number in numbers_in(page) if re.fullmatch(r"20\d\d", number)
         }:
@@ -344,6 +364,14 @@ def _clock(match: re.Match) -> str:
         return f"{int(match[4]):02d}{match[5]}"
     hour = int(match[1]) % 12 + (12 if match[3].lower() == "p" else 0)
     return f"{hour:02d}{match[2] or '00'}"
+
+
+NAMED = re.compile(r"\b(?:class|type|tier|category|group|form|part|option|band|route) \d{1,2}[a-z]?\b", re.IGNORECASE)
+
+
+def without_names(line: str, pages: List[str]) -> str:
+    """The line without names such as "Class 1" that a page also uses. Their number is a name, not an amount to prove."""
+    return NAMED.sub(lambda found: "" if any(re.search(rf"\b{found.group()}\b", page, re.I) for page in pages) else found.group(), line)
 
 
 def unquoted_numbers(line: str, quotes: str) -> set:
