@@ -37,7 +37,7 @@ let catalogue: { expires: number; schemes: Promise<SchemeSummary[]> } | null =
 
 /**
  * The catalogue, once per server instead of once per page, and without the
- * descriptions that are most of its size. Pages refresh inside a 512 MiB
+ * descriptions that are most of its size. Pages refresh inside a 1 GiB
  * function, several at a time. A failed read keeps the last good copy.
  */
 function readCatalogue(): Promise<SchemeSummary[]> {
