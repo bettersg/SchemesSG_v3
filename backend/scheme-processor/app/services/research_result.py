@@ -131,7 +131,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         if 0 < len(claims(value[name])) <= len(lost):
             to_check.append(f"half or more of {name.replace('_', ' ')} was removed because its proof failed; the notes list the lines")
     if notice and not pause:
-        to_check.append(f'the text says that this scheme is paused ("{notice}"), but the second check says otherwise')
+        why = "the second check says otherwise" if run.pause_agrees is False else "no opened page has that notice"
+        to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if run.search_failed:

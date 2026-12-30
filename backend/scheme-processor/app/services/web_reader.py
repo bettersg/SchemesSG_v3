@@ -53,6 +53,7 @@ class Page:
     logos: List[str] = field(default_factory=list)
     links: List[Tuple[str, str]] = field(default_factory=list)
     documents: List[Tuple[str, str]] = field(default_factory=list)  # booklets, forms and other files on the page
+    headings: List[str] = field(default_factory=list)
     source: str = ""  # the raw HTML, searched for text that the page only shows after a click
     error: Optional[str] = None
 
@@ -183,10 +184,12 @@ def parse_html(body: bytes, url: str) -> Page:
     for tag in soup(["script", "style", "noscript", "svg", "template"]):
         tag.decompose()
     _write_tables(soup)
+    headings = (re.sub(r"\s+", " ", tag.get_text(" ", strip=True)) for tag in soup(["h1", "h2", "h3", "h4"]))
     return Page(
         url=url,
         title=title,
         text=_unmark(re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True))),
+        headings=list(dict.fromkeys(heading for heading in headings if heading)),
         logos=list(dict.fromkeys(absolute(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
@@ -200,7 +203,10 @@ def parse_scraped(content: str, url: str) -> Page:
         return parse_html(content.encode(), url)
     links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content) if absolute("", target)}
     documents = [link for link in links.items() if is_document(*link)]
-    return Page(url=url, text=_unmark(content), documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
+    headings = re.findall(r"(?m)^#{1,4} +(\S.*?)\s*$", content.split("---PAGE BREAK---")[0])  # of this page, not of those it links to
+    return Page(
+        url=url, text=_unmark(content), headings=list(dict.fromkeys(headings)), documents=documents[:MAX_DOCUMENTS], links=list(links.items())
+    )
 
 
 def _parse_pdf(body: bytes, url: str) -> Page:
@@ -428,6 +434,8 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         unseen = [passage for passage in passages if passage not in text]  # don't send the same text twice
         return f'The words "{words}" are on this page' + (":\n" + "\n[...]\n".join(unseen) if unseen else ", in the text below.")
 
+    flat = re.sub(r"\s+", " ", text)
+    hidden = [heading[:100] for heading in page.headings if heading not in flat]
     contacts = extract_contacts(page.text)
     addresses = re.findall(r"[^\n]{0,120}\bS(?:ingapore)?\s*\(?\d{6}\)?", page.text)
     lines = [
@@ -443,6 +451,7 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
         *(f'Notice that something here is paused; check if it is about this scheme: "{notice}"' for notice in notices(page.text)),
         *(where(words, passages) for words, passages in named.items() if passages or words == name),
+        *([f"Headings of parts not shown below; to read one, call read_page with it as find: {'; '.join(hidden[:20])}"] if hidden else []),
         "Text:",
         text,
     ]

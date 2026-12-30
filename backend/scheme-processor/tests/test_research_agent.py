@@ -186,6 +186,26 @@ def test_phones_are_written_in_the_local_format(written, phone):
     assert research_checks.tidy(SchemeDraft(**{**GOOD, "phone": written})).phone == phone
 
 
+@pytest.mark.parametrize("kind", ["html", "markdown"])
+def test_a_long_page_names_the_parts_that_it_does_not_show(kind):
+    row = "<tr><td>Copy of the vehicle registration</td><td colspan=3>To submit if there are changes from the last application</td></tr>"
+    if kind == "html":
+        body = f"<h2>For <b>Drivers</b></h2><table>{row * 50}</table><h2>For <b>Agencies</b></h2><p>Log in with CorpPass</p>{'<p>More words</p>' * 400}"
+        page = web_reader.parse_scraped(f"<html><body>{body}</body></html>", LINK)
+    else:
+        page = web_reader.parse_scraped(
+            "## For Drivers\n" + "A line of text\n" * 700 + "## For Agencies\nLog in with CorpPass\n" + "More words\n" * 400
+            + "\n\n---PAGE BREAK---\n\n## Another page", LINK
+        )
+
+    start = web_reader.describe(page, 7000)
+    assert "CorpPass" not in start and "Headings of parts not shown below" in start
+    named = next(line for line in start.splitlines() if line.startswith("Headings of parts"))
+    assert named.endswith("find: For Agencies")
+    assert "Log in with CorpPass" in web_reader.describe(page, 7000, find="For Agencies")
+    assert "Headings of parts" not in web_reader.describe(page, 100_000)
+
+
 def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     html = """<main>Documents<table><caption>For drivers</caption>
       <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
@@ -1567,6 +1587,9 @@ def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatc
 
     result, _ = paused_run(monkeypatch, lambda line: "unsupported" if "not running now" in line else "supported")
     assert result["research"]["paused"] is None and "the second check says otherwise" in str(result["research"]["to_check"])
+
+    result, _ = paused_run(monkeypatch, lambda line: "supported", paused_notice="Closed for renovation works")
+    assert result["research"]["paused"] is None and "no opened page has that notice" in str(result["research"]["to_check"])
 
 
 def test_steps_are_checked_again_once_the_scheme_turns_out_to_be_paused(monkeypatch):
