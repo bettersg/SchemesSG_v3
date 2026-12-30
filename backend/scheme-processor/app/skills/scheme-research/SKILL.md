@@ -121,7 +121,9 @@ three may be empty. [examples.md](references/examples.md) shows the right level 
 listing differ, or when a check says that a field is too long.
 
 **Write what stays true whenever someone reads it.** The page may be read months later. Give full dates with the year. Never write
-"now", "not open yet", "currently closed", "for now" or "the next window is". When there is no date to give, such as a waiting list
+"now", "not open yet", "currently closed", "for now" or "the next window is". When people can apply only between certain dates, start
+how_to_apply with them, and say where to look once they have passed: "Applications are accepted from 1 February to 21 May 2027. For
+later years, check Eden School's website." When there is no date to give, such as a waiting list
 or a rule that holds for a time, start with when you checked: "As of December 2026, non-citizens are not being considered."
 
 - **description:** enough for the reader to decide if this is for them. Say what it is, who runs it, what people get, how it
