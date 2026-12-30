@@ -6,7 +6,8 @@ Two jobs, both plain Notion API calls (no Notion AI):
 1. Hourly push (``push_pending``, run by ``scheduled_notion_content_review``): each record the
    monthly Cloud Run job flagged gets one row in the Notion review database. Fields the AI (or the
    contact check) says are out of date are pre-filled with the new value and tagged in "Changed by
-   AI"; a ✏️ box per change in the row body shows the previous value and the source page. A scheme
+   AI"; a ✏️ box per change in the row body shows the previous value and the source page, and a 🔎 box
+   says what the research agent couldn't confirm (the record's ``review_notes``). A scheme
    already in the queue has its row refreshed, unless a volunteer has already set it to Approved or
    Rejected. The scheme's field values at push time are saved on the record as ``pushed_values``.
 2. Hourly sweep (same scheduled function, after the push): rows set to Approved or Rejected are applied
@@ -16,6 +17,10 @@ Two jobs, both plain Notion API calls (no Notion AI):
      changed such a field, the row's value still wins and a warning is logged. A column missing from
      the row is skipped. Planning area stored as a list is saved back as a list. Records pushed
      before ``pushed_values`` existed compare against the scheme as it is now. Plus the new page hashes.
+     A scheme with several centres has one line per centre in its Centres column, in the Slack form's
+     format, and is saved as lists in the same order. Its Address, Phone, Email and Planning area
+     columns only point there: one value can't stand for several centres. When saving could lose a
+     centre, or a line can't be read, the row goes back to Pending with the reason.
    - Rejected: only the new page hashes are saved, so the same change is not flagged again.
    - Both: last_scraped_update (the website's "Last updated") becomes the decision time, since a
      volunteer has confirmed the listing.
@@ -31,11 +36,22 @@ Every entry point is a no-op unless NOTION_API_TOKEN and NOTION_CONTENT_CHECK_DA
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from fb_manager.firebaseManager import get_firestore_client
 from firebase_functions import options, scheduler_fn
 from loguru import logger
+from new_scheme.approval_handler import renumber_citations
+from new_scheme.centres import (
+    NO_AREA,
+    Centre,
+    add_areas,
+    parse_lines,
+    read_centres,
+    same_place,
+    to_fields,
+    to_lines,
+)
 from new_scheme.constants import SCHEME_TYPE, WHAT_IT_GIVES, WHO_IS_IT_FOR
 from new_scheme.taxonomy import translate_legacy
 from utils.catalog_filtering import as_datetime
@@ -65,6 +81,7 @@ FIELD_LABELS = {
     "what_it_gives": "What it gives",
     "scheme_type": "Scheme type",
     "agency": "Agency",
+    "centres": "Centres",  # not a Firestore field: address, phone, email and planning area, when there are several
     "address": "Address",
     "phone": "Phone",
     "email": "Email",
@@ -72,6 +89,7 @@ FIELD_LABELS = {
     "search_booster": "Search booster",
     "planning_area": "Planning area",
     "link": "Link",
+    "image": "Logo",
 }
 COLUMN_EMOJI = {
     "llm_description": "📝",
@@ -82,6 +100,7 @@ COLUMN_EMOJI = {
     "what_it_gives": "🎁",
     "scheme_type": "🏷️",
     "agency": "🏢",
+    "centres": "🏘️",
     "address": "📍",
     "phone": "📞",
     "email": "✉️",
@@ -89,6 +108,7 @@ COLUMN_EMOJI = {
     "search_booster": "🔍",
     "planning_area": "🗺️",
     "link": "🔗",
+    "image": "🖼️",
 }
 # Notion column -> Firestore field for every scheme field in the row. Column names (emoji included)
 # are a contract with the Notion database: renaming a column in Notion makes every write to it fail.
@@ -104,6 +124,7 @@ COLUMN_TYPES = {
     FIELD_TO_COLUMN["what_it_gives"]: "multi_select",
     FIELD_TO_COLUMN["scheme_type"]: "multi_select",
     FIELD_TO_COLUMN["link"]: "url",
+    FIELD_TO_COLUMN["image"]: "files",  # shows the picture, not just its address
     "Status": "select",
     "Changed by AI": "multi_select",
     "Last updated": "date",
@@ -115,7 +136,15 @@ COLUMN_TYPES.update({column: "rich_text" for column in FIELD_COLUMNS if column n
 # Tag fields only take these options; anything else a volunteer adds is dropped on write.
 TAG_OPTIONS = {"who_is_it_for": WHO_IS_IT_FOR, "what_it_gives": WHAT_IT_GIVES, "scheme_type": SCHEME_TYPE}
 ALLOWED_OPTIONS = {field: set(tags) for field, tags in TAG_OPTIONS.items()}
+CENTRE_FIELDS = ("address", "phone", "email", "planning_area")
+SEE_CENTRES = "See Centres"
+AREA_SECONDS = 20  # for OneMap; nobody is waiting for this job, as they are for the Slack form
+CITED_FIELDS = ("eligibility", "how_to_apply")  # their source numbers, such as [2](https://...), count on across both
 LIST_FIELDS = tuple(ALLOWED_OPTIONS)
+
+
+class SendBack(ValueError):
+    """An Approved row that the volunteer has to fix first. The message says how."""
 
 
 def notion_option(tag: str) -> str:
@@ -156,9 +185,41 @@ def allowed_tags(field: str, value: Any) -> List[str]:
     return [tag for tag in tags if tag in ALLOWED_OPTIONS[field]]
 
 
+def scheme_centres(fields: Dict[str, Any]) -> List[Centre]:
+    return read_centres(fields, fields.get("planning_area"))
+
+
+def centre_text(centres: List[Centre]) -> str:
+    """One line per centre: address | phone | email."""
+    return "\n".join(filter(None, (to_lines([centre])[0] for centre in centres)))
+
+
+def suggested_centres(record: Dict[str, Any]) -> List[Centre]:
+    """The centres, or the one address, that the AI suggested, with the areas it found."""
+    new = {s["field"]: s.get("new_value") for s in record.get("suggestions") or []}
+    return scheme_centres(new.get("centres") or new)
+
+
+def picked_logo(links: List[str], old: str) -> str:
+    """The logo to save: a new one if the volunteer added it, whether or not they removed the old one."""
+    new = [link for link in links if link != old]
+    if "" in links:
+        raise SendBack(
+            "The new logo is an upload, and links to uploads stop working. Add the link of an image instead."
+        )
+    if len(new) > 1:
+        raise SendBack("There is more than one new logo. Keep one.")
+    if new and not new[0].startswith("https://"):
+        raise SendBack("The link of the new logo has to start with https://.")
+    return new[0] if new else old if links else ""
+
+
 def stored_value(scheme: Dict[str, Any], field: str) -> Any:
     """A scheme's current value as the review row shows it. The website shows llm_description,
-    falling back to the legacy description."""
+    falling back to the legacy description. Centres is empty when there is only one."""
+    if field == "centres":
+        centres = scheme_centres(scheme)
+        return centre_text(centres) if len(centres) > 1 else ""
     if field == "llm_description":
         return scheme.get("llm_description") or scheme.get("description") or ""
     if field in LIST_FIELDS:
@@ -169,7 +230,7 @@ def stored_value(scheme: Dict[str, Any], field: str) -> Any:
 def field_snapshot(scheme: Dict[str, Any]) -> Dict[str, Any]:
     """The scheme's row fields as Firestore stores them (tags untranslated), for ``pushed_values``."""
     return {
-        field: stored_value(scheme, field) if field == "llm_description" else scheme.get(field)
+        field: stored_value(scheme, field) if field in ("llm_description", "centres") else scheme.get(field)
         for field in FIELD_COLUMNS.values()
     }
 
@@ -226,12 +287,17 @@ def contact_changes(scheme: Dict[str, Any], contact_check: List[Dict[str, Any]])
 
 def suggested_changes(scheme: Dict[str, Any], record: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     """{field: {new_value, quote, page_url}} from the AI's suggestions and the contact check
-    (which has no quote)."""
+    (which has no quote). With several centres, nothing here may change just one address, phone or email:
+    the page doesn't say which centre a new number is for, so a contact that is gone only gets a note."""
     changes = {
         s["field"]: {"new_value": s.get("new_value"), "quote": s.get("quote"), "page_url": s.get("page_url")}
         for s in record.get("suggestions") or []
         if s.get("field") in FIELD_TO_COLUMN
     }
+    if "centres" in changes:
+        changes["centres"]["new_value"] = centre_text(scheme_centres(changes["centres"]["new_value"]))
+    if "centres" in changes or stored_value(scheme, "centres"):
+        return {field: change for field, change in changes.items() if field not in CENTRE_FIELDS}
     for field, change in contact_changes(scheme, record.get("contact_check") or []).items():
         changes.setdefault(field, change)
     return changes
@@ -256,6 +322,8 @@ def row_properties(
             values[column] = [notion_option(tag) for tag in allowed_tags(field, value)]
         else:
             values[column] = _as_text(value)
+    if values[FIELD_TO_COLUMN["centres"]]:
+        values.update({FIELD_TO_COLUMN[field]: SEE_CENTRES for field in CENTRE_FIELDS})
     values.update(
         {
             "Status": STATUS_PENDING,
@@ -273,75 +341,76 @@ def _paragraph_text(label: str, value: str) -> List[dict]:
     return [{"type": "text", "text": {"content": label}, "annotations": {"bold": True}}, *rich_text(value)]
 
 
+def _box(emoji: str, color: str, text: List[dict]) -> dict:
+    icon = {"type": "emoji", "emoji": emoji}
+    return {"type": "callout", "callout": {"icon": icon, "color": f"{color}_background", "rich_text": text}}
+
+
 def review_blocks(
-    scheme: Dict[str, Any], changes: Dict[str, Dict[str, Any]], contact_check: List[Dict[str, Any]]
+    scheme: Dict[str, Any],
+    changes: Dict[str, Dict[str, Any]],
+    contact_check: List[Dict[str, Any]],
+    review_notes: List[str],
 ) -> List[dict]:
-    """Row body: a how-to note, a note for contacts gone from the site that are not in the
-    phone/email fields, then one ✏️ box per changed field (new value, old value, the AI's quote
+    """Row body: a how-to note, what to check before approving, a note for contacts gone from the site
+    that are not in the phone/email fields, then one ✏️ box per changed field (new value, old value, the AI's quote
     when it gave one, source)."""
     blocks = [
-        {
-            "type": "callout",
-            "callout": {
-                "icon": {"type": "emoji", "emoji": "ℹ️"},
-                "color": "gray_background",
-                "rich_text": rich_text(
-                    "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
-                    "the old value, copy it back into the field. Fix any other field you notice. New in the box "
-                    "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
-                    "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
-                    "was). Text in this section is not saved. Only edit the values: don't rename, add or "
-                    "delete columns."
-                ),
-            },
-        }
-    ]
-    unlisted = [e["contact"] for e in contact_check if not ({"phone", "email"} & changes.keys())]
-    if unlisted:
-        blocks.append(
-            {
-                "type": "callout",
-                "callout": {
-                    "icon": {"type": "emoji", "emoji": "📞"},
-                    "color": "yellow_background",
-                    "rich_text": rich_text(
-                        "No longer on the website: " + ", ".join(unlisted) + ". Check the phone/email fields "
-                        "and the scheme's pages."
-                    ),
-                },
-            }
+        _box(
+            "ℹ️",
+            "gray",
+            rich_text(
+                "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
+                "the old value, copy it back into the field. Fix any other field you notice. New in the box "
+                "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
+                "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
+                "was). Text in this section is not saved. Only edit the values: don't rename, add or "
+                "delete columns. If Centres is filled in, write each centre on its own line as "
+                "address | phone | email, and delete the line of a centre that closed. To add a second "
+                "centre to a scheme that has one, list both there. To change the logo, add the link of "
+                "another image to Logo."
+            ),
         )
+    ]
+    if review_notes:
+        listed = "\n".join(f"- {note}" for note in review_notes)
+        blocks.append(_box("🔎", "orange", _paragraph_text("Check before you approve\n", listed)))
+    unlisted = [e["contact"] for e in contact_check if not ({"phone", "email"} & changes.keys())]
+    where = "Check the phone/email fields and the scheme's pages."
+    if "centres" in changes or stored_value(scheme, "centres"):
+        new = sorted({contact for e in contact_check for contact in e.get("replacements", [])})
+        where = (f"New on the same pages: {', '.join(new)}. " if new else "") + "Fix the right line in Centres."
+    if unlisted:
+        blocks.append(_box("📞", "yellow", rich_text(f"No longer on the website: {', '.join(unlisted)}. {where}")))
     for field in FIELD_COLUMNS.values():
         if field not in changes:
             continue
         new = changes[field]["new_value"]
         new = _as_text(allowed_tags(field, new) if field in LIST_FIELDS else new) or "(empty)"
-        old = _as_text(stored_value(scheme, field)) or "(empty)"
+        old = centre_text(scheme_centres(scheme)) if field == "centres" else _as_text(stored_value(scheme, field))
+        old = old or "(empty)"
         quote = (changes[field].get("quote") or "").strip()
         source = changes[field].get("page_url") or scheme.get("link") or ""
         blocks.append(
-            {
-                "type": "callout",
-                "callout": {
-                    "icon": {"type": "emoji", "emoji": "✏️"},
-                    "color": "yellow_background",
-                    "rich_text": [
-                        {
-                            "type": "text",
-                            "text": {"content": f"{FIELD_TO_COLUMN[field]}: changed by AI\n\n"},
-                            "annotations": {"bold": True},
-                        },
-                        *_paragraph_text("🆕 New: ", new + "\n\n"),
-                        *_paragraph_text("↩️ Old: ", old + "\n\n"),
-                        *(_paragraph_text("💬 Quote: ", f'"{quote}"\n\n') if quote else []),
-                        {"type": "text", "text": {"content": "🔗 Source: "}, "annotations": {"bold": True}},
-                        {
-                            "type": "text",
-                            "text": {"content": source[:2000], "link": {"url": source} if source else None},
-                        },
-                    ],
-                },
-            }
+            _box(
+                "✏️",
+                "yellow",
+                [
+                    {
+                        "type": "text",
+                        "text": {"content": f"{FIELD_TO_COLUMN[field]}: changed by AI\n\n"},
+                        "annotations": {"bold": True},
+                    },
+                    *_paragraph_text("🆕 New: ", new + "\n\n"),
+                    *_paragraph_text("↩️ Old: ", old + "\n\n"),
+                    *(_paragraph_text("💬 Quote: ", f'"{quote}"\n\n') if quote else []),
+                    {"type": "text", "text": {"content": "🔗 Source: "}, "annotations": {"bold": True}},
+                    {
+                        "type": "text",
+                        "text": {"content": source[:2000], "link": {"url": source} if source else None},
+                    },
+                ],
+            )
         )
     return blocks
 
@@ -368,6 +437,8 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
         for field, tags in TAG_OPTIONS.items()
     }
     properties[DIFF_COLUMN] = {"rich_text": {}}
+    properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
+    properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
     notion.update_data_source(data_source, properties)
 
 
@@ -410,7 +481,9 @@ def push_flagged(
                 row_properties(scheme_id, check_id, scheme, changes, diff=diff),
                 COLUMN_TYPES,
             )
-            blocks = review_blocks(scheme, changes, record.get("contact_check") or [])
+            blocks = review_blocks(
+                scheme, changes, record.get("contact_check") or [], record.get("review_notes") or []
+            )
             row = rows.get(scheme_id)
             if row and row["status"] in (STATUS_APPROVED, STATUS_REJECTED):
                 # The hourly sweep is about to apply the verdict; the next monthly check catches anything newer.
@@ -446,8 +519,38 @@ def push_flagged(
 #### Hourly sweep
 
 
+def approved_centres(
+    text: str, scheme: Dict[str, Any], suggested: Sequence[Centre], was_empty: bool
+) -> Dict[str, Any]:
+    """Address, phone, email and planning area from the Centres column. Raises SendBack when saving could lose a centre
+    or the areas we have."""
+    live = scheme_centres(scheme)
+    try:
+        centres = parse_lines(text)
+    except ValueError as e:
+        raise SendBack(f"{e} Fix that line in Centres.") from e
+    if not centres:
+        logger.warning(f"Notion review {scheme.get('scheme')}: Centres was emptied; the centres are kept")
+        return {}
+    missing = [one for one in live if one.address and not any(same_place(one, each) for each in centres)]
+    if was_empty and missing:  # the volunteer never saw these as lines, so leaving them out was not a choice
+        raise SendBack(f"Centres has to list every centre. Add this to it:\n{centre_text(missing)}\n")
+    centres = add_areas(centres, [*live, *suggested], AREA_SECONDS)
+    unknown = "; ".join(each.address for each in centres if each.address and not each.area)
+    # Areas that no centre has: an older listing has fewer areas than addresses, and saving would drop them
+    loose = set(_as_list(scheme.get("planning_area"))) - {NO_AREA} - {each.area for each in (*live, *centres)}
+    if unknown and loose:
+        raise SendBack(f"No planning area was found for: {unknown}. Check the postal code.")
+    if unknown:
+        logger.warning(f"Notion review {scheme.get('scheme')}: no planning area found for {unknown}")
+    return to_fields(centres)
+
+
 def approved_update(
-    values: Dict[str, Any], scheme: Dict[str, Any], pushed_values: Optional[Dict[str, Any]] = None
+    values: Dict[str, Any],
+    scheme: Dict[str, Any],
+    pushed_values: Optional[Dict[str, Any]] = None,
+    suggested: Sequence[Centre] = (),
 ) -> Dict[str, Any]:
     """Firestore fields from an Approved row: only those that differ from ``pushed_values`` (the
     scheme at push time), i.e. changed by the AI or the volunteer. Without ``pushed_values`` (records
@@ -456,27 +559,55 @@ def approved_update(
     - A column missing from the row is skipped, never blanked.
     - If Firestore also changed the field since the push, the row's value wins (logged).
     - Tag fields keep only allowed options (older tags no longer on the list are dropped).
+    - A new address brings its planning area, unless the volunteer typed one.
     - Planning area stored as a list is saved as a list (the row's text split on commas).
+    - Centres, when filled in, stands for four columns and is saved as lists. Areas come from the live
+      centres and the ``suggested`` ones; only a new address is looked up.
     - Description goes to both llm_description and description.
+    - Source numbers are counted again across eligibility and how to apply, as a Slack approval does.
     - Scheme name and link are never blanked."""
     scheme_id = values.get("Scheme ID")
     current = field_snapshot(scheme)
     base = current if pushed_values is None else pushed_values
     update: Dict[str, Any] = {}
+    several = _as_text(values.get(FIELD_TO_COLUMN["centres"])).strip() or base.get("centres") or current["centres"]
     for column, field in FIELD_COLUMNS.items():
+        if field in CENTRE_FIELDS and values.get(column) == SEE_CENTRES:
+            continue
         if column not in values:
             logger.warning(f"Notion review {scheme_id}: column {column!r} missing from the row; {field} not saved")
             continue
-        new = _row_form(field, values[column])
+        if field == "image":
+            new = picked_logo(values[column], _as_text(base.get(field)))
+        else:
+            new = _row_form(field, values[column])
         if new == _stored_form(field, base.get(field)):
             continue  # nobody changed it in Notion; keep whatever Firestore has now
+        if several and field in CENTRE_FIELDS:
+            if new:
+                raise SendBack(
+                    f"{column} was changed, but this scheme has several centres. Make that change in Centres."
+                )
+            continue
         if pushed_values is not None and _stored_form(field, current[field]) != _stored_form(
             field, pushed_values.get(field)
         ):
             logger.warning(f"Notion review {scheme_id}: {field} changed in Firestore since the push; row value saved")
         update[field] = new
+    if update.get("address") and update.get("planning_area") in (None, *(each.area for each in suggested)):
+        # Nobody typed an area, so it follows the address. Otherwise the scheme stays listed in its old town.
+        known = [*scheme_centres(scheme), *suggested]
+        update["planning_area"] = add_areas([Centre(update["address"])], known, AREA_SECONDS)[0].area or NO_AREA
     if "planning_area" in update and isinstance(scheme.get("planning_area"), list):
         update["planning_area"] = [area.strip() for area in update["planning_area"].split(",") if area.strip()]
+    if "centres" in update:
+        was_empty = not (base.get("centres") or len(suggested) > 1)
+        update.update(approved_centres(update.pop("centres"), scheme, suggested, was_empty))
+    if any(field in update for field in CITED_FIELDS):
+        texts = [update.get(field, scheme.get(field)) for field in CITED_FIELDS]
+        for field, old, new in zip(CITED_FIELDS, texts, renumber_citations(*texts)):
+            if new != old:
+                update[field] = new
     if "llm_description" in update:
         update["description"] = update["llm_description"]
     for field in ("link", "scheme"):
@@ -536,7 +667,7 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
         "last_scraped_update": now,
     }
     if outcome == "approved":
-        scheme_update.update(approved_update(values, scheme, record.get("pushed_values")))
+        scheme_update.update(approved_update(values, scheme, record.get("pushed_values"), suggested_centres(record)))
     batch = db.batch()
     batch.update(scheme_ref, scheme_update)
     batch.update(check_ref, decision)
@@ -573,6 +704,16 @@ def sweep_decided(
             notion.trash_page(page["id"])
             counts[outcome] += 1
             logger.info(f"Notion review {values.get('Scheme ID')}: {outcome}{f' ({detail})' if detail else ''}")
+        except SendBack as e:
+            logger.warning(f"Notion review {values.get('Scheme ID')} sent back to Pending: {e}")
+            counts["failed"] += 1
+            try:
+                # Status first: if it fails, the next run sends the row back again, without a second box
+                notion.update_page(page["id"], encode_properties({"Status": STATUS_PENDING}, COLUMN_TYPES))
+                text = rich_text(f"Not saved. {e} Then set Status to Approved again.")
+                notion.add_first(page["id"], [_box("⛔", "red", text)])
+            except Exception as error:
+                logger.error(f"Notion review could not send back row {page.get('id')}: {error}")
         except Exception as e:
             logger.error(f"Notion review sweep failed for row {page.get('id')}: {e}")
             counts["failed"] += 1
@@ -617,7 +758,13 @@ def push_pending(
     retry_count=0,  # the next run is an hour away
     # Deployed: from Secret Manager, so keep these out of FUNCTIONS_ENV_VARS*.
     # Emulator: from functions/.env, after it logs that it can't read Secret Manager.
-    secrets=[*RUNTIME_SECRETS, "NOTION_API_TOKEN", "NOTION_CONTENT_CHECK_DATA_SOURCE_ID"],
+    # OneMap finds the planning area of a new address.
+    secrets=[
+        *RUNTIME_SECRETS,
+        "NOTION_API_TOKEN",
+        "NOTION_CONTENT_CHECK_DATA_SOURCE_ID",
+        "ONEMAP_EMAIL_PASSWORD",
+    ],
 )
 def scheduled_notion_content_review(event: scheduler_fn.ScheduledEvent) -> None:
     """Sync pending checks to Notion, then apply volunteer verdicts from the Notion review queue."""

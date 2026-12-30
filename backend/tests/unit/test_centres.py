@@ -51,7 +51,7 @@ def approve_unchanged(fields):
     ],
 )
 def test_approving_without_changes_keeps_every_centre(fields, monkeypatch):
-    monkeypatch.setattr(centres, "_look_up", lambda addresses: {})  # an address that has no area is tried again
+    monkeypatch.setattr(centres, "_look_up", lambda addresses, seconds: {})  # an address that has no area is tried again
 
     assert approve_unchanged(fields) == fields
 
@@ -79,7 +79,7 @@ def test_a_reviewer_can_type_a_centre_in_short():
 
 def test_only_new_addresses_are_looked_up(monkeypatch):
     asked = []
-    monkeypatch.setattr(centres, "_look_up", lambda addresses: asked.extend(addresses) or {PUNGGOL: "PUNGGOL"})
+    monkeypatch.setattr(centres, "_look_up", lambda addresses, seconds: asked.extend(addresses) or {PUNGGOL: "PUNGGOL"})
     known = [Centre(AMK, area="ANG MO KIO"), Centre(SENGKANG, area="No Location")]
 
     found = add_areas([Centre("Blk 463 AMK Ave 10 S 560463"), Centre(PUNGGOL), Centre("Nowhere")], known)

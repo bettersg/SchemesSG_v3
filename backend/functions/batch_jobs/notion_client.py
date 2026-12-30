@@ -110,6 +110,10 @@ class NotionClient:
         """Move a row to Notion's trash (restorable there for ~30 days)."""
         return self._call("PATCH", f"/pages/{page_id}", {"in_trash": True})
 
+    def add_first(self, page_id: str, children: List[dict]) -> None:
+        """Add blocks at the top of a page's body."""
+        self._call("PATCH", f"/blocks/{page_id}/children", {"children": children, "position": {"type": "start"}})
+
     def replace_children(self, page_id: str, children: List[dict]) -> None:
         """Replace a page's body: delete its top-level blocks, then append `children`."""
         cursor: Optional[str] = None
@@ -148,6 +152,9 @@ def decode_property(prop: dict) -> Any:
         return value["start"] if value else None
     if kind == "people":
         return [person.get("name") or person["id"] for person in value or []]
+    if kind == "files":
+        # Links only. An upload's address stops working after an hour, so it reads as "".
+        return [(item.get("external") or {}).get("url", "") for item in value or []]
     if kind == "formula":
         return (value or {}).get((value or {}).get("type"))
     return value
@@ -172,6 +179,9 @@ def encode_properties(values: Dict[str, Any], types: Dict[str, str]) -> dict:
             encoded[name] = {"date": {"start": value} if value else None}
         elif kind == "url":
             encoded[name] = {"url": value[:MAX_TEXT] if value else None}
+        elif kind == "files":  # one link
+            link = {"name": name, "type": "external", "external": {"url": value}}
+            encoded[name] = {"files": [link] if value else []}
         else:
             encoded[name] = {kind: value}
     return encoded

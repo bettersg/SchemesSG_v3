@@ -98,14 +98,38 @@ const cleanEmails = (emails?: string[]): string[] | undefined => {
   return valid && valid.length ? valid : undefined;
 };
 
+/** Areas with no contact details. Keeps real area labels, but no empty placeholder cards. */
+const areasOnly = (planningAreas: string[]): BranchContact[] =>
+  Array.from(new Set(planningAreas))
+    .map(cleanPlanningArea)
+    .filter((planningArea): planningArea is string => Boolean(planningArea))
+    .map((planningArea) => ({
+      planningArea,
+      phones: undefined,
+      emails: undefined,
+      address: undefined,
+    }));
+
 const buildContacts = (raw: RawScheme): BranchContact[] => {
-  const planningAreas = Array.isArray(raw.planning_area)
+  let planningAreas = Array.isArray(raw.planning_area)
     ? raw.planning_area
     : raw.planning_area
       ? [raw.planning_area]
       : undefined;
 
-  if (planningAreas) {
+  // Older records can have several addresses but fewer areas. Show every address, and the areas apart from them: nobody
+  // can tell which address an area is for.
+  let otherAreas: BranchContact[] = [];
+  if (
+    Array.isArray(raw.address) &&
+    raw.address.length > 1 &&
+    planningAreas?.length !== raw.address.length
+  ) {
+    otherAreas = areasOnly(planningAreas ?? []);
+    planningAreas = raw.address.map(() => "");
+  }
+
+  if (planningAreas?.length) {
     const fieldCount = (value?: string | string[] | null) =>
       Array.isArray(value) ? value.length : value ? 1 : 0;
     const maxContacts = Math.max(
@@ -115,16 +139,7 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
     );
 
     if (maxContacts === 0) {
-      // Keep real area labels, but do not render empty placeholder cards.
-      return Array.from(new Set(planningAreas))
-        .map(cleanPlanningArea)
-        .filter((planningArea): planningArea is string => Boolean(planningArea))
-        .map((planningArea) => ({
-          planningArea,
-          phones: undefined,
-          emails: undefined,
-          address: undefined,
-        }));
+      return areasOnly(planningAreas);
     }
 
     if (planningAreas.length === 1) {
@@ -140,9 +155,15 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
       ];
     }
 
-    return planningAreas.map((planningArea, index) => {
-      const phone = Array.isArray(raw.phone) ? raw.phone[index] : raw.phone;
-      const email = Array.isArray(raw.email) ? raw.email[index] : raw.email;
+    const last = planningAreas.length - 1;
+    // One value is for every centre. Values left over at the end go to the last one, so none is hidden.
+    const at = (value: string | string[] | null | undefined, index: number) => {
+      if (!Array.isArray(value)) return value;
+      return index === last ? value.slice(index) : value[index];
+    };
+    const centres = planningAreas.map((planningArea, index) => {
+      const phone = at(raw.phone, index);
+      const email = at(raw.email, index);
       const address = Array.isArray(raw.address)
         ? raw.address[index]
         : raw.address;
@@ -154,6 +175,7 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
         address: address || undefined,
       };
     });
+    return [...centres, ...otherAreas];
   }
 
   const phones = splitCsv(raw.phone);

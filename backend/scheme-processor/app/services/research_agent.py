@@ -62,8 +62,9 @@ class PageAttack(Exception):
     """Azure's prompt shield found text on a page that tries to take over the model."""
 
 
-def _is_prompt_attack(error: Exception) -> bool:
-    details = f"{error} {getattr(error, 'body', '')}"
+def is_prompt_attack(error: Exception) -> bool:
+    # OpenAI's client says why in body, litellm in provider_specific_fields
+    details = f"{error} {getattr(error, 'body', '')} {getattr(error, 'provider_specific_fields', '')}"
     return bool(re.search(r"""["'](?:jailbreak|indirect_attack)["']\s*:\s*\{[^}]*["']filtered["']\s*:\s*true""", details, re.I))
 
 
@@ -240,7 +241,7 @@ async def research_scheme(
             run = run.last_checked
     except Exception as e:
         logger.error(f"Research failed after {taken} turns: {e}")
-        if run.draft is None and _is_prompt_attack(e):
+        if is_prompt_attack(e):
             raise PageAttack(str(e)) from e
     logger.info(
         f"Research: {taken} turns, {len(run.pages)} pages, {tokens} tokens, {time.monotonic() - started:.0f}s, "

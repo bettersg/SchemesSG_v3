@@ -1,8 +1,8 @@
 """
 Dry run of the monthly content check (issue #407).
 
-Same scrape, page-hash compare and AI review as the monthly content check, but nothing is written to
-Firestore: the stored hashes stay as the baseline, so the run can be repeated to count how many
+Same scrape, page-hash compare, AI review and research as the monthly content check, but nothing is
+written to Firestore: the stored hashes stay as the baseline, so the run can be repeated to count how many
 schemes get flagged.
 
 - First run: picks --limit schemes that already have hashes and saved page text (in ID order) and
@@ -11,7 +11,7 @@ schemes get flagged.
   without saved page text are skipped: the check would only mark them "baseline", never asking
   the AI, and a dry run never saves the text. One real run of the job saves it.
 - Each run writes run_<date>_<time>.json: outcome counts, plus per scheme the changed pages and
-  the AI's suggestions (old value, new value, quote, page URL).
+  the AI's suggestions (old value, new value, quote, page URL) and its notes for the volunteer.
 
 Development Firestore only (stops unless FB_PROJECT_ID is schemessg-v3-dev). Run it in the
 scheme-processor image, from backend/scheme-processor (create the output folder first so its
@@ -37,6 +37,7 @@ from app.content_check import (
     ContentStore,
     changed_pages,
     check_scheme,
+    research_changes,
     review_changes,
     scraped_pages,
     stored_pages,
@@ -100,7 +101,7 @@ def pages_changed(scheme, scraped):
     return changed_pages(old, new) if old is not None and new else []
 
 
-async def run(db, scheme_ids, scrape_page=None, review=review_changes):
+async def run(db, scheme_ids, scrape_page=None, review=review_changes, research=research_changes):
     if scrape_page is None:
         from app.services.scraper import scrape_url
 
@@ -117,7 +118,7 @@ async def run(db, scheme_ids, scrape_page=None, review=review_changes):
             return scraped
 
         try:
-            res = await check_scheme(scheme_id, store, scrape, review=review)
+            res = await check_scheme(scheme_id, store, scrape, review=review, research=research)
         except Exception as e:
             res = {"scheme_id": scheme_id, "outcome": "error", "detail": f"{type(e).__name__}: {e}"[:500]}
 
@@ -141,6 +142,8 @@ async def run(db, scheme_ids, scrape_page=None, review=review_changes):
                     }
                     for s in record.get("suggestions") or []
                 ],
+                "researched": record.get("researched"),
+                "review_notes": record.get("review_notes") or [],
                 "contacts_gone": record.get("contact_check") or [],
             }
         )

@@ -31,4 +31,54 @@ describe("contacts", () => {
       { planningArea: "Bedok", phones: ["6801 7494"], emails: ["help@clinic.sg"], address: undefined },
     ]);
   });
+
+  // The same shapes as read_centres in backend/functions/new_scheme/centres.py, which writes and reads these fields.
+  const [bedok, outram] = ["1 Bedok Road, Singapore 460001", "254 Outram Road, Singapore 169051"];
+  const both = { address: [bedok, outram], phone: ["6111 1111", ""], email: ["", "b@example.org"] };
+  const card = (planningArea?: string, address?: string, phone?: string, email?: string) => ({
+    planningArea,
+    address,
+    phones: phone ? [phone] : undefined,
+    emails: email ? [email] : undefined,
+  });
+
+  it.each([
+    ["lists in the same order", { ...both, planning_area: ["BEDOK", "OUTRAM"] }, [
+      card("BEDOK", bedok, "6111 1111"),
+      card("OUTRAM", outram, undefined, "b@example.org"),
+    ]],
+    ["several addresses but one area, which could be for any of them", { ...both, planning_area: "BEDOK" }, [
+      card(undefined, bedok, "6111 1111"),
+      card(undefined, outram, undefined, "b@example.org"),
+      card("BEDOK"),
+    ]],
+    ["several addresses and no area", both, [
+      card(undefined, bedok, "6111 1111"),
+      card(undefined, outram, undefined, "b@example.org"),
+    ]],
+    ["one phone for every centre", { address: [bedok, outram], phone: "6111 1111", planning_area: ["BEDOK", "OUTRAM"] }, [
+      card("BEDOK", bedok, "6111 1111"),
+      card("OUTRAM", outram, "6111 1111"),
+    ]],
+    ["only areas and phones", { phone: ["6111 1111", "6222 2222"], planning_area: ["BEDOK", "OUTRAM"] }, [
+      card("BEDOK", undefined, "6111 1111"),
+      card("OUTRAM", undefined, "6222 2222"),
+    ]],
+    ["only areas", { address: null, planning_area: ["BEDOK", "OUTRAM"] }, [card("BEDOK"), card("OUTRAM")]],
+    ["one centre in plain text", { address: bedok, phone: "6111 1111", planning_area: "BEDOK" }, [
+      card("BEDOK", bedok, "6111 1111"),
+    ]],
+    ["one centre and an empty list of areas", { address: bedok, phone: "6111 1111", planning_area: [] }, [
+      { address: bedok, phones: ["6111 1111"], emails: undefined },
+    ]],
+    ["more phones than centres, which the last one gets", { ...both, phone: ["6111 1111", "6222 2222", "6333 3333"], planning_area: ["BEDOK", "OUTRAM"] }, [
+      card("BEDOK", bedok, "6111 1111"),
+      { ...card("OUTRAM", outram, undefined, "b@example.org"), phones: ["6222 2222", "6333 3333"] },
+    ]],
+    ["one centre in lists", { address: [bedok], phone: ["6111 1111"], planning_area: ["BEDOK"] }, [
+      card("BEDOK", bedok, "6111 1111"),
+    ]],
+  ])("shows every centre: %s", (_shape, raw, expected) => {
+    expect(contacts(raw)).toEqual(expected);
+  });
 });

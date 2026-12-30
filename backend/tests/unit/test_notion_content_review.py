@@ -74,7 +74,8 @@ class FakeNotion(NotionClient):
                 self.children[owner] = self.children[owner][1:]
                 return {}
             if method == "PATCH":
-                self.children[page_id].extend(deepcopy(body["children"]))
+                at = 0 if body.get("position") == {"type": "start"} else len(self.children[page_id])
+                self.children[page_id][at:at] = deepcopy(body["children"])
                 return {}
         raise AssertionError(f"Unexpected Notion call {method} {path}")
 
@@ -205,6 +206,22 @@ def test_push_creates_row_with_new_value_prefilled_and_new_and_old_in_box():
     ) in body
     record = db.get_document("contentChecks", "check-1")
     assert (record["notion_page_id"], record["pushed_at"]) == ("page-1", NOW)
+
+
+def test_push_shows_what_the_agent_could_not_confirm():
+    db, notion = setup()
+    flag(db, review_notes=["This scheme seems to have ended", "how to apply could not be confirmed"])
+    push(db, notion)
+    body = notion.body_text("page-1")
+    assert "- This scheme seems to have ended\n- how to apply could not be confirmed" in body
+    assert body.index("This scheme seems to have ended") < body.index("changed by AI")
+
+
+def test_push_has_no_notes_box_without_notes():
+    db, notion = setup()
+    flag(db)  # also a record saved before review_notes existed
+    push(db, notion)
+    assert len(notion.children["page-1"]) == 2  # how-to note and the one changed field
 
 
 def test_push_populates_text_diff_column_when_present():
@@ -468,6 +485,28 @@ def test_approved_row_writes_ai_and_volunteer_changes_and_new_hashes_then_trashe
     assert notion.trashed == ["page-1"]
 
 
+def test_approve_counts_source_numbers_across_both_fields():
+    form, sheet = "https://example.org/form.pdf", "https://example.org/sheet.pdf"
+    db, notion = setup(how_to_apply=f'Send the form [1]({form} "Form")')
+    flag(db, suggestions=[{"field": "eligibility", "new_value": f'Aged 60 and above [1]({sheet} "Sheet")'}])
+    push(db, notion)
+    notion.set_values("page-1", Status="Approved")
+    sweep(db, notion)
+
+    saved = db.get_document("schemes", "s1")
+    assert saved["eligibility"] == f'Aged 60 and above [1]({sheet} "Sheet")'
+    assert saved["how_to_apply"] == f'Send the form [2]({form} "Form")'
+
+
+def test_approve_leaves_source_numbers_alone_when_neither_field_changed():
+    db, notion = setup(how_to_apply='Send the form [2](https://example.org/form.pdf "Form")')
+    flag(db, suggestions=[{"field": "summary", "new_value": "Up to $350 a month."}])
+    push(db, notion)
+    notion.set_values("page-1", Status="Approved")
+    sweep(db, notion)
+    assert db.get_document("schemes", "s1")["how_to_apply"].startswith("Send the form [2]")
+
+
 def test_approve_keeps_firestore_changes_made_after_the_push(warnings):
     db, notion = setup(who_is_it_for=["Seniors"])  # only allowed tags, so the row shows them unchanged
     flag(db)
@@ -524,21 +563,22 @@ def test_untouched_list_planning_area_stays_a_list():
     db, notion = setup(planning_area=["BEDOK", "TAMPINES"])
     flag(db)
     push(db, notion)
-    assert notion.row("page-1")[C["planning_area"]] == "BEDOK, TAMPINES"
+    lines = "1 Sample Street | 6123 4567 | help@example.org\nTAMPINES | 6123 4567 | help@example.org"
+    assert notion.row("page-1")[C["centres"]] == lines  # one phone and email for both
     notion.set_values("page-1", Status="Approved")
-
     sweep(db, notion)
+
     assert db.get_document("schemes", "s1")["planning_area"] == ["BEDOK", "TAMPINES"]
 
 
 def test_edited_list_planning_area_is_saved_as_a_list():
-    db, notion = setup(planning_area=["BEDOK", "TAMPINES"])
+    db, notion = setup(planning_area=["BEDOK"])
     flag(db)
     push(db, notion)
-    notion.set_values("page-1", Status="Approved", **{C["planning_area"]: "BEDOK,  PASIR RIS, "})
-
+    notion.set_values("page-1", Status="Approved", **{C["planning_area"]: "PASIR RIS"})
     sweep(db, notion)
-    assert db.get_document("schemes", "s1")["planning_area"] == ["BEDOK", "PASIR RIS"]
+
+    assert db.get_document("schemes", "s1")["planning_area"] == ["PASIR RIS"]
 
 
 def test_edited_text_planning_area_stays_text():
@@ -722,3 +762,333 @@ def test_scheduled_review_reads_notion_config_from_secret_manager():
     endpoint = review.scheduled_notion_content_review.__firebase_endpoint__
     keys = {s["key"] for s in endpoint.secretEnvironmentVariables}
     assert {"NOTION_API_TOKEN", "NOTION_CONTENT_CHECK_DATA_SOURCE_ID"} <= keys
+
+
+#### Several centres
+
+
+BEDOK, OUTRAM = "1 Bedok Road, Singapore 460001", "254 Outram Road, Singapore 169051"
+CENTRES = {
+    "address": [BEDOK, OUTRAM],
+    "phone": ["6111 1111", ""],
+    "email": ["", "b@example.org"],
+    "planning_area": ["BEDOK", "OUTRAM"],
+}
+CENTRE_LINES = f"{BEDOK} | 6111 1111\n{OUTRAM} |  | b@example.org"
+SEEN_IN_CENTRES = [C[field] for field in ("address", "phone", "email", "planning_area")]
+
+
+@pytest.fixture
+def no_lookup(monkeypatch):
+    """No call to OneMap. Returns the addresses that would have been looked up."""
+    asked = []
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: asked.extend(addresses) or {})
+    return asked
+
+
+def approve(db, notion, **values):
+    notion.set_values("page-1", Status="Approved", **values)
+    result = sweep(db, notion)
+    return result, db.get_document("schemes", "s1")
+
+
+def saved_centres(saved):
+    return {field: saved[field] for field in CENTRES}
+
+
+def test_listing_with_one_centre_keeps_its_own_columns():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    row = notion.row("page-1")
+    assert row[C["centres"]] == "" and row[C["address"]] == "1 Sample Street" and row[C["phone"]] == "6123 4567"
+    assert notion.schema[C["centres"]] == {"rich_text": {}}  # the push adds the column
+
+
+@pytest.mark.parametrize(
+    "live, lines",
+    [
+        (CENTRES, CENTRE_LINES),
+        ({**CENTRES, "phone": "6111 1111", "email": None}, f"{BEDOK} | 6111 1111\n{OUTRAM} | 6111 1111"),
+        ({"address": None, "phone": None, "email": None, "planning_area": ["BEDOK", "OUTRAM"]}, "BEDOK\nOUTRAM"),
+        ({**CENTRES, "planning_area": "BEDOK"}, CENTRE_LINES),
+    ],
+    ids=["lists", "one phone for every centre", "only areas", "several addresses with one area"],
+)
+def test_several_centres_show_one_line_each_and_stay_as_they_are(live, lines, no_lookup):
+    db, notion = setup(**live)
+    flag(db)
+    push(db, notion)
+    row = notion.row("page-1")
+    assert row[C["centres"]] == lines
+    assert {row[column] for column in SEEN_IN_CENTRES} == {review.SEE_CENTRES}
+    result, saved = approve(db, notion)
+    assert result["approved"] == 1 and saved["eligibility"] == "Citizens and PRs aged 60 and above."
+    assert saved_centres(saved) == live  # approving another field does not touch them
+
+
+def test_volunteer_can_add_change_and_remove_centres(no_lookup):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    new = "3 Tampines Road, Singapore 520003"
+    _, saved = approve(db, notion, **{C["centres"]: f"{OUTRAM} | 6222 2222 | b@example.org\n{new}"})
+    assert saved_centres(saved) == {
+        "address": [OUTRAM, new],
+        "phone": ["6222 2222", ""],
+        "email": ["b@example.org", ""],
+        "planning_area": ["OUTRAM", "No Location"],
+    }
+    assert no_lookup == [new]
+
+
+def test_agents_centres_are_saved_as_lists_with_their_areas(no_lookup):
+    """Also for a listing that had one centre until now."""
+    db, notion = setup()
+    flag(db, suggestions=[{"field": "centres", "new_value": CENTRES, "quote": "Two centres", "page_url": LINK}])
+    push(db, notion)
+    row, body = notion.row("page-1"), notion.body_text("page-1")
+    assert row[C["centres"]] == CENTRE_LINES and row["Changed by AI"] == ["Centres"]
+    assert f"🆕 New: {CENTRE_LINES}" in body and "↩️ Old: 1 Sample Street | 6123 4567 | help@example.org" in body
+    _, saved = approve(db, notion)
+    assert saved_centres(saved) == CENTRES
+    assert no_lookup == []  # the agent already found the areas
+
+
+def test_going_from_several_centres_to_one_saves_plain_text(no_lookup):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111"})
+    assert saved_centres(saved) == {"address": BEDOK, "phone": "6111 1111", "email": "", "planning_area": "BEDOK"}
+
+
+def test_emptying_centres_does_not_delete_them(no_lookup, warnings):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["centres"]: " "})
+    assert saved_centres(saved) == CENTRES
+    assert any("Centres" in message for message in warnings)
+
+
+def test_contact_gone_from_one_of_several_centres_is_for_the_volunteer_to_place(no_lookup):
+    """The page doesn't say which centre a new number is for, so none is filled in."""
+    db, notion = setup(**CENTRES)
+    gone = {"contact": "61111111", "pages": [LINK], "replacements": ["6333 3333"]}
+    flag(db, suggestions=[], contact_check=[gone])
+    push(db, notion)
+    body = notion.body_text("page-1")
+    assert notion.row("page-1")[C["centres"]] == CENTRE_LINES
+    assert "61111111" in body and "6333 3333" in body and "Centres" in body
+
+
+def test_one_value_never_replaces_several_centres(no_lookup):
+    """A record from before "centres" existed can still suggest a single address."""
+    db, notion = setup(**CENTRES)
+    flag(db, suggestions=[{"field": "address", "new_value": "9 New Road"}])
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["address"]: "9 New Road"})
+    assert saved_centres(saved) == CENTRES
+
+
+def test_line_that_cannot_be_read_goes_back_to_the_volunteer(no_lookup):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | a@example.org | Mondays"})
+    assert result["failed"] == 1 and saved_centres(saved) == CENTRES
+    assert notion.row("page-1")["Status"] == "Pending" and notion.trashed == []
+    assert "too many parts" in notion.body_text("page-1")[:200]  # first thing in the row
+    result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | a@example.org"})
+    assert result["approved"] == 1 and saved["email"] == "a@example.org"
+
+
+def test_hourly_job_can_look_up_areas():
+    secrets = review.scheduled_notion_content_review.__firebase_endpoint__.secretEnvironmentVariables
+    assert "ONEMAP_EMAIL_PASSWORD" in {secret["key"] for secret in secrets}
+
+
+def test_rejecting_the_agents_centres_keeps_the_one_centre(no_lookup):
+    """The columns then still say "See Centres", which is not an address."""
+    db, notion = setup()
+    flag(db, suggestions=[{"field": "centres", "new_value": CENTRES}])
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["centres"]: ""})
+    assert saved_centres(saved) == {field: scheme()[field] for field in CENTRES}
+
+
+def test_new_centre_typed_in_an_empty_box_does_not_replace_the_others(no_lookup):
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    new = "3 Tampines Road, Singapore 520003"
+    result, saved = approve(db, notion, **{C["centres"]: new})
+    assert result["failed"] == 1 and saved["address"] == "1 Sample Street"
+    old = "1 Sample Street | 6123 4567 | help@example.org"
+    assert notion.row("page-1")["Status"] == "Pending" and old in notion.body_text("page-1")[:300]
+    result, saved = approve(db, notion, **{C["centres"]: f"{old}\n{new}"})
+    assert result["approved"] == 1 and saved["address"] == ["1 Sample Street", new]
+
+
+def test_change_in_the_wrong_column_goes_back_instead_of_getting_lost(no_lookup):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    result, saved = approve(db, notion, **{C["phone"]: "6999 9999"})
+    assert result["failed"] == 1 and saved_centres(saved) == CENTRES
+    assert notion.row("page-1")["Status"] == "Pending" and notion.trashed == []
+    assert "Phone" in notion.body_text("page-1")[:200]
+
+
+def test_known_areas_are_not_lost_when_onemap_has_no_answer(monkeypatch):
+    waits = []
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: waits.append(seconds) or {})
+    db, notion = setup(**{**CENTRES, "address": [BEDOK, OUTRAM, "5 Third Road"], "planning_area": ["BEDOK", "OUTRAM"]})
+    flag(db)
+    push(db, notion)
+    lines = notion.row("page-1")[C["centres"]].replace("6111 1111", "6222 2222")
+    result, saved = approve(db, notion, **{C["centres"]: lines})
+    assert result["failed"] == 1 and saved["planning_area"] == ["BEDOK", "OUTRAM"]
+    assert notion.row("page-1")["Status"] == "Pending" and "5 Third Road" in notion.body_text("page-1")[:300]
+    assert waits[0] > 5  # nobody is waiting for this job, as they are for a Slack form
+
+
+@pytest.mark.parametrize("broken", ["add_first", "update_page"])
+def test_notion_error_while_sending_back_does_not_stop_the_sweep(no_lookup, monkeypatch, broken):
+    db, notion = setup(**CENTRES)
+    db.seed("schemes", "s2", scheme())
+    flag(db)
+    flag(db, check_id="check-2", scheme_id="s2")
+    push(db, notion, ("check-1", "check-2"))
+    notion.set_values("page-1", Status="Approved", **{C["centres"]: "a | b | c | d"})
+    notion.set_values("page-2", Status="Approved")
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("Notion is down")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(notion, broken, fail)
+        result = sweep(db, notion)
+    assert result["approved"] == 1 and result["failed"] == 1 and notion.trashed == ["page-2"]
+    before = notion.body_text("page-1").count("Not saved")
+    sweep(db, notion)
+    assert notion.body_text("page-1").count("Not saved") <= 1 and before == 0
+
+
+#### Logo
+
+
+OLD_LOGO, NEW_LOGO = "https://example.org/old.png", "https://example.org/new.png"
+
+
+def files(*links):
+    """A Files column as Notion returns it. An upload has no lasting link."""
+    upload = {"type": "file", "file": {"url": "https://notion.example/x.png", "expiry_time": "2026-11-01T11:00:00Z"}}
+    return {
+        "type": "files",
+        "files": [{"name": "a", **({"type": "external", "external": {"url": u}} if u else upload)} for u in links],
+    }
+
+
+def approve_logo(live, *links):
+    db, notion = setup(image=live)
+    flag(db)
+    push(db, notion)
+    notion.pages["page-1"]["properties"][C["image"]] = files(*links)
+    result, saved = approve(db, notion)
+    return result, saved["image"], notion
+
+
+def test_row_shows_the_logo_and_leaves_it_when_nobody_changes_it():
+    db, notion = setup(image=OLD_LOGO)
+    flag(db)
+    push(db, notion)
+    assert notion.pages["page-1"]["properties"][C["image"]]["files"] == [
+        {"name": C["image"], "type": "external", "external": {"url": OLD_LOGO}}
+    ]
+    assert notion.schema[C["image"]] == {"files": {}}  # the push adds the column
+    result, saved = approve(db, notion)
+    assert result["approved"] == 1 and saved["image"] == OLD_LOGO
+
+
+@pytest.mark.parametrize("links", [(NEW_LOGO,), (OLD_LOGO, NEW_LOGO), (NEW_LOGO, OLD_LOGO)], ids=["replaced", "added", "added first"])
+def test_new_logo_is_saved_whether_or_not_the_old_one_was_removed(links):
+    result, saved, _ = approve_logo(OLD_LOGO, *links)
+    assert result["approved"] == 1 and saved == NEW_LOGO
+
+
+def test_scheme_without_a_logo_can_get_one():
+    assert approve_logo(None, NEW_LOGO)[1] == NEW_LOGO
+    result, saved, notion = approve_logo(None, "")  # an upload
+    assert result["failed"] == 1 and saved is None and "upload" in notion.body_text("page-1")[:250]
+
+
+def test_wrong_logo_can_be_removed():
+    """The site then shows the organisation's initials."""
+    assert approve_logo(OLD_LOGO)[1] == ""
+
+
+def test_svg_logo_is_fine():
+    assert approve_logo(OLD_LOGO, "https://example.org/logo.svg?v=2")[1] == "https://example.org/logo.svg?v=2"
+
+
+@pytest.mark.parametrize("live", [None, "http://example.org/old.png"], ids=["no logo", "older http link"])
+def test_approving_without_touching_the_logo_keeps_it(live):
+    db, notion = setup(image=live)
+    flag(db)
+    push(db, notion)
+    assert notion.row("page-1")[C["image"]] == ([live] if live else [])
+    assert approve(db, notion)[1]["image"] == live
+
+
+@pytest.mark.parametrize(
+    "links, reason",
+    [
+        ((OLD_LOGO, ""), "upload"),
+        ((OLD_LOGO, NEW_LOGO, "https://example.org/other.png"), "more than one"),
+        (("http://example.org/new.png",), "https"),
+    ],
+    ids=["uploaded", "two new ones", "http"],
+)
+def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
+    result, saved, notion = approve_logo(OLD_LOGO, *links)
+    assert result["failed"] == 1 and saved == OLD_LOGO
+    assert notion.row("page-1")["Status"] == "Pending" and reason in notion.body_text("page-1")[:250]
+
+
+#### The planning area follows the address
+
+
+@pytest.mark.parametrize(
+    "found, area", [({OUTRAM: "OUTRAM"}, "OUTRAM"), ({}, "No Location")], ids=["found", "not found"]
+)
+def test_scheme_that_moved_does_not_stay_in_its_old_area(monkeypatch, found, area):
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: found)
+    db, notion = setup(address=BEDOK, planning_area="BEDOK")
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["address"]: OUTRAM})
+    assert (saved["address"], saved["planning_area"]) == (OUTRAM, area)
+
+
+def test_new_unit_in_the_same_building_keeps_its_area(no_lookup):
+    db, notion = setup(address=BEDOK, planning_area=["BEDOK"])
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["address"]: "1 Bedok Road, #02-01, Singapore 460001"})
+    assert saved["planning_area"] == ["BEDOK"] and no_lookup == []
+
+
+def test_area_of_the_suggested_address_is_used_only_for_that_address(monkeypatch):
+    suggested = [{"field": "address", "new_value": OUTRAM}, {"field": "planning_area", "new_value": "OUTRAM"}]
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: {BEDOK: "BEDOK"})
+    for edits, area in (
+        ({}, "OUTRAM"),
+        ({C["address"]: BEDOK}, "BEDOK"),  # the volunteer corrected the address
+        ({C["address"]: BEDOK, C["planning_area"]: "CHANGI"}, "CHANGI"),  # and typed an area
+    ):
+        db, notion = setup()
+        flag(db, suggestions=suggested)
+        push(db, notion)
+        assert approve(db, notion, **edits)[1]["planning_area"] == area
