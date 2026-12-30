@@ -513,6 +513,8 @@ async def research_changes(
         notes.append(f"Research suggests another name: {name}")
     if link and norm_url(link) != norm_url(scheme["link"]):
         notes.append(f"Research suggests another link: {link}")
+    if found["logo_url"] and not scheme.get("image"):
+        notes.append(f"This scheme has no logo. Research found one: {found['logo_url']}")
     if found_notes := [*research["to_check"], *filter(None, [research["notes"]])]:
         notes += [WHOLE_SCHEME, *(MARKDOWN_LINK.sub(r"\1", note) for note in found_notes)]
     return {"suggestions": changed, "researched": True, "concerns": concerns, "notes": notes}

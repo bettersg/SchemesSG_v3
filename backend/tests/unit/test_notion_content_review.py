@@ -974,3 +974,82 @@ def test_notion_error_while_sending_back_does_not_stop_the_sweep(no_lookup, monk
     before = notion.body_text("page-1").count("Not saved")
     sweep(db, notion)
     assert notion.body_text("page-1").count("Not saved") <= 1 and before == 0
+
+
+#### Logo
+
+
+OLD_LOGO, NEW_LOGO = "https://example.org/old.png", "https://example.org/new.png"
+
+
+def files(*links):
+    """A Files column as Notion returns it. An upload has no lasting link."""
+    upload = {"type": "file", "file": {"url": "https://notion.example/x.png", "expiry_time": "2026-11-01T11:00:00Z"}}
+    return {
+        "type": "files",
+        "files": [{"name": "a", **({"type": "external", "external": {"url": u}} if u else upload)} for u in links],
+    }
+
+
+def approve_logo(live, *links):
+    db, notion = setup(image=live)
+    flag(db)
+    push(db, notion)
+    notion.pages["page-1"]["properties"][C["image"]] = files(*links)
+    result, saved = approve(db, notion)
+    return result, saved["image"], notion
+
+
+def test_row_shows_the_logo_and_leaves_it_when_nobody_changes_it():
+    db, notion = setup(image=OLD_LOGO)
+    flag(db)
+    push(db, notion)
+    assert notion.pages["page-1"]["properties"][C["image"]]["files"] == [
+        {"name": "Logo", "type": "external", "external": {"url": OLD_LOGO}}
+    ]
+    assert notion.schema[C["image"]] == {"files": {}}  # the push adds the column
+    result, saved = approve(db, notion)
+    assert result["approved"] == 1 and saved["image"] == OLD_LOGO
+
+
+@pytest.mark.parametrize("links", [(NEW_LOGO,), (OLD_LOGO, NEW_LOGO), (NEW_LOGO, OLD_LOGO)], ids=["replaced", "added", "added first"])
+def test_new_logo_is_saved_whether_or_not_the_old_one_was_removed(links):
+    result, saved, _ = approve_logo(OLD_LOGO, *links)
+    assert result["approved"] == 1 and saved == NEW_LOGO
+
+
+def test_scheme_without_a_logo_can_get_one():
+    assert approve_logo(None, NEW_LOGO)[1] == NEW_LOGO
+
+
+def test_wrong_logo_can_be_removed():
+    """The site then shows the organisation's initials."""
+    assert approve_logo(OLD_LOGO)[1] == ""
+
+
+def test_svg_logo_is_fine():
+    assert approve_logo(OLD_LOGO, "https://example.org/logo.svg?v=2")[1] == "https://example.org/logo.svg?v=2"
+
+
+@pytest.mark.parametrize("live", [None, "http://example.org/old.png"], ids=["no logo", "older http link"])
+def test_approving_without_touching_the_logo_keeps_it(live):
+    db, notion = setup(image=live)
+    flag(db)
+    push(db, notion)
+    assert notion.row("page-1")[C["image"]] == ([live] if live else [])
+    assert approve(db, notion)[1]["image"] == live
+
+
+@pytest.mark.parametrize(
+    "links, reason",
+    [
+        ((OLD_LOGO, ""), "upload"),
+        ((OLD_LOGO, NEW_LOGO, "https://example.org/other.png"), "more than one"),
+        (("http://example.org/new.png",), "https"),
+    ],
+    ids=["uploaded", "two new ones", "http"],
+)
+def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
+    result, saved, notion = approve_logo(OLD_LOGO, *links)
+    assert result["failed"] == 1 and saved == OLD_LOGO
+    assert notion.row("page-1")["Status"] == "Pending" and reason in notion.body_text("page-1")[:250]

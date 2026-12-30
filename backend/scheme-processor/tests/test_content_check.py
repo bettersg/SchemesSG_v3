@@ -613,13 +613,16 @@ def test_contact_gone_alone_does_not_run_the_agent():
     assert store.records[0]["researched"] is None and store.records[0]["review_notes"] == []
 
 
-def found(concern="none", notes=None, to_check=(), name="Aid Fund", link=LINK, area="No Location", **fields):
+def found(
+    concern="none", notes=None, to_check=(), name="Aid Fund", link=LINK, area="No Location", logo=None, **fields
+):
     """What research_scheme returns."""
     return {
         "scheme_name": name,
         "scheme_url": link,
         "link_text": "page text",
         "planning_area": area,
+        "logo_url": logo,
         "llm_fields": fields,
         "research": {"concern": concern, "duplicate_name": None, "notes": notes, "to_check": list(to_check)},
     }
@@ -877,3 +880,13 @@ def test_agent_that_agrees_with_the_quick_value_is_not_called_silent(monkeypatch
     stale = {**STALE, "field": "address", "new_value": BEDOK}
     result, _ = run_research_changes(monkeypatch, found(address=BEDOK, area="BEDOK"), stale)
     assert [s["field"] for s in result["suggestions"]] == ["address", "planning_area"] and result["notes"] == []
+
+
+def test_logo_found_for_a_scheme_without_one_is_offered(monkeypatch):
+    logo = "https://example.org/logo.png"
+    result, _ = run_research_changes(monkeypatch, found(logo=logo, eligibility="x"), STALE)
+    assert result["notes"] == [f"This scheme has no logo. Research found one: {logo}"]
+    result, _ = run_research_changes(
+        monkeypatch, found(logo=logo, eligibility="x"), STALE, image="https://example.org/a.png"
+    )
+    assert result["notes"] == []

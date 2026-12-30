@@ -89,6 +89,7 @@ FIELD_LABELS = {
     "search_booster": "Search booster",
     "planning_area": "Planning area",
     "link": "Link",
+    "image": "Logo",
 }
 COLUMN_EMOJI = {
     "llm_description": "📝",
@@ -107,6 +108,7 @@ COLUMN_EMOJI = {
     "search_booster": "🔍",
     "planning_area": "🗺️",
     "link": "🔗",
+    "image": "🖼️",
 }
 # Notion column -> Firestore field for every scheme field in the row. Column names (emoji included)
 # are a contract with the Notion database: renaming a column in Notion makes every write to it fail.
@@ -122,6 +124,7 @@ COLUMN_TYPES = {
     FIELD_TO_COLUMN["what_it_gives"]: "multi_select",
     FIELD_TO_COLUMN["scheme_type"]: "multi_select",
     FIELD_TO_COLUMN["link"]: "url",
+    FIELD_TO_COLUMN["image"]: "files",  # shows the picture, not just its address
     "Status": "select",
     "Changed by AI": "multi_select",
     "Last updated": "date",
@@ -189,6 +192,20 @@ def scheme_centres(fields: Dict[str, Any]) -> List[Centre]:
 def centre_text(centres: List[Centre]) -> str:
     """One line per centre: address | phone | email."""
     return "\n".join(filter(None, (to_lines([centre])[0] for centre in centres)))
+
+
+def picked_logo(links: List[str], old: str) -> str:
+    """The logo to save: a new one if the volunteer added it, whether or not they removed the old one."""
+    new = [link for link in links if link != old]
+    if "" in new:
+        raise SendBack(
+            "The new logo is an upload, and links to uploads stop working. Add the link of an image instead."
+        )
+    if len(new) > 1:
+        raise SendBack("There is more than one new logo. Keep one.")
+    if new and not new[0].startswith("https://"):
+        raise SendBack("The link of the new logo has to start with https://.")
+    return new[0] if new else old if links else ""
 
 
 def stored_value(scheme: Dict[str, Any], field: str) -> Any:
@@ -346,7 +363,8 @@ def review_blocks(
                     "was). Text in this section is not saved. Only edit the values: don't rename, add or "
                     "delete columns. If Centres is filled in, write each centre on its own line as "
                     "address | phone | email, and delete the line of a centre that closed. To add a second "
-                    "centre to a scheme that has one, list both there."
+                    "centre to a scheme that has one, list both there. To change the logo, add the link of "
+                    "another image to Logo."
                 ),
             },
         }
@@ -439,6 +457,7 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
     }
     properties[DIFF_COLUMN] = {"rich_text": {}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
+    properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
     notion.update_data_source(data_source, properties)
 
 
@@ -576,7 +595,10 @@ def approved_update(
         if column not in values:
             logger.warning(f"Notion review {scheme_id}: column {column!r} missing from the row; {field} not saved")
             continue
-        new = _row_form(field, values[column])
+        if field == "image":
+            new = picked_logo(values[column], _as_text(base.get(field)))
+        else:
+            new = _row_form(field, values[column])
         if new == _stored_form(field, base.get(field)):
             continue  # nobody changed it in Notion; keep whatever Firestore has now
         if several and field in CENTRE_FIELDS:

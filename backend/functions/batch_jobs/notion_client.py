@@ -152,6 +152,9 @@ def decode_property(prop: dict) -> Any:
         return value["start"] if value else None
     if kind == "people":
         return [person.get("name") or person["id"] for person in value or []]
+    if kind == "files":
+        # Links only. An upload's address stops working after an hour, so it reads as "".
+        return [(item.get("external") or {}).get("url", "") for item in value or []]
     if kind == "formula":
         return (value or {}).get((value or {}).get("type"))
     return value
@@ -176,6 +179,9 @@ def encode_properties(values: Dict[str, Any], types: Dict[str, str]) -> dict:
             encoded[name] = {"date": {"start": value} if value else None}
         elif kind == "url":
             encoded[name] = {"url": value[:MAX_TEXT] if value else None}
+        elif kind == "files":  # one link; the column's name says what it is
+            link = {"name": name.split(" ")[-1], "type": "external", "external": {"url": value}}
+            encoded[name] = {"files": [link] if value else []}
         else:
             encoded[name] = {kind: value}
     return encoded
