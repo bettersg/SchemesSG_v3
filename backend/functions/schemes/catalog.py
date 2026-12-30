@@ -5,6 +5,7 @@ URL for local testing:
 http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog
 http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog?agency=<agency>
 http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog?area=<area>
+http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog?audience=<audience>
 http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog?category=<category>
 http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1/catalog?category=<a>&category=<b>&area=<area>
 """
@@ -195,6 +196,11 @@ FILTER_SPECS = {
         operator="array_contains",
         normalize=lambda value: value.upper(),
     ),
+    "audience": CatalogFilterSpec(
+        firestore_field="who_is_it_for",
+        operator="array_contains_any",
+        normalize=lambda value: value,
+    ),
     "category": CatalogFilterSpec(
         firestore_field="scheme_type",
         operator="array_contains_any",
@@ -225,6 +231,7 @@ def build_catalog_filters(
     return CatalogFilters(
         agency=tuple(resolve_agencies(agency, known_agencies(collection_ref))) if agency else (),
         area=tuple(values.get("area", [])),
+        audience=tuple(values.get("audience", [])),
         scheme_types=tuple(values.get("category", [])),
         updated_since=updated_since,
     )
@@ -242,7 +249,7 @@ def list_schemes(
     """List schemes for the catalog and the partner API.
 
     No filter, or a single agency or category filter, pages in Firestore. Anything
-    else (several filters, area, updated_since) fetches one filter's candidates from
+    else (several filters, area, audience, updated_since) fetches one filter's candidates from
     Firestore and applies the rest in memory: see ``utils.catalog_filtering``.
     """
     active = filters.active
@@ -378,6 +385,7 @@ def _parse_query_params(query_params: MultiDict[str, str]) -> CatalogRequestPara
       - /catalog
       - /catalog?agency=<name>
       - /catalog?area=<name>
+      - /catalog?audience=<name>
       - /catalog?category=<name>
       - any combination, each repeatable: /catalog?category=<a>&category=<b>&area=<name>
         (OR within a filter, AND across filters)

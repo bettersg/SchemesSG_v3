@@ -191,6 +191,22 @@ def test_chat_stream_cancellation_closes_agent_events(
     assert cancelled is True
 
 
+@pytest.mark.parametrize(
+    ("body", "scheme_id"),
+    [({"schemeID": " taxi "}, "taxi"), ({}, ""), ({"schemeID": None}, "")],
+)
+@pytest.mark.parametrize("stream", [True, False])
+def test_chat_passes_on_the_scheme_whose_page_a_message_came_from(
+    mock_request, mock_https_response, mock_auth, mocker, body, scheme_id, stream
+):
+    events = mocker.patch("agent.handler.stream_chat_events", return_value=iter(()))
+    request = mock_request(method="POST", json_data={"message": "like this", "sessionID": "s1", "stream": stream, **body})
+
+    agent_chat_message(request).get_data()
+
+    events.assert_called_once_with(input_text="like this", session_id="s1", scheme_id=scheme_id)
+
+
 def _wrapped_timeout() -> Exception:
     # An LLM client timeout reaches the handler wrapped, as telemetry classifies it.
     err = RuntimeError("model call failed")

@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 
 const buildScheme = {
   scheme_id: "fixture-public-scheme",
+  // The API sends dates in two forms: this one, and Firestore's object below.
+  last_scraped_update: "2026-12-28T10:47:39.352000+00:00",
   scheme: "Fixture Public Scheme",
   agency: "SchemesSG Test Agency",
   scheme_type: ["Community Support"],
@@ -35,7 +37,7 @@ const e2eSchemes = [
     eligibility:
       "Applicants must live in Singapore and complete a household needs assessment.",
     how_to_apply:
-      "Apply online with identification and recent household income documents.",
+      'Apply online with identification and recent household income documents [1](https://support.example.test/apply "Bright Start: how to apply (2026)").',
     link: "https://support.example.test/bright-start",
     planning_area: ["Central"],
     service_area: "Islandwide",
@@ -46,6 +48,7 @@ const e2eSchemes = [
   },
   {
     scheme_id: "daily-needs-grant",
+    last_scraped_update: { _seconds: 1758460100, _nanoseconds: 0 },
     scheme: "Daily Needs Grant",
     agency: "Community Assistance Network",
     scheme_type: ["Financial Assistance"],
@@ -57,9 +60,12 @@ const e2eSchemes = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    scheme_type: ["Financial Assistance", "Family & Children"],
+    // Shares an Audience with Bright Start Support, so that tag opens a list of two.
+    scheme_type: ["Financial Assistance", "Family"],
+    who_is_it_for: ["Families with children"],
+    what_it_gives: ["Monthly essentials grant"],
     summary: "Practical support for households with ongoing care needs.",
-    link: "https://support.example.test/family-care",
+    link: "https://care-partnership.example.test/family-care",
     status: "active",
   },
 ];
@@ -87,7 +93,11 @@ export const PUBLIC_FIXTURE_SCHEME_IDS = schemes.map(
 );
 
 const sendJson = (response, status, payload) => {
-  response.writeHead(status, { "Content-Type": "application/json" });
+  response.writeHead(status, {
+    "Content-Type": "application/json",
+    // The real API allows our pages to read it, and filtered catalog views do.
+    "Access-Control-Allow-Origin": "*",
+  });
   response.end(JSON.stringify(payload));
 };
 
@@ -140,11 +150,13 @@ export function createPublicBuildFixtureServer() {
         });
       }
       const category = url.searchParams.get("category")?.toLowerCase();
-      const matchingSchemes = category
-        ? schemes.filter((item) =>
-            item.scheme_type.some((type) => type.toLowerCase() === category),
-          )
-        : schemes;
+      const audience = url.searchParams.get("audience");
+      const matchingSchemes = schemes.filter(
+        (item) =>
+          (!category ||
+            item.scheme_type.some((type) => type.toLowerCase() === category)) &&
+          (!audience || item.who_is_it_for?.includes(audience)),
+      );
       return sendJson(response, 200, {
         data: matchingSchemes,
         total_count: matchingSchemes.length,
@@ -153,11 +165,12 @@ export function createPublicBuildFixtureServer() {
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/schemes/")) {
+      const similar = url.pathname.endsWith("/similar");
       const schemeId = decodeURIComponent(
-        url.pathname.slice("/schemes/".length),
+        url.pathname.slice("/schemes/".length, similar ? -"/similar".length : undefined),
       );
       requests.push({
-        resource: "scheme",
+        resource: similar ? "similar" : "scheme",
         method: request.method,
         authorization: request.headers.authorization ?? null,
         initiator: initiatorOf(request),
@@ -166,6 +179,12 @@ export function createPublicBuildFixtureServer() {
       if (request.headers.authorization) {
         return sendJson(response, 400, {
           error: "Public scheme requests must not send authorization",
+        });
+      }
+      if (similar) {
+        // The real API sends close matches only. Here every other scheme is one.
+        return sendJson(response, 200, {
+          data: PUBLIC_FIXTURE_SCHEME_IDS.filter((id) => id !== schemeId),
         });
       }
       const scheme = [...schemes, ...unlistedSchemes].find(

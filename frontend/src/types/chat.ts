@@ -1,6 +1,8 @@
 export type UserMessage = {
   type: "user";
   text: string;
+  /** The scheme whose page it was sent from, so "similar to this" means something. */
+  scheme?: { id: string; name: string };
 };
 
 export type StatusStep = {

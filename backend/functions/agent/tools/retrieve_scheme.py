@@ -7,7 +7,7 @@ from langgraph.config import get_stream_writer
 from pydantic import BaseModel, Field
 
 from integrations import FirebaseManager
-from search import fetch_schemes_by_ids
+from search import fetch_schemes_by_ids, without_citations
 from utils.logging_setup import setup_logging
 
 
@@ -74,7 +74,7 @@ def retrieve_schemes_by_ids(scheme_ids: list[str]) -> dict[str, Any]:
     )
 
     return {
-        "schemes": schemes,
+        "schemes": without_citations(schemes),
         "missing_scheme_ids": missing_scheme_ids,
         "result_count": len(schemes),
     }

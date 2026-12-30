@@ -9,7 +9,6 @@ import { LanguageToggle } from "@/components/landing/shared/language-toggle";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Tabs } from "@heroui/react";
 import Image from "next/image";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { useWhatsNewUnread } from "@/hooks/use-whats-new-unread";
@@ -82,7 +81,6 @@ function UnreadDot() {
 type NavLink = {
   label: string;
   href: string;
-  disabled?: boolean;
 };
 
 export function Navbar() {
@@ -131,14 +129,13 @@ export function Navbar() {
   ];
 
   // Pages without a tab (What's new, privacy, terms) select none, so the
-  // highlight never points at a page the visitor is not on. A key no tab has,
-  // not null: React Aria selects the first tab when the key is null.
+  // highlight never points at a page the visitor is not on.
   const selectedKey =
     navLinks.find(
       (link) =>
         link.href === pathname ||
         (link.href !== "/" && pathname.startsWith(link.href)),
-    )?.href ?? "none";
+    )?.href;
 
   useEffect(() => {
     setMobileOpen(false);
@@ -178,17 +175,19 @@ export function Navbar() {
     >
       <nav
         ref={navRef}
-        className="relative mx-auto h-full flex max-w-7xl items-center justify-between px-6"
+        aria-label={t({ message: "Navigation", comment: "Aria label for the main navigation" })}
+        className="relative mx-auto h-full flex max-w-7xl items-center justify-between px-5 sm:px-6"
       >
         <a
           ref={logoRef}
           href="/"
           onClick={handleSearchEntryClick}
-          className="flex items-center gap-2 font-serif text-xl tracking-tight cursor-pointer"
+          className="flex min-h-11 items-center gap-2 font-serif text-xl tracking-tight cursor-pointer max-sm:-ml-2"
         >
           <Image
             src="/logo.svg"
-            alt="Schemes.sg"
+            // The name is written beside it.
+            alt=""
             width={28}
             height={28}
             className="h-7 w-7"
@@ -206,43 +205,29 @@ export function Navbar() {
               "md:pointer-events-none md:invisible md:absolute md:left-0 md:w-max",
           )}
         >
-          <Tabs selectedKey={selectedKey} aria-label={t({ message: "Navigation", comment: "Aria label for the main navigation tabs" })}>
-            <Tabs.ListContainer>
-              <Tabs.List
-                aria-label={t`Navigation tabs`}
-                className="rounded-full px-2 py-1.5 gap-1 bg-transparent"
-              >
-                {navLinks.map((link) => (
-                  <Tabs.Tab
-                    key={link.href}
-                    id={link.href}
-                    isDisabled={link.disabled}
-                    className={cn(
-                      "w-fit text-sm font-medium rounded-full cursor-pointer",
-                      cssTransition.colorsState,
-                      "text-neutral-500",
-                      "hover:text-neutral-900",
-                      "aria-selected:bg-(--schemes-amber-400) aria-selected:font-semibold aria-selected:text-neutral-900 aria-selected:shadow-surface",
-                      "motion-reduce:transition-none",
-                      "aria-disabled:text-neutral-300 aria-disabled:cursor-default",
-                    )}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={
-                        link.href === "/" ? handleSearchEntryClick : undefined
-                      }
-                    >
-                      {link.label}
-                      {link.href === "/" && (
-                        <ArrowRight className="inline h-3.5 w-3.5 ml-1.5" />
-                      )}
-                    </Link>
-                  </Tabs.Tab>
-                ))}
-              </Tabs.List>
-            </Tabs.ListContainer>
-          </Tabs>
+          <ul className="flex gap-1 px-2 py-1.5">
+            {navLinks.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  aria-current={selectedKey === link.href ? "page" : undefined}
+                  onClick={link.href === "/" ? handleSearchEntryClick : undefined}
+                  className={cn(
+                    "flex h-8 w-fit items-center rounded-full px-4 text-sm font-medium text-neutral-600 hover:text-neutral-900 pointer-coarse:h-11",
+                    "aria-[current=page]:bg-(--schemes-amber-400) aria-[current=page]:font-semibold aria-[current=page]:text-neutral-900 aria-[current=page]:shadow-surface",
+                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600)",
+                    cssTransition.colorsState,
+                    "motion-reduce:transition-none",
+                  )}
+                >
+                  {link.label}
+                  {link.href === "/" && (
+                    <ArrowRight className="ml-1.5 size-3.5" aria-hidden="true" />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div
@@ -253,7 +238,7 @@ export function Navbar() {
             href="/whats-new"
             aria-current={onWhatsNew ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-neutral-500 hover:text-neutral-900",
+              "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-neutral-600 hover:text-neutral-900",
               cssTransition.colorsState,
               onWhatsNew && "font-semibold text-neutral-900",
             )}

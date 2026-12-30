@@ -88,7 +88,8 @@ def _summarise_messages(messages: list) -> dict:
             continue
         for call in m.get("tool_calls") or []:
             name = (call.get("name") or (call.get("function") or {}).get("name")) if isinstance(call, dict) else None
-            if name:
+            # "page_" is the scheme a visitor came from, put in the chat for the agent to read.
+            if name and not str(call.get("id") or "").startswith("page_"):
                 tools[name] += 1
     texts = [str(m.get("content") or "").strip() for m in users]
     return {

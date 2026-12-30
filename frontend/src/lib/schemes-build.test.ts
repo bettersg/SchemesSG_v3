@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 import {
   getAllCatalogSchemes,
   getCatalogData,
+  getCatalogSnapshot,
   getSchemeById,
   getSchemeCount,
   getSchemesForSitemap,
@@ -121,6 +122,15 @@ describe("public build-time scheme loading", () => {
     await expect(getAllCatalogSchemes()).rejects.toThrow(
       "ended with 1 unique schemes; expected 2",
     );
+  });
+
+  it("still reads the whole catalogue for a refreshing page when its pages disagree on the total", async () => {
+    // Page 1 was cached before a scheme was added, page 2 after.
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(catalogPage([{ ...catalogScheme, scheme_id: "a" }], { total: 2, nextCursor: "next" }))
+      .mockResolvedValueOnce(catalogPage([{ ...catalogScheme, scheme_id: "a" }, { ...catalogScheme, scheme_id: "b" }], { total: 3 }));
+
+    expect((await getCatalogSnapshot()).map((scheme) => scheme.schemeId)).toEqual(["a", "b"]);
   });
 
   it("omits inactive and retired schemes from sitemap routes", async () => {

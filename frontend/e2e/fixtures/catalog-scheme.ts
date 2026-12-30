@@ -21,7 +21,7 @@ export const SCHEME_DETAIL: RawScheme = {
   eligibility:
     "Applicants must live in Singapore and complete a household needs assessment.",
   how_to_apply:
-    "Apply online with identification and recent household income documents.",
+    'Apply online with identification and recent household income documents [1](https://support.example.test/apply "Bright Start: how to apply (2026)").',
   link: EXTERNAL_SCHEME_URL,
   planning_area: ["Central"],
   service_area: "Islandwide",
@@ -52,14 +52,14 @@ export const CATALOG_SCHEMES: RawSchemeData[] = [
     scheme_id: "family-care-fund",
     scheme: "Family Care Fund",
     agency: "Care Partnership Office",
-    scheme_type: ["Financial Assistance", "Family & Children"],
+    scheme_type: ["Financial Assistance", "Family"],
     summary: "Practical support for households with ongoing care needs.",
-    link: "https://support.example.test/family-care",
+    link: "https://care-partnership.example.test/family-care",
   },
 ];
 
 export type PublicFixtureRequest = {
-  resource: "catalog" | "scheme";
+  resource: "catalog" | "scheme" | "similar";
   method: string;
   authorization: string | null;
   /** Whether the page or the server made the read. */

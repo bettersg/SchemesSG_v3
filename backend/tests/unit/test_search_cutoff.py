@@ -61,6 +61,14 @@ def test_only_candidates_above_threshold_are_returned(model, mocker):
     assert "c" not in kept and "d" not in kept
 
 
+def test_the_scheme_a_visitor_came_from_is_left_out_without_using_up_the_count(model, mocker):
+    mocker.patch.object(model, "search", return_value=_candidate_df({"taxi": 0.95, "a": 0.9, "b": 0.8, "c": 0.7}))
+
+    results = model.aggregate_and_rank_results("transport", 0.5, 2, exclude_scheme_id="taxi")
+
+    assert results["scheme_id"].tolist() == ["a", "b"]
+
+
 def test_no_target_returns_all_above_threshold(model, mocker):
     """A broad query with no requested count returns every relevant scheme."""
     scores = {f"s{i}": 0.9 for i in range(25)}  # 25 all clear the bar

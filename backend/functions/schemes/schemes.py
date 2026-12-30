@@ -8,6 +8,7 @@ import json
 from fb_manager.firebaseManager import FirebaseManager
 from firebase_functions import https_fn, options
 from loguru import logger
+from search import similar_scheme_ids
 from utils.catalog_pagination import DETAIL_FIELDS
 from utils.cors_config import get_cors_headers, handle_cors_preflight
 from utils.json_utils import safe_json_dumps
@@ -29,6 +30,9 @@ def create_firebase_manager() -> FirebaseManager:
 def schemes(req: https_fn.Request) -> https_fn.Response:
     """
     Handler for single schemes page endpoint
+
+    - GET /{id}: the scheme's public record
+    - GET /{id}/similar: ids of similar schemes, best match first. Few or none when few are similar
 
     Args:
         req (https_fn.Request): request sent from client
@@ -52,7 +56,8 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
         )
 
     splitted_path = req.path.split("/")
-    schemes_id = splitted_path[1] if len(splitted_path) == 2 else None
+    wants_similar = len(splitted_path) == 3 and splitted_path[2] == "similar"
+    schemes_id = splitted_path[1] if len(splitted_path) == 2 or wants_similar else None
 
     # Check if this is a warmup request from the query parameters
     is_warmup = req.args.get("is_warmup", "false").lower() == "true"
@@ -77,6 +82,25 @@ def schemes(req: https_fn.Request) -> https_fn.Response:
     # Scheme details are intentionally public. Every visitor receives the same
     # record, and server-rendered detail pages need access without a user token.
     firebase_manager = create_firebase_manager()
+
+    # Public for the same reason: ids of public schemes, the same for every caller.
+    if wants_similar:
+        try:
+            ids = similar_scheme_ids(firebase_manager, schemes_id)
+        except Exception:
+            logger.exception("Unable to find similar schemes")
+            return https_fn.Response(
+                response=safe_json_dumps({"error": "Internal server error, unable to find similar schemes"}),
+                status=500,
+                mimetype="application/json",
+                headers=headers,
+            )
+        return https_fn.Response(
+            response=safe_json_dumps({"data": ids}),
+            status=200,
+            mimetype="application/json",
+            headers=headers,
+        )
 
     try:
         ref = firebase_manager.firestore_client.collection("schemes").document(schemes_id)

@@ -112,6 +112,18 @@ def test_tagging_resource_falls_back_to_the_shared_one(monkeypatch):
     assert seen["client"]["azure_endpoint"] == "https://shared.example"
 
 
+def test_user_text_leaves_out_citations_before_it_cuts_the_eligibility():
+    cite = ' [2](https://lakeside.org.sg/safe-place "Lakeside: Safe Place") [3](https://a.sg/Form_(2026).pdf "Form (2026), page 1")'
+    rules = f"- Under 18 need a parent's consent{cite}\n- See the [rules](https://a.sg/rules)\n"
+    padding = "x" * 1400
+
+    text = tagger.build_user_text({"scheme": "S", "eligibility": f"{rules}{padding}LAST"})
+
+    assert "- Under 18 need a parent's consent\n- See the [rules](https://a.sg/rules)\n" in text
+    # With the citations still in, the end of a long rule would be cut off.
+    assert text.endswith("LAST")
+
+
 def test_user_text_carries_source_text_and_the_prompt_never_says_elderly():
     text = tagger.build_user_text({"scheme": "S", "agency": "A", "description": "Source text", "llm_description": "Detailed text",
                                    "summary": "Short", "eligibility": "Aged 60+"})

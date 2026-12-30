@@ -3,6 +3,7 @@
 import type {
   Message,
   QuickReplySuggestion,
+  UserMessage,
 } from "@/types/chat";
 import type { Scheme } from "@/types/types";
 import React, {
@@ -33,6 +34,8 @@ type ChatContextType = {
   hasActiveChat: boolean;
   /** Separates an automatic post-refresh resume from a real user submit. */
   consumeIsResumedTurn: (turnKey: string) => boolean;
+  /** Leaving the chat stopped this turn, so its send on return is a resume too. */
+  markTurnInterrupted: (turnKey: string) => void;
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   /**
@@ -51,6 +54,12 @@ type ChatContextType = {
   setShowQuickReplies: React.Dispatch<React.SetStateAction<boolean>>;
   draftMessage: string;
   setDraftMessage: React.Dispatch<React.SetStateAction<string>>;
+  /**
+   * The scheme the draft is about, when a message about one failed or was
+   * stopped and its words came back to edit. Drop it when other words replace them.
+   */
+  draftScheme: UserMessage["scheme"];
+  setDraftScheme: React.Dispatch<React.SetStateAction<UserMessage["scheme"]>>;
 };
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -63,18 +72,23 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const [quickReplies, setQuickReplies] = useState<QuickReplySuggestion[]>([]);
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [draftMessage, setDraftMessage] = useState("");
+  const [draftScheme, setDraftScheme] = useState<UserMessage["scheme"]>();
   const [isInitialized, setIsInitialized] = useState(false);
-  const hydratedTurnKeyRef = useRef<string | null>(null);
+  /** "<which user turn>:<its text>" */
+  const resumableTurnKeyRef = useRef<string | null>(null);
 
   /**
-   * True when turnKey is the turn restored from sessionStorage, meaning this
-   * send is ChatPage's automatic resume rather than a user action. Clears on
+   * True when turnKey is the turn restored from sessionStorage, or stopped by
+   * leaving the chat, meaning this send is ChatPage's automatic resume rather than a user action. Clears on
    * match, so an identical question asked later still counts as a real submit.
    */
   const consumeIsResumedTurn = useCallback((turnKey: string) => {
-    if (hydratedTurnKeyRef.current !== turnKey) return false;
-    hydratedTurnKeyRef.current = null;
+    if (resumableTurnKeyRef.current !== turnKey) return false;
+    resumableTurnKeyRef.current = null;
     return true;
+  }, []);
+  const markTurnInterrupted = useCallback((turnKey: string) => {
+    resumableTurnKeyRef.current = turnKey;
   }, []);
 
   useEffect(() => {
@@ -101,9 +115,9 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         // ChatPage's mount effect. A key rather than a boolean: a boolean stays
         // true for the provider's life and would mislabel a later real submit.
         const last = stored.messages[stored.messages.length - 1];
-        hydratedTurnKeyRef.current =
+        resumableTurnKeyRef.current =
           last?.type === "user"
-            ? `${stored.messages.length}:${last.text}`
+            ? `${stored.messages.filter((m) => m.type === "user").length}:${last.text}`
             : null;
       } catch (error) {
         console.error("Error loading from sessionStorage:", error);
@@ -148,6 +162,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       value={{
         hasActiveChat: messages.length > 0,
         consumeIsResumedTurn,
+        markTurnInterrupted,
         messages,
         setMessages,
         resetModalIsOpen,
@@ -162,6 +177,8 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         setShowQuickReplies,
         draftMessage,
         setDraftMessage,
+        draftScheme,
+        setDraftScheme,
       }}
     >
       {children}

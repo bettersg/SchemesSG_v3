@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import SchemeDetail from "@/components/schemes/scheme-detail";
+import { getSchemePageData } from "@/lib/scheme-page.server";
 import { getSchemeById, getSchemesForSitemap } from "@/lib/schemes.server";
 import {
   getSeoImageMetadata,
@@ -152,6 +153,7 @@ export default async function SchemePage({ params }: SchemePageProps) {
     );
   }
 
+  const pageData = await getSchemePageData(scheme);
   const canonicalUrl = `${SITE_URL}/schemes/${schemeId}`;
   const category = resolveSchemeCategory(scheme.schemeType);
   const categoryPath = category ? getCatalogCategoryPath(category) : "";
@@ -196,7 +198,7 @@ export default async function SchemePage({ params }: SchemePageProps) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <SchemeDetail scheme={scheme} />
+      <SchemeDetail scheme={scheme} {...pageData} />
     </>
   );
 }

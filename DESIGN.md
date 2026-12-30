@@ -152,6 +152,16 @@ A warm-neutral catalog with one civic-blue accent and a 10-category wayfinding p
 Ten semantic categories, each defined as a `bg / border / text` triplet:
 `Financial Assistance`, `Family & Children`, `Health & Wellbeing`, `Housing & Food`, `Education`, `Employment & Training`, `Seniors & Caregiving`, `Disability & Transport`, `Legal & Safety`, and `Community Support`. Applied via the `getSchemeCategoryChipClassName()` utility on `<CategoryTag>` and `<Tag>`. Specific backend scheme types retain their original labels while borrowing the mapped category color. These are wayfinding labels, not brand colors. They never appear as page backgrounds, gradients, or large fields.
 
+### Logo Tint: one exception for scheme pages
+A scheme page takes its header color from the agency's logo, so 800 pages built from one template are easy to tell apart. `getLogoLook()` finds up to four separate hues in the logo, most used first. The first becomes three values, set on an element as CSS variables by `logoTint()`:
+- `--tint-band`: tags that move within the page, the pinned title strip, and the flat color under a glow.
+- `--tint-strong`: the line between steps, and hover.
+- `--tint-text`: small text, icons and step numbers.
+
+**The Glow.** All the hues together make a pale glow, as soft lights that blend: `headerGlow()` behind the name, `closingGlow()` behind the search box, and `coverGlow()` in the half round behind each similar scheme. It is plain CSS, so it costs no image and no script. A logo of one color glows into the hues beside it, never further than 34 degrees. A logo with no color borrows the blue and orange of the Schemes.sg logo. Keep it pale: at full strength it reads as decoration and competes with the text.
+
+**The Our-Lightness Rule.** Only the hue comes from the logo. Lightness and strength are fixed, so text contrast never depends on the artwork (a unit test checks every pair of hues against 4.5:1). Reds get less strength because they read as an alarm first. Black, grey, missing and unreadable logos use the Schemes.sg blue for text and tags. The tint is identity, not meaning: the kind of help is still said in words, and category colors stay on chips.
+
 ### Neutral
 - **Page Background** (`#fafafa`, `--schemes-bg`): Warm off-white. The page itself.
 - **Surface** (`#ffffff`, `--schemes-surface`): Cards, inputs, popovers, elevated surfaces.
@@ -164,7 +174,7 @@ Ten semantic categories, each defined as a `bg / border / text` triplet:
 
 ### Named Rules
 
-**The Wayfinding Rule.** Color carries meaning or it doesn't appear. Civic Blue means "default primary action / link / focus." The category palette means "what kind of help this is." Amber means "pay attention" and is limited to alerts or rare strong CTAs. Anything else is neutral. No decorative color, anywhere.
+**The Wayfinding Rule.** Color carries meaning or it doesn't appear. Civic Blue means "default primary action / link / focus." The category palette means "what kind of help this is." The logo tint means "this agency" and appears only on scheme pages. Amber means "pay attention" and is limited to alerts or rare strong CTAs. Anything else is neutral. No decorative color, anywhere.
 
 **The One Accent Rule.** Civic Blue (`--schemes-blue-600`) is the default working accent on product surfaces. It carries primary buttons, link text, focus rings, and interactive markers. It should occupy ≤10% of any product screen at rest. Amber is an exception for alerts and rare strong CTAs; category chips remain wayfinding rather than general accent.
 
@@ -196,9 +206,9 @@ Ten semantic categories, each defined as a `bg / border / text` triplet:
 
 The floor is enforced centrally in `globals.css`, scoped to `:lang(zh)` and `:lang(ta)`, which `LanguageProvider` writes to `<html>` as `zh-Hans` and `ta`. Do not re-implement it with conditional classes in components. Scheme data (names, descriptions, category pills) is still English, so mark it `lang="en"`, as `CategoryTag` does: the floor tests each element's own language, so that text keeps its English size and pronunciation. Because CSS cannot clamp a computed font-size, the rule lists the sub-floor sizes explicitly, so **prefer the named type scale over arbitrary `text-[13px]` values**, or the floor silently stops covering your text.
 
-**The Tamil and Chinese Faces.** Lexend, Open Sans and DM Serif Display have no Tamil or Chinese glyphs, so every font in `layout.tsx` falls back first to "Schemes Tamil" (Noto Sans Tamil, declared in `globals.css`) and then to "Schemes Chinese" (Noto Sans SC, Open Sans's humanist companion, in `public/fonts/noto-sans-sc/noto-sans-sc.css`). Without them each platform picks its own system face (Nirmala UI on Windows sets Tamil wide), and the same label changes width from device to device. Both are self-hosted and split by `unicode-range`, so a page downloads only the slices its characters use. The Chinese stylesheet holds 90 rules, so it stays out of the bundle, which Next inlines into every page, and the language store links it only once a visitor picks Chinese. "Schemes Chinese" stops at weight 500 and weight synthesis is off for Chinese, so bold Chinese renders as Medium rather than a full bold that fills in the strokes.
+**The Tamil and Chinese Faces.** Lexend, Open Sans and DM Serif Display have no Tamil or Chinese glyphs, so every font in `layout.tsx` falls back first to "Schemes Tamil" (Noto Sans Tamil, declared in `globals.css`) and then to "Schemes Chinese" (Noto Sans SC, Open Sans's humanist companion, in `frontend/public/fonts/noto-sans-sc/noto-sans-sc.css`). Without them each platform picks its own system face (Nirmala UI on Windows sets Tamil wide), and the same label changes width from device to device. Both are self-hosted and split by `unicode-range`, so a page downloads only the slices its characters use. The Chinese stylesheet holds 90 rules, so it stays out of the bundle, which Next inlines into every page, and the language store links it only once a visitor picks Chinese. "Schemes Chinese" stops at weight 500 and weight synthesis is off for Chinese, so bold Chinese renders as Medium rather than a full bold that fills in the strokes.
 
-Two consequences worth designing around rather than fighting. A component tuned for a 10px or 11px Latin label will not hold 18px Chinese or Tamil, so chips, badges, and dense toolbars need to be checked in those languages and given room, not shrunk back. And English, Chinese and Tamil will not be the same width or height: a layout that only works when all languages occupy identical space is the wrong layout. Rows that hold several labels wrap (the chat results header) or collapse (the navbar switches to its menu whenever its tabs do not fit, measured rather than set by breakpoint). Where a label still cannot fit, it gets a short form through Lingui message context (the navbar "Contribute" tab), so the full wording stays everywhere else. `e2e/locale-layout.spec.ts` checks every language at 320 to 1280px nightly (Tamil, the widest, on pull requests) for sideways scrolling, clipped buttons and an overlapping navbar.
+Two consequences worth designing around rather than fighting. A component tuned for a 10px or 11px Latin label will not hold 18px Chinese or Tamil, so chips, badges, and dense toolbars need to be checked in those languages and given room, not shrunk back. And English, Chinese and Tamil will not be the same width or height: a layout that only works when all languages occupy identical space is the wrong layout. Rows that hold several labels wrap (the chat results header) or collapse (the navbar switches to its menu whenever its tabs do not fit, measured rather than set by breakpoint). Where a label still cannot fit, it gets a short form through Lingui message context (the navbar "Contribute" tab), so the full wording stays everywhere else. `frontend/e2e/locale-layout.spec.ts` checks every language at 320 to 1280px nightly (Tamil, the widest, on pull requests) for sideways scrolling, clipped buttons and an overlapping navbar.
 
 **Malay** is written in Latin script and needs nothing.
 
@@ -227,7 +237,7 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **Solid Amber:** `productButtonSolidAmber`. `bg --schemes-amber-400`, `text --schemes-ink`. Used only for alerts or rare strong CTAs, including form submission and deliberate flow entry.
 - **Outline Blue:** `productButtonOutlineBlue`. White surface, blue border and text. The standard secondary action.
 - **Outline Neutral:** `productButtonOutlineNeutral`. White surface, neutral border and ink. Used for cancel, clear, and low-emphasis utility actions.
-- **Focus:** Visible 2px ring in `--schemes-blue-400`, offset 2px. Always present, never `outline: none`.
+- **Focus:** Visible 2px ring in `--schemes-blue-400`, offset 2px. Always present, never `outline: none`. Scheme pages use `--schemes-blue-600`, because the ring also has to show on the logo tint.
 - **Touch Target:** Every interactive button and icon control is at least 44px high and wide on mobile.
 - **Sizes:** `productButtonCompact` (44px), `productButtonDefault` (minimum 44px), and `productButtonProminent` (minimum 48px). Names describe hierarchy and use, not arbitrary small/medium/large tiers.
 - **Responsive Labels:** Dense toolbars may use an icon-only control on mobile and reveal its text label from `sm` upward. Icon-only controls require an accessible name.
@@ -239,9 +249,9 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **State Independence:** Motion may attract attention but cannot be the sole carrier of loading, completion, or notification state.
 
 ### Chips: Category Tags
-- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem` for `CategoryTag`, `0.125rem 0.625rem` for the larger detail-page `Tag`).
+- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem`).
 - **Color:** Triplet tokens per category — `bg`, `border`, `text` from the `--schemes-category-{name}-*` family. Resolved via `getSchemeCategoryChipClassName()`.
-- **Typography:** `text-[10px]` (CategoryTag) or `text-[11px]` (Tag), `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
+- **Typography:** `text-[10px]`, `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
 - **State:** Single-state. Categories don't toggle on the chip itself; selection lives in the filter UI.
 
 ### Cards: SchemeCard
@@ -251,6 +261,21 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **Border:** Full 1px border in `--schemes-border` on all four sides. Never a left-edge stripe.
 - **Internal Padding:** `p-4` (1rem). Card content uses `gap-2` between elements for the default tight rhythm.
 - **Anatomy:** Title (Title role, Lexend 600 1.125rem), description (Body, capped to 2-3 lines), category chip row at the bottom.
+
+### Scheme Page
+Plain text on white, after Libby's title page. No panels, tabs or section menu.
+- **Header:** the logo glow behind breadcrumb, name (Lexend 40px, 28px on phones; 30px and 24px when over 60 characters) and agency. A white half round stands behind the logo, the shape behind every similar scheme's cover, and rises once as the page opens.
+- **Details first:** the summary (semibold) and the full details open the page as one block at 18px, 17px on phones, with no label. They matter most, so nothing is cut off or hidden behind "read more". A summary over about 25 words is not bold. Phones, emails and web addresses typed in the text become links. Numbered steps are joined by a line.
+- **Everything else** is 16px. Short facts are a muted 14px label with the answer beside it, ending with the month the record last changed. "Who can apply", "How to apply" and "Contact details" use the same heading as "Similar schemes", because headings are the only signposts. From tablets up, "Who can apply" sits beside "How to apply" and the contacts, across the full page width, so neither side is left empty. Contacts move under "Who can apply" when that is clearly the shorter text. More than two branches go across the page too. When details are missing, one "Not listed yet" row says which and points to the agency.
+- **Tamil:** labels sit above their answers below 1024px, because they are long single words.
+- **Sources:** a link whose text is only a number says where a fact comes from. It is a 20px blue circle, level with the text and tied to the word before it, never superscript. It opens a card with one link: the page's title underlined, its site in grey. The card floats beside the number for a mouse, and sits at the bottom of the screen for a finger. Blue because it is a link; the logo's colour marks steps.
+- **Other languages:** one line at the top says the details are in English and links to our chat, with the scheme's name typed in but not sent. The chat answers in the visitor's language.
+- **Touch:** links and tags are 44px tall unless the device has a mouse and a desktop-width screen.
+- **Beside it (1024px and up; tablets use the phone layout):** the logo tile, then "Visit website" (Solid Amber, the only filled button, naming the site it opens) with an outlined share icon button, then tags. Phones get the button and share in a pinned bottom bar. On desktop a 56px strip with the name and button takes over once the header's own button has scrolled away, so exactly one is always on screen.
+- **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar", and "How to apply" below 1024px, use the logo tint, because they move within the page. "&" and "/" are drawn as Newsreader Italic's, and so are "and" and "or" in audience tags. Screen readers still hear the words.
+- **Similar schemes:** one row of equal covers with arrows, swiped on phones. Equal, because a larger cover reads as a recommendation. Best match first, its own agency's schemes included, so logos can repeat. Only close matches appear, so the row is often short, and with none the row and its tag are left out. Never pad it.
+- **Search box:** "Not quite right for you?" ends the page with a real text box. What people type is searched for on the home page when they press the arrow or Enter. The scheme goes with it, so "similar to this but higher subsidies" works, and its name links back from above their message in the chat.
+- **Footer:** `CompactFooter`, pale and at most a quarter of a desktop screen. Other pages keep the full footer.
 
 ### Inputs / Fields
 - **Style:** White surface, 10px radius, full 1px border in `--schemes-border`, padding `0.625rem 1rem`.
@@ -291,7 +316,7 @@ The results pane carries per-dimension filter chips (location, agency) that refi
 Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px, on 32px (≥mobile-target) hit areas, muted ink with a blue-tint hover. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
 
 ### Signature Component: BulletItem
-A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in scheme detail pages for eligibility lists, supporting documents, next-step lists. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.
+A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in the landing page's scheme preview. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.
 
 ## 6. Brand / Landing Register
 
@@ -320,7 +345,8 @@ gentle movement — still restrained, never SaaS-hype, but allowed to have prese
 
 **The Serif-Is-Brand-Only Rule.** DM Serif Display lives exclusively on landing
 display headings. It never appears in the product app shell, the catalog, or the
-chat. If you see a serif inside the reading room, it's a leak — remove it.
+chat. If you see a serif inside the reading room, it's a leak — remove it. The one exception is the
+"&" and "/" in scheme page tags: drawn characters, never a font.
 
 ### Texture & Atmosphere (brand only)
 
@@ -396,7 +422,7 @@ as debt, not precedent, when extending the brand surface:
 ### Don't:
 - **Don't** use the gov.sg starchy template. No navy-and-white officialese, no dense policy paragraphs, no mandatory-looking forms.
 - **Don't** use the charity sympathy aesthetic. No stock photos of grief, no donation-CTA framing, no pity hierarchy. We are a wayfinding tool, not a fundraiser.
-- **Don't** reach for SaaS hype: no neon gradients, glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
+- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages is the one gradient), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
 - **Don't** ship identical icon-heading-text card grids. The library is not a SaaS pricing page.
 - **Don't** use `border-left` greater than 1px as a colored accent stripe on cards or callouts. Use a full border or a background tint instead.
 - **Don't** apply gradient text via `background-clip: text`. Solid color, weight contrast.

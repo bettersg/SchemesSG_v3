@@ -1,9 +1,7 @@
-import ReactMarkdown, {
-  defaultUrlTransform,
-  type Components,
-} from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import Link from "next/link";
 import { Body, Headline, Title } from "@/components/ui/typography";
+import { keepPhoneLinks } from "@/lib/link-contacts";
 import { cn } from "@/lib/utils";
 import { DocsSidebar } from "../developers/docs-sidebar";
 import { ScrollToTop } from "../shared/scroll-to-top";
@@ -21,11 +19,6 @@ const LINK =
   "font-medium text-(--schemes-blue-600) underline decoration-1 underline-offset-2 hover:decoration-2";
 
 type Section = { id: string; heading: string; body: string };
-
-// react-markdown's default sanitiser blanks tel: hrefs, which would drop the
-// 995 and 1771 links in the terms.
-const urlTransform = (url: string) =>
-  url.startsWith("tel:") ? url : defaultUrlTransform(url);
 
 export function slugify(text: string): string {
   return text
@@ -147,7 +140,7 @@ export default function LegalDocument({
                   <div className="mt-6">
                     <ReactMarkdown
                       components={components}
-                      urlTransform={urlTransform}
+                      urlTransform={keepPhoneLinks}
                     >
                       {preamble}
                     </ReactMarkdown>
@@ -167,7 +160,7 @@ export default function LegalDocument({
                 </Headline>
                 <ReactMarkdown
                   components={components}
-                  urlTransform={urlTransform}
+                  urlTransform={keepPhoneLinks}
                 >
                   {section.body}
                 </ReactMarkdown>

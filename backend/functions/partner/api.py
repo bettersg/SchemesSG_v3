@@ -36,7 +36,6 @@ from firebase_functions import https_fn, options
 from loguru import logger
 from schemes.catalog import (
     DEFAULT_LIMIT,
-    FILTER_SPECS,
     build_catalog_filters,
     list_schemes,
     normalize_filter_values,
@@ -62,9 +61,11 @@ from .serializers import (
 
 SCHEMES_COLLECTION = "schemes"
 
-# Partner list params: the shared catalog filters, updated_since and pagination.
+# Partner list params: the documented catalog filters, updated_since and pagination.
+# Named here so a filter added for our own catalog page does not widen this contract.
 # Notably no `is_warmup` and no `sort`, unlike the frontend's /catalog.
-LIST_QUERY_PARAMS = set(FILTER_SPECS) | {"updated_since", "limit", "cursor"}
+LIST_FILTERS = ("agency", "area", "category")
+LIST_QUERY_PARAMS = {*LIST_FILTERS, "updated_since", "limit", "cursor"}
 
 
 def create_firebase_manager() -> FirebaseManager:
@@ -186,7 +187,7 @@ def _handle_list(db: Any, args: Any) -> dict[str, Any]:
         raise PartnerRequestError(CURSOR_ERROR_MESSAGE)
 
     values: dict[str, list[str]] = {}
-    for filter_name in FILTER_SPECS:
+    for filter_name in LIST_FILTERS:
         raw_values = [value.strip() for value in args.getlist(filter_name) if value.strip()]
         if not raw_values:
             continue

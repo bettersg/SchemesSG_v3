@@ -3,7 +3,16 @@ import type {
   RawScheme,
   RawSchemeData,
   Scheme,
+  ScrapedDate,
 } from "@/types/types";
+
+/** Empty for a date we cannot read: one bad record must not stop the build. */
+function toIsoDate(value?: ScrapedDate): string {
+  const date = new Date(
+    typeof value === "string" ? value : (value?._seconds ?? NaN) * 1_000,
+  );
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
 
 export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   schemeType: rawData.scheme_type || [],
@@ -23,9 +32,7 @@ export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   contact: [],
   howToApply: "",
   eligibilityText: "",
-  lastUpdated: rawData.last_scraped_update
-    ? new Date(rawData.last_scraped_update._seconds * 1_000).toLocaleString()
-    : "",
+  lastUpdated: toIsoDate(rawData.last_scraped_update),
   serviceArea: "",
   status: rawData.status,
   mergedInto: rawData.merged_into,
@@ -67,13 +74,15 @@ export const mapToScheme = (rawData: RawSchemeData): Scheme => ({
     "",
 });
 
-const splitCsv = (value?: string | null): string[] | undefined => {
-  if (!value) return undefined;
-  const parts = value
+/** One list from a comma-separated string or an array. Records repeat values, so each is kept once. */
+const splitCsv = (value?: string | string[] | null): string[] | undefined => {
+  const parts = [value ?? []]
+    .flat()
+    .join(",")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  return parts.length ? parts : undefined;
+  return parts.length ? [...new Set(parts)] : undefined;
 };
 
 // "No Location" is a dataset placeholder, not a planning-area label.
@@ -122,10 +131,8 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
       return [
         {
           planningArea: cleanPlanningArea(planningAreas[0]),
-          phones: Array.isArray(raw.phone) ? raw.phone : splitCsv(raw.phone),
-          emails: cleanEmails(
-            Array.isArray(raw.email) ? raw.email : splitCsv(raw.email),
-          ),
+          phones: splitCsv(raw.phone),
+          emails: cleanEmails(splitCsv(raw.email)),
           address: Array.isArray(raw.address)
             ? raw.address[0]
             : (raw.address ?? undefined),
@@ -149,12 +156,8 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
     });
   }
 
-  const phones = splitCsv(
-    Array.isArray(raw.phone) ? raw.phone.join(",") : raw.phone,
-  );
-  const emails = cleanEmails(
-    splitCsv(Array.isArray(raw.email) ? raw.email.join(",") : raw.email),
-  );
+  const phones = splitCsv(raw.phone);
+  const emails = cleanEmails(splitCsv(raw.email));
   const address = Array.isArray(raw.address) ? raw.address[0] : raw.address;
 
   return phones || emails || address
@@ -184,7 +187,5 @@ export const mapToFullScheme = (raw: RawScheme): Scheme => ({
     (raw.service_area !== "No Service Boundaries" && raw.service_area) || "",
   status: raw.status,
   mergedInto: raw.merged_into,
-  lastUpdated: raw.last_scraped_update
-    ? new Date(raw.last_scraped_update._seconds * 1000).toLocaleString()
-    : "",
+  lastUpdated: toIsoDate(raw.last_scraped_update),
 });
