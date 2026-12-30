@@ -95,7 +95,9 @@ Use it only for the part that is missing, never in place of a rule or step you f
 - **scheme:** the official programme name. If the submitted name is generic, such as "Various services", use a name that says
   what it is.
 - **link:** the most specific live page for this scheme, and one you opened.
-- **agency:** the organisation's official name.
+- **agency:** the official name of the organisation that people apply to and contact, whose page the listing links to. When a
+  ministry owns the scheme but another agency handles it, use that agency, and name the ministry in the description. The agency,
+  logo, address and contacts all belong to the same organisation.
 - **image:** a direct link to the organisation's logo, as PNG, JPG or WebP. Never a photo, a banner, or a white logo made for
   dark backgrounds. Prefer a logo that a listed scheme of the same organisation already uses.
 - **address:** one Singapore address with its 6-digit postal code, where the service runs or the organisation is based. If the
