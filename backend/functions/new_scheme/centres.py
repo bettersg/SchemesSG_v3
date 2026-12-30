@@ -1,14 +1,16 @@
 """The centres that a scheme runs from: one line each in the Slack review form, and lists in the same order in Firestore.
 
 `address`, `phone`, `email` and `planning_area` are matched by position, as the scheme page does (buildContacts in
-frontend/src/lib/scheme-mappers.ts), so a centre with no phone or email keeps its place with an empty value."""
+frontend/src/lib/scheme-mappers.ts), so a centre with no phone or email keeps its place with an empty value.
+
+This file is copied as it is to scheme-processor/app/clients/centres.py, which deploys separately (a test compares them)."""
 
 import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Thread
 from typing import Any, Dict, List, NamedTuple, Tuple
 
-from new_scheme.onemap import PLANNING_AREAS, PlanningAreaService
+from .onemap import PLANNING_AREAS, PlanningAreaService
 
 
 NO_AREA = "No Location"
@@ -54,9 +56,9 @@ def read_centres(fields: Dict[str, Any], planning_area: Any) -> List[Centre]:
 
 
 def with_live(draft: List[Centre], live: List[Centre]) -> List[Centre]:
-    """A draft with one centre must not replace a live list by accident: the reviewer sees every live centre and removes those
-    that closed. A draft that gives several is taken as it is."""
-    if len(live) < 2 or len(draft) > 1:
+    """The draft's centres and the live ones that it leaves out, so that approving never drops one by accident. The reviewer
+    removes those that closed. Not for a draft that gives a list, even of one: that is complete (is_complete)."""
+    if len(live) < 2:
         return draft
     merged = {(_key(each.address or each.area) or str(at)): each for at, each in enumerate(live)}
     for each in draft:
@@ -64,6 +66,17 @@ def with_live(draft: List[Centre], live: List[Centre]) -> List[Centre]:
             old = merged.get(_key(each.address), Centre())
             merged[_key(each.address)] = Centre(each.address, each.phone or old.phone, each.email or old.email, each.area or old.area)
     return list(merged.values())
+
+
+def is_complete(fields: Dict[str, Any]) -> bool:
+    """A list of addresses, even with one or none in it, is every centre that should stay. Plain text is only what was found."""
+    return isinstance(fields.get("address"), list)
+
+
+def left_out(draft: List[Centre], live: List[Centre]) -> List[Centre]:
+    """The live centres that the draft doesn't have, when there are several."""
+    here = {_key(each.address or each.area) for each in draft}
+    return [each for each in live if _key(each.address or each.area) not in here] if len(live) > 1 else []
 
 
 def to_lines(centres: List[Centre]) -> Tuple[str, List[Centre]]:
@@ -123,11 +136,12 @@ def add_areas(centres: List[Centre], known: List[Centre]) -> List[Centre]:
     return [each._replace(area=each.area or areas.get(_key(each.address)) or found.get(each.address) or "") for each in centres]
 
 
-def to_fields(centres: List[Centre]) -> Dict[str, Any]:
-    """The four Firestore fields: plain text for one centre, lists in the same order for several."""
-    if len(centres) < 2:
+def to_fields(centres: List[Centre], complete: bool = False) -> Dict[str, Any]:
+    """The four Firestore fields: plain text for one centre, lists in the same order for several. `complete` gives lists in any
+    case, for a draft that must not get live centres back."""
+    if len(centres) < 2 and not complete:
         one = centres[0] if centres else Centre()
         return {"address": one.address, "phone": one.phone, "email": one.email, "planning_area": one.area or NO_AREA}
     fields: Dict[str, Any] = {name: [getattr(each, name) for each in centres] for name in ("address", "phone", "email")}
-    fields = {name: values if any(values) else "" for name, values in fields.items()}
+    fields = {name: values if any(values) or complete else "" for name, values in fields.items()}
     return {**fields, "planning_area": [each.area or NO_AREA for each in centres]}

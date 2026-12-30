@@ -3,6 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
+from app.clients.centres import Centre, left_out, to_fields
 from app.services import web_reader
 from app.services.citations import cite
 from app.services.fact_check import (
@@ -68,7 +69,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     if draft is None:
         return None
     unusable = {name for name in ("phone", "email", "image", "address", "link", "duplicate_of") if name in run.problems}
-    value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump(exclude={"evidence"}).items()}
+    value = {name: "" if name in unusable else text.strip() for name, text in draft.model_dump(exclude={"evidence", "more_centres"}).items()}
     sources = {}
     provider = value["agency"] if 2 <= len(value["agency"]) <= 90 else "the provider"
     notice = value["paused_notice"]
@@ -106,7 +107,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "centres", "running")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
@@ -142,15 +143,29 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append("web search was not available, so check that the scheme still runs")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
+    main = Centre(value["address"], value["phone"], value["email"], (run.planning_area if value["address"] else None) or "")
+    centres = [*([main] if any(main) else []), *run.centres]
+    # Never bring back an address that the draft leaves out on purpose, such as a shelter's
+    private = not draft.address.strip() or value["notes"].startswith("SAFETY")
+    if missing := left_out(centres, run.live_centres):
+        if private or draft.centres_left_out:
+            reason = draft.centres_left_out.strip().rstrip(".") or "the draft gives no address, or a public one instead"
+            to_check.append(f"{len(missing)} of the {len(run.live_centres)} live centres are left out: {reason}")
+        else:
+            centres += missing
+            kept = "; ".join(each.address or each.area for each in missing)
+            to_check.append(f"these centres come from the live listing and were not found again, so remove any that closed: {kept}")
+    contact = to_fields(centres, complete=len(run.live_centres) > 1)
     if not (value["address"] and run.planning_area):
         to_check.append("no confirmed address, so no planning area")
     return {
         "scheme_name": value["scheme"],
         "scheme_url": value["link"],
         "logo_url": value["image"] or None,
-        "planning_area": run.planning_area if value["address"] else None,
+        "planning_area": contact.pop("planning_area"),
         "llm_fields": {
-            **{k: value[k] or None for k in ("address", "phone", "email", "summary")},
+            **{k: v if isinstance(v, list) else v or None for k, v in contact.items()},  # [] says that no centre is missing
+            "summary": value["summary"] or None,
             **{k: cited[k] or None for k in PROVEN_FIELDS},
             **{k: value[k] or None for k in ("agency", "service_area", "search_booster")},
             "llm_description": value["description"] or None,

@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 
+from app.clients.centres import Centre, left_out
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
 from app.services.citations import strip
@@ -67,6 +68,8 @@ CLOSING_DATE = re.compile(
     r"[^.\n]{0,50}?\b(\d{1,2}) ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*),? (20\d\d)\b",
     re.IGNORECASE,
 )
+MAX_CENTRES = 20
+NOT_ON_ONEMAP = "OneMap can't find it; check the postal code"
 DATES_PAGE = re.compile(r"timeline|intake|(?:key|important|closing|admission)[^/]*dates", re.IGNORECASE)
 CONTACT_PATTERN = re.compile(r"[3689]\d{3} \d{4}|1[89]00 \d{3} \d{4}")
 
@@ -123,6 +126,40 @@ def pause_problem(draft: SchemeDraft, run: Research) -> str:
     if re.search(r"^\s*\d+\.\s", draft.how_to_apply, re.MULTILINE):
         return "take out the steps to join. Say who to ask, and what other help the provider names"
     return ""
+
+
+def _address_problem(address: str, run: Research) -> str:
+    if not (postal := re.search(r"\b\d{6}\b", address)):
+        return "needs a 6-digit postal code"
+    if postal.group() in run.text or any(postal.group() in str(s.get("address")) for s in run.listed.values()):
+        return ""
+    return f"postal code {postal.group()} is not on any page you opened"
+
+
+def _area(address: str, run: Research) -> Optional[str]:
+    if address not in run.areas:
+        run.areas[address] = PlanningAreaService().get_planning_area(address)
+    return run.areas[address]
+
+
+def _other_centres(draft: SchemeDraft, run: Research) -> tuple:
+    """The centres after the first whose address is on a page, without contacts that aren't, and what is wrong with the rest."""
+    centres, wrong = [], []
+    if len(draft.more_centres) > MAX_CENTRES:
+        wrong.append(f"give at most {MAX_CENTRES}; for more, give the main office and link to the provider's own list in how_to_apply")
+    for centre in draft.more_centres[:MAX_CENTRES]:
+        if problem := _address_problem(centre.address, run):
+            wrong.append(f"{centre.address}: {problem}")
+            continue
+        phones = [local_format(phone) for phone in _split(centre.phone)]
+        known = [phone for phone in phones if CONTACT_PATTERN.fullmatch(phone) and on_page(phone, run.text)]
+        emails = [email for email in _split(centre.email) if email.lower() in run.text.lower() and not is_generic_email(email)]
+        lost = [each for each in (*phones, *_split(centre.email)) if each not in (*known, *emails)]
+        wrong += [f"{each} is not on any page you opened, or is not written like 6251 4331" for each in lost]
+        if not (area := _area(centre.address, run)):
+            wrong.append(f"{centre.address}: {NOT_ON_ONEMAP}")
+        centres.append(Centre(centre.address, ", ".join(known), ", ".join(emails), area or ""))
+    return centres, "; ".join(wrong)
 
 
 def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
@@ -183,20 +220,20 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
     if draft.image and draft.image not in run.known_images and (reason := web_reader.image_problem(draft.image)):
         problems["image"] = f"can't be used: {reason}"
     run.planning_area = None
+    run.centres, wrong = _other_centres(draft, run)
+    if wrong:
+        problems["other centres"] = wrong
     if not draft.address:
         problems["address"] = (
             "is empty, so the scheme gets no planning area. Find the organisation's own office: look at its contact page, "
             "footer and annual report, then search the web"
         )
+    elif unproven := _address_problem(draft.address, run):
+        problems["address"] = unproven
+    elif not (area := _area(draft.address, run)):
+        problems["address"] = NOT_ON_ONEMAP
     else:
-        if not (postal := re.search(r"\b\d{6}\b", draft.address)):
-            problems["address"] = "needs a 6-digit postal code"
-        elif postal.group() not in run.text and not any(postal.group() in str(s.get("address")) for s in run.listed.values()):
-            problems["address"] = f"postal code {postal.group()} is not on any page you opened"
-        elif not (area := PlanningAreaService().get_planning_area(draft.address)):
-            problems["address"] = "OneMap can't find it; check the postal code"
-        else:
-            run.planning_area = area
+        run.planning_area = area
     if problem := pause_problem(draft, run):
         problems["paused"] = problem
     if draft.concern == "duplicate" and (draft.duplicate_of not in run.listed or draft.duplicate_of == run.target_id):
@@ -423,6 +460,12 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"{others}. The email field and the Enquiries line are for {run.draft.agency} only. Put another "
                 "organisation's contact in the step that needs it, with that organisation's name. If it is "
                 f"{run.draft.agency}'s, change nothing"
+            )
+        missing = left_out([Centre(run.draft.address), *run.centres], run.live_centres)
+        if missing and run.draft.address and not run.draft.centres_left_out:
+            advice["centres"] = (
+                f"the live listing also has {'; '.join(each.address or each.area for each in missing)}. Add each one that still runs "
+                "this scheme to more_centres. For the others, say why in centres_left_out"
             )
         advice["documents"] = _unopened_pdfs(run)
         if run.shared_steps:

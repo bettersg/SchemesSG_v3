@@ -219,6 +219,17 @@ def test_an_unchanged_update_keeps_every_live_centre(mocker, draft):
     assert "No planning area" not in slack.chat_postMessage.call_args.kwargs["text"]
 
 
+@pytest.mark.parametrize("address", [["3 Public Office, Singapore 760003"], []])
+def test_live_addresses_do_not_come_back_when_the_draft_is_complete(mocker, address):
+    """A correction down to one centre, or a shelter whose address must stay private."""
+    draft = {"address": address, "phone": [""] * len(address), "email": [""] * len(address)}
+    entry = {**_entry_dict(), "llm_fields": draft, "planning_area": ["YISHUN"] * len(address)}
+
+    _, saved, _ = _open_and_approve(mocker, entry, LIVE)
+
+    assert saved["address"] == (address[0] if address else "") and "Bedok" not in str(saved) and "BEDOK" not in str(saved)
+
+
 def test_a_reviewer_can_add_a_centre_and_is_told_when_it_has_no_area(mocker):
     mocker.patch("new_scheme.centres._look_up", return_value={"3 Yishun Road, Singapore 760003": "YISHUN"})
     entry = {**_entry_dict("new", None), "llm_fields": {"address": "1 Bedok Road, Singapore 460001"}, "planning_area": "BEDOK"}

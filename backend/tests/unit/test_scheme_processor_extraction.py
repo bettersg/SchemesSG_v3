@@ -131,6 +131,7 @@ def pipeline(llm, monkeypatch):
         for attr in attrs:
             setattr(stub, attr, type(attr, (Exception,), {}) if attr == "PageAttack" else lambda *a, **k: None)
         monkeypatch.setitem(sys.modules, name, stub)
+    sys.modules["app.clients.onemap"].PLANNING_AREAS = {"BEDOK", "TAMPINES"}
     return importlib.import_module("app.pipeline")
 
 

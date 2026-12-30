@@ -241,6 +241,7 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
   scheme. If so, the description, summary and how to apply start with it and give no steps, and the card has a warning at the
   top. If the draft says that the scheme is running, the card shows the notice. This is on the card only; #589 adds the field.
 - **Tables**: `web_reader.py` writes each table as rows, with merged cells repeated, so a tick keeps its row and column.
+- **Several centres**: `more_centres` holds all but the first, each checked and matched to its own planning area. An update keeps the live centres unless the draft says why not, and never brings back an address that the draft leaves out on purpose. The card and the form list every centre that approving saves
 - **Several ways to apply or kinds of applicant**: each has its own labelled bullet, and how to apply may then have 200 words
   instead of 110. The second reader walks one person of each kind through each way.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.

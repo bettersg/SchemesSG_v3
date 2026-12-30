@@ -109,7 +109,7 @@ def test_a_draft_with_one_centre_does_not_hide_the_live_ones():
     assert [each.phone for each in merged] == ["6999 0000", "", "6111 2222, 6111 3333"]
     assert with_live([other], live) == [*live, other]
     assert with_live([], live) == live
-    assert with_live(live[:2], live) == live[:2]  # a draft that gives several is taken as it is
+    assert with_live(live[:2], live) == live
     assert with_live([other], live[:1]) == [other]
 
 
@@ -132,6 +132,15 @@ def test_the_form_has_one_box_for_centres():
     assert not {"address_block", "phone_block", "email_block", "planning_area_block"} & set(boxes)
 
 
-def test_the_area_lookup_is_the_same_in_both_services():
-    copies = [BACKEND / "functions/new_scheme/onemap.py", BACKEND / "scheme-processor/app/clients/onemap.py"]
-    assert copies[0].read_text() == copies[1].read_text()
+def test_a_list_of_one_or_none_is_complete():
+    one = [Centre(AMK, "6038 4040", "", "ANG MO KIO")]
+
+    for given in (one, []):
+        fields = to_fields(given, complete=True)
+        assert centres.is_complete(fields) and read_centres(fields, fields["planning_area"]) == given
+    assert not centres.is_complete(to_fields(one)) and not centres.is_complete({})
+
+
+@pytest.mark.parametrize("name", ["onemap.py", "centres.py"])
+def test_both_services_have_the_same_copy(name):
+    assert (BACKEND / "functions/new_scheme" / name).read_text() == (BACKEND / "scheme-processor/app/clients" / name).read_text()

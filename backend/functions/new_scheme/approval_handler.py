@@ -21,7 +21,7 @@ from slack_sdk.errors import SlackApiError
 from slack_sdk.web import WebClient
 from utils.scheme_lifecycle import RETIRED_STATUS, retirement_validation_error
 
-from new_scheme.centres import add_areas, parse_lines, read_centres, to_fields, to_lines, with_live
+from new_scheme.centres import add_areas, is_complete, parse_lines, read_centres, to_fields, to_lines, with_live
 from new_scheme.new_scheme_blocks import (
     build_new_scheme_approved_message,
     build_new_scheme_rejected_message,
@@ -569,8 +569,9 @@ def get_processed_data_from_entry(entry_doc_id: str) -> Dict[str, Any]:
             return {}
 
         data = entry_doc.to_dict()
-        centres = read_centres(data.get("llm_fields") or {}, data.get("planning_area"))
-        if (data.get("typeOfRequest") or "").lower() == "update" and data.get("targetSchemeId"):
+        fields = data.get("llm_fields") or {}
+        centres = read_centres(fields, data.get("planning_area"))
+        if (data.get("typeOfRequest") or "").lower() == "update" and data.get("targetSchemeId") and not is_complete(fields):
             live = db.collection("schemes").document(data["targetSchemeId"]).get().to_dict() or {}
             centres = with_live(centres, read_centres(live, live.get("planning_area")))
 

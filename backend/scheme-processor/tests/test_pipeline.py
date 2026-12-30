@@ -62,3 +62,22 @@ def test_no_card_is_posted_when_the_draft_was_not_saved(monkeypatch):
     assert not post.called
     assert not result["success"] and "could not be saved" in result["error"]
     assert saved["pipeline_status"] == "failed"
+
+
+def test_an_update_that_the_agent_did_not_finish_keeps_the_live_centres(monkeypatch):
+    live = {"address": ["1 Bedok Road, Singapore 460001", "2 Tampines Road, Singapore 520002"], "planning_area": ["BEDOK", "TAMPINES"]}
+    saved, db = {}, MagicMock()
+    db.collection.return_value.document.return_value.get.return_value.to_dict.return_value = live
+    db.collection.return_value.document.return_value.update.side_effect = saved.update
+    post = MagicMock(return_value={"ts": "1.0"})
+    monkeypatch.setattr(pipeline, "get_firestore_client", lambda: db)
+    monkeypatch.setattr(pipeline, "scrape_url", AsyncMock(return_value={"content": "", "logo_url": None, "error": None}))
+    monkeypatch.setattr(pipeline, "research_scheme", AsyncMock(return_value=None))
+    monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_args: {})
+    monkeypatch.setattr(pipeline, "post_to_slack_for_review", post)
+
+    original = {"typeOfRequest": "update", "targetSchemeId": "scheme-1"}
+    asyncio.run(pipeline.process_scheme("doc", "Befriending", "https://charity.sg/", original))
+
+    assert saved["llm_fields"]["address"] == live["address"] and saved["planning_area"] == ["BEDOK", "TAMPINES"]
+    assert post.call_args.args[1]["planning_area"] == ["BEDOK", "TAMPINES"]  # the card shows what the form will save
