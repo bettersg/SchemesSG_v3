@@ -175,7 +175,8 @@ def parse_html(body: bytes, url: str) -> Page:
     for anchor in soup.select("a[href]"):  # keep links in the text, so a form or portal can be linked where it is named
         label, target = anchor.get_text(" ", strip=True), absolute(url, anchor["href"])
         if label and target.startswith(("http://", "https://")) and not anchor.find_parent(["nav", "header", "footer"]):
-            anchor.replace_with(f"[{label}]({target})")
+            # A bracket in the address would end the link early once a draft copies it
+            anchor.replace_with(f"[{label}]({target.replace('(', '%28').replace(')', '%29')})")
 
     title = soup.title.get_text(strip=True) if soup.title else ""
     for tag in soup(["script", "style", "noscript", "svg", "template"]):

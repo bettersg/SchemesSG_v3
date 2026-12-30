@@ -164,6 +164,28 @@ def test_the_card_asks_for_a_review_when_most_steps_were_removed():
     assert not any("were removed" in item for item in research_result.result(run)["research"]["to_check"])
 
 
+def test_an_address_with_a_stray_bracket_can_be_linked():
+    page = web_reader.parse_html(b'<main><a href="/form-editable)-final.pdf">SSA form</a></main>', "https://charity.sg/")
+    run = run_with_page(draft=SchemeDraft(**{**GOOD, "how_to_apply": f"Complete the {page.text}."}))
+    run.links = {target for target, _ in page.documents}
+
+    assert page.text == "[SSA form](https://charity.sg/form-editable%29-final.pdf)"
+    assert "how_to_apply" not in check_draft(research_checks.tidy(run.draft), run)
+
+
+@pytest.mark.parametrize(
+    ("written", "phone"),
+    [
+        ("1800 8585 885", "1800 858 5885"),
+        ("62942350, +65 6294-2350", "6294 2350, 6294 2350"),
+        ("6562 9423", "6562 9423"),  # not a country code
+        ("12345", "12345"),
+    ],
+)
+def test_phones_are_written_in_the_local_format(written, phone):
+    assert research_checks.tidy(SchemeDraft(**{**GOOD, "phone": written})).phone == phone
+
+
 def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     html = """<main>Documents<table><caption>For drivers</caption>
       <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>

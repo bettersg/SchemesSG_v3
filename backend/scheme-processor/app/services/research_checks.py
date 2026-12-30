@@ -73,6 +73,14 @@ def _split(value: str) -> List[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def _local_format(phone: str) -> str:
+    """6294 2350 or 1800 858 5885, however the page spaces it. Anything else stays as it is, for the check to reject."""
+    digits = re.sub(r"[\s-]|^\+?65(?=[\s-]?\d{4}[\s-]?\d{4}$)", "", phone)
+    if re.fullmatch(r"[3689]\d{7}", digits):
+        return f"{digits[:4]} {digits[4:]}"
+    return f"{digits[:4]} {digits[4:7]} {digits[7:]}" if re.fullmatch(r"1[89]00\d{7}", digits) else phone
+
+
 def _plain_link(match: re.Match) -> str:
     return "](" + match[1].replace("(", "%28").replace(")", "%29") + ")"
 
@@ -87,8 +95,9 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
     link = draft.link if is_address(draft.link) else ""
+    phone = ", ".join(_local_format(part) for part in _split(draft.phone))
     evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
-    return draft.model_copy(update={**spaced, **named, "link": link, "evidence": evidence})
+    return draft.model_copy(update={**spaced, **named, "link": link, "phone": phone, "evidence": evidence})
 
 
 def _link_problems(text: str, run: Research) -> List[str]:
