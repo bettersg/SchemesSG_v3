@@ -159,9 +159,9 @@ def test_the_card_asks_for_a_review_when_most_steps_were_removed():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**{**GOOD, "how_to_apply": "Step a here.\n\n1. Step b here.\n2. Lost a label?"}))
     run.unproven = {"Step a here.": "x", "Step b here.": "x"}
 
-    assert "2 lines of how to apply were removed because their proof failed; the notes list them" in research_result.result(run)["research"]["to_check"]
+    assert any("half or more of how to apply was removed" in item for item in research_result.result(run)["research"]["to_check"])
     run.unproven = {"Step a here.": "x"}
-    assert not any("were removed" in item for item in research_result.result(run)["research"]["to_check"])
+    assert not any("was removed" in item for item in research_result.result(run)["research"]["to_check"])
 
 
 def test_an_address_with_a_stray_bracket_can_be_linked():
@@ -190,6 +190,7 @@ def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
     html = """<main>Documents<table><caption>For drivers</caption>
       <tr><th rowspan=2>Document</th><th colspan=2>Type of application</th></tr><tr><th>New</th><th>Change of vehicle</th></tr>
       <tr><td>Mobility report <a href="/f.pdf">form</a></td><td>✓</td><td>✘</td></tr><tr><td>Licence | copy</td><td colspan=2>✓</td></tr></table>
+      <table><tr><td rowspan=0>Class 1</td><td>Report</td></tr><tr><td>Licence</td></tr></table>
       <table><tr><td>Menu</td></tr><tr><td>About us</td></tr></table>
       <table><tr><td><table><tr><td>Name</td><td>Call</td></tr><tr><td>Ann</td><td>6294 2350</td></tr></table></td></tr></table></main>"""
 
@@ -202,6 +203,8 @@ def test_a_table_keeps_its_rows_and_columns_with_merged_cells_repeated():
         "| Document | New | Change of vehicle |",
         "| Mobility report [form](https://charity.sg/f.pdf) | ✓ | ✘ |",
         "| Licence / copy | ✓ | ✓ |",
+        "| Class 1 | Report |",
+        "| Class 1 | Licence |",
         "Menu",
         "About us",
         "| Name | Call |",
@@ -1512,7 +1515,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
     run.pause_checks = {("Befriending", LINK, PAUSED["paused_notice"]): False}
     rejected = research_result.result(run)["research"]
-    assert rejected["paused"] is None and "the check says otherwise" in rejected["notes"]
+    assert rejected["paused"] is None and "the second check says otherwise" in str(rejected["to_check"])
 
     odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
     text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]
@@ -1538,6 +1541,7 @@ def test_an_unproven_amount_does_not_come_back_with_the_sentence_about_the_pause
     fields = research_result.result(run)["llm_fields"]
 
     assert "$500" not in fields["how_to_apply"] + fields["llm_description"]
+    assert fields["llm_description"].startswith("Example Charity says: “Befriending (Temporarily suspended)”")
     opening = "Befriending is temporarily suspended for six months."
     run.draft.description, run.unproven = f"{opening} {GOOD['description']}", {opening: "no page says six months", "Befriending is temporarily suspended.": "x"}
     assert "six months" not in research_result.result(run)["llm_fields"]["how_to_apply"]
@@ -1562,7 +1566,7 @@ def test_the_second_reader_decides_if_the_notice_is_about_this_scheme(monkeypatc
     assert result["research"]["paused"]["confirmed"] is True and "Befriending (Temporarily suspended)" in model.checked[0]
 
     result, _ = paused_run(monkeypatch, lambda line: "unsupported" if "not running now" in line else "supported")
-    assert result["research"]["paused"] is None and "the check says otherwise" in result["research"]["notes"]
+    assert result["research"]["paused"] is None and "the second check says otherwise" in str(result["research"]["to_check"])
 
 
 def test_steps_are_checked_again_once_the_scheme_turns_out_to_be_paused(monkeypatch):
@@ -1680,6 +1684,14 @@ def test_a_line_with_facts_on_two_pages_cites_both():
     marks = re.findall(r"\[(\d)\]\([^ ]+#page=(\d)", research_result.result(run)["llm_fields"]["eligibility"])
 
     assert marks == [("1", "1"), ("2", "2")]
+
+
+def test_a_short_heading_on_another_page_can_be_cited():
+    run = cited_run(eligibility="- Aged 60 or above\n- Living in Rochor")
+    run.pages[FACTS] = f"Befriending.\n{FACT_SHEET}\nBy Email"
+    run.draft.evidence[0].quote = "By Email ... Members must be 60 years old and above"
+
+    assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
 
 
 def test_every_line_from_another_page_is_cited_but_a_helpline_is_not():

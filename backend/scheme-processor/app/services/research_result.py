@@ -94,13 +94,16 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         value[name] = keep_proven("\n".join(lines), run.unproven, ask.format(provider))
         if name == "how_to_apply":
             value[name] = _relink(value[name], run.step_links)
-        if pause and name == "how_to_apply" and not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
-            opening = SENTENCE_END.split(value["description"])[0]
-            usable = SAYS_PAUSED.search(opening) and line_key(opening) not in {line_key(line) for line in run.unproven}
-            value[name] = f"{opening if usable else f'{provider} says: “{notice}”'}\n\n{value[name]}"
         if name == "how_to_apply" and "nquir" not in value[name] and (contacts := value["phone"] or value["email"]):
             value[name] += f"\n\nEnquiries: {contacts}"
         sources[name] = _source(value[name], run)
+    if pause:  # both start with it, even when the line that said so was removed
+        opening = SENTENCE_END.split(value["description"])[0]
+        if not SAYS_PAUSED.search(opening) or line_key(opening) in {line_key(line) for line in run.unproven}:
+            opening = f"{provider} says: “{notice}”"
+        for name in ("description", "how_to_apply"):
+            if not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
+                value[name] = f"{opening}\n\n{value[name]}"
     value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
     text = {name: value[name] for name in PROVEN_FIELDS}
     cited, order, no_room = cite(text, run, value["link"])
@@ -115,8 +118,6 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
-    if notice and not pause:
-        notes.append(f'The draft says that this scheme is paused ("{notice}"), but the check says otherwise. Look at the page.')
     if found := unread_notices(run):
         notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):
@@ -132,8 +133,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     ]
     for name in PROVEN_FIELDS:  # what is left can mislead, such as only the step for a lost label
         lost = [line for line in claims(getattr(draft, name)) if line in run.unproven]
-        if len(lost) > 1 and 0 < len(claims(value[name])) <= len(lost):
-            to_check.append(f"{len(lost)} lines of {name.replace('_', ' ')} were removed because their proof failed; the notes list them")
+        if 0 < len(claims(value[name])) <= len(lost):
+            to_check.append(f"half or more of {name.replace('_', ' ')} was removed because its proof failed; the notes list the lines")
+    if notice and not pause:
+        to_check.append(f'the text says that this scheme is paused ("{notice}"), but the second check says otherwise')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
     if run.search_failed:

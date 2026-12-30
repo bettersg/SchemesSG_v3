@@ -227,9 +227,9 @@ def check_quotes(run: Research) -> None:
 
 
 def _pause_claim(run: Research) -> Optional[Evidence]:
-    """The pause as a line of its own to check, once for each notice. It decides the warning on the card, so it can't depend on
-    how the rest of the text is written."""
-    if not (pause := paused(run)) or pause_key(run, pause) in run.pause_checks:
+    """The pause as a line of its own to check. It decides the warning on the card, so it can't depend on how the rest of the text
+    is written. The second reader sees its page on every try, so that it knows which steps no longer fit."""
+    if not (pause := paused(run)):
         return None
     page = plain(run.pages[pause["url"]])
     found = find_quote(page, pause["notice"], least=2)  # quoted with the words around it, which say what is paused
@@ -242,6 +242,7 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
     pause = _pause_claim(run)
+    new_pause = pause and pause_key(run, paused(run)) not in run.pause_checks
     entries = [*draft.evidence, pause] if pause else draft.evidence
     counted = about_scheme(entries, run.pages, [draft.scheme, run.name], draft.link)
     own_page = next((url for url in run.pages if same_page(url, draft.link)), "")
@@ -249,14 +250,14 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
         run.checker,
         draft.scheme,
         listing,
-        [*lines, pause.line] if pause else lines,
+        [*lines, pause.line] if new_pause else lines,
         counted,
         run.pages,
         unquoted_from=draft.link if run.first_try else "",
         was_missing=run.left_out,
         own_page=own_page,
     )
-    if pause:
+    if new_pause:
         verdict = failed.pop(pause.line, None)
         differ.pop(pause.line, None)
         rejected = bool(verdict and verdict.line and verdict.verdict == "unsupported")  # line 0: the reader left it out
@@ -295,7 +296,7 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
 async def second_read(run: Research) -> None:
     """A second model call that sees only the lines and the pages compares each line with what the page says."""
     draft, run.double_checked = run.draft, False
-    if _pause_claim(run):  # steps that passed when the scheme seemed to run may not fit a paused one
+    if (pause := paused(run)) and pause_key(run, pause) not in run.pause_checks:  # steps that passed when the scheme seemed to run may not fit a paused one
         run.proven -= {line_key(line) for line in claims(draft.how_to_apply)}
     lines = [line for line in _checked_lines(run)[0] if line not in run.unproven and line_key(line) not in run.proven]
     try:

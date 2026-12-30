@@ -200,22 +200,20 @@ def quote_parts(quote: str) -> List[str]:
     return [part.strip() for part in re.split(r"\[?\.{3}\]?|\[?…\]?", quote) if re.search(r"[^\W_]", part)]
 
 
+def find_part(page: str, part: str, least: int = 3) -> Optional[re.Match]:
+    """One part of a quote in the page, ignoring case, spacing, punctuation and Markdown marks. A part with fewer than `least`
+    words must be a whole table cell or line, such as the heading "By Email"."""
+    words = [re.escape(word) for word in re.findall(r"[^\W_]+", part)]
+    if len(words) >= least:
+        return re.search(r"[\W_]+".join(words), page, re.IGNORECASE)
+    gap = r"[^\w|\n]"  # stays in one cell and on one line
+    return re.search(rf"(?m)(?:\||^){gap}*" + f"{gap}+".join(words) + rf"{gap}*(?:\||$)", page, re.IGNORECASE)
+
+
 def find_quote(page: str, quote: str, least: int = 3) -> Optional[re.Match]:
-    """The quote in the page, ignoring case, spacing, punctuation and Markdown marks. A quote may skip text with "...".
-    Each part needs at least `least` words, or must be a whole table cell or line, such as the heading "By Email"."""
-    if len(re.findall(r"[^\W_]+", quote)) < least:
-        return None
-    first = None
-    for part in quote_parts(quote):
-        words = re.findall(r"[^\W_]+", part)
-        pattern = r"[\W_]+".join(map(re.escape, words))
-        if len(words) < least:
-            pattern = rf"(?m)(?:\||^)[^\w|\n]*{r'[^\w|\n]+'.join(map(re.escape, words))}[^\w|\n]*(?:\||$)"
-        found = re.search(pattern, page, re.IGNORECASE)
-        if not found:
-            return None
-        first = first or found
-    return first
+    """Where the quote starts in the page, or None. It may skip text with "...", and needs at least `least` words in all."""
+    parts = [find_part(page, part, least) for part in quote_parts(quote)]
+    return parts[0] if parts and all(parts) and len(re.findall(r"[^\W_]+", quote)) >= least else None
 
 
 def _closest(page: str, quote: str) -> str:

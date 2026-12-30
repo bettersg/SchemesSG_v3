@@ -139,7 +139,8 @@ def _write_tables(soup: BeautifulSoup) -> None:
             for cell in row(["td", "th"]):
                 while (y, x) in grid:  # taken by a merged cell from above
                     x += 1
-                down, across = (max(1, min(int(cell.get(k)), 30)) if str(cell.get(k)).isdigit() else 1 for k in ("rowspan", "colspan"))
+                down, across = (min(int(cell.get(k) or 1), 30) if str(cell.get(k) or 1).isdigit() else 1 for k in ("rowspan", "colspan"))
+                down, across = down or len(rows) - y, across or 1  # rowspan="0" means every row that is left
                 text = re.sub(r"\s+", " ", cell.get_text(" ", strip=True)).replace("|", "/")
                 grid |= {(y + j, x + i): text for j in range(down) for i in range(across)}
                 x += across
