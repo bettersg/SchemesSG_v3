@@ -120,6 +120,10 @@ follow. Social workers and public officers use the site for their clients too, s
 three may be empty. [examples.md](references/examples.md) shows the right level of detail. Read it when services in one
 listing differ, or when a check says that a field is too long.
 
+**Write what stays true whenever someone reads it.** The page may be read months later. Give full dates with the year. Never write
+"now", "not open yet", "currently closed", "for now" or "the next window is". When there is no date to give, such as a waiting list
+or a rule that holds for a time, start with when you checked: "As of December 2026, non-citizens are not being considered."
+
 - **description:** enough for the reader to decide if this is for them. Say what it is, who runs it, what people get, how it
   works, and practical facts such as when, where and cost. Two or three paragraphs, and 80 to 150 words for most schemes. Add
   bullets where there are separate things to list. Never bullets alone, and never one thin paragraph. It may draw on more than

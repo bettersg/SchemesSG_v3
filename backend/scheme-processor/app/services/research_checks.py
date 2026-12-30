@@ -4,7 +4,7 @@ They mirror the checks in the maintainers' submit script: a draft that breaks a 
 """
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 
@@ -32,6 +32,7 @@ from app.services.fact_check import (
     statement,
     unknown_amounts,
     usable_correction,
+    today,
 )
 from app.services.research_draft import (
     CLOSED,
@@ -54,7 +55,9 @@ from app.services.research_draft import (
     round_closed,
     same_page,
     same_site,
+    stale,
     steps_after_closing,
+    undated,
     unknown_contacts,
     unread_notices,
 )
@@ -88,6 +91,10 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     brackets = r"\]\((https?://[^()\s]*(?:\([^()\s]*\)[^()\s]*)+)\)"
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
+    if draft.paused_notice.strip():
+        spaced["summary"] = undated(draft.summary)
+        spaced["description"] = undated(spaced["description"])
+        named["how_to_apply"] = undated(named["how_to_apply"])
     link = draft.link if is_address(draft.link) else ""
     phone = ", ".join(local_format(part) for part in _split(draft.phone))
     evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
@@ -350,7 +357,7 @@ def closed_dates(run: Research) -> str:
     steps = run.draft.how_to_apply
     if SAYS_CLOSED.search(steps):
         return ""
-    today, passed = date.today(), []
+    checked, passed = today(), []
     for url, page in run.pages.items():
         names = [match.start() for match in re.finditer(re.escape(run.draft.scheme), page, re.IGNORECASE)]
         if not (names or same_site(url, run.draft.link)):
@@ -361,7 +368,7 @@ def closed_dates(run: Research) -> str:
             except ValueError:  # such as 31 February
                 continue
             near = same_site(url, run.draft.link) or any(abs(match.start() - at) < 1000 for at in names)
-            if near and timedelta(0) < today - day < timedelta(days=400) and f"{match[1]} {match[2]} {match[3]}" not in steps:
+            if near and timedelta(0) < checked - day < timedelta(days=400) and f"{match[1]} {match[2]} {match[3]}" not in steps:
                 passed.append(f'"{" ".join(match.group().split())}" ({url})')
     if passed:
         return (
@@ -413,6 +420,11 @@ def reminders(run: Research) -> Dict[str, str]:
         if run.left_out:  # asked once; after that the reviewer is told instead
             advice["left out"] = "; ".join(run.left_out)
         advice["dates"] = closed_dates(run) if runs else ""
+        if phrases := stale(run.draft):
+            advice["stale"] = (
+                f'"{", ".join(phrases)}" will be wrong when someone reads it later. Give full dates with the year instead. If there '
+                f'is no date to give, start the sentence with "As of {today():%B %Y},"'
+            )
         if steps_after_closing(run.draft):
             advice["closed round"] = (
                 "the draft says that a round has closed, gives no next dates and still has numbered steps. If nobody can apply now, "

@@ -2,17 +2,18 @@
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
 from app.services import web_reader
 from app.services.extraction import extract_contacts
 from app.services.fact_check import (
+    CHECKED_ON,
     Evidence,
     find_quote,
     plain,
     statement,
+    today,
 )
 from app.services.web_reader import Page
 from pydantic import BaseModel, Field
@@ -35,7 +36,7 @@ ROUND_CLOSED = re.compile(
 NEXT_ROUND = re.compile(  # what a future date must be about. "Payments will be made in January" says nothing about applying
     r"\b(?:re-?)?open(?:s|ed|ing)?\b|\bnext (?:\w+ )?(?:one|round|intake|window|applications?)\b|\bdeadlines?\b|\bclosing dates?\b"
     r"|\bappl(?:y|ications?)\b[^.\n]*\b(?:from|by|before|until)\b"
-    r"|\b(?:applications?|submissions?|rounds?|cycles?|intakes?|windows?|registrations?|enrolments?)\b[^.\n]*\b(?:starts?|begins?)\b",
+    r"|\b(?:applications?|submissions?|rounds?|cycles?|intakes?|windows?|registrations?|enrolments?)\b[^.\n]*\b(?:starts?|begins?|runs?)\b",
     re.IGNORECASE,
 )
 ALL_YEAR = re.compile(
@@ -44,6 +45,11 @@ ALL_YEAR = re.compile(
 )
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 MONTH_YEAR = re.compile(rf"\b(?:(\d{{1,2}}) )?({'|'.join(MONTHS)})[a-z]* (20\d\d)\b")
+STALE = re.compile(  # true when written, wrong once a round opens or closes
+    r"\b(?:cannot|can't) (?:apply|join) now\b|\bnot (?:open yet|yet open)\b|\b(?:open|closed|suspended|paused) (?:right )?now\b|\bnow (?:open|closed)\b"
+    r"|\bcurrently (?:open|closed|suspended|paused|not)\b|\bfor now\b|\bat the moment\b|\bthe next (?:window|round|intake) is\b",
+    re.IGNORECASE,
+)
 SAYS_PAUSED = re.compile(
     r"suspend|cancel|\bpaus|(?:not|currently not) (?:currently )?(?:running|available|offered|operating|open)|unavailable|on hold|hiatus|temporarily closed"
     r"|\b(?:not|no longer|stopped|cannot|can't) (?:currently )?(?:be )?(?:accept|tak)|\bno new\b|fully (?:booked|subscribed)|"
@@ -219,6 +225,32 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
     return None
 
 
+def undated(text: str) -> str:
+    """Without "As of December 2026," at the start. dated() adds it back at the end, so the model can't get the month wrong."""
+    return re.sub(rf"^{CHECKED_ON.pattern},?\s*(\w)", lambda found: found[2].upper(), text, flags=re.IGNORECASE)
+
+
+def dated(text: str) -> str:
+    """A pause with the month we checked. Nobody updates the page on the day that the scheme restarts."""
+    if not SAYS_PAUSED.search(SENTENCE_END.split(text)[0]):
+        return text
+    text = undated(text)
+    if text.split()[0] in ("This", "The", "These", "It", "Its", "No", "New", "All"):
+        text = text[0].lower() + text[1:]
+    return f"As of {today():%B %Y}, {text}"
+
+
+def stale(draft: SchemeDraft) -> List[str]:
+    """Phrases that will be wrong when someone reads them later, such as "not open yet"."""
+    found = []
+    for name in ("summary", "description", "eligibility", "how_to_apply"):
+        sentences = re.split(r"(?<=[.!?])\s+|\n", getattr(draft, name))
+        if draft.paused_notice.strip() and name != "eligibility":
+            sentences = sentences[1:]  # dated() covers the first one
+        found += [match.group() for each in sentences if (match := STALE.search(each)) and not CHECKED_ON.search(each)]
+    return list(dict.fromkeys(found))
+
+
 def round_closed(draft: SchemeDraft) -> bool:
     """Whether the draft says that applications have closed, and not when people can apply next. It goes by common wording, so it
     can be wrong: never drop or block a draft on it."""
@@ -231,12 +263,12 @@ def round_closed(draft: SchemeDraft) -> bool:
         (found := ROUND_CLOSED.search(sentence)) and not re.search(r"\b(?:if|when|once|until|unless)\b", sentence[: found.start()], re.I)
         for sentence in said_in
     )
-    today = date.today()
+    checked = today()
     coming = any(
         ALL_YEAR.search(sentence)
         or NEXT_ROUND.search(sentence)
         and any(
-            (int(year), MONTHS.index(month) + 1, int(day or 31)) > (today.year, today.month, today.day)
+            (int(year), MONTHS.index(month) + 1, int(day or 31)) > (checked.year, checked.month, checked.day)
             for day, month, year in MONTH_YEAR.findall(sentence)
         )
         for sentence in [*steps, *description]

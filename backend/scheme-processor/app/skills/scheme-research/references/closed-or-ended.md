@@ -8,21 +8,23 @@
 - When pages disagree, such as a page that says suspended and a schedule that still lists it, treat it as paused. Say so in notes.
 - Start the description, the summary and how_to_apply with this, in the source's own words. "Cancelled until further notice"
   becomes "This group is cancelled until further notice." "No new referrals" becomes "This service is not taking new referrals."
-  Don't write "suspended" unless the page does.
+  Don't write "suspended" unless the page does. "As of <month year>," is added in front for you.
 - In how_to_apply, keep that sentence on a line of its own. Put who to ask and other help on the next lines, each with its proof.
 - Give no session times and no steps to join. Say who to ask, and what other help the provider names.
 - Give the notice and its page with the draft. The reviewer sees them at the top of the card.
 - A pause is not an ending: keep the listing, and the concern stays "none". If it has no restart date and is over a year old, ask
   the reviewer in notes whether to retire it.
 
-**A round has closed, but the scheme goes on.** Grants, bursaries and school intakes open again. Never write the steps as if
-people can apply now.
+**A round has closed, but the scheme goes on.** Grants, bursaries and school intakes open again. Give the dates, and let
+the reader compare them with the day they read it.
 
-- **No next dates are published:** start how_to_apply with "You cannot apply now", when the round closed, and where to check for
-  the next one. Then say briefly how the last round worked, in the past tense, and that the next may differ: "In the 2026 round,
-  businesses applied online. The next round may differ." Give no numbered steps, and no link to a form or portal for the old
-  round. "Applications are closed" followed by steps contradicts itself.
-- **The next dates are published:** give the dates first, with the year. Then give the steps, starting with "When it opens".
+- **No next dates are published:** start how_to_apply with when the round closed, and where to check for later ones: "The 2026
+  round closed on 13 July 2026. Check the DBS Foundation website for later rounds, which may work differently." Then say briefly
+  how that round worked, in the past tense: "In the 2026 round, businesses applied online." Give no numbered steps, and no link to
+  a form or portal for the old round.
+- **Dates are published for a round that is open or still to come:** give them first, in full, and where to check for later years:
+  "Applications are accepted from 1 February to 21 May 2027. For later years, check Eden School's website." Then give the steps in
+  the normal way. The text is the same before, during and after the window.
 - **The page doesn't say that a round is closed**, only to apply when applications are open: give the steps as usual, and say so.
 - Keep who may apply and through whom, such as a child in a mainstream school who must apply through that school. A form that
   isn't for one round can stay.

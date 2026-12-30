@@ -23,11 +23,13 @@ from app.services.research_draft import (
     SENTENCE_END,
     Research,
     bad_links,
+    dated,
     local_format,
     most_steps_words,
     other_emails,
     paused,
     same_page,
+    stale,
     steps_after_closing,
     unknown_contacts,
     unread_notices,
@@ -106,7 +108,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
-    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running")
+    hidden = (*PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "running", "stale", "closed round")
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
@@ -136,7 +138,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
         to_check.append("a line that says applications closed or the scheme ended was removed")
-    if steps_after_closing(draft.model_copy(update={name: value[name] for name in ("description", "how_to_apply")})):
+    final = draft.model_copy(update={name: value[name] for name in ("summary", "description", *PROVEN_FIELDS)})
+    if phrases := stale(final):
+        to_check.append(f'"{", ".join(phrases)}" will go out of date; give the dates, or say when it was checked')
+    if steps_after_closing(final):
         to_check.append("the text says that applications are closed, but also gives steps to apply")
     if run.search_failed:
         to_check.append("web search was not available, so check that the scheme still runs")
@@ -144,6 +149,9 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append("eligibility and how to apply were not double-checked")
     if not (value["address"] and run.planning_area):
         to_check.append("no confirmed address, so no planning area")
+    if pause:
+        value["summary"], value["description"] = dated(value["summary"]), dated(value["description"])
+        cited["how_to_apply"] = dated(cited["how_to_apply"])
     return {
         "scheme_name": value["scheme"],
         "scheme_url": value["link"],
