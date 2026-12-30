@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile, rm } from "node:fs/promises";
+import { readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -65,6 +65,21 @@ const missing = PUBLIC_FIXTURE_SCHEME_IDS.map((id) => `/schemes/${id}`).filter(
 if (missing.length > 0) {
   throw new Error(
     `Public build did not prerender ${missing.length} scheme route(s): ${missing.join(", ")}`,
+  );
+}
+
+// Turbopack links the packages it leaves out of its bundle from here, but
+// Firebase does not upload the folder. A page that needs one works in the build
+// and then fails on the server (vercel/next.js#87737).
+const linked = await readdir(path.join(frontendRoot, ".next/node_modules")).catch(
+  (error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  },
+);
+if (linked.length > 0) {
+  throw new Error(
+    `Server code needs ${linked.join(", ")} from .next/node_modules, which is not deployed. Load the package with import(/* turbopackIgnore: true */ "...") instead.`,
   );
 }
 
