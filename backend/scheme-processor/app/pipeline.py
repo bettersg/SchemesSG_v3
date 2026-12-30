@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from app.clients.firestore import get_firestore_client, update_scheme_entry
+from app.clients.firestore import get_firestore_client, save_draft, update_scheme_entry
 from app.clients.onemap import PlanningAreaService
 from app.clients.slack_poster import post_to_slack_for_review
 from app.services.extraction import extract_contacts
@@ -185,7 +185,7 @@ async def process_scheme(
 
         # Step 5: Update Firestore
         logger.info(f"Step 5: Updating Firestore for {doc_id}")
-        update_scheme_entry(
+        save_draft(
             db,
             doc_id,
             {

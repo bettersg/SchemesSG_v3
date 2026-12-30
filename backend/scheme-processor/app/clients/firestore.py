@@ -58,6 +58,20 @@ def get_firestore_client():
         return None
 
 
+# A Firestore document holds 1 MiB in all. The raw page is kept for reference only, so it gives way to the draft beside it.
+MAX_PAGE_TEXT_BYTES = 500_000
+
+
+def save_draft(db, doc_id: str, data: dict) -> None:
+    """Save what the review form opens with. Raises when it can't, so that no card is posted for a blank form (#548)."""
+    text = (data.get("scraped_text") or "").encode()[:MAX_PAGE_TEXT_BYTES].decode(errors="ignore")
+    if not (
+        update_scheme_entry(db, doc_id, {**data, "scraped_text": text})
+        or update_scheme_entry(db, doc_id, {**data, "scraped_text": ""})
+    ):
+        raise RuntimeError("The draft could not be saved, so there is nothing to review")
+
+
 def update_scheme_entry(db, doc_id: str, data: dict) -> bool:
     """
     Update schemeEntries document.
