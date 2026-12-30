@@ -1504,7 +1504,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
     assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
 
-    run.pause_checks = {("Befriending", LINK, PAUSED["paused_notice"]): True}
+    run.pause_agrees = True
     result = research_result.result(run)
 
     assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
@@ -1513,7 +1513,7 @@ def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
     assert card["text"].startswith("PAUSED: ")
 
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
-    run.pause_checks = {("Befriending", LINK, PAUSED["paused_notice"]): False}
+    run.pause_agrees = False
     rejected = research_result.result(run)["research"]
     assert rejected["paused"] is None and "the second check says otherwise" in str(rejected["to_check"])
 
@@ -1590,7 +1590,7 @@ def test_a_verdict_that_the_second_reader_left_out_is_not_a_rejection(monkeypatc
 
     asyncio.run(research_checks.second_read(run))
 
-    assert run.pause_checks == {} and "paused" not in run.problems
+    assert run.pause_agrees is None and "paused" not in run.problems
     assert research_result.result(run)["research"]["paused"]["confirmed"] is False
 
 

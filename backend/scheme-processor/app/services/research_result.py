@@ -23,19 +23,14 @@ from app.services.research_draft import (
     SENTENCE_END,
     Research,
     bad_links,
+    local_format,
     most_steps_words,
     other_emails,
-    pause_key,
     paused,
     same_page,
     unknown_contacts,
     unread_notices,
 )
-
-
-def _toll_free(match: re.Match) -> str:
-    digits = re.sub(r"\D", "", match.group(1))
-    return f"1800 {digits[:3]} {digits[3:]}"
 
 
 def _source(text: str, run: Research) -> Optional[str]:
@@ -76,9 +71,9 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     sources = {}
     provider = value["agency"] if 2 <= len(value["agency"]) <= 90 else "the provider"
     notice = value["paused_notice"]
-    pause = paused(run)
-    agrees = run.pause_checks.get(pause_key(run, pause)) if pause else None
-    pause = {**pause, "confirmed": bool(agrees)} if pause and agrees is not False else None  # False: about something else
+    pause = paused(run) if run.pause_agrees is not False else None  # False: the notice is about something else
+    if pause:
+        pause["confirmed"] = bool(run.pause_agrees)
     for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
         value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
@@ -104,7 +99,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         for name in ("description", "how_to_apply"):
             if not SAYS_PAUSED.search(SENTENCE_END.split(value[name])[0]):
                 value[name] = f"{opening}\n\n{value[name]}"
-    value["how_to_apply"] = re.sub(r"\b1800((?:[\s-]?\d){7})\b", _toll_free, value["how_to_apply"])
+    value["how_to_apply"] = re.sub(r"\b1800(?:[\s-]?\d){7}\b", lambda found: local_format(found.group()), value["how_to_apply"])
     text = {name: value[name] for name in PROVEN_FIELDS}
     cited, order, no_room = cite(text, run, value["link"])
     notes = [value["notes"]] if value["notes"] else []

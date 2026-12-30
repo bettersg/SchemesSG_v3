@@ -111,7 +111,7 @@ class Research:
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
     disagree: Dict[str, str] = field(default_factory=dict)  # line -> what another page says instead
-    pause_checks: Dict[tuple, bool] = field(default_factory=dict)  # pause_key() -> whether the second reader agrees
+    pause_agrees: Optional[bool] = None  # whether the second reader says that this scheme is paused; None when not checked
     shared_steps: str = ""  # other listings with the same steps or application form
     closing_removed: bool = False  # a line that says applications closed failed in this or an earlier draft
     double_checked: bool = False
@@ -200,14 +200,17 @@ def paused(run: Research) -> Optional[Dict[str, Any]]:
     return None
 
 
+def local_format(phone: str) -> str:
+    """6294 2350 or 1800 858 5885, however the page spaces it. Anything else stays as it is, for the check to reject."""
+    digits = re.sub(r"[\s-]|^\+?65(?=[\s-]?\d{4}[\s-]?\d{4}$)", "", phone)
+    if re.fullmatch(r"[3689]\d{7}", digits):
+        return f"{digits[:4]} {digits[4:]}"
+    return f"{digits[:4]} {digits[4:7]} {digits[7:]}" if re.fullmatch(r"1[89]00\d{7}", digits) else phone
+
+
 def most_steps_words(steps: str) -> int:
     """How long how_to_apply may be. Labelled bullets, such as "- Schools: use Corppass", show that it differs by route or person."""
     return MAX_ROUTES_WORDS if len(re.findall(r"(?m)^- [^:\n]{2,60}: ", steps)) > 1 else MAX_STEPS_WORDS
-
-
-def pause_key(run: Research, pause: Dict[str, Any]) -> tuple:
-    """A verdict holds for one notice, on one page, about one scheme."""
-    return run.draft.scheme, pause["url"], pause["notice"]
 
 
 def pause_kind(text: str) -> set:

@@ -45,10 +45,10 @@ from app.services.research_draft import (
     address_key,
     bad_links,
     is_address,
+    local_format,
     most_steps_words,
     on_page,
     other_emails,
-    pause_key,
     pause_kind,
     paused,
     same_page,
@@ -73,14 +73,6 @@ def _split(value: str) -> List[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
-def _local_format(phone: str) -> str:
-    """6294 2350 or 1800 858 5885, however the page spaces it. Anything else stays as it is, for the check to reject."""
-    digits = re.sub(r"[\s-]|^\+?65(?=[\s-]?\d{4}[\s-]?\d{4}$)", "", phone)
-    if re.fullmatch(r"[3689]\d{7}", digits):
-        return f"{digits[:4]} {digits[4:]}"
-    return f"{digits[:4]} {digits[4:7]} {digits[7:]}" if re.fullmatch(r"1[89]00\d{7}", digits) else phone
-
-
 def _plain_link(match: re.Match) -> str:
     return "](" + match[1].replace("(", "%28").replace(")", "%29") + ")"
 
@@ -95,7 +87,7 @@ def tidy(draft: SchemeDraft) -> SchemeDraft:
     spaced = {name: re.sub(brackets, _plain_link, text) for name, text in spaced.items()}
     named = {name: name_provider(spaced[name], draft.agency, draft.scheme) for name in PROVEN_FIELDS}
     link = draft.link if is_address(draft.link) else ""
-    phone = ", ".join(_local_format(part) for part in _split(draft.phone))
+    phone = ", ".join(local_format(part) for part in _split(draft.phone))
     evidence = [item.model_copy(update={"line": strip(item.line)}) for item in draft.evidence]
     return draft.model_copy(update={**spaced, **named, "link": link, "phone": phone, "evidence": evidence})
 
@@ -242,7 +234,6 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
     draft = run.draft
     listing = f"{draft.description}\n\n{draft.eligibility}\n\n{draft.how_to_apply}"
     pause = _pause_claim(run)
-    new_pause = pause and pause_key(run, paused(run)) not in run.pause_checks
     entries = [*draft.evidence, pause] if pause else draft.evidence
     counted = about_scheme(entries, run.pages, [draft.scheme, run.name], draft.link)
     own_page = next((url for url in run.pages if same_page(url, draft.link)), "")
@@ -250,20 +241,20 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
         run.checker,
         draft.scheme,
         listing,
-        [*lines, pause.line] if new_pause else lines,
+        [*lines, pause.line] if pause else lines,
         counted,
         run.pages,
         unquoted_from=draft.link if run.first_try else "",
         was_missing=run.left_out,
         own_page=own_page,
     )
-    if new_pause:
+    if pause:
         verdict = failed.pop(pause.line, None)
         differ.pop(pause.line, None)
-        rejected = bool(verdict and verdict.line and verdict.verdict == "unsupported")  # line 0: the reader left it out
-        if rejected or not verdict:  # otherwise it stays open, and the card says that the scheme may be paused
-            run.pause_checks[pause_key(run, paused(run))] = not rejected
-        if rejected:
+        if not verdict:
+            run.pause_agrees = True
+        elif verdict.line and verdict.verdict == "unsupported":  # line 0: the reader left it out, so it stays open
+            run.pause_agrees = False
             run.problems["paused"] = f"the notice may be about something else: {verdict.reason} If so, clear paused_notice"
     run.proven |= {line_key(line) for line in lines if line not in failed}
 
@@ -295,8 +286,8 @@ async def _compare(run: Research, lines: List[str]) -> tuple:
 
 async def second_read(run: Research) -> None:
     """A second model call that sees only the lines and the pages compares each line with what the page says."""
-    draft, run.double_checked = run.draft, False
-    if (pause := paused(run)) and pause_key(run, pause) not in run.pause_checks:  # steps that passed when the scheme seemed to run may not fit a paused one
+    draft, run.double_checked, run.pause_agrees = run.draft, False, None
+    if paused(run):  # steps that passed when the scheme seemed to run may not fit a paused one
         run.proven -= {line_key(line) for line in claims(draft.how_to_apply)}
     lines = [line for line in _checked_lines(run)[0] if line not in run.unproven and line_key(line) not in run.proven]
     try:
