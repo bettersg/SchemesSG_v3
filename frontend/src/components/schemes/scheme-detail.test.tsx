@@ -358,6 +358,41 @@ describe("SchemeDetail", () => {
     expect(screen.getByText("6506 2187")).toBeVisible();
   });
 
+  it.each([
+    ["under who can apply", {}, "Who can apply"],
+    ["under how to apply when who can apply is not listed", { eligibilityText: "" }, "How to apply"],
+  ])("says once that details can change, %s", (_, missing, section) => {
+    render(page({ scheme: { ...kidneyFund, ...missing } }));
+
+    const reminder = within(factNamed(section)).getByText(/Details can change/);
+    expect(screen.getAllByText(/can change/)).toEqual([reminder]);
+    expect(factNamed(section).lastElementChild).toBe(reminder);
+    const link = within(reminder).getByRole("link", { name: /^official website ?\(opens in a new tab\)$/ });
+    expect(link).toHaveAttribute("href", kidneyFund.link);
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("says that details can change even when a scheme lists neither, or has no website", () => {
+    render(page({ scheme: { ...kidneyFund, eligibilityText: "", howToApply: "", link: "" } }));
+
+    const reminder = screen.getByText(/Details can change/);
+    expect(reminder).toHaveTextContent("Details can change. Check the official website for the latest.");
+    expect(within(reminder).queryByRole("link")).not.toBeInTheDocument();
+    expect(factNamed("Type of help").parentElement!.lastElementChild).toBe(reminder);
+  });
+
+  it("opens the official website in a new tab however its address is typed", () => {
+    render(page({ scheme: { ...kidneyFund, link: " Https://nkf.example/fund" } }));
+
+    expect(screen.getByRole("link", { name: /^official website/ })).toHaveAttribute("target", "_blank");
+  });
+
+  it("does not send people to a website that failed our last check", () => {
+    render(page({ scheme: { ...kidneyFund, status: "inactive" } }));
+
+    expect(screen.queryByText(/Details can change/)).not.toBeInTheDocument();
+  });
+
   it("does not explain the language on an English page", () => {
     render(page());
 
@@ -396,6 +431,7 @@ describe("SchemeDetail", () => {
       expect(screen.getByRole("heading", { name: kidneyFund.schemeName })).toBeVisible();
       expect(screen.getAllByRole("link", { name: /^健康/ }).length).toBeGreaterThan(0);
       expect(screen.getByText(/只有英文/)).toBeVisible();
+      expect(screen.getByRole("link", { name: /^官方网站/ })).toHaveAttribute("href", kidneyFund.link);
       expect(screen.getByRole("link", { name: /对话/ })).toHaveAttribute("href", "/#search=Kidney+Live+Donor+Support+Fund");
     } finally {
       // The saved locale is module state; leave English for other tests.

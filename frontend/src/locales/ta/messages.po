@@ -498,6 +498,11 @@ msgstr "உங்கள் நிலைமையை உங்கள் சொந
 msgid "Details"
 msgstr "விவரங்கள்"
 
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "விவரங்கள் மாறக்கூடும். சமீபத்திய தகவல்களுக்கு <0>அதிகாரப்பூர்வ இணையதளத்தைப்</0> பார்க்கவும்."
+
 #. Footer link
 #: src/components/layout/footer.tsx
 msgid "Developers"
@@ -1270,11 +1275,6 @@ msgstr "ரிவர் வேலி"
 #: src/lib/planning-area-labels.ts
 msgid "Rochor"
 msgstr "ரோச்சோர்"
-
-#. Disclaimer at the end of a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details can change, so check the agency’s website before you apply."
-msgstr "திட்ட விவரங்கள் மாறக்கூடும். விண்ணப்பிக்கும் முன் அமைப்பின் இணையதளத்தைப் பார்க்கவும்."
 
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
