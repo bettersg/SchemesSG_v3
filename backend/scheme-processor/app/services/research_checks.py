@@ -401,7 +401,7 @@ def reminders(run: Research) -> Dict[str, str]:
             advice["running"] = (
                 f"pages you opened have a notice: {found}. If one is about this scheme, it is paused, even if another page still "
                 "lists it: fill in paused_notice and paused_url, and follow references/closed-or-ended.md. If it is about "
-                "something else on that page, or one centre of several, change nothing"
+                "something else on that page, one centre of several, or one group of applicants such as non-citizens, change nothing"
             )
         for name in PROVEN_FIELDS if runs else ():
             if ASK.search(getattr(run.draft, name)):

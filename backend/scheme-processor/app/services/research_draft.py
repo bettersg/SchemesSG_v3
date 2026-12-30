@@ -78,7 +78,8 @@ class SchemeDraft(BaseModel):
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
     paused_notice: str = Field(
         default="", description="Only when this scheme isn't running now, or takes no new people until further notice: the "
-        "notice, copied exactly. Empty when it runs, and when only an application round has closed"
+        "notice, copied exactly. Empty when it runs, when only an application round has closed, and when the notice is about "
+        "one group of applicants, such as non-citizens"
     )
     paused_url: str = Field(default="", description="The page with that notice")
     notes: str = ""

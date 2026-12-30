@@ -3,7 +3,8 @@
 **The scheme is paused.** It isn't running, or it takes no new people until further notice, with or without a restart date.
 
 - Make sure that the notice is about this scheme. One page often covers several, and only one may be paused. One centre closed
-  for renovation is not a pause when the others are open.
+  for renovation is not a pause when the others are open. Nor is a notice about one group of applicants, such as "unable to
+  consider non-citizens until further notice": that is an eligibility rule, and the others still need the steps.
 - When pages disagree, such as a page that says suspended and a schedule that still lists it, treat it as paused. Say so in notes.
 - Start the description, the summary and how_to_apply with this, in the source's own words. "Cancelled until further notice"
   becomes "This group is cancelled until further notice." "No new referrals" becomes "This service is not taking new referrals."
