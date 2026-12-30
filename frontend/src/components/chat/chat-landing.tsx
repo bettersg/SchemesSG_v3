@@ -9,14 +9,14 @@ type ChatLandingProps = {
 };
 
 export default function ChatLanding({ onSubmitSuccess }: ChatLandingProps) {
-  const { draftMessage, setDraftMessage, setMessages } = useChat();
+  const { draftMessage, setDraftMessage, draftScheme, setMessages } = useChat();
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = draftMessage.trim();
     if (!trimmed) return;
     setDraftMessage(trimmed);
-    setMessages([{ type: "user", text: trimmed }]);
+    setMessages([{ type: "user", text: trimmed, scheme: draftScheme }]);
     onSubmitSuccess?.();
   };
   // Scrollable column: the content centers via my-auto when the viewport is

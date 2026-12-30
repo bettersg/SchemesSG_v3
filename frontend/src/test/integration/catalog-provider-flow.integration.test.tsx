@@ -80,6 +80,54 @@ describe("catalog provider flow", () => {
     expect(last.searchParams.getAll("area")).toEqual(["BEDOK", "TOA PAYOH"]);
   });
 
+  it("lists the schemes for an audience and an agency, and lets each be removed", async () => {
+    searchParams.current = new URLSearchParams(
+      "audience=Caregivers&agency=Community%20Support%20Agency",
+    );
+    const requested: URL[] = [];
+    server.use(
+      http.get(`${TEST_API_URL}/catalog`, ({ request }) => {
+        requested.push(new URL(request.url));
+        return HttpResponse.json({
+          data: [catalogScheme],
+          total_count: 1,
+          has_more: false,
+        });
+      }),
+    );
+
+    render(
+      <AppProviders>
+        <CatalogPageClient
+          initialCategory="All"
+          initialData={{ schemes: [], nextCursor: "", total: 0 }}
+        />
+      </AppProviders>,
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: /^Caregivers, Community Support Agency\s*\(1\)$/,
+      }),
+    ).toBeVisible();
+    const last = requested.at(-1)!;
+    expect(last.searchParams.getAll("audience")).toEqual(["Caregivers"]);
+    expect(last.searchParams.getAll("agency")).toEqual([
+      "Community Support Agency",
+    ]);
+    expect(
+      screen.getByRole("link", { name: "Remove filter: Caregivers" }),
+    ).toHaveAttribute("href", "/catalog?agency=Community+Support+Agency");
+
+    // Adding an area must not drop the filters the visitor arrived with.
+    fireEvent.click(screen.getByRole("button", { name: /planning area/ }));
+    expect(await screen.findByRole("link", { name: "Bedok" })).toHaveAttribute(
+      "href",
+      "/catalog?area=BEDOK&audience=Caregivers&agency=Community+Support+Agency",
+    );
+  });
+
   it("names the selected category in the visitor's language", async () => {
     function LanguageButtons() {
       const { setLocale } = useLanguage();

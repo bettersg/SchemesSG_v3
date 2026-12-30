@@ -45,7 +45,6 @@ export const timeout = {
   copiedResetMs: 1500,
   shareStatusResetMs: 2000,
   schemesTabPulseMs: 2200,
-  anchorSelectionLockMs: 1000,
 } as const;
 
 export const offset = {
@@ -120,13 +119,10 @@ export const viewport = {
 
 export const cssTransition = {
   allState: "transition-all duration-200",
-  borderState: "transition-[border-color] duration-200",
   chromeState: "transition-all duration-200",
   colorsState: "transition-colors duration-200",
   heightState: "transition-[height] duration-200",
   opacityState: "transition-opacity duration-200",
-  disclosureState:
-    "transition-[max-height,opacity,transform,padding] duration-200",
 } as const;
 
 /** Per-child stagger delay, used for sequential entrances. */

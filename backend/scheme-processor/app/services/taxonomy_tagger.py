@@ -9,10 +9,12 @@ extractor's drop_params=True would have dropped it silently.
 
 import json
 import os
+import re
 from typing import Any, Dict, Optional
 
 from app import taxonomy as tx
 from loguru import logger
+
 
 TAGGING_EFFORT = "medium"
 TAGGING_TIMEOUT_SECONDS = 30  # measured calls take 3-9 s; the SDK default of 600 s would stall a scheme for ten minutes
@@ -71,6 +73,12 @@ def build_system_prompt() -> str:
     return _PROMPT_TEMPLATE.format(**{f: _defs(f) for f in tx.FIELDS})
 
 
+# "[2](https://… "title")" after a fact says where it comes from. Titles and addresses can hold brackets.
+# The same pattern is in backend/functions/search/llm_projection.py, which deploys apart from this. The one in
+# citations.py needs packages that the backend's tests of this file don't have.
+CITATION = re.compile(r'\s*\[\d+\]\(https?://(?:[^\s()]|\([^\s()]*\))+(?:\s+"(?:\\.|[^"\\])*")?\)', re.IGNORECASE)
+
+
 def build_user_text(fields: Dict[str, Any]) -> str:
     """Same shape as the eval's frozen input: name, agency and the descriptive fields only."""
     parts = [f"Scheme: {fields.get('scheme') or ''}", f"Agency: {fields.get('agency') or ''}"]
@@ -86,7 +94,7 @@ def build_user_text(fields: Dict[str, Any]) -> str:
     if summary and str(summary).strip() not in (desc, llm):
         parts.append(f"Summary: {str(summary)[:600]}")
     if fields.get("eligibility"):
-        parts.append(f"Eligibility: {str(fields['eligibility'])[:1500]}")
+        parts.append(f"Eligibility: {CITATION.sub('', str(fields['eligibility']))[:1500]}")
     return "\n".join(parts)
 
 

@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import { Message } from "@/providers";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ChatScrollAnchor } from "@/components/chat/chat-scroll-anchor";
 import { MessageEntrance } from "@/components/chat/message-entrance";
 import { StreamingAssistantMessage } from "@/components/chat/streaming-assistant-message";
@@ -179,7 +180,16 @@ export default function ChatMessageList({
             </div>
           ) : (
             <div className="max-w-[min(90%,450px)] wrap-break-words rounded-2xl rounded-br-md bg-(--schemes-blue-50) px-3.5 py-2.5 text-sm leading-relaxed text-(--schemes-ink)">
-              {msg.text}
+              {msg.scheme ? (
+                <Link
+                  href={`/schemes/${msg.scheme.id}`}
+                  lang="en"
+                  className="block pb-1.5 text-xs font-semibold text-(--schemes-blue-600) underline underline-offset-2 hover:no-underline"
+                >
+                  {msg.scheme.name}
+                </Link>
+              ) : null}
+              <p>{msg.text}</p>
             </div>
           )}
         </MessageEntrance>

@@ -200,6 +200,27 @@ def test_parse_query_params_rejects_an_empty_filter_value():
         _parse_query_params(MultiDict([("area", " ")]))
 
 
+def test_catalog_filters_by_audience(mock_request, mock_https_response, mock_auth, mocker):
+    """The scheme page links to every scheme for one Audience (#577)."""
+    collection = mocker.MagicMock()
+    query = collection.where.return_value.select.return_value
+    query.stream.return_value = [
+        SimpleNamespace(id="carers", to_dict=lambda: {"scheme": "Carer Fund", "who_is_it_for": ["Caregivers"]}),
+    ]
+    manager = mocker.MagicMock()
+    manager.firestore_client.collection.return_value = collection
+    mocker.patch("schemes.catalog.create_firebase_manager", return_value=manager)
+
+    response = catalog(mock_request(method="GET", args={"audience": "Caregivers"}))
+
+    assert response.status_code == 200
+    body = json.loads(response.get_data())
+    assert [item["scheme_id"] for item in body["data"]] == ["carers"]
+    assert body["total_count"] == 1
+    sent = collection.where.call_args.kwargs["filter"]
+    assert (sent.field_path, sent.op_string, sent.value) == ("who_is_it_for", "array_contains_any", ["Caregivers"])
+
+
 def test_parse_query_params_category_lookup_is_case_insensitive():
     """Category lookup accepts any casing from the client."""
     params = _parse_query_params(MultiDict([("category", "HEALTH & WELLBEING")]))

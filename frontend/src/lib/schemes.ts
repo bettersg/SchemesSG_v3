@@ -17,9 +17,13 @@ export async function streamChat(
   callbacks: StreamCallbacks,
   sessionId?: string,
   signal?: AbortSignal,
+  schemeId?: string,
 ) {
   try {
-    const body: { message: string; sessionID?: string } = { message: query };
+    const body: { message: string; sessionID?: string; schemeID?: string } = {
+      message: query,
+      schemeID: schemeId,
+    };
     if (sessionId) {
       body.sessionID = sessionId;
     }
@@ -86,11 +90,16 @@ export async function getSchemesCategory(
 }
 
 /**
- * One catalog page. Repeated `category` / `area` values match any of them, and
- * the two filters combine: a scheme must match a category and an area.
+ * One catalog page. Repeated values of one filter match any of them, and the
+ * filters combine: a scheme must match a category and an area, for example.
  */
 export async function getCatalogSchemes(
-  filters: { categories?: string[]; areas?: string[] },
+  filters: {
+    categories?: string[];
+    areas?: string[];
+    audiences?: string[];
+    agencies?: string[];
+  },
   cursor = "",
 ): Promise<{ schemes: Scheme[]; nextCursor: string; total: number }> {
   const url = new URL(`${process.env.NEXT_PUBLIC_API_BASE_URL}/catalog`);
@@ -106,6 +115,12 @@ export async function getCatalogSchemes(
     if (area.trim()) {
       url.searchParams.append("area", area.trim());
     }
+  }
+  for (const audience of filters.audiences ?? []) {
+    url.searchParams.append("audience", audience);
+  }
+  for (const agency of filters.agencies ?? []) {
+    url.searchParams.append("agency", agency);
   }
   if (cursor) {
     url.searchParams.set("cursor", cursor);

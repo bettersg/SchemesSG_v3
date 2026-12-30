@@ -35,6 +35,17 @@
     system-ui, sans-serif;
 }
 
+/* Initials shown only when a logo takes more than two seconds to arrive. */
+@keyframes schemes-logo-waiting {
+  from {
+    opacity: 0;
+  }
+}
+
+.schemes-logo-waiting {
+  animation: schemes-logo-waiting 200ms ease-out 2s backwards;
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
@@ -63,6 +74,7 @@
   --schemes-muted-light: #b4b2a9;
   --schemes-border: #e4edf7;
   --schemes-border-neutral: #e5e7eb;
+  --schemes-tag-bg: oklch(0.955 0.005 256);
   --schemes-blue-50: #e6f1fb;
   --schemes-blue-100: #b5d4f4;
   --schemes-blue-400: #378add;

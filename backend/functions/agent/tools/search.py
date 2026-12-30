@@ -59,10 +59,12 @@ def _search_schemes_sync(
 
     # 4. Extract session_id directly from the graph state via runtime
     session_id = None
+    opened_scheme_id = None
 
     # Fallback option if session_id is stored in graph config instead of state:
     if runtime and runtime.config:
         session_id = runtime.config.get("configurable", {}).get("thread_id")
+        opened_scheme_id = runtime.config.get("configurable", {}).get("opened_scheme_id")
 
     try:
         write = get_stream_writer()
@@ -88,6 +90,7 @@ def _search_schemes_sync(
         query=query,
         requested_target=requested_target,
         session_id=session_id,  # Passes the extracted session_id here
+        exclude_scheme_id=opened_scheme_id or None,
     )
     started_at = perf_counter()
     results = model.predict_for_agent(params)

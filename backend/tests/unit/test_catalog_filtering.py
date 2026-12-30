@@ -343,3 +343,50 @@ def test_area_matches_stored_spellings_whichever_filter_fetches_candidates(filte
     result = get_filtered_results(_Collection(MIXED_CASE_DOCS), filters, fields=FIELDS)
 
     assert _ids(result) == expected
+
+
+# ------------------------------------------------------------------ audience
+
+
+AUDIENCE_DOCS = {
+    "carers": {
+        "agency": "PAVE",
+        "who_is_it_for": ["Caregivers", "Seniors"],
+        "status": "active",
+        "last_scraped_update": _ts(2),
+    },
+    "seniors": {
+        "agency": "TOUCH Community Services",
+        "who_is_it_for": ["Seniors"],
+        "status": "active",
+        "last_scraped_update": _ts(3),
+    },
+    "untagged": {"agency": "PAVE", "status": "active", "last_scraped_update": _ts(4)},
+    "dead-link": {
+        "agency": "PAVE",
+        "who_is_it_for": ["Caregivers"],
+        "status": "inactive",
+        "last_scraped_update": _ts(5),
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "filters, expected",
+    [
+        (CatalogFilters(audience=("Caregivers",)), ["carers"]),
+        (CatalogFilters(audience=("Caregivers", "Seniors")), ["seniors", "carers"]),
+        (CatalogFilters(audience=("Seniors",), agency=("PAVE",)), ["carers"]),
+        (CatalogFilters(audience=("caregivers",)), []),
+    ],
+)
+def test_audience_filter_lists_published_schemes_for_any_requested_audience(filters, expected):
+    result = get_filtered_results(
+        _Collection(AUDIENCE_DOCS),
+        filters,
+        fields=(*FIELDS, "who_is_it_for"),
+        exclude_statuses=frozenset({"inactive", "retired"}),
+    )
+
+    assert _ids(result) == expected
+    assert result.total_count == len(expected)

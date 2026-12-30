@@ -11,24 +11,25 @@ import {
   viewport,
 } from "@/lib/design-system/motion";
 
+// Their real proportions, so the rows wrap the same before and after they load.
 const featuredLogos = [
-  { name: "Channel NewsAsia", src: "/landing/featured/cna-logo.svg" },
-  { name: "Lianhe Zaobao", src: "/landing/featured/lianhe-zaobao-logo.svg" },
-  { name: "Money FM", src: "/landing/featured/moneyfm-logo.svg" },
-  { name: "Better.sg", src: "/landing/featured/bettersg-logo.svg" },
-  { name: "Sengkang Town Council", src: "/landing/featured/sengkang-logo.svg" },
-  { name: "Hatch", src: "/landing/featured/hatch-logo.png" },
+  { name: "Channel NewsAsia", src: "/landing/featured/cna-logo.svg", width: 230, height: 100 },
+  { name: "Lianhe Zaobao", src: "/landing/featured/lianhe-zaobao-logo.svg", width: 230, height: 100 },
+  { name: "Money FM", src: "/landing/featured/moneyfm-logo.svg", width: 230, height: 100 },
+  { name: "Better.sg", src: "/landing/featured/bettersg-logo.svg", width: 300, height: 75 },
+  { name: "Sengkang Town Council", src: "/landing/featured/sengkang-logo.svg", width: 230, height: 100 },
+  { name: "Hatch", src: "/landing/featured/hatch-logo.png", width: 64, height: 64 },
 ];
 
 const partnerLogos = [
   {
     name: "Singapore Association of Social Workers",
-    src: "/landing/featured/sasw.png",
+    src: "/landing/featured/sasw.png", width: 100, height: 100,
   },
-  { name: "Care Corner Singapore", src: "/landing/featured/carecorner.png" },
+  { name: "Care Corner Singapore", src: "/landing/featured/carecorner.png", width: 559, height: 294 },
   {
     name: "CareCompass",
-    src: "/landing/featured/carecompass.png",
+    src: "/landing/featured/carecompass.png", width: 120, height: 120,
     href: "https://carecompass.sg",
     showLabel: true,
   },
@@ -54,8 +55,8 @@ export function FeaturedSection() {
               key={logo.name}
               src={logo.src}
               alt={logo.name}
-              width={160}
-              height={64}
+              width={logo.width}
+              height={logo.height}
               unoptimized
               className={cn(
                 "w-auto object-contain",
@@ -77,8 +78,8 @@ export function FeaturedSection() {
                   <Image
                     src={logo.src}
                     alt={logo.name}
-                    width={72}
-                    height={28}
+                    width={logo.width}
+                    height={logo.height}
                     unoptimized
                     className={`${cssTransition.opacityState} h-7 w-auto object-contain`}
                   />
@@ -90,8 +91,8 @@ export function FeaturedSection() {
                 <Image
                   src={logo.src}
                   alt={logo.name}
-                  width={180}
-                  height={64}
+                  width={logo.width}
+                  height={logo.height}
                   unoptimized
                   className={`${cssTransition.opacityState} h-14 md:h-16 w-auto object-contain`}
                 />

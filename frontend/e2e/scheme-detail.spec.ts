@@ -8,6 +8,7 @@ import {
   interceptCatalogSchemeJourney,
   interceptSchemeDetailJourney,
 } from "./fixtures/catalog-scheme";
+import { LANDING_ANSWER, LANDING_QUERY } from "./fixtures/landing-results";
 
 test("user can open a catalog scheme and continue to its official website", async ({
   context,
@@ -39,7 +40,7 @@ test("user can open a catalog scheme and continue to its official website", asyn
   ).toBeVisible();
   await expect(schemePage.getByText(SCHEME_DETAIL.summary!)).toBeVisible();
   await expect(
-    schemePage.getByRole("heading", { name: "Who qualifies" }),
+    schemePage.getByRole("heading", { name: "Who can apply" }),
   ).toBeVisible();
   await expect(
     schemePage.getByRole("heading", { name: "How to apply" }),
@@ -69,6 +70,15 @@ test("user can open a catalog scheme and continue to its official website", asyn
       },
     ]),
   );
+
+  // The number on an audience tag is the size of the list it opens.
+  await schemePage
+    .getByRole("link", { name: /^Families with children ?, 2 schemes$/ })
+    .click();
+  await expect(schemePage).toHaveURL("/catalog?audience=Families+with+children", { timeout: 20_000 });
+  await expect(schemePage.getByRole("heading", { level: 1, name: /^Families with children ?\(2\)$/ })).toBeVisible();
+  await schemePage.getByRole("link", { name: "Remove filter: Families with children" }).click();
+  await expect(schemePage.getByRole("heading", { level: 1, name: /^All schemes ?\(4\)$/ })).toBeVisible();
 });
 
 test("an inactive scheme's page warns that its website failed our check", async ({
@@ -94,12 +104,13 @@ test("an inactive scheme's page warns that its website failed our check", async 
   expect(accessibilityScan.violations).toEqual([]);
 });
 
-test("scheme detail page shows a breadcrumb to catalog and category", async ({
+test("a scheme page always leaves a way on: breadcrumb, one button, similar schemes, search", async ({
   context,
   page,
   request,
 }) => {
-  await interceptCatalogSchemeJourney(page);
+  test.setTimeout(60_000);
+  const network = await interceptCatalogSchemeJourney(page);
   await interceptSchemeDetailJourney(context);
 
   await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
@@ -111,11 +122,15 @@ test("scheme detail page shows a breadcrumb to catalog and category", async ({
   // breadcrumb because the footer links every category on this page too.
   const rawHtml = await request.get(`/schemes/${SCHEME_DETAIL_ID}`);
   expect(rawHtml.ok()).toBe(true);
-  const serverBreadcrumb = (await rawHtml.text()).match(
+  const html = await rawHtml.text();
+  const serverBreadcrumb = html.match(
     /<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?<\/nav>/,
   )?.[0];
   expect(serverBreadcrumb).toContain('href="/catalog"');
   expect(serverBreadcrumb).toContain('href="/catalog/financial-assistance"');
+  // Links that search engines and people without JavaScript rely on.
+  expect(html).toContain('href="/schemes/family-care-fund"');
+  expect(html).toContain('href="/catalog/legal-safety"');
 
   const breadcrumb = page.getByLabel("Breadcrumb");
   const catalogLink = breadcrumb.getByRole("link", { name: "Catalogue" });
@@ -137,4 +152,69 @@ test("scheme detail page shows a breadcrumb to catalog and category", async ({
     "href",
     `/catalog/${expectedCategory}`,
   );
+
+  const similar = page.getByRole("region", { name: "Similar schemes" });
+  await expect(similar.getByRole("link", { name: /Family Care Fund/ })).toHaveAttribute(
+    "href",
+    "/schemes/family-care-fund",
+  );
+
+  // Wherever they have scrolled to, exactly one "Visit website" is on screen,
+  // and what is pinned stays under a fifth of it.
+  const scroller = page.locator("main > div").first();
+  const { height, viewport } = await scroller.evaluate((el) => ({
+    height: el.scrollHeight,
+    viewport: window.innerHeight,
+  }));
+  // Small steps first: a jump skips the moment one button hands over to the other.
+  for (let top = 0; top <= height; top += top < viewport ? 30 : viewport / 2) {
+    await scroller.evaluate((el, y) => el.scrollTo({ top: y, behavior: "instant" }), top);
+    await expect
+      .poll(() =>
+        page.getByRole("link", { name: "Visit website" }).evaluateAll(
+          (links) =>
+            links.filter((link) => {
+              const box = link.getBoundingClientRect();
+              return box.height > 0 && box.bottom > 70 && box.top < window.innerHeight;
+            }).length,
+        ),
+      )
+      .toBe(1);
+  }
+  // The pinned strip comes first in the page; the header's own button is off screen.
+  const strip = page.getByRole("link", { name: "Visit website" }).first();
+  const stripBottom = await strip.evaluate(
+    (link) => link.parentElement!.parentElement!.getBoundingClientRect().bottom,
+  );
+  expect(stripBottom / viewport).toBeLessThanOrEqual(0.2);
+
+  const accessibilityScan = await new AxeBuilder({ page })
+    .include("main")
+    .analyze();
+  expect(accessibilityScan.violations).toEqual([]);
+
+  // A similar scheme opens in place, at the top.
+  await similar.getByRole("link", { name: /Family Care Fund/ }).click();
+  await expect(page).toHaveURL("/schemes/family-care-fund", { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Family Care Fund" })).toBeInViewport();
+
+  // What they type in the search box is searched for, and only when they say so.
+  expect(network.chatRequests).toEqual([]);
+  await page.getByRole("textbox", { name: "Describe your situation" }).fill(LANDING_QUERY);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL("/", { timeout: 20_000 });
+  await expect(page.getByText(LANDING_QUERY, { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(LANDING_ANSWER, { exact: true }).filter({ visible: true })).toBeVisible();
+  expect(network.chatRequests).toHaveLength(1);
+  // The scheme goes with it, and the chat says so.
+  expect(network.chatRequests[0].body).toMatchObject({ message: LANDING_QUERY, schemeID: "family-care-fund" });
+  await expect(page.getByRole("link", { name: "Family Care Fund" }).filter({ visible: true })).toHaveAttribute("href", "/schemes/family-care-fund");
+});
+
+test("the footer's FAQ link opens About at the FAQ", async ({ context, page }) => {
+  await interceptSchemeDetailJourney(context);
+  await page.goto(`/schemes/${SCHEME_DETAIL_ID}`);
+  await page.locator("footer").getByRole("link", { name: "FAQ" }).click();
+  await expect(page).toHaveURL("/about#faq", { timeout: 20_000 });
+  await expect(page.locator("#faq")).toBeInViewport({ timeout: 20_000 });
 });

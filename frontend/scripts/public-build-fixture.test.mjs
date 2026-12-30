@@ -58,6 +58,28 @@ test("filters the catalog for server-rendered category pages", async () => {
   );
 });
 
+test("filters the catalog by audience", async () => {
+  const response = await fetch(
+    `${baseUrl}/catalog?limit=20&audience=Families%20with%20children`,
+  );
+  const payload = await response.json();
+
+  assert.deepEqual(
+    payload.data.map((item) => item.scheme_id),
+    ["bright-start-support", "family-care-fund"],
+  );
+});
+
+test("ranks the other schemes as similar", async () => {
+  const response = await fetch(`${baseUrl}/schemes/family-care-fund/similar`);
+
+  assert.deepEqual((await response.json()).data, [
+    "fixture-public-scheme",
+    "bright-start-support",
+    "daily-needs-grant",
+  ]);
+});
+
 test("rejects unsupported fixture routes", async () => {
   const response = await fetch(`${baseUrl}/agent_chat_message`);
 

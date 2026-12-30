@@ -231,7 +231,6 @@ def test_invalid_filter_value_is_restated_not_forwarded(mocker):
     spec = MagicMock()
     spec.normalize.side_effect = ValueError("Unknown category: 'healthcare'")
     mocker.patch("schemes.catalog.FILTER_SPECS", {"category": spec})
-    mocker.patch("partner.api.FILTER_SPECS", {"category": spec})
 
     with pytest.raises(PartnerRequestError) as excinfo:
         _handle_list(MagicMock(), _Args({"category": "healthcare"}))
@@ -242,9 +241,10 @@ def test_invalid_filter_value_is_restated_not_forwarded(mocker):
     assert "Unknown category" not in message
 
 
-def test_list_rejects_unknown_query_parameters():
-    with pytest.raises(PartnerRequestError, match="sort"):
-        _handle_list(MagicMock(), _Args({"sort": "name"}))
+@pytest.mark.parametrize("name", ["sort", "audience"])  # `audience` is for our own catalog page only
+def test_list_rejects_unknown_query_parameters(name):
+    with pytest.raises(PartnerRequestError, match=name):
+        _handle_list(MagicMock(), _Args({name: "Caregivers"}))
 
 
 def test_list_combines_filters_and_repeated_values(mocker):

@@ -27,10 +27,13 @@ test("user can search from the landing page and receive streamed results", async
     "I'm a single parent looking for financial assistance…",
   );
   await waitForHydration(searchInput);
-  const searchTab = page.getByRole("tab", { name: "Search schemes" });
-  await expect(searchTab).toHaveAttribute("aria-selected", "true");
+  // An empty box, and nothing sent yet.
+  await expect(searchInput).toHaveValue("");
+  expect(network.chatRequests).toEqual([]);
+  const searchTab = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Search schemes" });
+  await expect(searchTab).toHaveAttribute("aria-current", "page");
   await expect(searchTab).toHaveCSS("background-color", "rgb(250, 204, 21)");
-  await expect(page.getByRole("tab", { name: "Catalogue" })).toHaveCSS(
+  await expect(page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Catalogue" })).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );

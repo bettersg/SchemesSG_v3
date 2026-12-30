@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Maximize2, Minimize2, Search } from "lucide-react";
-import { FormEvent, KeyboardEvent, useRef } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { delay, motionPreset, transition } from "@/lib/design-system/motion";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSchemeCount } from "@/lib/scheme-count";
+import { useChat } from "@/providers";
 
 interface ChatLandingInputProps {
   query: string;
@@ -32,6 +33,7 @@ function ChatLandingInput({
 }: ChatLandingInputProps) {
   const { t } = useLingui();
   const schemeCount = useSchemeCount();
+  const { setDraftScheme } = useChat();
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Caps are multiples of the 28px line-height so a clamped textarea never cuts
@@ -43,9 +45,22 @@ function ChatLandingInput({
       expandedMaxHeight: 448,
     });
 
+  // Scheme pages link here as "/#search=Scheme+name", to ask about one in the
+  // visitor's language. It is typed in for them and not sent.
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.hash.slice(1)).get("search");
+    if (!search) return;
+    setQuery(search.slice(0, 200));
+    setDraftScheme(undefined);
+    // Read once, or "New chat" would type it in again.
+    window.history.replaceState(null, "", window.location.pathname);
+    textareaRef.current?.focus({ preventScroll: true });
+  }, [setQuery, setDraftScheme]);
+
   const handleChipClick = (prompt: string) => {
     flushSync(() => {
       setQuery(prompt);
+      setDraftScheme(undefined);
     });
   };
 

@@ -118,6 +118,9 @@ class FakeFirestore:
     def batch(self) -> FakeWriteBatch:
         return FakeWriteBatch(self)
 
+    def get_all(self, references: list[FakeDocumentReference]) -> list[FakeDocumentSnapshot]:
+        return [reference.get() for reference in references]
+
     def seed(self, collection_name: str, doc_id: str, data: dict[str, Any]) -> None:
         self._documents.setdefault(collection_name, {})[doc_id] = deepcopy(data)
 

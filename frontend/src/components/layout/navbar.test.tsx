@@ -56,7 +56,20 @@ async function renderNavbar({
 }
 
 describe("Navbar", () => {
-  it("marks no tab as current on a page that has none", async () => {
+  it("marks the page you are on, with plain links rather than links inside tabs", async () => {
+    const { probe } = await renderNavbar({ pathname: "/catalog/education", activeChat: false });
+    const menu = within(probe.parentElement!.querySelector<HTMLElement>("header nav ul")!);
+
+    expect(menu.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("aria-current")])).toEqual([
+      ["Catalogue", "page"],
+      ["Search schemes", null],
+      ["Contribute", null],
+      ["About", null],
+    ]);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it("marks only What's new as current on its own page", async () => {
     navigation.pathname = "/whats-new";
 
     render(
@@ -67,7 +80,7 @@ describe("Navbar", () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getAllByRole("tab").filter((tab) => tab.getAttribute("aria-selected") === "true")).toEqual([]);
+    expect(new Set(screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current")).map((link) => link.textContent))).toEqual(new Set(["What's new"]));
     expect(screen.getAllByRole("link", { name: "What's new" })[0]).toHaveAttribute("aria-current", "page");
   });
 

@@ -221,3 +221,36 @@ def test_schemes_cors_preflight(mock_request, mock_https_response, mock_auth, mo
 
     assert response.status_code == 204
     assert response.headers.get("Access-Control-Allow-Origin") == "http://localhost:3000"
+
+
+def test_similar_schemes_are_public_and_return_only_ranked_ids(mock_request, mock_https_response, mock_auth, mocker):
+    mocker.patch("schemes.schemes.create_firebase_manager")
+    rank = mocker.patch("schemes.schemes.similar_scheme_ids", return_value=["b", "a"])
+    request = mock_request(method="GET", headers={"Origin": "http://localhost:3000"})
+    request.path = "/scheme-1/similar"
+
+    response = schemes(request)
+
+    assert response.status_code == 200
+    assert json.loads(response.get_data()) == {"data": ["b", "a"]}
+    assert rank.call_args.args[1] == "scheme-1"
+
+
+def test_similar_schemes_failure_hides_the_cause(mock_request, mock_https_response, mock_auth, mocker):
+    mocker.patch("schemes.schemes.create_firebase_manager")
+    mocker.patch("schemes.schemes.similar_scheme_ids", side_effect=RuntimeError("index missing in project x"))
+    request = mock_request(method="GET")
+    request.path = "/scheme-1/similar"
+
+    response = schemes(request)
+
+    assert response.status_code == 500
+    assert "project x" not in response.get_data(as_text=True)
+
+
+def test_an_unknown_path_under_a_scheme_is_rejected(mock_request, mock_https_response, mock_auth, mocker):
+    mocker.patch("schemes.schemes.create_firebase_manager")
+    request = mock_request(method="GET")
+    request.path = "/scheme-1/other"
+
+    assert schemes(request).status_code == 400
