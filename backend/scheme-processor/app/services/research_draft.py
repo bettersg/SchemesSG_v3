@@ -34,7 +34,8 @@ ROUND_CLOSED = re.compile(
 )
 NEXT_ROUND = re.compile(  # what a future date must be about. "Payments will be made in January" says nothing about applying
     r"\b(?:re-?)?open(?:s|ed|ing)?\b|\bnext (?:\w+ )?(?:one|round|intake|window|applications?)\b|\bdeadlines?\b|\bclosing dates?\b"
-    r"|\bappl(?:y|ications?)\b[^.\n]*\b(?:from|by|before|until)\b|\b(?:starts?|begins?)\b",
+    r"|\bappl(?:y|ications?)\b[^.\n]*\b(?:from|by|before|until)\b"
+    r"|\b(?:applications?|submissions?|rounds?|cycles?|intakes?|windows?|registrations?|enrolments?)\b[^.\n]*\b(?:starts?|begins?)\b",
     re.IGNORECASE,
 )
 ALL_YEAR = re.compile(

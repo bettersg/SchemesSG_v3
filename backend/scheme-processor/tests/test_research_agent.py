@@ -1385,6 +1385,8 @@ STEPS = "\n\n1. Fill in the online form.\n2. Upload your payslips."
         (f"Applications for this year have not closed.{STEPS}", "", False),
         ("You cannot apply now. The 2024 round closed in March 2024.\n\nIn that round, businesses applied online.", "", False),
         (f"The last round has closed. The next one is from {NEXT_ROUND}.\n\nWhen it opens:{STEPS}", "", False),
+        (f"Applications are closed. Payments start in March {date.today().year + 1}.{STEPS}", "", True),
+        (f"Registration is closed. The course begins on 4 January {date.today().year + 1}.{STEPS}", "", True),
         (f"The grant call has closed.{STEPS}", "", True),
         (f"The 2026 grant cycle has closed.{STEPS}", "", True),
         (f"Submissions closed on 1 May 2026.{STEPS}", "", True),
