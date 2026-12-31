@@ -29,7 +29,7 @@ def test_fresh_top_ten_search_returns_ten_results(handler):
     """A count on a fresh search limits its initial result set."""
     handler.search_model.aggregate_and_rank_results.return_value = _ranked(10)
 
-    result = handler.predict_for_agent(PredictParams(query="healthcare", requested_target=10))
+    result = handler.predict_for_agent(PredictParams(queries=["healthcare"], requested_target=10))
 
     assert len(result["data"]) == 10
     assert result["requested_target"] == 10
@@ -40,7 +40,7 @@ def test_reports_shortfall_when_fewer_relevant_than_requested(handler):
     """User asked for 100, only 40 clear the relevance floor -> shortfall."""
     handler.search_model.aggregate_and_rank_results.return_value = _ranked(40)
 
-    result = handler.predict_for_agent(PredictParams(query="financial assistance", requested_target=100))
+    result = handler.predict_for_agent(PredictParams(queries=["financial assistance"], requested_target=100))
 
     assert len(result["data"]) == 40
     assert result["requested_target"] == 100
@@ -51,7 +51,7 @@ def test_no_target_is_not_a_shortfall(handler):
     """No requested count -> returning whatever is relevant is never a shortfall."""
     handler.search_model.aggregate_and_rank_results.return_value = _ranked(7)
 
-    result = handler.predict_for_agent(PredictParams(query="help with bills"))
+    result = handler.predict_for_agent(PredictParams(queries=["help with bills"]))
 
     assert len(result["data"]) == 7
     assert result["shortfall"] is False

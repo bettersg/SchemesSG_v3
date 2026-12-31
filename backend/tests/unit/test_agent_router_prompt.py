@@ -22,6 +22,13 @@ def test_router_prompt_preserves_cards_for_fresh_searches():
     assert "without replacing the full search result cards" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
+def test_router_prompt_searches_every_need_in_one_call():
+    # The cards keep only the last search, so a second one hid the first need's schemes (#501).
+    assert "Call search_schemes once per message, with one query for each" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "multiple times (for example twice)" not in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "the right centre depends on their address and ask for their town" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
 def test_router_prompt_keeps_cards_in_sync_for_user_requested_refinements():
     assert "current message asks you to narrow, shortlist, rank" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "you MUST call filter_rerank_by_directive in the same turn" in ROUTER_AGENT_SYSTEM_TEMPLATE

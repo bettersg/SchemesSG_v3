@@ -1,5 +1,8 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
+from itertools import zip_longest
 from time import perf_counter
 from typing import Any
 from uuid import uuid1
@@ -9,7 +12,7 @@ from integrations import FirebaseManager
 from loguru import logger
 from utils.latency import log_elapsed
 
-from .retriever import SearchModel
+from .retriever import MIXED_CEILING, SAFETY_CEILING, SearchModel
 from .types import PredictParams
 
 
@@ -68,25 +71,36 @@ class QueryHandler:
     def predict_for_agent(self, params: PredictParams) -> dict[str, Any]:
         """Method to be called by agent for search tool.
 
+        Runs the queries side by side and takes the best of each in turn, so
+        every need has a scheme near the top.
+
         Returns up to the user's requested count of relevant schemes (the
         relevance floor always wins, so we never pad below it), and flags a
         shortfall when fewer relevant schemes exist than the user asked for so
         the agent can explain the gap.
         """
 
-        final_results = self.search_model.aggregate_and_rank_results(
-            params.query,
-            params.similarity_threshold,
-            params.requested_target,
+        search = partial(
+            self.search_model.aggregate_and_rank_results,
+            threshold=params.similarity_threshold,
+            requested_target=params.requested_target,
             trace_id=params.session_id,
             exclude_scheme_id=params.exclude_scheme_id,
         )
+        with ThreadPoolExecutor(len(params.queries)) as pool:
+            rankings = [ranked.to_dict(orient="records") for ranked in pool.map(search, params.queries)]
+
+        mixed: dict[str, dict[str, Any]] = {}
+        for turn in zip_longest(*rankings):
+            for scheme in filter(None, turn):
+                mixed.setdefault(scheme["scheme_id"], scheme)
+        ceiling = MIXED_CEILING if len(params.queries) > 1 else SAFETY_CEILING
+        results_dict = list(mixed.values())[: params.requested_target][:ceiling]
 
         session_id = params.session_id if params.session_id else str(uuid1())
-        results_dict = final_results.to_dict(orient="records")
 
         started_at = perf_counter()
-        doc_id = self.save_llm_query(params.query, session_id, results_dict)
+        doc_id = self.save_llm_query(params.query_text, session_id, results_dict)
         log_elapsed(logger, session_id, "query_persistence", started_at, result_count=len(results_dict))
 
         shortfall = params.requested_target is not None and len(results_dict) < params.requested_target
