@@ -95,12 +95,14 @@ uv run --frozen python scripts/run_town_search_eval.py score scripts/benchmark_o
   side three times, because the agent words its searches differently each time.
 - `score` ranks the recorded searches with the search code in the checkout and marks the first five schemes:
   **right**, **partly** (helps a little or some people), **elsewhere** (right kind of help, too far away) or
-  **wrong need**. Runs of the same commit count together.
+  **wrong need**. Runs of the same commit count together. With two commits, it also lists the best schemes that lost
+  their place, because averages can hide one.
 - The questions are in `eval_cases/2026_town_search.json`: 15 needs, 28 towns, four languages, neighbourhood names,
   no town, and conversations that move to another person or place.
-- The answer key is in `eval_cases/2026_town_search_answers.json`. AI labellers wrote it from the catalogue before
-  any of these searches ran. `reach` says who can use a scheme: `everyone`, people who `travel` to one of its
-  `towns`, or `local` people there. It comes from the scheme's text, not from the area fields that search uses.
+- The answer key is in `eval_cases/2026_town_search_answers.json`. AI labellers wrote it from the catalogue, without
+  seeing any search results. `reach` says who can use a scheme: `everyone`, people who `travel` to one of its
+  `towns`, or `local` people there. They judged it from the scheme's whole entry, and were told not to trust the area
+  fields on their own, because search uses those.
 - To change `TOWN_BOOST` or `OTHER_TOWN_DROP`, choose on "half that picks the setting" and report "half that tests it".
 
 An unlabelled scheme counts as the wrong need, so label new schemes before you compare runs from different months.
