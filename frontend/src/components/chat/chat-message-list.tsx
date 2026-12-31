@@ -11,6 +11,7 @@ import { StreamStatusSteps } from "@/components/chat/stream-status-steps";
 import { SchemeUpdateNotice } from "@/components/chat/scheme-update-notice";
 import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
+import { givesOneEmergencyNumber } from "@/lib/emergency-numbers";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
 import { useReducedMotion } from "framer-motion";
@@ -30,6 +31,9 @@ const SchemesSGAvatar = () => {
     </div>
   );
 };
+
+const phoneLink =
+  "font-semibold text-(--schemes-blue-600) underline underline-offset-2 hover:no-underline";
 
 interface ChatMessageListProps {
   messages: Message[];
@@ -153,6 +157,14 @@ export default function ChatMessageList({
                 <p className="text-xs leading-relaxed text-(--schemes-muted)">
                   <Trans comment="Note under a chat answer that gives a phone number">
                     Check phone numbers on the official website before calling.
+                  </Trans>
+                </p>
+              ) : null}
+              {givesOneEmergencyNumber(msg.text) ? (
+                <p className="text-sm leading-relaxed text-(--schemes-ink-soft)">
+                  <Trans>
+                    In immediate danger, call <a href="tel:999" className={phoneLink}>999</a> for the police or{" "}
+                    <a href="tel:995" className={phoneLink}>995</a> for an ambulance or fire.
                   </Trans>
                 </p>
               ) : null}

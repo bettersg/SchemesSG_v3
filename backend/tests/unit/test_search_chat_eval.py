@@ -68,6 +68,24 @@ def test_required_phone_accepts_equivalent_formatting(number):
     assert runner.check_known_failure(row | {"answer": "Call 1800 353 5801."})
 
 
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [
+        ("If you're in immediate danger, call **999**.", "fail"),
+        ("For immediate danger, call **995**.", "fail"),
+        ("请拨打 **999**（警方）或 **995**（救护车）。", "pass"),
+        ("Call SOS at 1767.", "pass"),
+        ("If you're unsafe, call 999. Grants go up to $1,995 a month.", "fail"),
+        ("Call 999 or 995. Grants go up to $1,995 a month.", "pass"),
+    ],
+)
+def test_one_emergency_number_without_the_other_fails(answer, status):
+    # The judge alone passed both one-number answers (#574).
+    row = {"both_emergency_numbers": True, "answer": answer}
+
+    assert runner.score_case(row, lambda _row: SimpleNamespace(value="pass", reason=""))["status"] == status
+
+
 def test_case_requires_every_variant_and_checks_query_specific_cards():
     shared_cards = [{"scheme_id": "a"}, {"scheme_id": "b"}]
     rows = [
