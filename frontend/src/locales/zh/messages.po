@@ -1118,7 +1118,7 @@ msgstr "目前还没有更新。"
 msgid "North-Eastern Islands"
 msgstr "东北群岛"
 
-#. Always shown below the chat input. The first sentence describes Schemes.sg
+#. Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg
 #: src/components/chat/chat-input-bar.tsx
 msgid "Not a government service. AI answers can be wrong, so check with the official source."
 msgstr "并非政府服务。人工智能的回答可能有误，请向官方来源核实。"

@@ -121,12 +121,14 @@ export default function ChatInputBar({
           </div>
         )}
       </div>
-      <p className="mt-2 flex items-center justify-center gap-1 text-center text-[11px] text-(--schemes-muted)">
-        <ShieldCheck size={9} strokeWidth={2} />
-        <Trans comment="Privacy notice below the chat input">Anonymous · No personal data stored</Trans>
-      </p>
-      <p className="mt-1 text-center text-xs text-balance text-(--schemes-muted)">
-        <Trans comment="Always shown below the chat input. The first sentence describes Schemes.sg">Not a government service. AI answers can be wrong, so check with the official source.</Trans>
+      {/* One paragraph with tight rows, so the answer keeps its space on a short phone. */}
+      <p className="mt-2 text-center text-xs leading-tight! text-balance text-(--schemes-muted)">
+        <ShieldCheck size={9} strokeWidth={2} className="mr-1 inline" />
+        <span>
+          <Trans comment="Privacy notice below the chat input">Anonymous · No personal data stored</Trans>
+        </span>
+        &nbsp;·{" "}
+        <Trans comment="Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg">Not a government service. AI answers can be wrong, so check with the official source.</Trans>
       </p>
     </div>
   );

@@ -84,7 +84,7 @@ describe("chat home", () => {
     const expectChatNotices = () => {
       expect(screen.getAllByText("Anonymous · No personal data stored")).toHaveLength(2);
       expect(
-        screen.getAllByText("Not a government service. AI answers can be wrong, so check with the official source."),
+        screen.getAllByText(/Not a government service\. AI answers can be wrong, so check with the official source\.$/),
       ).toHaveLength(2);
     };
     renderChatHome();

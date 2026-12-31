@@ -1118,7 +1118,7 @@ msgstr "No updates to show yet."
 msgid "North-Eastern Islands"
 msgstr "North-Eastern Islands"
 
-#. Always shown below the chat input. The first sentence describes Schemes.sg
+#. Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg
 #: src/components/chat/chat-input-bar.tsx
 msgid "Not a government service. AI answers can be wrong, so check with the official source."
 msgstr "Not a government service. AI answers can be wrong, so check with the official source."

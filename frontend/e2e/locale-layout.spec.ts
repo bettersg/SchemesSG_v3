@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
+  FOLLOW_UP,
+  LANDING_ANSWER,
   LANDING_QUERY,
   interceptLandingResultsJourney,
   waitForHydration,
@@ -189,6 +191,30 @@ for (const locale of LOCALES) {
       ).toBeInViewport({ ratio: 1 });
       // A trial click fails if something covers the message box.
       await page.getByRole("textbox").click({ trial: true });
+
+      // About what a small iPhone shows with Safari's bars open.
+      await page.setViewportSize({ width: 375, height: 553 });
+      await expect(
+        page.getByText(FOLLOW_UP.label).filter({ visible: true }),
+      ).toBeVisible();
+      const answerRows = await page
+        .getByText(LANDING_ANSWER)
+        .filter({ visible: true })
+        .last()
+        .evaluate(async (answer) => {
+          // The page's height animates to its new size.
+          const main = answer.closest("main")!;
+          await Promise.all(main.getAnimations().map((a) => a.finished));
+          return (
+            answer.closest(".overflow-y-auto")!.clientHeight /
+            parseFloat(getComputedStyle(answer).lineHeight)
+          );
+        });
+      expect(
+        answerRows,
+        "rows of an answer that fit on a short phone",
+      ).toBeGreaterThanOrEqual(3);
+      await page.setViewportSize({ width, height: 800 });
       await tabs.nth(1).click();
       await expect(
         page.locator('a[href^="/schemes/"]').filter({ visible: true }).first(),
