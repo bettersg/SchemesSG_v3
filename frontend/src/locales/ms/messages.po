@@ -887,6 +887,10 @@ msgstr "Saya seorang ibu/bapa tunggal yang mencari bantuan kewangan…"
 msgid "Improved"
 msgstr "Ditambah baik"
 
+#: src/components/chat/chat-message-list.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "Jika anda dalam bahaya sekarang, hubungi <0>999</0> untuk polis atau <1>995</1> untuk ambulans atau kebakaran."
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "Adakah maklumat peribadi saya selamat?"

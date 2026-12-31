@@ -44,6 +44,13 @@ def test_router_prompt_keeps_hardship_and_figures_of_speech_out_of_crisis_mode()
     assert "this rent is killing me" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
+def test_router_prompt_gives_both_emergency_numbers_in_any_reply():
+    # A routine hotline question got only 999, or only 995 (#574).
+    assert "In any reply, crisis or not" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "Police 999 when someone is threatened or unsafe" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "SCDF 995 for an ambulance or fire" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
 def test_router_prompt_explains_messages_sent_from_a_schemes_page():
     # The key agent/scheme_page.py marks the record with.
     assert '"opened_from_scheme_page"' in ROUTER_AGENT_SYSTEM_TEMPLATE
