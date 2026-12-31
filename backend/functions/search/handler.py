@@ -80,6 +80,7 @@ class QueryHandler:
             params.requested_target,
             trace_id=params.session_id,
             exclude_scheme_id=params.exclude_scheme_id,
+            town=params.town,
         )
 
         session_id = params.session_id if params.session_id else str(uuid1())

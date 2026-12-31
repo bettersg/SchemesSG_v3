@@ -1,13 +1,22 @@
 import math
 import re
+from typing import Any
 
 import pandas as pd
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
+from utils.catalog_filtering import _as_list
 
 
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
+# How far a town moves a scheme's score, from the searches tried in #500. A bigger boost brings up the wrong kind of
+# help. A smaller drop leaves other towns in the top five, and a bigger one buries national schemes that are listed
+# under their head office's town.
+TOWN_BOOST = 0.1
+OTHER_TOWN_DROP = 0.15
+NO_PLACE = frozenset({"", "none", "no location", "no service boundaries"})
+SERVES_EVERYWHERE = re.compile(r"\s*(singapore|islandwide|worldwide)\b", re.IGNORECASE)
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -34,6 +43,21 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
         + results["bm25_score"].fillna(0) * BM25_SIMILARITY_WEIGHT
     )
     return results.sort_values("combined_scores", ascending=False)
+
+
+def town_adjustment(town: str, planning_area: Any, service_area: Any) -> float:
+    """What to add to a scheme's score for someone in `town`.
+
+    Up when either field names the town, down when the scheme is only somewhere else, and nothing when it serves
+    everywhere or says nothing about where it is. The fields are free text or lists, in any case.
+    """
+    serves = _as_list(service_area)
+    places = [place for place in (*_as_list(planning_area), *serves) if place.strip().lower() not in NO_PLACE]
+    if any(re.search(rf"\b{re.escape(town)}\b", place, re.IGNORECASE) for place in places):
+        return TOWN_BOOST
+    if not places or any(map(SERVES_EVERYWHERE.match, serves)):
+        return 0.0
+    return -OTHER_TOWN_DROP
 
 
 def compute_vec_scores(ids: list[str], distances: list[float]) -> pd.DataFrame:

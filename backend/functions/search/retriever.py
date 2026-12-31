@@ -12,7 +12,7 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import compute_vec_scores, rank_results, similar_match
+from .scorers import compute_vec_scores, rank_results, similar_match, town_adjustment
 
 
 load_dotenv(find_dotenv())
@@ -268,6 +268,7 @@ class SearchModel:
         requested_target: Optional[int] = None,
         trace_id: str | None = None,
         exclude_scheme_id: str | None = None,
+        town: str | None = None,
     ) -> pd.DataFrame:
         """
         Perform hybrid vector + BM25 retrieval, then return a relevance-driven
@@ -279,6 +280,9 @@ class SearchModel:
         never pad below `threshold` to hit the number. When no target is given,
         all above-threshold results are returned. A hard `SAFETY_CEILING` always
         applies. The result count therefore varies with the query.
+
+        `town` is a planning area. It moves schemes there up and schemes only in
+        other towns down, before `requested_target` is counted out.
         """
         if threshold is None:
             threshold = RELEVANCE_THRESHOLD
@@ -299,4 +303,13 @@ class SearchModel:
         log_elapsed(logger, trace_id, "bm25_hybrid_ranking", started_at, candidate_count=len(results))
 
         relevant = ranked[(ranked["combined_scores"] >= threshold) & (ranked["scheme_id"] != exclude_scheme_id)]
+        if town:
+            # The ceiling comes first, so that a town only reorders.
+            relevant = relevant.head(SAFETY_CEILING)
+            adjustments = [
+                town_adjustment(town, scheme.get("planning_area"), scheme.get("service_area"))
+                for scheme in relevant.to_dict(orient="records")
+            ]
+            relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)
+            relevant = relevant.sort_values("combined_scores", ascending=False)
         return relevant.head(cap)
