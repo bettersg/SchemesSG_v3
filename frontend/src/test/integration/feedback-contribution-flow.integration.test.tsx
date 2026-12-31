@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
@@ -17,8 +17,13 @@ vi.mock("@/lib/auth-gateway", () => ({
   },
 }));
 
+const query = vi.hoisted(() => ({ loading: false }));
+
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(window.location.search),
+  useSearchParams: () => {
+    if (query.loading) throw new Promise(() => {});
+    return new URLSearchParams(window.location.search);
+  },
 }));
 
 type CapturedRequest = {
@@ -62,6 +67,7 @@ describe("feedback and contribution flows", () => {
   beforeEach(() => {
     feedbackRequests = [];
     contributionRequests = [];
+    query.loading = false;
     window.history.replaceState({}, "", "/");
   });
 
@@ -78,6 +84,16 @@ describe("feedback and contribution flows", () => {
     expect(
       notice.compareDocumentPosition(screen.getAllByRole("textbox")[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("says who to call while the form is still loading", () => {
+    query.loading = true;
+    renderWithProviders(<FeedbackPage />);
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    for (const number of ["999", "995", "1771"]) {
+      expect(screen.getByRole("link", { name: number })).toHaveAttribute("href", `tel:${number}`);
+    }
   });
 
   it("submits scheme feedback with its context and announces success", async () => {
@@ -297,5 +313,26 @@ describe("feedback and contribution flows", () => {
     await waitFor(() => expect(contributionRequests).toHaveLength(1));
     expect(schemeName).toHaveValue("Community Support Grant");
     expect(schemeLink).toHaveValue("https://support.example.test/grant");
+  });
+
+  // The numbers people read are typed into each translation, and the links come from the code.
+  it("gives the right number for the police and for an ambulance or fire in every language", async () => {
+    renderWithProviders(<FeedbackPage />);
+    for (const [language, numbers] of [
+      ["zh", /999 报警，.*995 呼叫救护车或消防/],
+      ["ms", /999 untuk polis atau 995 untuk ambulans atau kebakaran/],
+      ["ta", /காவல்துறைக்கு 999, ஆம்புலன்ஸ் அல்லது தீயணைப்புக்கு 995/],
+      ["en", /999 for the police or 995 for an ambulance or fire/],
+    ] as const) {
+      localStorage.setItem("schemes-lang", language);
+      act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "schemes-lang" })));
+
+      await waitFor(() =>
+        expect(screen.getByRole("link", { name: "1771" }).parentElement).toHaveTextContent(numbers),
+      );
+      expect(
+        screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]),
+      ).toEqual([["999", "tel:999"], ["995", "tel:995"], ["1771", "tel:1771"]]);
+    }
   });
 });
