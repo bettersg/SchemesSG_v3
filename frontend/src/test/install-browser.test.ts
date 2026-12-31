@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const script = resolve(process.cwd(), "../scripts/install-browser.sh");
+const TRY = "timeout --kill-after=5s 90s npm exec -- playwright install --with-deps webkit";
 let bin: string;
 
 /** Runs the script with stand-ins for the system commands. `results` is how each try ends. */
@@ -33,9 +34,7 @@ describe("installing a browser in CI", () => {
     const { status, output, commands } = install([0]);
     expect(status).toBe(0);
     expect(output).toBe("");
-    expect(commands).toEqual([
-      expect.stringMatching(/90s npm exec -- playwright install --with-deps webkit$/),
-    ]);
+    expect(commands).toEqual([TRY]);
   });
 
   it("stops a slow try, leaves out the slow mirror and tries again", () => {
@@ -43,9 +42,15 @@ describe("installing a browser in CI", () => {
     expect(status).toBe(0);
     expect(output).toContain("::warning");
     expect(output).toContain("Try 1 of 3 to install webkit was still running after 90s");
-    const mirror = commands.findIndex((command) => command.includes("apt-mirrors.txt"));
-    expect(mirror).toBeGreaterThan(commands.indexOf("sudo pkill -x apt-get"));
-    expect(commands.slice(mirror + 1)).toEqual([expect.stringMatching(/^timeout/)]);
+    expect(commands).toEqual([
+      TRY,
+      "sudo pkill -x apt-get",
+      "sudo pidwait -x apt-get",
+      "sudo pidwait -x dpkg",
+      "sudo dpkg --configure -a",
+      "sudo sed -i /priority:1$/d /etc/apt/apt-mirrors.txt",
+      TRY,
+    ]);
   });
 
   it("ends with an error when every try fails", () => {

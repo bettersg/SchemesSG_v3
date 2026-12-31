@@ -19,6 +19,7 @@ for try in $(seq "$tries"); do
 
   # apt-get runs as root, so the timeout above can't stop it. The next try needs its lock.
   sudo pkill -x apt-get && sudo pidwait -x apt-get
+  sudo pidwait -x dpkg # it finishes unpacking on its own
   sudo dpkg --configure -a
   # Leave out the cloud mirror, and use Ubuntu's own.
   sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt
