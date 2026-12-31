@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ChatMessageList from "./chat-message-list";
@@ -160,5 +160,54 @@ describe("ChatMessageList", () => {
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText(ANY_PHRASE)).not.toBeInTheDocument();
+  });
+
+  const tableReply = [
+    "| Programme | Main support |",
+    "|---|---|",
+    "| **Work Start** | Coaching, 10~20 hours or 30~40 hours |",
+  ].join("\n");
+
+  it.each([
+    {
+      state: "streaming",
+      props: { messages: userTurn, streamingBlocks: [tableReply], isGenerating: true },
+    },
+    {
+      state: "finished",
+      props: {
+        messages: [...userTurn, { type: "bot" as const, text: tableReply }],
+        streamingBlocks: [],
+      },
+    },
+  ])("shows a Markdown table as a table in a $state reply (#527)", ({ props }) => {
+    render(
+      <I18nWrapper>
+        <ChatMessageList {...props} />
+      </I18nWrapper>,
+    );
+
+    expect(
+      within(screen.getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent),
+    ).toEqual(["Programme", "Main support"]);
+    expect(screen.getByRole("cell", { name: "Work Start" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "Coaching, 10~20 hours or 30~40 hours" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not turn a web address and the Chinese text after it into a broken link (#527)", () => {
+    const reply = "申请网址：https://example.test/apply，查询电话请看官网。";
+    render(
+      <I18nWrapper>
+        <ChatMessageList
+          messages={[...userTurn, { type: "bot", text: reply }]}
+          streamingBlocks={[]}
+        />
+      </I18nWrapper>,
+    );
+
+    expect(screen.getByText(reply)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

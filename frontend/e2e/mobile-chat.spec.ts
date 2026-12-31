@@ -8,6 +8,7 @@ import {
   interceptLandingResultsJourney,
   waitForHydration,
 } from "./fixtures/landing-results";
+import { interceptChatStreamScenarios } from "./fixtures/chat-resilience";
 import { expectLongReplyGlides } from "./fixtures/reply-motion";
 
 test("mobile navigation and chat result tabs remain usable", async ({ page }) => {
@@ -67,6 +68,64 @@ test("mobile navigation and chat result tabs remain usable", async ({ page }) =>
     scale: "css",
     stylePath: path.join(__dirname, "fixtures/visual-baseline.css"),
   });
+});
+
+test("a comparison table scrolls sideways inside the reply (#527)", async ({ page }) => {
+  const table = [
+    "Here is how the options differ:",
+    "",
+    "| Programme | Best suited for | Main support |",
+    "|---|---|---|",
+    "| **Work Start (Community Support Office)** | Jobseekers returning after a long break | Workshops, job coaching and job matching |",
+    "| **Skills Bridge (Family Assistance Board)** | Caregivers who need flexible hours | Course fees and a training allowance |",
+    "",
+    "Tell me which one fits and I can explain how to apply.",
+  ].join("\n");
+  const streamedChunks = table.match(/[^]{1,12}/g) ?? [];
+  await interceptChatStreamScenarios(page, [
+    {
+      events: [
+        ...streamedChunks.map((chunk) => ({
+          type: "text",
+          data: { blockIndex: 0, chunk },
+          delayMs: 20,
+        })),
+        { type: "done", data: {} },
+      ],
+      finish: "complete",
+    },
+  ]);
+  await page.goto("/");
+  await waitForHydration(page.getByRole("textbox"));
+  await page.getByRole("textbox").fill("Compare programmes for people returning to work");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Copy response" }).filter({ visible: true }),
+  ).toBeVisible();
+
+  const scroller = page.getByRole("region", { name: "Table" });
+  await expect(scroller.getByRole("columnheader")).toHaveText([
+    "Programme",
+    "Best suited for",
+    "Main support",
+  ]);
+  await expect(scroller.getByRole("columnheader").last()).not.toBeInViewport({ ratio: 1 });
+  await scroller.focus();
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight");
+    await expect(scroller.getByRole("columnheader").last()).toBeInViewport({ ratio: 1, timeout: 200 });
+  }).toPass({ timeout: 5000 });
+  expect(
+    await scroller.evaluate((el) => {
+      const overflowingAncestors: string[] = [];
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (node.scrollWidth > node.clientWidth) overflowingAncestors.push(node.className);
+      }
+      return overflowingAncestors;
+    }),
+  ).toEqual([]);
+  const accessibilityScan = await new AxeBuilder({ page }).include("main").analyze();
+  expect(accessibilityScan.violations).toEqual([]);
 });
 
 // Narrow screens overflow sooner, so the glide case is the common one here.
