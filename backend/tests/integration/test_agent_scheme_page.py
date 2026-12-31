@@ -87,7 +87,7 @@ def test_the_search_leaves_out_the_scheme_the_visitor_came_from_for_that_turn_on
 
     def ask_to_search(call_id):
         return AIMessage(
-            content="", tool_calls=[{"name": "search_schemes", "args": {"query": "transport"}, "id": call_id}]
+            content="", tool_calls=[{"name": "search_schemes", "args": {"queries": ["transport"]}, "id": call_id}]
         )
 
     chat.replies[:] = [ask_to_search("call-1"), AIMessage(content="Here."), ask_to_search("call-2")]
