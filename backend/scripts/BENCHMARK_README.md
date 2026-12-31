@@ -80,6 +80,31 @@ The retrieval runner mirrors the live search path in `functions/search/retriever
 and `functions/search/scorers.py`. Agent-search quality is evaluated
 end to end by `run_agent_eval.py`; it is not measured by the legacy retrieval runner.
 
+## Town search
+
+`run_town_search_eval.py` measures whether naming a town puts the right schemes first. It reads development,
+and saves nothing to Firestore. From `backend/`, with `functions/.env` set up:
+
+```bash
+uv run --frozen python scripts/run_town_search_eval.py ask scripts/benchmark_out/after-1.json
+uv run --frozen python scripts/run_town_search_eval.py score scripts/benchmark_out/before-*.json scripts/benchmark_out/after-*.json
+```
+
+- `ask` sends 147 questions to the agent in the checkout and records the text and town of its first search. For a
+  "before", copy the script and its two case files into a checkout of the other commit and run it there. Run each
+  side three times, because the agent words its searches differently each time.
+- `score` ranks the recorded searches with the search code in the checkout and marks the first five schemes:
+  **right**, **partly** (helps a little or some people), **elsewhere** (right kind of help, too far away) or
+  **wrong need**. Runs of the same commit count together.
+- The questions are in `eval_cases/2026_town_search.json`: 15 needs, 28 towns, four languages, neighbourhood names,
+  no town, and conversations that move to another person or place.
+- The answer key is in `eval_cases/2026_town_search_answers.json`. AI labellers wrote it from the catalogue before
+  any of these searches ran. `reach` says who can use a scheme: `everyone`, people who `travel` to one of its
+  `towns`, or `local` people there. It comes from the scheme's text, not from the area fields that search uses.
+- To change `TOWN_BOOST` or `OTHER_TOWN_DROP`, choose on "half that picks the setting" and report "half that tests it".
+
+An unlabelled scheme counts as the wrong need, so label new schemes before you compare runs from different months.
+
 ## Search and chat case files
 
 Use the same runner for any case file. From `backend/`, set up

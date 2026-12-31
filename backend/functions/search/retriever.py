@@ -82,7 +82,9 @@ def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str
         public_data["scheme_id"] = doc.id
         scheme_details_by_id[doc.id] = public_data
 
-    scheme_details = [scheme_details_by_id[scheme_id] for scheme_id in unique_scheme_ids if scheme_id in scheme_details_by_id]
+    scheme_details = [
+        scheme_details_by_id[scheme_id] for scheme_id in unique_scheme_ids if scheme_id in scheme_details_by_id
+    ]
     missing_scheme_ids = [scheme_id for scheme_id in unique_scheme_ids if scheme_id not in scheme_details_by_id]
 
     return scheme_details, missing_scheme_ids
@@ -308,7 +310,9 @@ class SearchModel:
             # The ceiling comes first, so that a town only reorders.
             relevant = relevant.head(SAFETY_CEILING)
             adjustments = [
-                town_adjustment(town, scheme.get("planning_area"), scheme.get("service_area"))
+                town_adjustment(
+                    town, scheme.get("planning_area"), scheme.get("service_area"), scheme.get("what_it_gives")
+                )
                 for scheme in relevant.to_dict(orient="records")
             ]
             relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)

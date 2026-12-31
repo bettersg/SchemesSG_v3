@@ -10,11 +10,10 @@ from utils.catalog_filtering import _as_list
 
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
-# How far a town moves a scheme's score, from the searches tried in #500. A bigger boost brings up the wrong kind of
-# help. A smaller drop leaves other towns in the top five, and a bigger one buries national schemes that are listed
-# under their head office's town.
+# How far a town moves a scheme's score, chosen with scripts/run_town_search_eval.py. A bigger boost brings up the wrong
+# kind of help, and a smaller drop leaves more schemes that are too far away in the first five.
 TOWN_BOOST = 0.1
-OTHER_TOWN_DROP = 0.12
+OTHER_TOWN_DROP = 0.2
 NO_PLACE = frozenset({"", "none", "no location"})
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
@@ -47,11 +46,12 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
     return results.sort_values("combined_scores", ascending=False)
 
 
-def town_adjustment(town: str, planning_area: Any, service_area: Any) -> float:
+def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gives: Any = None) -> float:
     """What to add to a scheme's score for someone in `town`.
 
-    Up when either field names the town, down when the scheme is only somewhere else, and nothing when it serves
-    everywhere or says nothing about where it is. The fields are free text or lists, in any case.
+    Up when either area names the town, down when the scheme is only somewhere else, and nothing when it serves
+    everywhere or says nothing about where it is. Money with no service area counts as everywhere, because its planning
+    area is only where the head office is. The fields are free text or lists, in any case.
     """
     located, served = (
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
@@ -61,8 +61,10 @@ def town_adjustment(town: str, planning_area: Any, service_area: Any) -> float:
         return TOWN_BOOST
     if any(map(SERVES_EVERYWHERE.search, served)):
         return 0.0
-    if not located and (not served or "no service boundaries" in " ".join(served).lower()):
-        return 0.0
+    if not served or "no service boundaries" in " ".join(served).lower():
+        gives_money = any(item.lower().startswith("financial assistance") for item in _as_list(what_it_gives))
+        if gives_money or not located:
+            return 0.0
     return -OTHER_TOWN_DROP
 
 
