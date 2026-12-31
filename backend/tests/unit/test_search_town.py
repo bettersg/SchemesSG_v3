@@ -47,7 +47,7 @@ def test_a_town_reorders_the_same_schemes(model):
     results = model.aggregate_and_rank_results("activities for seniors", town="SENGKANG")
 
     assert results["scheme_id"].tolist() == SENGKANG_FIRST
-    assert results["combined_scores"].tolist() == pytest.approx([0.87, 0.85, 0.82, 0.75])
+    assert results["combined_scores"].tolist() == pytest.approx([0.87, 0.85, 0.82, 0.78])
 
 
 def test_a_town_does_not_bring_in_a_scheme_from_beyond_the_ceiling(model):
@@ -84,10 +84,15 @@ def test_a_town_with_nothing_relevant_is_still_an_empty_result(model):
         ("BEDOK", "Singapore", 0.8),
         ("BEDOK", "Islandwide, Singapore", 0.8),
         ("BEDOK", "Worldwide (based in Singapore)", 0.8),
-        ("BEDOK", None, 0.65),
-        (["BEDOK", "No Location"], "No Service Boundaries", 0.65),
-        ("No Location", "Toa Payoh", 0.65),
-        ("HOUGANG", "Northeastern Singapore", 0.65),
+        ("No Location", "Bedok, Geylang Serai, No Service Boundaries", 0.8),
+        ("BEDOK", "Various locations across Singapore (islandwide)", 0.8),
+        ("BEDOK", "Across Singapore; centres are located in Tampines and Jurong East.", 0.8),
+        ("BEDOK", "Primarily Pasir Ris and Tampines East; support available nationwide (Singapore)", 0.8),
+        ("BEDOK", None, 0.68),
+        (["BEDOK", "No Location"], "No Service Boundaries", 0.68),
+        ("GEYLANG", "Bedok, Geylang Serai, No Service Boundaries", 0.68),
+        ("No Location", "Toa Payoh", 0.68),
+        ("HOUGANG", "Northeastern Singapore", 0.68),
     ],
 )
 def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_area, expected):

@@ -14,9 +14,11 @@ BM25_SIMILARITY_WEIGHT = 0.3
 # help. A smaller drop leaves other towns in the top five, and a bigger one buries national schemes that are listed
 # under their head office's town.
 TOWN_BOOST = 0.1
-OTHER_TOWN_DROP = 0.15
-NO_PLACE = frozenset({"", "none", "no location", "no service boundaries"})
-SERVES_EVERYWHERE = re.compile(r"\s*(singapore|islandwide|worldwide)\b", re.IGNORECASE)
+OTHER_TOWN_DROP = 0.12
+NO_PLACE = frozenset({"", "none", "no location"})
+SERVES_EVERYWHERE = re.compile(
+    r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
+)
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -51,11 +53,15 @@ def town_adjustment(town: str, planning_area: Any, service_area: Any) -> float:
     Up when either field names the town, down when the scheme is only somewhere else, and nothing when it serves
     everywhere or says nothing about where it is. The fields are free text or lists, in any case.
     """
-    serves = _as_list(service_area)
-    places = [place for place in (*_as_list(planning_area), *serves) if place.strip().lower() not in NO_PLACE]
-    if any(re.search(rf"\b{re.escape(town)}\b", place, re.IGNORECASE) for place in places):
+    located, served = (
+        [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
+        for value in (planning_area, service_area)
+    )
+    if any(re.search(rf"\b{re.escape(town)}\b", area, re.IGNORECASE) for area in (*located, *served)):
         return TOWN_BOOST
-    if not places or any(map(SERVES_EVERYWHERE.match, serves)):
+    if any(map(SERVES_EVERYWHERE.search, served)):
+        return 0.0
+    if not located and (not served or "no service boundaries" in " ".join(served).lower()):
         return 0.0
     return -OTHER_TOWN_DROP
 
