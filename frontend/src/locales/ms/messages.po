@@ -129,7 +129,6 @@ msgid "{schemeName}, {agency} (opens in new tab)"
 msgstr "{schemeName}, {agency} (dibuka dalam tab baharu)"
 
 #. Footer copyright notice with year placeholder
-#. Footer copyright notice with year placeholder
 #: src/components/layout/footer.tsx
 msgid "© {year} Schemes.sg. All rights reserved."
 msgstr "© {year} Schemes.sg. Hak cipta terpelihara."

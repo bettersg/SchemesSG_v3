@@ -127,6 +127,22 @@ function useFooterLinks() {
 }
 
 /**
+ * A page cached last year, or a server still on UTC, can disagree with the
+ * browser about the year. Keep the served one: a mismatch makes React rebuild
+ * the whole page, which can lose a tap (#622).
+ */
+function Copyright() {
+  const year = new Date().getFullYear();
+  return (
+    <span suppressHydrationWarning>
+      <Trans comment="Footer copyright notice with year placeholder">
+        © {year} Schemes.sg. All rights reserved.
+      </Trans>
+    </span>
+  );
+}
+
+/**
  * For scheme pages, where people are reading. The same links as the full
  * footer in a fraction of the height. Category links stay in the HTML at every
  * width for search engines (#447); phones fold them away.
@@ -135,7 +151,6 @@ export function CompactFooter({ className }: { className?: string }) {
   const { t } = useLingui();
   const { schemesLinks, productLinks, resourceLinks, legalLinks } =
     useFooterLinks();
-  const year = new Date().getFullYear();
   const list = (links: { label: React.ReactNode; href: string; comingSoon?: boolean }[]) => (
     <ul className="flex flex-wrap gap-x-5">
       {links
@@ -175,9 +190,7 @@ export function CompactFooter({ className }: { className?: string }) {
           </nav>
           {list([...productLinks, ...resourceLinks, ...legalLinks])}
           <p className="mt-2">
-            <Trans comment="Footer copyright notice with year placeholder">
-              © {year} Schemes.sg. All rights reserved.
-            </Trans>{" "}
+            <Copyright />{" "}
             <a href="https://better.sg" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4 lg:pointer-fine:min-h-0">
               better.sg
             </a>
@@ -191,7 +204,6 @@ export function CompactFooter({ className }: { className?: string }) {
 export function Footer() {
   const { schemesLinks, productLinks, resourceLinks, legalLinks } =
     useFooterLinks();
-  const year = new Date().getFullYear();
 
   return (
     <footer className="bg-neutral-950 text-neutral-400 py-16 px-6">
@@ -268,9 +280,7 @@ export function Footer() {
 
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-neutral-400 sm:flex-row">
           <p>
-            <Trans comment="Footer copyright notice with year placeholder">
-              © {year} Schemes.sg. All rights reserved.
-            </Trans>
+            <Copyright />
           </p>
           <p>
             <Trans comment="Footer location text">
