@@ -86,6 +86,8 @@ for (const locale of LOCALES) {
             requestAnimationFrame(() => requestAnimationFrame(done)),
           );
         });
+        // Text only screen readers get isn't on screen, but Firefox would count it as spilling out of its link.
+        await page.addStyleTag({ content: ".sr-only { display: none !important }" });
 
         const layout = await page.evaluate(() => {
           window.scrollTo(10_000, 0);
