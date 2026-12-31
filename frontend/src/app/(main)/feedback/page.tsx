@@ -54,6 +54,24 @@ function getFeedbackContext(searchParams: URLSearchParams) {
   return null;
 }
 
+const phoneLink = "font-semibold text-(--schemes-blue-600) underline underline-offset-4";
+
+// Also in the fallback, so it is there before the form loads.
+const notice = (
+  <p className="mt-6 text-sm leading-relaxed text-(--schemes-ink)">
+    <Trans comment="Below the feedback form. 'Applications' are applications for a scheme, not software">
+      This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications.
+    </Trans>{" "}
+    <Trans>
+      In immediate danger, call <a href="tel:999" className={phoneLink}>999</a> for the police or{" "}
+      <a href="tel:995" className={phoneLink}>995</a> for an ambulance or fire.
+    </Trans>{" "}
+    <Trans comment="1771 is Singapore's national mental health helpline">
+      To speak to someone now, call <a href="tel:1771" className={phoneLink}>1771</a>.
+    </Trans>
+  </p>
+);
+
 function FeedbackForm() {
   const { t, i18n } = useLingui();
   const searchParams = useSearchParams();
@@ -200,13 +218,14 @@ function FeedbackForm() {
               type="submit"
               variant="primary"
               isPending={isSubmitting}
-              className={`${productButtonSolidAmber} ${productButtonProminent} w-full sm:w-fit sm:self-end`}
+              className={`${productButtonSolidAmber} ${productButtonProminent} h-auto w-full whitespace-normal text-center sm:w-fit sm:self-end`}
             >
               {isSubmitting ? t`Submitting…` : t`Send feedback`}
             </Button>
           </form>
         </Card.Content>
       </Card>
+      {notice}
     </PageShell>
   );
 }
@@ -222,6 +241,9 @@ function FeedbackFallback() {
           <Trans>Help us improve Schemes.sg with your valuable input</Trans>
         </p>
       </div>
+      {/* About as tall as the form, so the notice doesn't jump down when the form loads. */}
+      <div className="h-115 sm:h-88" />
+      {notice}
     </PageShell>
   );
 }
