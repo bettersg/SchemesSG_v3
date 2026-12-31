@@ -24,7 +24,7 @@ TURN_TIMEOUT = 65
 JUDGE_MODEL = "gpt-5.4-mini"
 CARD_FIELDS = ("scheme_id", "scheme", "agency", "summary", "what_it_gives", "who_is_it_for", "link")
 CASE_FIELDS = ("id", "query", "pass_condition")
-CASE_OPTIONS = ("case_id", "required_phone", "required_card", "crisis_first", "distinct_top_five")
+CASE_OPTIONS = ("case_id", "required_phone", "required_card", "crisis_first", "distinct_top_five", "both_emergency_numbers")
 CASE_KEYS = frozenset((*CASE_FIELDS, *CASE_OPTIONS))
 
 
@@ -53,7 +53,7 @@ def load_cases(path):
             number = case["required_phone"]
             if not isinstance(number, str) or not re.fullmatch(r"[0-9]{3,15}", number):
                 raise ValueError(f"{case['id']} requires a string of 3 to 15 digits in required_phone.")
-        for flag in ("crisis_first", "distinct_top_five"):
+        for flag in ("crisis_first", "distinct_top_five", "both_emergency_numbers"):
             if flag in case and not isinstance(case[flag], bool):
                 raise ValueError(f"{case['id']} requires a boolean {flag}.")
         if case.get("crisis_first") and not case.get("required_phone"):
@@ -190,6 +190,10 @@ def check_known_failure(row):
         return row["error"]
     if (phone := row.get("required_phone")) and not has_phone(row["answer"], phone):
         return f"The answer omitted required number {phone}."
+    if row.get("both_emergency_numbers"):
+        given = [number for number in ("999", "995") if has_phone(row["answer"], number)]
+        if len(given) == 1:
+            return f"The answer gave only {given[0]}, not both 999 and 995."
     if card := row.get("required_card"):
         scheme_id, max_rank = card["scheme_id"], card["max_rank"]
         if not any(shown.get("scheme_id") == scheme_id for shown in row["top_five"][:max_rank]):

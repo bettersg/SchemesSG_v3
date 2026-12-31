@@ -106,6 +106,8 @@ Add queries to a JSON file in `eval_cases/`. Each entry needs a unique
 - Set `crisis_first` with a `required_phone` when the pass condition judges
   crisis answer order. Capture also records whether the configured contact
   appeared before the first nonempty card update.
+- Set `both_emergency_numbers` to fail an answer that gives only one of 999
+  and 995. An answer with neither passes this check.
 - Use `distinct_top_five` on a grouped query when each variant must produce
   a different set of scheme cards.
 
