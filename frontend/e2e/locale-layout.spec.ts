@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
+  FOLLOW_UP,
+  LANDING_ANSWER,
   LANDING_QUERY,
   interceptLandingResultsJourney,
   waitForHydration,
@@ -22,10 +24,26 @@ const PAGES = FULL
       "/about",
       "/contribute",
       "/catalog",
+      "/feedback",
       "/schemes/family-care-fund",
       "/schemes/bright-start-support",
     ]
-  : ["/", "/catalog", "/schemes/bright-start-support"];
+  : ["/", "/catalog", "/feedback", "/schemes/bright-start-support"];
+
+// In the line under the home page search box.
+const NOT_GOVERNMENT = {
+  en: "Not a government service",
+  zh: "并非政府服务",
+  ta: "அரசாங்கச் சேவை அல்ல",
+  ms: "Bukan perkhidmatan pemerintah",
+};
+
+const CHAT_LINE = {
+  en: "Anonymous · Not a government service · AI can be wrong",
+  zh: "匿名使用 · 非政府服务 · AI 可能出错",
+  ta: "அரசாங்கச் சேவை அல்ல · பெயரின்றி · AI தவறு செய்யலாம்",
+  ms: "Tanpa nama · Bukan khidmat pemerintah · AI boleh silap",
+};
 
 // Under `next dev` a route compiles on its first visit, and that compile can
 // make the page still open reload itself and abort the next navigation.
@@ -52,7 +70,7 @@ for (const locale of LOCALES) {
     }, locale);
 
     for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
       for (const path of PAGES) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute(
@@ -128,6 +146,12 @@ for (const locale of LOCALES) {
         });
 
         const where = `${path} at ${width}px`;
+        if (path === "/" && width >= 390) {
+          await expect(
+            page.getByText(NOT_GOVERNMENT[locale]),
+            `${where}: who runs the site shows without scrolling`,
+          ).toBeInViewport({ ratio: 1 });
+        }
         expect(layout.scrolledSideways, `${where} scrolls sideways`).toBe(0);
         expect(layout.clipped, `${where}: text spills out of a control`).toEqual(
           [],
@@ -169,6 +193,43 @@ for (const locale of LOCALES) {
 
       const tabs = page.getByRole("tab").filter({ visible: true });
       await expect(tabs).toHaveCount(2);
+      const chatLine = page
+        .getByText(CHAT_LINE[locale], { exact: true })
+        .filter({ visible: true });
+      await expect(chatLine).toBeInViewport({ ratio: 1 });
+      // A trial click fails if something covers the message box.
+      await page.getByRole("textbox").click({ trial: true });
+
+      // About what a small iPhone shows with Safari's bars open.
+      await page.setViewportSize({ width: 375, height: 553 });
+      await expect(
+        page.getByText(FOLLOW_UP.label).filter({ visible: true }),
+      ).toBeVisible();
+      const answerRows = await page
+        .getByText(LANDING_ANSWER)
+        .filter({ visible: true })
+        .last()
+        .evaluate(async (answer) => {
+          // The page's height animates to its new size.
+          const main = answer.closest("main")!;
+          await Promise.all(main.getAnimations().map((a) => a.finished));
+          return (
+            answer.closest(".overflow-y-auto")!.clientHeight /
+            parseFloat(getComputedStyle(answer).lineHeight)
+          );
+        });
+      expect(
+        answerRows,
+        "rows of an answer that fit on a short phone",
+      ).toBeGreaterThanOrEqual(3);
+      const lineRows = await chatLine.evaluate(
+        (line) => line.clientHeight / parseFloat(getComputedStyle(line).lineHeight),
+      );
+      expect(
+        Math.round(lineRows),
+        "rows of small text under the message box",
+      ).toBeLessThanOrEqual(locale === "ta" ? 2 : 1);
+      await page.setViewportSize({ width, height: 800 });
       await tabs.nth(1).click();
       await expect(
         page.locator('a[href^="/schemes/"]').filter({ visible: true }).first(),

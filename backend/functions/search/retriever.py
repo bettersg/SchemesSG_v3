@@ -41,6 +41,7 @@ RETRIEVAL_LIMIT = 1000  # Firestore's max find_nearest limit; effectively "all c
 # Ranking carries relevance; this only trims the tail. Tune against real queries.
 RELEVANCE_THRESHOLD = 0.6
 SAFETY_CEILING = 300  # hard upper bound on results returned, regardless of request
+MIXED_CEILING = 200  # for several queries: 300 came to 1001 KB on dev, and Firestore refuses a save over 1 MiB
 # How many top-ranked schemes the LLM reads to write its answer. The UI shows all
 # relevant results (the user scrolls); the LLM only needs the top slice, which
 # bounds per-turn token cost as the corpus grows.

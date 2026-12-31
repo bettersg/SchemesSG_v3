@@ -25,12 +25,23 @@ ACTION_MESSAGE_ON_START = 'Finding the schemes that best match "{query}"'
 ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
+FAMILY_SERVICE_CENTRE = "Family Service Centre"
 
 
 class SchemeSearchToolInput(BaseModel):
-    query: str = Field(
+    queries: list[str] = Field(
         ...,
-        description="Natural language query about scheme eligibility, benefits, or requirements",
+        min_length=1,
+        max_length=4,
+        description=(
+            "Natural language queries about scheme eligibility, benefits, or requirements: one short query for "
+            "each separate need the user states. Problems that different services help with are separate needs, "
+            "so NEVER put them in one query, e.g. 'My wife is ill, I can't pay the bills and my daughter is being "
+            "bullied' -> ['help with medical costs', 'help paying household bills', 'support for a bullied "
+            "child']. One need stays one query, e.g. 'I need help with household expenses'. Do NOT add a need "
+            "they did not state. With several needs the search adds a Family Service Centre query itself, so do "
+            "NOT send one, in this call or a second one, unless a centre is what they ask for."
+        ),
     )
     requested_count: int | None = Field(
         default=None,
@@ -49,10 +60,12 @@ class SchemeSearchToolInput(BaseModel):
     town: Annotated[str, Field(json_schema_extra={"enum": sorted(PLANNING_AREAS)})] | None = Field(
         default=None,
         description=(
-            "The planning area where the user, or the person they ask for, says they live or want help, now or "
-            "earlier in the conversation. Schemes there and islandwide ones then come first, so set it on every "
-            "search, also when a later message asks about another need. For a neighbourhood, give the planning area "
-            "it is in, e.g. 'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, and never guess."
+            "The planning area where the person this search is for says they live or want help, now or earlier in the "
+            "conversation. Schemes there and islandwide ones then come first, so set it on every search for that "
+            "person, also when a later message asks about another need of theirs. When the search is for someone "
+            "else, use only the place given for them. For a neighbourhood, give the planning area it is in, e.g. "
+            "'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say or are happy to go anywhere, "
+            "and never guess."
         ),
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
@@ -67,7 +80,7 @@ class SchemeSearchToolInput(BaseModel):
 
 
 def _search_schemes_sync(
-    query: str,
+    queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
@@ -84,6 +97,17 @@ def _search_schemes_sync(
         session_id = runtime.config.get("configurable", {}).get("thread_id")
         opened_scheme_id = runtime.config.get("configurable", {}).get("opened_scheme_id")
 
+    # A centre can look at several needs together, so it should be among the results.
+    if len(queries) > 1 and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries):
+        queries = [*queries, FAMILY_SERVICE_CENTRE]
+    params = PredictParams(
+        queries=queries,
+        requested_target=requested_target,
+        session_id=session_id,  # Passes the extracted session_id here
+        exclude_scheme_id=opened_scheme_id or None,
+        town=town,
+    )
+
     try:
         write = get_stream_writer()
         write(
@@ -92,9 +116,9 @@ def _search_schemes_sync(
                 "data": {
                     "phase": "action_message",
                     "label": SHORT_ACTION_MESSAGE_ON_START,
-                    "message": ACTION_MESSAGE_ON_START.format(query=query),
+                    "message": ACTION_MESSAGE_ON_START.format(query=params.query_text),
                     "code": "search.start",
-                    "params": {"query": query},
+                    "params": {"query": params.query_text},
                 },
             },
         )
@@ -104,13 +128,6 @@ def _search_schemes_sync(
     started_at = perf_counter()
     model = QueryHandler(FirebaseManager())
     log_elapsed(logger, session_id, "search_setup", started_at)
-    params = PredictParams(
-        query=query,
-        requested_target=requested_target,
-        session_id=session_id,  # Passes the extracted session_id here
-        exclude_scheme_id=opened_scheme_id or None,
-        town=town,
-    )
     started_at = perf_counter()
     results = model.predict_for_agent(params)
     log_elapsed(logger, session_id, "search_pipeline", started_at, result_count=len(results.get("data", [])))
@@ -122,9 +139,11 @@ def _search_schemes_sync(
                 "data": {
                     "phase": "action_message",
                     "label": SHORT_ACTION_MESSAGE_ON_END.format(result_count=len(results.get("data", []))),
-                    "message": ACTION_MESSAGE_ON_END.format(result_count=len(results.get("data", [])), query=query),
+                    "message": ACTION_MESSAGE_ON_END.format(
+                        result_count=len(results.get("data", [])), query=params.query_text
+                    ),
                     "code": "search.end",
-                    "params": {"count": len(results.get("data", [])), "query": query},
+                    "params": {"count": len(results.get("data", [])), "query": params.query_text},
                 },
             }
         )

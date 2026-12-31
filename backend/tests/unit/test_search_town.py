@@ -125,6 +125,6 @@ def test_the_agents_town_reaches_the_search_and_an_unknown_one_is_ignored(model,
     mocker.patch("agent.tools.search.FirebaseManager")
     mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
 
-    results = search_schemes_tool.invoke({"query": "activities for seniors", **town})
+    results = search_schemes_tool.invoke({"queries": ["activities for seniors"], **town})
 
     assert [scheme["scheme_id"] for scheme in results["data"]] == expected

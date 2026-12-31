@@ -198,10 +198,10 @@ msgstr "Alat AI mengumpulkan maklumat awam daripada halaman tersebut"
 msgid "Ang Mo Kio"
 msgstr "Ang Mo Kio"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "Tanpa nama · Tiada data peribadi disimpan"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "Tanpa nama · Bukan khidmat pemerintah · AI boleh silap"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -887,6 +887,7 @@ msgstr "Saya seorang ibu/bapa tunggal yang mencari bantuan kewangan…"
 msgid "Improved"
 msgstr "Ditambah baik"
 
+#: src/app/(main)/feedback/page.tsx
 #: src/components/chat/chat-message-list.tsx
 msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
 msgstr "Jika anda dalam bahaya sekarang, hubungi <0>999</0> untuk polis atau <1>995</1> untuk ambulans atau kebakaran."
@@ -1279,6 +1280,11 @@ msgstr "River Valley"
 #: src/lib/planning-area-labels.ts
 msgid "Rochor"
 msgstr "Rochor"
+
+#. Under the home page search box. It describes Schemes.sg
+#: src/components/chat/chat-landing-input.tsx
+msgid "Run by volunteers. Not a government service."
+msgstr "Dikendalikan oleh sukarelawan. Bukan perkhidmatan pemerintah."
 
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
@@ -1679,6 +1685,11 @@ msgstr "Memikirkan pihak yang boleh membantu"
 msgid "Thinking this through"
 msgstr "Memikirkan perkara ini secara mendalam"
 
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
+#: src/app/(main)/feedback/page.tsx
+msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+msgstr "Borang ini adalah untuk maklum balas tentang Schemes.sg. Kami tidak dapat membantu dengan kes segera atau permohonan."
+
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
 msgstr "Halaman ini dikekalkan supaya pautan sedia ada tidak terputus. Layari katalog untuk mencari skim bantuan yang disenaraikan buat masa ini."
@@ -1686,6 +1697,11 @@ msgstr "Halaman ini dikekalkan supaya pautan sedia ada tidak terputus. Layari ka
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This scheme is no longer listed"
 msgstr "Skim ini tidak lagi disenaraikan"
+
+#. 1771 is Singapore's national mental health helpline
+#: src/app/(main)/feedback/page.tsx
+msgid "To speak to someone now, call <0>1771</0>."
+msgstr "Untuk bercakap dengan seseorang sekarang, hubungi <0>1771</0>."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
