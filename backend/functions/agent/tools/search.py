@@ -26,6 +26,12 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
+# Almost nobody lives in these planning areas. Someone who says "Boon Lay" or "Paya Lebar" lives in the one next to it.
+NOT_LIVED_IN = {
+    "BOON LAY", "CENTRAL WATER CATCHMENT", "CHANGI BAY", "MARINA EAST", "MARINA SOUTH", "NORTH-EASTERN ISLANDS",
+    "PAYA LEBAR", "PIONEER", "SIMPANG", "STRAITS VIEW", "TUAS", "WESTERN ISLANDS",
+}  # fmt: skip
+TOWNS = PLANNING_AREAS - NOT_LIVED_IN
 
 
 class SchemeSearchToolInput(BaseModel):
@@ -57,15 +63,15 @@ class SchemeSearchToolInput(BaseModel):
         ),
     )
     # On the string and not the field, because LangChain drops a field's json_schema_extra.
-    town: Annotated[str, Field(json_schema_extra={"enum": sorted(PLANNING_AREAS)})] | None = Field(
+    town: Annotated[str, Field(json_schema_extra={"enum": sorted(TOWNS)})] | None = Field(
         default=None,
         description=(
             "The planning area where the person this search is for says they live or want help, now or earlier in the "
             "conversation. Schemes there and islandwide ones then come first, so set it on every search for that "
             "person, also when a later message asks about another need of theirs. When the search is for someone "
             "else, use only the place given for them. For a neighbourhood, give the planning area it is in, e.g. "
-            "'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say or are happy to go anywhere, "
-            "and never guess."
+            "'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, can travel or ask about other "
+            "places, and never guess."
         ),
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
@@ -76,7 +82,7 @@ class SchemeSearchToolInput(BaseModel):
     @field_validator("town")
     @classmethod
     def ignore_unknown_town(cls, town: str | None) -> str | None:
-        return town.upper() if town and town.upper() in PLANNING_AREAS else None
+        return town.upper() if town and town.upper() in TOWNS else None
 
 
 def _search_schemes_sync(

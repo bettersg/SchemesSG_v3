@@ -6,9 +6,8 @@ cut-off, so it never changes which schemes come back. The vector search and BM25
 
 import pandas as pd
 import pytest
-from agent.tools.search import search_schemes_tool
+from agent.tools.search import TOWNS, search_schemes_tool
 from langchain_core.utils.function_calling import convert_to_openai_tool
-from new_scheme.onemap import PLANNING_AREAS
 from search.handler import QueryHandler
 from search.retriever import SAFETY_CEILING, SearchModel
 
@@ -109,12 +108,16 @@ def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_ar
     ("what_it_gives", "service_area", "expected"),
     [
         (["Financial assistance for healthcare"], "No Service Boundaries", 0.8),
-        (["Employment assistance", "Financial assistance (general)"], None, 0.8),
+        (["Skills training and job matching", "Employment assistance"], None, 0.8),
+        (["Legal aid and services"], None, 0.8),
+        (["Medical transport assistance"], None, 0.6),
         (["Financial assistance (general)"], "South West District", 0.6),
         (["Counselling"], "No Service Boundaries", 0.6),
     ],
 )
-def test_money_stays_put_unless_it_is_only_for_another_area(model, what_it_gives, service_area, expected):
+def test_help_people_apply_for_stays_put_unless_it_is_only_for_another_area(
+    model, what_it_gives, service_area, expected
+):
     scheme = {"scheme_id": "s", "combined_scores": 0.8, "planning_area": "GEYLANG", "service_area": service_area}
     model.search.return_value = pd.DataFrame([scheme | {"what_it_gives": what_it_gives}])
 
@@ -126,7 +129,8 @@ def test_money_stays_put_unless_it_is_only_for_another_area(model, what_it_gives
 def test_the_model_is_given_the_towns_to_choose_from():
     town = convert_to_openai_tool(search_schemes_tool)["function"]["parameters"]["properties"]["town"]
 
-    assert set(town["anyOf"][0]["enum"]) == PLANNING_AREAS
+    assert set(town["anyOf"][0]["enum"]) == TOWNS
+    assert "JURONG WEST" in TOWNS and "BOON LAY" not in TOWNS  # Boon Lay estate is in Jurong West
 
 
 @pytest.mark.parametrize(
@@ -135,6 +139,7 @@ def test_the_model_is_given_the_towns_to_choose_from():
         ({"town": "SENGKANG"}, SENGKANG_FIRST),
         ({"town": "Sengkang"}, SENGKANG_FIRST),
         ({"town": "Compassvale"}, TODAY),  # not a planning area
+        ({"town": "BOON LAY"}, TODAY),
         ({"town": None}, TODAY),
         ({}, TODAY),
     ],

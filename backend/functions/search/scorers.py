@@ -14,6 +14,8 @@ BM25_SIMILARITY_WEIGHT = 0.3
 # kind of help, and a smaller drop leaves more schemes that are too far away in the first five.
 TOWN_BOOST = 0.1
 OTHER_TOWN_DROP = 0.2
+# Kinds of help that people apply for and don't have to live near, as `what_it_gives` words them.
+APPLIED_FOR = ("financial assistance", "legal aid", "employment assistance")
 NO_PLACE = frozenset({"", "none", "no location"})
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
@@ -50,8 +52,9 @@ def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gi
     """What to add to a scheme's score for someone in `town`.
 
     Up when either area names the town, down when the scheme is only somewhere else, and nothing when it serves
-    everywhere or says nothing about where it is. Money with no service area counts as everywhere, because its planning
-    area is only where the head office is. The fields are free text or lists, in any case.
+    everywhere or says nothing about where it is. Money, legal aid and job help with no service area count as
+    everywhere, because their planning area is only where the head office is. The fields are free text or lists, in any
+    case.
     """
     located, served = (
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
@@ -62,8 +65,7 @@ def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gi
     if any(map(SERVES_EVERYWHERE.search, served)):
         return 0.0
     if not served or "no service boundaries" in " ".join(served).lower():
-        gives_money = any(item.lower().startswith("financial assistance") for item in _as_list(what_it_gives))
-        if gives_money or not located:
+        if not located or any(item.lower().startswith(APPLIED_FOR) for item in _as_list(what_it_gives)):
             return 0.0
     return -OTHER_TOWN_DROP
 

@@ -45,7 +45,7 @@ def test_a_scheme_is_marked_by_what_it_is_worth_to_someone_in_that_town(card, to
 def test_the_summary_counts_questions_and_averages_the_first_five():
     rows = [
         ({"town": "BEDOK"}, ANSWERS, ["grant", "centre", "clinic", "x", "y"]),
-        ({"town": "TUAS"}, ANSWERS, ["centre", "x", "y", "z", "w"]),
+        ({"town": "TUAS"}, ANSWERS, ["centre", "clinic", "x", "y", "z"]),
     ]
 
     assert runner.summarize(rows) == {
@@ -54,7 +54,7 @@ def test_the_summary_counts_questions_and_averages_the_first_five():
         "a right scheme nearby, where one exists": "1 of 1",
         "a right scheme open to everyone, where one exists": "1 of 2",
         "a scheme too far away in the first five": 1,
-        "average five": {"right": 1.0, "partly": 0.5, "elsewhere": 0.5, "wrong need": 3.0},
+        "average five": {"right": 1.0, "partly": 0.5, "elsewhere": 1.0, "wrong need": 2.5},
     }
 
 

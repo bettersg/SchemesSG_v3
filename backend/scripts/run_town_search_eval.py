@@ -184,6 +184,7 @@ def score(paths, cases, answers):
     texts = [query for rows in runs.values() for row in rows if cases[row["id"]]["need"] for query in row["queries"]]
     first_five = ranker(list(dict.fromkeys(texts)))
 
+    shown = {commit: Counter() for commit in runs}  # how often each best scheme makes the first five
     for commit, rows in runs.items():
         judged = [(cases[row["id"]], row) for row in rows if cases[row["id"]]["need"] and row["queries"]]
         groups = {
@@ -200,6 +201,10 @@ def score(paths, cases, answers):
             result = summarize([(case, answers[case["need"]], first_five(row, setting)) for case, row in group])
             print(f"{label}: " + " | ".join(f"{name} {value}" for name, value in result.items()))
 
+        for case, row in judged:
+            key, town = answers[case["need"]], case["town"]
+            best = [card for card in first_five(row) if town and mark(card, key, town) == "right"]
+            shown[commit].update((case["need"], key[card]["name"]) for card in best)
         print(f"\n# {commit}")
         if any(row["town"] for row in rows):
             understood = sum(row["town"] == cases[row["id"]]["town"] for row in rows)
@@ -209,6 +214,12 @@ def score(paths, cases, answers):
         if any(row["town"] for row in rows):
             for setting in GRID:
                 show(f"up {setting[0]}, down {setting[1]}", groups["half that picks the setting"], setting)
+
+    if len(shown) > 1:
+        before, after = list(shown.values())[0], list(shown.values())[-1]
+        print("\n# best schemes that lost a place in the first five most often, first commit to last")
+        for scheme in sorted(before | after, key=lambda scheme: after[scheme] - before[scheme])[:15]:
+            print(f"{' | '.join(scheme)}: {before[scheme]} to {after[scheme]}")
 
 
 def main():
