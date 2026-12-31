@@ -195,9 +195,9 @@ function ChatLandingInput({
             </div>
           )}
         </div>
-        {/* <p className="mt-3 text-xs text-neutral-400">
-              {t.hero.searchHint}
-            </p> */}
+        <p className="-mt-5 text-sm text-balance text-(--schemes-muted)">
+          <Trans comment="Under the home page search box. It describes Schemes.sg">Run by volunteers. Not a government service.</Trans>
+        </p>
         {/* Category chips */}
         <div className="flex flex-wrap gap-4 justify-center">
           <button

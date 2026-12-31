@@ -72,6 +72,29 @@ describe("chat home", () => {
     ).toBeInTheDocument();
   });
 
+  it("says it is not a government service on the home page, and all through a chat", async () => {
+    let answer!: () => void;
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return streamResponse([{ type: "text", data: { text: "Here is the financial support." } }]);
+      }),
+    );
+    // The phone and desktop layouts are both in the page, so the line is there twice.
+    const expectChatLine = () =>
+      expect(screen.getAllByText("Anonymous · Not a government service · AI can be wrong")).toHaveLength(2);
+    renderChatHome();
+    expect(screen.getByText("Run by volunteers. Not a government service.")).toBeInTheDocument();
+
+    await submitFromLanding(userEvent.setup());
+    await waitFor(() => expect(answer).toBeDefined());
+    expectChatLine();
+
+    answer();
+    await screen.findAllByText("Here is the financial support.");
+    expectChatLine();
+  });
+
   it("claims a follow-up send before its response starts so a retry cannot abort it", async () => {
     let chatRequests = 0;
     let releaseFollowUp!: () => void;
