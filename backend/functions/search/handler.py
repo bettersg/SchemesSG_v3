@@ -86,6 +86,7 @@ class QueryHandler:
             requested_target=params.requested_target,
             trace_id=params.session_id,
             exclude_scheme_id=params.exclude_scheme_id,
+            town=params.town,
         )
         with ThreadPoolExecutor(len(params.queries)) as pool:
             rankings = [ranked.to_dict(orient="records") for ranked in pool.map(search, params.queries)]

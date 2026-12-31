@@ -1,13 +1,25 @@
 import math
 import re
+from typing import Any
 
 import pandas as pd
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
+from utils.catalog_filtering import _as_list
 
 
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
+# How far a town moves a scheme's score, chosen with scripts/run_town_search_eval.py. A bigger boost brings up the wrong
+# kind of help, and a smaller drop leaves more schemes that are too far away in the first five.
+TOWN_BOOST = 0.1
+OTHER_TOWN_DROP = 0.2
+# Kinds of help that people apply for and don't have to live near, as `what_it_gives` words them.
+APPLIED_FOR = ("financial assistance", "legal aid", "employment assistance")
+NO_PLACE = frozenset({"", "none", "no location"})
+SERVES_EVERYWHERE = re.compile(
+    r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
+)
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -34,6 +46,28 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
         + results["bm25_score"].fillna(0) * BM25_SIMILARITY_WEIGHT
     )
     return results.sort_values("combined_scores", ascending=False)
+
+
+def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gives: Any = None) -> float:
+    """What to add to a scheme's score for someone in `town`.
+
+    Up when either area names the town, down when the scheme is only somewhere else, and nothing when it serves
+    everywhere or says nothing about where it is. Money, legal aid and job help with no service area count as
+    everywhere, because their planning area is only where the head office is. The fields are free text or lists, in any
+    case.
+    """
+    located, served = (
+        [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
+        for value in (planning_area, service_area)
+    )
+    if any(re.search(rf"\b{re.escape(town)}\b", area, re.IGNORECASE) for area in (*located, *served)):
+        return TOWN_BOOST
+    if any(map(SERVES_EVERYWHERE.search, served)):
+        return 0.0
+    if not served or "no service boundaries" in " ".join(served).lower():
+        if not located or any(item.lower().startswith(APPLIED_FOR) for item in _as_list(what_it_gives)):
+            return 0.0
+    return -OTHER_TOWN_DROP
 
 
 def compute_vec_scores(ids: list[str], distances: list[float]) -> pd.DataFrame:

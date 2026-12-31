@@ -1,6 +1,7 @@
 """Search tool defined for agent use."""
 
 from time import perf_counter
+from typing import Annotated
 
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
@@ -8,7 +9,8 @@ from langgraph.config import get_stream_writer
 
 # Import ToolRuntime from langgraph.prebuilt
 from langgraph.prebuilt import ToolRuntime
-from pydantic import BaseModel, Field
+from new_scheme.onemap import PLANNING_AREAS
+from pydantic import BaseModel, Field, field_validator
 from search import LLM_RESULT_LIMIT, PredictParams, QueryHandler, slim_for_llm
 from utils.latency import log_elapsed
 from utils.logging_setup import setup_logging
@@ -24,6 +26,12 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
+# Almost nobody lives in these planning areas. Someone who says "Boon Lay" or "Paya Lebar" lives in the one next to it.
+NOT_LIVED_IN = {
+    "BOON LAY", "CENTRAL WATER CATCHMENT", "CHANGI BAY", "MARINA EAST", "MARINA SOUTH", "NORTH-EASTERN ISLANDS",
+    "PAYA LEBAR", "PIONEER", "SIMPANG", "STRAITS VIEW", "TUAS", "WESTERN ISLANDS",
+}  # fmt: skip
+TOWNS = PLANNING_AREAS - NOT_LIVED_IN
 
 
 class SchemeSearchToolInput(BaseModel):
@@ -54,15 +62,33 @@ class SchemeSearchToolInput(BaseModel):
             "results to reach the number."
         ),
     )
+    # On the string and not the field, because LangChain drops a field's json_schema_extra.
+    town: Annotated[str, Field(json_schema_extra={"enum": sorted(TOWNS)})] | None = Field(
+        default=None,
+        description=(
+            "The planning area where the person this search is for says they live or want help, now or earlier in the "
+            "conversation. Schemes there and islandwide ones then come first, so set it on every search for that "
+            "person, also when a later message asks about another need of theirs. When the search is for someone "
+            "else, use only the place given for them. For a neighbourhood, give the planning area it is in, e.g. "
+            "'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, can travel or ask about other "
+            "places, and never guess."
+        ),
+    )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
 
     # 2. Add config to allow arbitrary types so Pydantic handles ToolRuntime smoothly
     model_config = {"arbitrary_types_allowed": True}
 
+    @field_validator("town")
+    @classmethod
+    def ignore_unknown_town(cls, town: str | None) -> str | None:
+        return town.upper() if town and town.upper() in TOWNS else None
+
 
 def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
+    town: str | None = None,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -85,6 +111,7 @@ def _search_schemes_sync(
         requested_target=requested_target,
         session_id=session_id,  # Passes the extracted session_id here
         exclude_scheme_id=opened_scheme_id or None,
+        town=town,
     )
 
     try:
