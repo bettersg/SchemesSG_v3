@@ -1,3 +1,4 @@
+# target-branch only applies to these weekly updates; Dependabot security PRs always open against main.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -11,7 +12,9 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
+      - "/frontend"
     schedule:
       interval: "weekly"
     target-branch: "stg"
@@ -28,5 +31,19 @@ updates:
     open-pull-requests-limit: 3
     groups:
       python-deps:
+        patterns:
+          - "*"
+  - package-ecosystem: "uv"
+    directories:
+      - "/backend"
+      - "/backend/scheme-processor"
+    schedule:
+      interval: "weekly"
+    target-branch: "stg"
+    open-pull-requests-limit: 3
+    allow:
+      - dependency-type: "all"  # uv can also bump indirect packages, such as certifi
+    groups:
+      uv-deps:
         patterns:
           - "*"
