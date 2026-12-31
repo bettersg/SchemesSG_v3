@@ -71,7 +71,7 @@ describe("feedback and contribution flows", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("says who to call in an emergency before the first field", () => {
+  it("says who to call in an emergency below the form", () => {
     renderWithProviders(<FeedbackPage />);
 
     const notice = screen.getByText(/^This form is for feedback about Schemes\.sg\./);
@@ -82,7 +82,8 @@ describe("feedback and contribution flows", () => {
       expect(within(notice).getByRole("link", { name: number })).toHaveAttribute("href", `tel:${number}`);
     }
     expect(
-      notice.compareDocumentPosition(screen.getAllByRole("textbox")[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      notice.compareDocumentPosition(screen.getByRole("button", { name: "Send feedback" })) &
+        Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
   });
 

@@ -80,23 +80,19 @@ describe("chat home", () => {
         return streamResponse([{ type: "text", data: { text: "Here is the financial support." } }]);
       }),
     );
-    // The phone and desktop layouts are both in the page, so each line is there twice.
-    const expectChatNotices = () => {
-      expect(screen.getAllByText("Anonymous · No personal data stored")).toHaveLength(2);
-      expect(
-        screen.getAllByText(/Not a government service\. AI answers can be wrong, so check with the official source\.$/),
-      ).toHaveLength(2);
-    };
+    // The phone and desktop layouts are both in the page, so the line is there twice.
+    const expectChatLine = () =>
+      expect(screen.getAllByText("Anonymous · Not a government service · AI can be wrong")).toHaveLength(2);
     renderChatHome();
     expect(screen.getByText("Run by volunteers. Not a government service.")).toBeInTheDocument();
 
     await submitFromLanding(userEvent.setup());
     await waitFor(() => expect(answer).toBeDefined());
-    expectChatNotices();
+    expectChatLine();
 
     answer();
     await screen.findAllByText("Here is the financial support.");
-    expectChatNotices();
+    expectChatLine();
   });
 
   it("claims a follow-up send before its response starts so a retry cannot abort it", async () => {

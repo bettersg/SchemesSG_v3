@@ -30,12 +30,19 @@ const PAGES = FULL
     ]
   : ["/", "/catalog", "/feedback", "/schemes/bright-start-support"];
 
-// In the line under the home page search box, and in the one under the chat box.
+// In the line under the home page search box.
 const NOT_GOVERNMENT = {
   en: "Not a government service",
   zh: "并非政府服务",
   ta: "அரசாங்கச் சேவை அல்ல",
   ms: "Bukan perkhidmatan pemerintah",
+};
+
+const CHAT_LINE = {
+  en: "Anonymous · Not a government service · AI can be wrong",
+  zh: "匿名使用 · 非政府服务 · AI 可能出错",
+  ta: "அரசாங்கச் சேவை அல்ல · பெயரின்றி · AI தவறு செய்யலாம்",
+  ms: "Tanpa nama · Bukan khidmat pemerintah · AI boleh silap",
 };
 
 // Under `next dev` a route compiles on its first visit, and that compile can
@@ -186,9 +193,10 @@ for (const locale of LOCALES) {
 
       const tabs = page.getByRole("tab").filter({ visible: true });
       await expect(tabs).toHaveCount(2);
-      await expect(
-        page.getByText(NOT_GOVERNMENT[locale]).filter({ visible: true }),
-      ).toBeInViewport({ ratio: 1 });
+      const chatLine = page
+        .getByText(CHAT_LINE[locale], { exact: true })
+        .filter({ visible: true });
+      await expect(chatLine).toBeInViewport({ ratio: 1 });
       // A trial click fails if something covers the message box.
       await page.getByRole("textbox").click({ trial: true });
 
@@ -214,6 +222,13 @@ for (const locale of LOCALES) {
         answerRows,
         "rows of an answer that fit on a short phone",
       ).toBeGreaterThanOrEqual(3);
+      const lineRows = await chatLine.evaluate(
+        (line) => line.clientHeight / parseFloat(getComputedStyle(line).lineHeight),
+      );
+      expect(
+        Math.round(lineRows),
+        "rows of small text under the message box",
+      ).toBeLessThanOrEqual(locale === "ta" ? 2 : 1);
       await page.setViewportSize({ width, height: 800 });
       await tabs.nth(1).click();
       await expect(

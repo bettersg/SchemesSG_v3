@@ -58,8 +58,8 @@ const phoneLink = "font-semibold text-(--schemes-blue-600) underline underline-o
 
 // Also in the fallback, so it is there before the form loads.
 const notice = (
-  <p className="text-sm leading-relaxed text-(--schemes-ink)">
-    <Trans comment="Above the feedback form. 'Applications' are applications for a scheme, not software">
+  <p className="mt-6 text-sm leading-relaxed text-(--schemes-ink)">
+    <Trans comment="Below the feedback form. 'Applications' are applications for a scheme, not software">
       This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications.
     </Trans>{" "}
     <Trans>
@@ -152,7 +152,6 @@ function FeedbackForm() {
         <p className={productSubheading}>
           <Trans>Help us improve Schemes.sg with your valuable input</Trans>
         </p>
-        {notice}
         {feedbackContext && (
           <p className="mt-1 text-sm font-semibold text-(--schemes-blue-600)">
             {i18n._(feedbackContext.label)}
@@ -226,6 +225,7 @@ function FeedbackForm() {
           </form>
         </Card.Content>
       </Card>
+      {notice}
     </PageShell>
   );
 }
@@ -240,8 +240,10 @@ function FeedbackFallback() {
         <p className={productSubheading}>
           <Trans>Help us improve Schemes.sg with your valuable input</Trans>
         </p>
-        {notice}
       </div>
+      {/* About as tall as the form, so the notice doesn't jump down when the form loads. */}
+      <div className="h-115 sm:h-88" />
+      {notice}
     </PageShell>
   );
 }

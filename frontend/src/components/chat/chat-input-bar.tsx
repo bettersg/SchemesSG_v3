@@ -1,7 +1,7 @@
 "use client";
 import { useRef, KeyboardEvent } from "react";
 import { StopGeneratingButton } from "@/components/chat/stop-generating-button";
-import { Maximize2, Minimize2, ShieldCheck } from "lucide-react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import {
   productComposerChatSurface,
@@ -121,14 +121,9 @@ export default function ChatInputBar({
           </div>
         )}
       </div>
-      {/* One paragraph with tight rows, so the answer keeps its space on a short phone. */}
+      {/* One line on a 360px phone. Tamil takes two, with tight rows so the answer keeps its space. */}
       <p className="mt-2 text-center text-xs leading-tight! text-balance text-(--schemes-muted)">
-        <ShieldCheck size={9} strokeWidth={2} className="mr-1 inline" />
-        <span>
-          <Trans comment="Privacy notice below the chat input">Anonymous · No personal data stored</Trans>
-        </span>
-        &nbsp;·{" "}
-        <Trans comment="Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg">Not a government service. AI answers can be wrong, so check with the official source.</Trans>
+        <Trans comment="Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong">Anonymous · Not a government service · AI can be wrong</Trans>
       </p>
     </div>
   );

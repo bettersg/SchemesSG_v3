@@ -198,10 +198,10 @@ msgstr "An AI tool collects the public details from the page"
 msgid "Ang Mo Kio"
 msgstr "Ang Mo Kio"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "Anonymous · No personal data stored"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "Anonymous · Not a government service · AI can be wrong"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -1119,11 +1119,6 @@ msgstr "No updates to show yet."
 msgid "North-Eastern Islands"
 msgstr "North-Eastern Islands"
 
-#. Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg
-#: src/components/chat/chat-input-bar.tsx
-msgid "Not a government service. AI answers can be wrong, so check with the official source."
-msgstr "Not a government service. AI answers can be wrong, so check with the official source."
-
 #. Thumbs-down button tooltip and aria label
 #. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
@@ -1690,7 +1685,7 @@ msgstr "Thinking about who could help"
 msgid "Thinking this through"
 msgstr "Thinking this through"
 
-#. Above the feedback form. 'Applications' are applications for a scheme, not software
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
 #: src/app/(main)/feedback/page.tsx
 msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
 msgstr "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."

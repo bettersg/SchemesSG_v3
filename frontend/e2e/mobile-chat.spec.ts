@@ -59,7 +59,7 @@ test("mobile navigation and chat result tabs remain usable", async ({ page }) =>
   expect(accessibilityScan.violations).toEqual([]);
   await expect(
     page
-      .getByText("Anonymous · No personal data stored", { exact: true })
+      .getByText("Anonymous · Not a government service · AI can be wrong", { exact: true })
       .filter({ visible: true }),
   ).toBeInViewport({ ratio: 1 });
   await expect(page.locator("main")).toHaveScreenshot("mobile-chat.png", {

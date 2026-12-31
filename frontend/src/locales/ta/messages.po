@@ -198,10 +198,10 @@ msgstr "AI கருவி வலைப்பக்கத்திலிரு�
 msgid "Ang Mo Kio"
 msgstr "ஆங் மோ கியோ"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "பெயர் தேவையில்லை · தனிப்பட்ட தரவு சேமிக்கப்படாது"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "அரசாங்கச் சேவை அல்ல · பெயரின்றி · AI தவறு செய்யலாம்"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -1119,11 +1119,6 @@ msgstr "இன்னும் புதுப்பிப்புகள் எ�
 msgid "North-Eastern Islands"
 msgstr "வடகிழக்குத் தீவுகள்"
 
-#. Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg
-#: src/components/chat/chat-input-bar.tsx
-msgid "Not a government service. AI answers can be wrong, so check with the official source."
-msgstr "அரசாங்கச் சேவை அல்ல. AI தவறு செய்யலாம்; அதிகாரப்பூர்வத் தகவலைச் சரிபார்க்கவும்."
-
 #. Thumbs-down button tooltip and aria label
 #. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
@@ -1690,7 +1685,7 @@ msgstr "யார் உதவ முடியும் என்று சி�
 msgid "Thinking this through"
 msgstr "இதை ஆழமாகச் சிந்திக்கிறது"
 
-#. Above the feedback form. 'Applications' are applications for a scheme, not software
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
 #: src/app/(main)/feedback/page.tsx
 msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
 msgstr "இந்தப் படிவம் Schemes.sg பற்றிய கருத்துகளுக்கு மட்டுமே. அவசர நிலைமைகளிலோ விண்ணப்பங்களிலோ எங்களால் உதவ முடியாது."

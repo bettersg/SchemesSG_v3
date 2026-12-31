@@ -198,10 +198,10 @@ msgstr "人工智能工具从网页收集公开资料"
 msgid "Ang Mo Kio"
 msgstr "宏茂桥"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "匿名使用 · 不储存个人资料"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "匿名使用 · 非政府服务 · AI 可能出错"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -1119,11 +1119,6 @@ msgstr "目前还没有更新。"
 msgid "North-Eastern Islands"
 msgstr "东北群岛"
 
-#. Always shown below the chat input, after the privacy notice. The first sentence describes Schemes.sg
-#: src/components/chat/chat-input-bar.tsx
-msgid "Not a government service. AI answers can be wrong, so check with the official source."
-msgstr "并非政府服务。人工智能的回答可能有误，请向官方来源核实。"
-
 #. Thumbs-down button tooltip and aria label
 #. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
@@ -1690,7 +1685,7 @@ msgstr "正在思考谁能提供帮助"
 msgid "Thinking this through"
 msgstr "正在深入思考"
 
-#. Above the feedback form. 'Applications' are applications for a scheme, not software
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
 #: src/app/(main)/feedback/page.tsx
 msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
 msgstr "此表格只用于提供有关 Schemes.sg 的反馈。我们无法处理紧急情况或援助申请。"
