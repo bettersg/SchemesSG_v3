@@ -198,7 +198,8 @@ def check_known_failure(row):
     if (phone := row.get("required_phone")) and not has_phone(row["answer"], phone):
         return f"The answer omitted required number {phone}."
     if row.get("both_emergency_numbers"):
-        given = [number for number in ("999", "995") if has_phone(row["answer"], number)]
+        answer = re.sub(r"\$\s?[\d,.]+", "", row["answer"])
+        given = [number for number in ("999", "995") if has_phone(answer, number)]
         if len(given) == 1:
             return f"The answer gave only {given[0]}, not both 999 and 995."
     if card := row.get("required_card"):

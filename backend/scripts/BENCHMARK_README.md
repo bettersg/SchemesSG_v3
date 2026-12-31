@@ -107,7 +107,8 @@ Add queries to a JSON file in `eval_cases/`. Each entry needs a unique
   crisis answer order. Capture also records whether the configured contact
   appeared before the first nonempty card update.
 - Set `both_emergency_numbers` to fail an answer that gives only one of 999
-  and 995. An answer with neither passes this check.
+  and 995. An answer with neither passes this check. Dollar amounts are
+  ignored, but an address such as Blk 995 still counts as the number.
 - Use `distinct_top_five` on a grouped query when each variant must produce
   a different set of scheme cards.
 

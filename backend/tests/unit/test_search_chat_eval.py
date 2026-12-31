@@ -75,6 +75,8 @@ def test_required_phone_accepts_equivalent_formatting(number):
         ("For immediate danger, call **995**.", "fail"),
         ("请拨打 **999**（警方）或 **995**（救护车）。", "pass"),
         ("Call SOS at 1767.", "pass"),
+        ("If you're unsafe, call 999. Grants go up to $1,995 a month.", "fail"),
+        ("Call 999 or 995. Grants go up to $1,995 a month.", "pass"),
     ],
 )
 def test_one_emergency_number_without_the_other_fails(answer, status):
