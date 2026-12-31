@@ -16,6 +16,23 @@ from loguru import logger
 GENERIC_EMAIL_DOMAINS = {"example.com", "example.org", "test.com", "domain.com", "email.com", "sample.com"}
 GENERIC_EMAIL_PREFIXES = {"user@", "example@", "test@", "name@", "email@", "your@", "sample@", "placeholder@"}
 
+ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".ico", ".pdf")
+
+# URLs and SVG path data carry digits that read as phone numbers.
+URL_OR_SVG_PATH = re.compile(
+    r"https?://[^\s\"'<>)]+|//[\w-]+\.[^\s\"'<>)]+|\sd\s*=\s*\"[^\"]*\"|\sd\s*=\s*'[^']*'"
+)
+PHONE_IN_LINK = re.compile(r"(?<=phone=)\d+|\+65\d{8}")  # WhatsApp phone=, t.me/+65...
+# A number touching a letter, digit, underscore, dash or decimal is part of an ID (data-w-id="92150578-1b67-..."),
+# and one followed by a file extension is a file name.
+NOT_IN_ID_BEFORE = r"(?<!\w)(?<!\w-)(?<!\d\.)"
+NOT_IN_ID_AFTER = r"(?!-?\w)(?!(?i:" + "|".join(map(re.escape, ASSET_EXTENSIONS)) + r")\b)"
+
+
+def _phones_in_link(match: re.Match) -> str:
+    """Replace a URL with only the numbers it exists to share, if any."""
+    return f" {' '.join(PHONE_IN_LINK.findall(match.group()))} "
+
 
 def is_generic_email(email: str) -> bool:
     """Check if an email is a generic/placeholder address."""
@@ -65,23 +82,23 @@ def extract_contacts(text: str, max_text_length: int = 100000) -> ContactInfo:
     email_pattern = r"[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,10}"
     emails = re.findall(email_pattern, text)
     # Filter out common false positives (image/asset file extensions)
-    invalid_extensions = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".ico")
     filtered_emails = [
         e for e in emails
-        if not e.lower().endswith(invalid_extensions) and not is_generic_email(e)
+        if not e.lower().endswith(ASSET_EXTENSIONS) and not is_generic_email(e)
     ]
 
     # Singapore phone patterns
     phone_patterns = [
         r"\+65[\s\-]?\d{4}[\s\-]?\d{4}",  # +65 format
         r"\(65\)[\s\-]?\d{4}[\s\-]?\d{4}",  # (65) format
-        r"(?<!\d)[689]\d{3}[\s\-]?\d{4}(?!\d)",  # Local 8-digit (6/8/9 prefix)
-        r"1800[\s\-]?\d{3}[\s\-]?\d{4}",  # Toll-free 1800
-        r"1900[\s\-]?\d{3}[\s\-]?\d{4}",  # Premium 1900
+        NOT_IN_ID_BEFORE + r"[689]\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Local 8-digit (6/8/9 prefix)
+        NOT_IN_ID_BEFORE + r"1800[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Toll-free 1800
+        NOT_IN_ID_BEFORE + r"1900[\s\-]?\d{3}[\s\-]?\d{4}" + NOT_IN_ID_AFTER,  # Premium 1900
     ]
+    phone_text = URL_OR_SVG_PATH.sub(_phones_in_link, text)
     phones = []
     for pattern in phone_patterns:
-        matches = re.findall(pattern, text)
+        matches = re.findall(pattern, phone_text)
         phones.extend(matches)
     # Clean and dedupe
     cleaned_phones = [re.sub(r"[\s\-]", "", p) for p in phones]
