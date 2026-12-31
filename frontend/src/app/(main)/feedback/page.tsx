@@ -200,7 +200,7 @@ function FeedbackForm() {
               type="submit"
               variant="primary"
               isPending={isSubmitting}
-              className={`${productButtonSolidAmber} ${productButtonProminent} w-full sm:w-fit sm:self-end`}
+              className={`${productButtonSolidAmber} ${productButtonProminent} h-auto w-full whitespace-normal text-center sm:w-fit sm:self-end`}
             >
               {isSubmitting ? t`Submitting…` : t`Send feedback`}
             </Button>

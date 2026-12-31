@@ -22,10 +22,11 @@ const PAGES = FULL
       "/about",
       "/contribute",
       "/catalog",
+      "/feedback",
       "/schemes/family-care-fund",
       "/schemes/bright-start-support",
     ]
-  : ["/", "/catalog", "/schemes/bright-start-support"];
+  : ["/", "/catalog", "/feedback", "/schemes/bright-start-support"];
 
 // Under `next dev` a route compiles on its first visit, and that compile can
 // make the page still open reload itself and abort the next navigation.
