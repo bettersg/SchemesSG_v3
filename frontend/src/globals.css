@@ -411,3 +411,27 @@
 .markdown-content strong {
   font-weight: 600;
 }
+
+.markdown-content table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+/* Narrower cells turn a phone-width table into columns of single words. */
+.markdown-content :is(th, td) {
+  min-width: 8.5rem;
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+}
+
+/* Equal column widths, so columns stay put while rows stream in. */
+.markdown-content th {
+  width: 1%;
+  background: var(--schemes-surface);
+  font-weight: 600;
+}
+
+.markdown-content tbody tr {
+  border-top: 1px solid var(--schemes-border-neutral);
+}

@@ -1,9 +1,9 @@
 "use client";
-import ReactMarkdown from "react-markdown";
 import { Message } from "@/providers";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ChatMarkdown } from "@/components/chat/chat-markdown";
 import { ChatScrollAnchor } from "@/components/chat/chat-scroll-anchor";
 import { MessageEntrance } from "@/components/chat/message-entrance";
 import { StreamingAssistantMessage } from "@/components/chat/streaming-assistant-message";
@@ -147,9 +147,7 @@ export default function ChatMessageList({
                 ? renderSteps(msg.statusSteps)
                 : null}
               <div className="w-full break-words text-sm leading-relaxed text-(--schemes-ink-soft)">
-                <div className="markdown-content prose prose-sm max-w-none text-(--schemes-ink-soft)">
-                  <ReactMarkdown>{msg.text}</ReactMarkdown>
-                </div>
+                <ChatMarkdown text={msg.text} />
               </div>
               {msg.checkNumbers ? (
                 <p className="text-xs leading-relaxed text-(--schemes-muted)">
