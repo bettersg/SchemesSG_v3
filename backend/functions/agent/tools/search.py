@@ -51,8 +51,8 @@ class SchemeSearchToolInput(BaseModel):
         description=(
             "The planning area where the user, or the person they ask for, says they live or want help, now or "
             "earlier in the conversation. Schemes there and islandwide ones then come first, so set it on every "
-            "search for that request. For a neighbourhood, give the planning area it is in, e.g. 'I live in "
-            "Compassvale' -> SENGKANG. Leave it UNSET when they do not say, and never guess."
+            "search, also when a later message asks about another need. For a neighbourhood, give the planning area "
+            "it is in, e.g. 'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, and never guess."
         ),
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
