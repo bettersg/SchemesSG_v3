@@ -17,7 +17,7 @@ jobs:
   cross-browser:
     name: Cross-browser smoke (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15  # room for three 90s tries to install the browser, then the longest test budget
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +52,7 @@ jobs:
 
       - name: Install ${{ matrix.browser }}
         working-directory: frontend
-        run: npm exec -- playwright install --with-deps "${{ matrix.browser }}"
+        run: ../scripts/install-browser.sh "${{ matrix.browser }}"
 
       - name: Run ${{ matrix.browser }} smoke journeys
         working-directory: frontend
@@ -113,7 +113,7 @@ jobs:
 
       - name: Install Chromium
         working-directory: frontend
-        run: npm exec -- playwright install --with-deps chromium
+        run: ../scripts/install-browser.sh chromium
 
       - name: Check staging availability and configuration
         working-directory: frontend

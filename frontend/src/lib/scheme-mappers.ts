@@ -3,7 +3,16 @@ import type {
   RawScheme,
   RawSchemeData,
   Scheme,
+  ScrapedDate,
 } from "@/types/types";
+
+/** Empty for a date we cannot read: one bad record must not stop the build. */
+function toIsoDate(value?: ScrapedDate): string {
+  const date = new Date(
+    typeof value === "string" ? value : (value?._seconds ?? NaN) * 1_000,
+  );
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
 
 export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   schemeType: rawData.scheme_type || [],
@@ -23,9 +32,7 @@ export const mapCatalogScheme = (rawData: RawSchemeData): Scheme => ({
   contact: [],
   howToApply: "",
   eligibilityText: "",
-  lastUpdated: rawData.last_scraped_update
-    ? new Date(rawData.last_scraped_update._seconds * 1_000).toLocaleString()
-    : "",
+  lastUpdated: toIsoDate(rawData.last_scraped_update),
   serviceArea: "",
   status: rawData.status,
   mergedInto: rawData.merged_into,
@@ -67,13 +74,15 @@ export const mapToScheme = (rawData: RawSchemeData): Scheme => ({
     "",
 });
 
-const splitCsv = (value?: string | null): string[] | undefined => {
-  if (!value) return undefined;
-  const parts = value
+/** One list from a comma-separated string or an array. Records repeat values, so each is kept once. */
+const splitCsv = (value?: string | string[] | null): string[] | undefined => {
+  const parts = [value ?? []]
+    .flat()
+    .join(",")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  return parts.length ? parts : undefined;
+  return parts.length ? [...new Set(parts)] : undefined;
 };
 
 // "No Location" is a dataset placeholder, not a planning-area label.
@@ -89,14 +98,38 @@ const cleanEmails = (emails?: string[]): string[] | undefined => {
   return valid && valid.length ? valid : undefined;
 };
 
+/** Areas with no contact details. Keeps real area labels, but no empty placeholder cards. */
+const areasOnly = (planningAreas: string[]): BranchContact[] =>
+  Array.from(new Set(planningAreas))
+    .map(cleanPlanningArea)
+    .filter((planningArea): planningArea is string => Boolean(planningArea))
+    .map((planningArea) => ({
+      planningArea,
+      phones: undefined,
+      emails: undefined,
+      address: undefined,
+    }));
+
 const buildContacts = (raw: RawScheme): BranchContact[] => {
-  const planningAreas = Array.isArray(raw.planning_area)
+  let planningAreas = Array.isArray(raw.planning_area)
     ? raw.planning_area
     : raw.planning_area
       ? [raw.planning_area]
       : undefined;
 
-  if (planningAreas) {
+  // Older records can have several addresses but fewer areas. Show every address, and the areas apart from them: nobody
+  // can tell which address an area is for.
+  let otherAreas: BranchContact[] = [];
+  if (
+    Array.isArray(raw.address) &&
+    raw.address.length > 1 &&
+    planningAreas?.length !== raw.address.length
+  ) {
+    otherAreas = areasOnly(planningAreas ?? []);
+    planningAreas = raw.address.map(() => "");
+  }
+
+  if (planningAreas?.length) {
     const fieldCount = (value?: string | string[] | null) =>
       Array.isArray(value) ? value.length : value ? 1 : 0;
     const maxContacts = Math.max(
@@ -106,26 +139,15 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
     );
 
     if (maxContacts === 0) {
-      // Keep real area labels, but do not render empty placeholder cards.
-      return Array.from(new Set(planningAreas))
-        .map(cleanPlanningArea)
-        .filter((planningArea): planningArea is string => Boolean(planningArea))
-        .map((planningArea) => ({
-          planningArea,
-          phones: undefined,
-          emails: undefined,
-          address: undefined,
-        }));
+      return areasOnly(planningAreas);
     }
 
     if (planningAreas.length === 1) {
       return [
         {
           planningArea: cleanPlanningArea(planningAreas[0]),
-          phones: Array.isArray(raw.phone) ? raw.phone : splitCsv(raw.phone),
-          emails: cleanEmails(
-            Array.isArray(raw.email) ? raw.email : splitCsv(raw.email),
-          ),
+          phones: splitCsv(raw.phone),
+          emails: cleanEmails(splitCsv(raw.email)),
           address: Array.isArray(raw.address)
             ? raw.address[0]
             : (raw.address ?? undefined),
@@ -133,9 +155,15 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
       ];
     }
 
-    return planningAreas.map((planningArea, index) => {
-      const phone = Array.isArray(raw.phone) ? raw.phone[index] : raw.phone;
-      const email = Array.isArray(raw.email) ? raw.email[index] : raw.email;
+    const last = planningAreas.length - 1;
+    // One value is for every centre. Values left over at the end go to the last one, so none is hidden.
+    const at = (value: string | string[] | null | undefined, index: number) => {
+      if (!Array.isArray(value)) return value;
+      return index === last ? value.slice(index) : value[index];
+    };
+    const centres = planningAreas.map((planningArea, index) => {
+      const phone = at(raw.phone, index);
+      const email = at(raw.email, index);
       const address = Array.isArray(raw.address)
         ? raw.address[index]
         : raw.address;
@@ -147,14 +175,11 @@ const buildContacts = (raw: RawScheme): BranchContact[] => {
         address: address || undefined,
       };
     });
+    return [...centres, ...otherAreas];
   }
 
-  const phones = splitCsv(
-    Array.isArray(raw.phone) ? raw.phone.join(",") : raw.phone,
-  );
-  const emails = cleanEmails(
-    splitCsv(Array.isArray(raw.email) ? raw.email.join(",") : raw.email),
-  );
+  const phones = splitCsv(raw.phone);
+  const emails = cleanEmails(splitCsv(raw.email));
   const address = Array.isArray(raw.address) ? raw.address[0] : raw.address;
 
   return phones || emails || address
@@ -184,7 +209,5 @@ export const mapToFullScheme = (raw: RawScheme): Scheme => ({
     (raw.service_area !== "No Service Boundaries" && raw.service_area) || "",
   status: raw.status,
   mergedInto: raw.merged_into,
-  lastUpdated: raw.last_scraped_update
-    ? new Date(raw.last_scraped_update._seconds * 1000).toLocaleString()
-    : "",
+  lastUpdated: toIsoDate(raw.last_scraped_update),
 });

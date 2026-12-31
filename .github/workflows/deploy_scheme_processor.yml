@@ -1,0 +1,57 @@
+name: Deploy Scheme Processor
+
+# Deploys the scheme-processor Cloud Run service and its content check job with backend/scheme-processor/deploy.sh:
+# dev on every push to stg, production on every push to main. No stored key: GitHub's OIDC token signs in to a
+# Workload Identity pool, whose provider admits only this file on that branch, and gcloud acts as the project's
+# scheme-processor-deployer account. Setup and rollback: backend/README.md, Deployment.
+
+on:
+  push:
+    branches:
+      - stg
+      - main
+    paths:
+      - "backend/scheme-processor/**"
+      - "backend/scripts/app_config.py"
+      - "backend/scripts/pull_secrets.py"
+      - ".github/workflows/deploy_scheme_processor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-scheme-processor-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == 'stg' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      PROJECT_ID: ${{ github.ref_name == 'main' && 'schemessg' || 'schemessg-v3-dev' }}
+      PROJECT_NUMBER: ${{ github.ref_name == 'main' && '995775173119' || '61669875427' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-actions/providers/schemessg-v3
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+
+      - name: Deploy
+        env:
+          CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT: scheme-processor-deployer@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+        run: backend/scheme-processor/deploy.sh "$TARGET"

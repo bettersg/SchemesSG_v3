@@ -7,6 +7,12 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'
+#. placeholder {0}: tag.count
+#: src/components/schemes/scheme-tags.tsx
+msgid ", {0, plural, one {# scheme} other {# schemes}}"
+msgstr ", {0, plural, one {# scheme} other {# schemes}}"
+
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
 msgid ", selected"
@@ -25,6 +31,11 @@ msgstr "(change on GitHub, opens in new tab)"
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "(new since your last visit)"
+
+#. Read out after a link that opens a new tab
+#: src/components/schemes/opens-in-new-tab.tsx
+msgid "(opens in a new tab)"
+msgstr "(opens in a new tab)"
 
 #. placeholder {0}: daySchemes.length
 #: src/components/landing/whats-new-page-content.tsx
@@ -75,7 +86,7 @@ msgstr "{0, plural, one {Retrieved detailed information for # scheme.} other {Re
 msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
 msgstr "{0, plural, one {Show # scheme} other {Show # schemes}}"
 
-#. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
+#. Catalogue heading: selected categories, audiences and agencies (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
 msgid "{categoriesLabel} in {areasLabel}"
 msgstr "{categoriesLabel} in {areasLabel}"
@@ -137,15 +148,19 @@ msgstr "A volunteer reviews and approves the listing"
 msgid "About"
 msgstr "About"
 
+#. Row label on a scheme page: street address, opens a map
+#: src/components/schemes/scheme-detail.tsx
+msgid "Address"
+msgstr "Address"
+
+#. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
+#: src/components/catalog/catalog-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
 msgstr "Agency"
 
-#. Section heading: agency contact and location
-#. Tab label: agency contact and location section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Agency details"
 msgstr "Agency details"
 
@@ -182,10 +197,10 @@ msgstr "An AI tool collects the public details from the page"
 msgid "Ang Mo Kio"
 msgstr "Ang Mo Kio"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "Anonymous · No personal data stored"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "Anonymous · Not a government service · AI can be wrong"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -232,6 +247,11 @@ msgstr "Branches and contacts"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
+
+#. Footer: heading that opens the list of scheme categories
+#: src/components/layout/footer.tsx
+msgid "Browse by category"
+msgstr "Browse by category"
 
 #. Footer banner, followed by the better.sg logo image: the sentence must end where the logo starts
 #: src/components/layout/footer.tsx
@@ -311,6 +331,11 @@ msgstr "Chat"
 #: src/components/chat/chat-message-list.tsx
 msgid "Check phone numbers on the official website before calling."
 msgstr "Check phone numbers on the official website before calling."
+
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "Check the agency’s website for {list}."
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
@@ -398,6 +423,17 @@ msgstr "Considering your options"
 msgid "Contact"
 msgstr "Contact"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "contact details"
+msgstr "contact details"
+
+#. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
+#: src/components/schemes/scheme-detail.tsx
+msgid "Contact details"
+msgstr "Contact details"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Contact your nearest Social Service Office to discuss your circumstances and next steps."
 msgstr "Contact your nearest Social Service Office to discuss your circumstances and next steps."
@@ -441,7 +477,9 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "Couldn’t read \"{url}\"."
 
 #. Label above the demo search input in the features tutorial
+#. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Describe your situation"
 msgstr "Describe your situation"
 
@@ -453,6 +491,16 @@ msgstr "Describe your situation and find schemes you may qualify for. Over {sche
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
+
+#. Heading for screen readers on a scheme page: the full description
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details"
+msgstr "Details"
+
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "Details can change. Check the <0>official website</0> for the latest."
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -499,17 +547,9 @@ msgstr "e.g., https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "Education"
 
-#. Section label: detailed eligibility criteria
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility details"
-msgstr "Eligibility details"
-
-#. Section label: the groups who are eligible
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility groups"
-msgstr "Eligibility groups"
-
+#. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "Email"
 
@@ -623,6 +663,11 @@ msgstr "Financial Assistance"
 msgid "Financial support for households facing temporary difficulty with essential expenses."
 msgstr "Financial support for households facing temporary difficulty with essential expenses."
 
+#. Aria label for the list of tags on a scheme page. Each tag opens a list of schemes
+#: src/components/schemes/scheme-tags.tsx
+msgid "Find more schemes"
+msgstr "Find more schemes"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Find schemes that fit you"
 msgstr "Find schemes that fit you"
@@ -710,10 +755,6 @@ msgstr "Giving this the thought it needs"
 msgid "Health & Wellbeing"
 msgstr "Health & Wellbeing"
 
-#: src/components/schemes/scheme-detail.tsx
-msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
-msgstr "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
-
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Help us improve Schemes.sg with your valuable input"
@@ -755,10 +796,16 @@ msgstr "How does the AI matching work?"
 msgid "How it works:"
 msgstr "How it works:"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "how to apply"
+msgstr "how to apply"
+
 #. Section heading: instructions for applying
-#. Tab label: application steps section on a scheme page
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "How to apply"
 
@@ -834,15 +881,15 @@ msgstr "I need support for seniors or caregivers"
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "I'm a single parent looking for financial assistance…"
 
-#. Info banner heading: disclaimer about scheme accuracy
-#: src/components/schemes/scheme-detail.tsx
-msgid "Important Information"
-msgstr "Important Information"
-
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Improved"
 msgstr "Improved"
+
+#: src/app/(main)/feedback/page.tsx
+#: src/components/chat/chat-message-list.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
@@ -888,6 +935,11 @@ msgstr "Know a scheme we’re missing? Suggest it and help others find it."
 msgid "Language: {currentLanguage}"
 msgstr "Language: {currentLanguage}"
 
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "Last updated"
+
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Last updated {updatedDate}"
@@ -922,6 +974,8 @@ msgid "Loading schemes"
 msgstr "Loading schemes"
 
 #. Filter label: filter schemes by location
+#. Row label on a scheme page: planning areas the scheme is in
+#: src/components/schemes/scheme-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Location"
 msgstr "Location"
@@ -990,14 +1044,10 @@ msgstr "Name"
 msgid "Narrow down to the schemes that fit"
 msgstr "Narrow down to the schemes that fit"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "Navigation"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "Navigation tabs"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1074,15 +1124,20 @@ msgstr "North-Eastern Islands"
 msgid "Not helpful"
 msgstr "Not helpful"
 
+#. Row label on a scheme page: details we do not have for this scheme
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not listed yet"
+msgstr "Not listed yet"
+
+#. Heading above the search box at the end of a scheme page, for people this scheme does not suit
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not quite right for you?"
+msgstr "Not quite right for you?"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "Novena"
-
-#. Aria label for the section navigation tabs on a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "On this page"
-msgstr "On this page"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -1113,10 +1168,7 @@ msgstr "Our partners"
 msgid "Outram"
 msgstr "Outram"
 
-#. Section heading: summary and category
-#. Tab label: summary and category section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Overview"
 msgstr "Overview"
 
@@ -1129,6 +1181,11 @@ msgstr "Pasir Ris"
 #: src/lib/planning-area-labels.ts
 msgid "Paya Lebar"
 msgstr "Paya Lebar"
+
+#. Row label on a scheme page: phone numbers
+#: src/components/schemes/scheme-detail.tsx
+msgid "Phone"
+msgstr "Phone"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Picturing your situation"
@@ -1199,6 +1256,11 @@ msgstr "Reading the page \"{url}\""
 msgid "Reading your question"
 msgstr "Reading your question"
 
+#. Catalogue: link that removes one filter; value is an audience or agency name
+#: src/components/catalog/catalog-detail.tsx
+msgid "Remove filter: {value}"
+msgstr "Remove filter: {value}"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
@@ -1218,14 +1280,15 @@ msgstr "River Valley"
 msgid "Rochor"
 msgstr "Rochor"
 
+#. Under the home page search box. It describes Schemes.sg
+#: src/components/chat/chat-landing-input.tsx
+msgid "Run by volunteers. Not a government service."
+msgstr "Run by volunteers. Not a government service."
+
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
 msgid "Scheme details found"
 msgstr "Scheme details found"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details may change. Check the official agency website for the latest eligibility, benefits, and application information."
-msgstr "Scheme details may change. Check the official agency website for the latest eligibility, benefits, and application information."
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme link"
@@ -1234,11 +1297,6 @@ msgstr "Scheme link"
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme name"
 msgstr "Scheme name"
-
-#. Section label: the category tags for a scheme
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme type"
-msgstr "Scheme type"
 
 #. Footer column heading
 #. Mobile tab label for the results list
@@ -1280,10 +1338,12 @@ msgstr "Scroll to top"
 
 #. Button to submit the search query
 #. Button to submit the search query
+#. Button to submit the search query
 #. Footer link
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/layout/footer.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -1389,11 +1449,6 @@ msgstr "Service area"
 msgid "Share feedback"
 msgstr "Share feedback"
 
-#. Link button to open general feedback form
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Share general feedback"
-msgstr "Share general feedback"
-
 #. Button on the demo scheme page
 #. Button: share this scheme page
 #: src/components/landing/sections/features-section.tsx
@@ -1420,6 +1475,26 @@ msgstr "Show earlier updates"
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"
 msgstr "Show fewer"
+
+#. Aria label: arrow that moves the row of similar schemes forward
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show more schemes"
+msgstr "Show more schemes"
+
+#. Aria label: arrow that moves the row of similar schemes back
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show previous schemes"
+msgstr "Show previous schemes"
+
+#. Tag on a scheme page: jumps down to the similar schemes on the same page
+#: src/components/schemes/scheme-tags.tsx
+msgid "Similar"
+msgstr "Similar"
+
+#. Section heading: other schemes like this one
+#: src/components/schemes/similar-schemes.tsx
+msgid "Similar schemes"
+msgstr "Similar schemes"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1460,6 +1535,11 @@ msgstr "Skip hours of searching across agency websites. Describe your situation,
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
 msgstr "Sorting through the possibilities"
+
+#. Read out for a small number after a fact on a scheme page. It opens a card that links to the web page the fact comes from. {number} is the number and {name} the title of that page
+#: src/components/schemes/citation.tsx
+msgid "Source {number}: {name}"
+msgstr "Source {number}: {name}"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1536,6 +1616,11 @@ msgstr "Suggest a scheme correction"
 msgid "Sungei Kadut"
 msgstr "Sungei Kadut"
 
+#. Screen reader name for a table of schemes in a chat answer
+#: src/components/chat/chat-markdown.tsx
+msgid "Table"
+msgstr "Table"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Tampines"
@@ -1582,6 +1667,11 @@ msgstr "The connection dropped before the response finished. Send it again when 
 msgid "The official webpage where details about this scheme can be found"
 msgstr "The official webpage where details about this scheme can be found"
 
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "These details are in English. You can <0>ask our chat</0> about them in your language."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"
 msgstr "Thinking about what you need"
@@ -1594,6 +1684,11 @@ msgstr "Thinking about who could help"
 msgid "Thinking this through"
 msgstr "Thinking this through"
 
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
+#: src/app/(main)/feedback/page.tsx
+msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+msgstr "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
 msgstr "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
@@ -1601,6 +1696,11 @@ msgstr "This page has been kept so existing links do not break. Browse the catal
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This scheme is no longer listed"
 msgstr "This scheme is no longer listed"
+
+#. 1771 is Singapore's national mental health helpline
+#: src/app/(main)/feedback/page.tsx
+msgid "To speak to someone now, call <0>1771</0>."
+msgstr "To speak to someone now, call <0>1771</0>."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1641,6 +1741,11 @@ msgstr "Tuas"
 msgid "Turning this over"
 msgstr "Turning this over"
 
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "Type of help"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
 msgstr "Understanding what support may fit your situation"
@@ -1648,10 +1753,6 @@ msgstr "Understanding what support may fit your situation"
 #: src/components/landing/sections/features-section.tsx
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Visit the agency website →"
-msgstr "Visit the agency website →"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -1685,10 +1786,6 @@ msgstr "We couldn’t send your suggestion. Try again in a few minutes."
 #: src/components/landing/sections/faq-section.tsx
 msgid "We cover 10 areas: financial assistance, family and children, health and wellbeing, housing and food, education, employment and training, seniors and caregiving, disability and transport, legal and safety, and community support."
 msgstr "We cover 10 areas: financial assistance, family and children, health and wellbeing, housing and food, education, employment and training, seniors and caregiving, disability and transport, legal and safety, and community support."
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "We don't have detailed information for this scheme yet. The agency website has the full picture, including eligibility and how to apply."
-msgstr "We don't have detailed information for this scheme yet. The agency website has the full picture, including eligibility and how to apply."
 
 #: src/components/landing/sections/agencies-section.tsx
 msgid "We index schemes from key government ministries, statutory boards, and community organisations."
@@ -1743,11 +1840,6 @@ msgstr "What is Schemes.sg?"
 msgid "What types of schemes are covered?"
 msgstr "What types of schemes are covered?"
 
-#. Section label: the benefits provided
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you receive"
-msgstr "What you receive"
-
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates
 #. What's new page heading
@@ -1757,10 +1849,24 @@ msgstr "What you receive"
 msgid "What's new"
 msgstr "What's new"
 
-#. Section heading: who can apply for this scheme
-#. Tab label: eligibility requirements section on a scheme page
-#: src/components/landing/sections/features-section.tsx
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
 #: src/components/schemes/scheme-detail.tsx
+msgid "who can apply"
+msgstr "who can apply"
+
+#. Section heading on a scheme page: the eligibility rules
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who can apply"
+msgstr "Who can apply"
+
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#: src/components/catalog/catalog-detail.tsx
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who it’s for"
+msgstr "Who it’s for"
+
+#: src/components/landing/sections/features-section.tsx
 msgid "Who qualifies"
 msgstr "Who qualifies"
 

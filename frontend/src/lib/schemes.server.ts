@@ -10,6 +10,7 @@ import type {
 } from "../types/types";
 import { mapCatalogScheme, mapToFullScheme } from "./scheme-mappers";
 import { hasIndexableContent } from "./scheme-indexing";
+import { isListed } from "./scheme-relations";
 import { FALLBACK_SCHEME_COUNT } from "./seo";
 
 type CatalogResponse = {
@@ -194,7 +195,22 @@ async function getAllCatalogSchemesUncached(): Promise<Scheme[]> {
 
 export const getAllCatalogSchemes = cache(getAllCatalogSchemesUncached);
 
-const PUBLIC_BUILD_EXCLUDED_STATUSES = new Set(["inactive", "retired"]);
+/**
+ * The catalogue for a page that is refreshing. Its pages are cached for a day,
+ * each from its own time, so after a scheme is added they disagree on the total.
+ * One scheme missing until tomorrow is fine here. No catalogue at all is not.
+ */
+export async function getCatalogSnapshot(): Promise<Scheme[]> {
+  const schemes = new Map<string, Scheme>();
+  let cursor = "";
+  for (let page = 0; page < MAX_CATALOG_PAGES; page += 1) {
+    const result = await getCatalogData(undefined, cursor);
+    for (const scheme of result.schemes) schemes.set(scheme.schemeId, scheme);
+    if (!result.nextCursor || result.nextCursor === cursor) break;
+    cursor = result.nextCursor;
+  }
+  return [...schemes.values()];
+}
 
 async function enrichSchemeForSitemap(scheme: Scheme): Promise<Scheme | null> {
   if (scheme.description) return scheme;
@@ -225,10 +241,7 @@ async function processInBatches<T, R>(
 // schemes still get a page; they are noindexed there, not dropped.
 export const getSchemesForSitemap = cache(
   async (): Promise<Scheme[]> =>
-    (await getAllCatalogSchemes()).filter(
-      (scheme) =>
-        !scheme.status || !PUBLIC_BUILD_EXCLUDED_STATUSES.has(scheme.status),
-    ),
+    (await getAllCatalogSchemes()).filter(isListed),
 );
 
 // The subset worth listing in the sitemap, decided on full records because the
@@ -273,3 +286,17 @@ export const getSchemeById = cache(
     };
   },
 );
+
+/** Ids of the schemes closest to this one by the search score, closest first. */
+export async function getClosestSchemeIds(schemeId: string): Promise<string[]> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/schemes/${encodeURIComponent(schemeId)}/similar`,
+    { next: { revalidate: 86_400 } },
+  );
+  if (!response.ok) {
+    throw new Error(`Similar schemes fetch failed with status ${response.status}`);
+  }
+  const { data } = (await response.json()) as { data?: string[] };
+  if (!Array.isArray(data)) throw new Error("Similar schemes response is missing data");
+  return data;
+}

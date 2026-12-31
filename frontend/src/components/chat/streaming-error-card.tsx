@@ -27,7 +27,8 @@ export function StreamingErrorCard({
   return (
     <div
       role="alert"
-      className="mx-4 mb-2 rounded-xl border border-(--schemes-status-alert-border) bg-(--schemes-status-alert-bg) p-3 text-sm text-(--schemes-status-alert-text)"
+      // On a short phone it scrolls, so the message box and the line under it stay on screen.
+      className="mx-4 mb-2 min-h-30 overflow-y-auto rounded-xl border border-(--schemes-status-alert-border) bg-(--schemes-status-alert-bg) p-3 text-sm text-(--schemes-status-alert-text)"
     >
       <p className="font-semibold">
         {answerStarted ? (

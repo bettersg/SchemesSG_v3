@@ -29,7 +29,7 @@ export interface RawSchemeData {
   quintile?: number;
   summary?: string;
   planning_area?: string;
-  last_scraped_update?: FirestoreTimestamp;
+  last_scraped_update?: ScrapedDate;
   status?: "active" | "inactive" | "retired";
   merged_into?: string;
 }
@@ -126,6 +126,9 @@ export type BranchContact = {
   address?: string;
 };
 
+/** Older records send Firestore's object, newer ones an ISO string. */
+export type ScrapedDate = FirestoreTimestamp | string;
+
 export interface FirestoreTimestamp {
   _seconds: number;
   _nanoseconds: number;
@@ -152,7 +155,7 @@ export interface RawScheme {
   how_to_apply?: string | null;
   eligibility?: string | null;
   last_link_check?: string;
-  last_scraped_update?: FirestoreTimestamp;
+  last_scraped_update?: ScrapedDate;
   last_llm_processed_update?: FirestoreTimestamp;
   link_check_status_code?: number;
   scheme_id?: string;

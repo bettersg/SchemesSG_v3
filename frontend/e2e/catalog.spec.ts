@@ -95,10 +95,10 @@ test("an old /catalog/all link lands on the unfiltered catalog", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: /All schemes/ }),
   ).toBeVisible();
-  const catalogueTab = page.getByRole("tab", { name: "Catalogue" });
-  await expect(catalogueTab).toHaveAttribute("aria-selected", "true");
+  const catalogueTab = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Catalogue" });
+  await expect(catalogueTab).toHaveAttribute("aria-current", "page");
   await expect(catalogueTab).toHaveCSS("background-color", "rgb(250, 204, 21)");
-  await expect(page.getByRole("tab", { name: "Search schemes" })).toHaveCSS(
+  await expect(page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Search schemes" })).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );

@@ -12,7 +12,7 @@ from dotenv import dotenv_values
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import pull_secrets as ps  # noqa: E402
-from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, PROCESSOR_ONLY, URL_KEYS, parse_app_config  # noqa: E402
+from app_config import FRONTEND_REQUIRED, FUNCTIONS_REQUIRED, URL_KEYS, parse_app_config  # noqa: E402
 
 
 def test_replaces_secret_lines_and_keeps_everything_else():
@@ -73,7 +73,7 @@ DEV_PROJECT = "schemessg-v3-dev"
 def app_config():
     return {
         "backend": {
-            **dict.fromkeys(FUNCTIONS_REQUIRED | PROCESSOR_ONLY, "example"),
+            **dict.fromkeys(FUNCTIONS_REQUIRED, "example"),
             **dict.fromkeys(FUNCTIONS_REQUIRED & URL_KEYS, "https://example.test"),
             "FB_PROJECT_ID": DEV_PROJECT,
         },
@@ -262,9 +262,7 @@ def test_ci_config_is_scoped_to_its_consumer(
     ps.main([environment, "--deploy", consumer])
 
     if consumer == "functions":
-        assert dotenv_values(functions / ".env") == {
-            key: value for key, value in app_config["backend"].items() if key not in PROCESSOR_ONLY
-        }
+        assert dotenv_values(functions / ".env") == app_config["backend"]
         assert not github_env.exists()
     else:
         assert dotenv_values(github_env) == {**app_config["frontend"], "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID": ""}
@@ -289,3 +287,45 @@ def test_local_prod_pull_updates_only_runtime_credentials(local_files, monkeypat
     assert dotenv_values(local_env) == {"FB_PROJECT_ID": "schemessg", "FB_PRIVATE_KEY": "example-credential"}
     assert not (functions / ".env").exists()
     assert not (frontend / ".env.local").exists()
+
+
+@pytest.mark.parametrize(("environment", "project"), [("dev", DEV_PROJECT), ("prod", "schemessg")])
+def test_processor_config_leaves_out_secret_names(app_config, local_files, tmp_path, monkeypatch, environment, project):
+    functions, frontend = local_files
+    out = tmp_path / "processor.json"
+    app_config["backend"]["FB_PROJECT_ID"] = project
+    app_config["frontend"]["NEXT_PUBLIC_FIREBASE_PROJECT_ID"] = project
+    monkeypatch.setattr(
+        ps, "access_secret", lambda *_: subprocess.CompletedProcess([], 0, json.dumps(app_config).encode(), b""),
+    )
+
+    def gcloud(*args):
+        assert args[:4] == ("secrets", "list", "--project", project)
+        return f"{ps.APP_CONFIG_SECRET}\nSLACK_CHANNEL_ID\nFB_PRIVATE_KEY\n"
+
+    monkeypatch.setattr(ps, "gcloud", gcloud)
+
+    ps.main([environment, "--deploy", "processor", "--out", str(out)])
+
+    assert json.loads(out.read_text()) == {k: v for k, v in app_config["backend"].items() if k != "SLACK_CHANNEL_ID"}
+    assert stat.S_IMODE(out.stat().st_mode) == 0o600
+    assert not (functions / ".env").exists()
+    assert not (frontend / ".env.local").exists()
+
+
+def test_processor_config_fails_closed_without_the_secret_list(app_config, local_files, tmp_path, monkeypatch):
+    out = tmp_path / "processor.json"
+    monkeypatch.setattr(
+        ps, "access_secret", lambda *_: subprocess.CompletedProcess([], 0, json.dumps(app_config).encode(), b""),
+    )
+    monkeypatch.setattr(ps, "gcloud", lambda *_: "")
+
+    with pytest.raises(SystemExit, match="Could not list"):
+        ps.main(["dev", "--deploy", "processor", "--out", str(out)])
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("argv", [["dev", "--deploy", "processor"], ["dev", "--deploy", "functions", "--out", "x"]])
+def test_out_goes_only_with_processor(argv):
+    with pytest.raises(SystemExit):
+        ps.main(argv)

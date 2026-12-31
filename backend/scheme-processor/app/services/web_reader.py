@@ -28,6 +28,14 @@ MAX_PDF_PAGES = 100
 MIN_TEXT_CHARS = 200  # less than this is a block page or an empty shell that needs JavaScript
 MAX_LINKS = 40
 MAX_DOCUMENTS = 12
+NOTICE = re.compile(  # that something on the page isn't running, or isn't taking new people
+    r"until further notice|temporar\w+ (?:suspend|clos|unavail|ceas|halt|stop)\w*|on hiatus"
+    r"|\b(?:is|are|been|currently|now) (?:suspended|cancelled|canceled|paused|on hold|fully (?:booked|subscribed))\b"
+    r"|\b(?:put|placed|temporarily) on hold\b|\b(?:currently not|not currently) (?:available|running|offered|operating|open)\b"
+    r"|\b(?:not|no longer|stopped) (?:currently )?(?:be )?(?:accept|tak)(?:ing|ed)? (?:any |on |in )*(?:new |more )?"
+    r"(?:referral|application|case|client|patient|enquir|registration|student|admission|resident|member|participant)",
+    re.IGNORECASE,
+)
 PAGE_MARK = re.compile(r"^\[Page (\d+)\]$", re.MULTILINE)  # start of each PDF page in Page.text
 EXA_URL = "https://api.exa.ai"
 FORM = re.compile(r"https://form\.gov\.sg/(?:#!/)?([0-9a-f]{24})")
@@ -45,6 +53,7 @@ class Page:
     logos: List[str] = field(default_factory=list)
     links: List[Tuple[str, str]] = field(default_factory=list)
     documents: List[Tuple[str, str]] = field(default_factory=list)  # booklets, forms and other files on the page
+    headings: List[str] = field(default_factory=list)
     source: str = ""  # the raw HTML, searched for text that the page only shows after a click
     error: Optional[str] = None
 
@@ -119,6 +128,30 @@ def absolute(base: str, href: str) -> str:
         return ""
 
 
+def _write_tables(soup: BeautifulSoup) -> None:
+    """Each table as rows of cells, with merged cells repeated. Plain text would lose which row and column a tick belongs to."""
+    for table in soup("table"):
+        rows = table("tr")
+        if table.find("table") or len(rows) < 2:  # layout, not data
+            continue
+        grid: Dict[tuple, str] = {}
+        for y, row in enumerate(rows):
+            x = 0
+            for cell in row(["td", "th"]):
+                while (y, x) in grid:  # taken by a merged cell from above
+                    x += 1
+                down, across = (min(int(cell.get(k) or 1), 30) if str(cell.get(k) or 1).isdigit() else 1 for k in ("rowspan", "colspan"))
+                down, across = down or len(rows) - y, across or 1  # rowspan="0" means every row that is left
+                text = re.sub(r"\s+", " ", cell.get_text(" ", strip=True)).replace("|", "/")
+                grid |= {(y + j, x + i): text for j in range(down) for i in range(across)}
+                x += across
+        width = max((x for _, x in grid), default=0) + 1
+        if width > 1:
+            lines = (" | ".join(grid.get((y, x), "") for x in range(width)) for y in range(len(rows)))
+            caption = table.caption.get_text(" ", strip=True) + "\n" if table.caption else ""
+            table.replace_with(f"\n{caption}" + "\n".join(f"| {line} |" for line in lines) + "\n")
+
+
 def parse_html(body: bytes, url: str) -> Page:
     """Visible text (header and footer included, since contacts are often there), logo candidates and links."""
     soup = BeautifulSoup(body, "lxml")
@@ -144,15 +177,19 @@ def parse_html(body: bytes, url: str) -> Page:
     for anchor in soup.select("a[href]"):  # keep links in the text, so a form or portal can be linked where it is named
         label, target = anchor.get_text(" ", strip=True), absolute(url, anchor["href"])
         if label and target.startswith(("http://", "https://")) and not anchor.find_parent(["nav", "header", "footer"]):
-            anchor.replace_with(f"[{label}]({target})")
+            # A bracket in the address would end the link early once a draft copies it
+            anchor.replace_with(f"[{label}]({target.replace('(', '%28').replace(')', '%29')})")
 
     title = soup.title.get_text(strip=True) if soup.title else ""
     for tag in soup(["script", "style", "noscript", "svg", "template"]):
         tag.decompose()
+    _write_tables(soup)
+    headings = (re.sub(r"\s+", " ", tag.get_text(" ", strip=True)) for tag in soup(["h1", "h2", "h3", "h4"]))
     return Page(
         url=url,
         title=title,
         text=_unmark(re.sub(r"\n\s*\n+", "\n", soup.get_text("\n", strip=True))),
+        headings=list(dict.fromkeys(heading for heading in headings if heading)),
         logos=list(dict.fromkeys(absolute(url, logo) for logo in logos if logo))[:8],
         links=[link for link in ordered if link not in documents][:MAX_LINKS],
         documents=documents[:MAX_DOCUMENTS],
@@ -166,7 +203,10 @@ def parse_scraped(content: str, url: str) -> Page:
         return parse_html(content.encode(), url)
     links = {target: label[:60] for label, target in re.findall(r"\[([^\]\[]*)\]\((https?://[^)\s]+)", content) if absolute("", target)}
     documents = [link for link in links.items() if is_document(*link)]
-    return Page(url=url, text=_unmark(content), documents=documents[:MAX_DOCUMENTS], links=list(links.items()))
+    headings = re.findall(r"(?m)^#{1,4} +(\S.*?)\s*$", content.split("---PAGE BREAK---")[0])  # of this page, not of those it links to
+    return Page(
+        url=url, text=_unmark(content), headings=list(dict.fromkeys(headings)), documents=documents[:MAX_DOCUMENTS], links=list(links.items())
+    )
 
 
 def _parse_pdf(body: bytes, url: str) -> Page:
@@ -375,6 +415,14 @@ def pdf_page(text: str, position: int) -> Optional[int]:
     return int(marks[-1].group(1)) if marks else None
 
 
+def notices(text: str) -> List[str]:
+    """Notices such as "temporarily suspended", with the words around them. Not from PDFs: a report's "on hold" is about funds."""
+    if PAGE_MARK.search(text):
+        return []
+    flat = re.sub(r"\s+", " ", text)
+    return list(dict.fromkeys(flat[max(0, m.start() - 110) : m.end() + 70].strip() for m in NOTICE.finditer(flat)))[:4]
+
+
 def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
     """The page as tool output: contacts first, so a long page can't cut them off, then where it names the scheme."""
     named = {words: passages_naming(page, words) for words in dict.fromkeys((name, find)) if words}
@@ -386,6 +434,8 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         unseen = [passage for passage in passages if passage not in text]  # don't send the same text twice
         return f'The words "{words}" are on this page' + (":\n" + "\n[...]\n".join(unseen) if unseen else ", in the text below.")
 
+    flat = re.sub(r"\s+", " ", text)
+    hidden = [heading[:100] for heading in page.headings if heading not in flat]
     contacts = extract_contacts(page.text)
     addresses = re.findall(r"[^\n]{0,120}\bS(?:ingapore)?\s*\(?\d{6}\)?", page.text)
     lines = [
@@ -399,7 +449,9 @@ def describe(page: Page, max_chars: int, find: str = "", name: str = "") -> str:
         *(f"- {label or '(no text)'}: {target}" for target, label in page.documents),
         "Links:",
         *(f"- {label or '(no text)'}: {target}" for target, label in page.links),
+        *(f'Notice that something here is paused; check if it is about this scheme: "{notice}"' for notice in notices(page.text)),
         *(where(words, passages) for words, passages in named.items() if passages or words == name),
+        *([f"Headings of parts not shown below; to read one, call read_page with it as find: {'; '.join(hidden[:20])}"] if hidden else []),
         "Text:",
         text,
     ]

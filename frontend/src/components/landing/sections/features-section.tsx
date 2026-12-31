@@ -279,7 +279,7 @@ function MiniSchemeCard({ scheme }: { scheme: PreviewScheme }) {
       <div className="mb-2 flex items-start gap-3">
         <SchemeLogo agency={scheme.agency} image={scheme.image} size="sm" />
         <div className="min-w-0 flex-1">
-          <h4 className="font-(--font-head) text-sm font-semibold leading-snug text-(--schemes-blue-900)">
+          <h4 className="text-sm font-semibold leading-snug text-(--schemes-blue-900)">
             {scheme.name}
           </h4>
           <p className="mt-1 truncate text-[11px] text-(--schemes-muted)">
@@ -384,7 +384,7 @@ function DetailPreview() {
             <p className="text-[11px] font-semibold text-(--schemes-muted)">
               {TUTORIAL_COPY.detailAgency}
             </p>
-            <h4 className="mt-1 font-(--font-head) text-lg font-semibold leading-tight text-(--schemes-blue-900)">
+            <h4 className="mt-1 font-(family-name:--font-head) text-lg font-semibold leading-tight text-(--schemes-blue-900)">
               {TUTORIAL_COPY.detailScheme}
             </h4>
             <div className="mt-2">
@@ -546,7 +546,7 @@ function WalkthroughRow({
           </span>
           <span aria-hidden="true">{step}</span>
         </div>
-        <h3 className="font-(--font-head) text-2xl font-semibold leading-tight text-(--schemes-blue-900)">
+        <h3 className="font-(family-name:--font-head) text-2xl font-semibold leading-tight text-(--schemes-blue-900)">
           {title}
         </h3>
         <p className="mt-3 max-w-xl text-base leading-relaxed text-(--schemes-muted)">

@@ -9,6 +9,7 @@ Builds messages and modals for:
 
 from typing import Any, Dict, List, Optional
 
+from new_scheme.centres import to_lines
 from new_scheme.constants import SCHEME_TYPE, WHAT_IT_GIVES, WHO_IS_IT_FOR
 
 
@@ -229,7 +230,6 @@ def build_new_scheme_review_modal(metadata: str, processed_data: Dict[str, Any])
     scheme_name = processed_data.get("scheme_name", original_data.get("Scheme", ""))
     scheme_url = processed_data.get("scheme_url", original_data.get("Link", ""))
     logo_url = processed_data.get("logo_url", "")
-    planning_area = processed_data.get("planning_area", "")
 
     # Get LLM extracted values
     llm_description = llm_fields.get("llm_description", "") or ""
@@ -238,20 +238,9 @@ def build_new_scheme_review_modal(metadata: str, processed_data: Dict[str, Any])
     who_is_it_for = llm_fields.get("who_is_it_for", "") or ""
     what_it_gives = llm_fields.get("what_it_gives", "") or ""
     scheme_type = llm_fields.get("scheme_type", "") or ""
-    address = llm_fields.get("address", "") or ""
-    phone = llm_fields.get("phone", "") or ""
-    email = llm_fields.get("email", "") or ""
     agency = llm_fields.get("agency", "") or ""
 
     # Handle list values - convert to comma-separated strings
-    if isinstance(address, list):
-        address = ", ".join(str(a) for a in address if a)
-    if isinstance(phone, list):
-        phone = ", ".join(str(p) for p in phone if p)
-    if isinstance(email, list):
-        email = ", ".join(str(e) for e in email if e)
-    if isinstance(planning_area, list):
-        planning_area = ", ".join(str(p) for p in planning_area if p)
     if isinstance(who_is_it_for, list):
         who_is_it_for = ", ".join(str(w) for w in who_is_it_for if w)
     if isinstance(what_it_gives, list):
@@ -266,6 +255,9 @@ def build_new_scheme_review_modal(metadata: str, processed_data: Dict[str, Any])
         how_to_apply = " ".join(str(h) for h in how_to_apply if h)
     if isinstance(agency, list):
         agency = ", ".join(str(a) for a in agency if a)
+
+    centres_text, hidden = to_lines(processed_data.get("centres") or [])
+    kept = f" {len(hidden)} more don't fit here and stay on the listing." if hidden else ""
 
     # Build multi-select options from constants
     who_is_it_for_options = [
@@ -358,38 +350,17 @@ def build_new_scheme_review_modal(metadata: str, processed_data: Dict[str, Any])
             {"type": "header", "text": {"type": "plain_text", "text": "Contact Information"}},
             {
                 "type": "input",
-                "block_id": "address_block",
-                "label": {"type": "plain_text", "text": "Address"},
-                "element": {
-                    "type": "plain_text_input",
-                    "action_id": "address",
-                    "initial_value": str(address)[:500],
-                    "multiline": True,
+                "block_id": "centres_block",
+                "label": {"type": "plain_text", "text": "Centres"},
+                "hint": {
+                    "type": "plain_text",
+                    "text": "One line for each centre: address | phone | email. The planning area comes from the address." + kept,
                 },
-                "optional": True,
-            },
-            {
-                "type": "input",
-                "block_id": "phone_block",
-                "label": {"type": "plain_text", "text": "Phone"},
-                "element": {"type": "plain_text_input", "action_id": "phone", "initial_value": str(phone)[:150]},
-                "optional": True,
-            },
-            {
-                "type": "input",
-                "block_id": "email_block",
-                "label": {"type": "plain_text", "text": "Email"},
-                "element": {"type": "plain_text_input", "action_id": "email", "initial_value": str(email)[:150]},
-                "optional": True,
-            },
-            {
-                "type": "input",
-                "block_id": "planning_area_block",
-                "label": {"type": "plain_text", "text": "Planning Area"},
                 "element": {
                     "type": "plain_text_input",
-                    "action_id": "planning_area",
-                    "initial_value": str(planning_area)[:150],
+                    "action_id": "centres",
+                    "initial_value": centres_text,
+                    "multiline": True,
                 },
                 "optional": True,
             },

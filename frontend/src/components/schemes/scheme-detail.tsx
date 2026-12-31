@@ -1,62 +1,87 @@
 "use client";
 
 import styles from "./scheme-detail.module.css";
-import { Scheme } from "@/types/types";
-import { Link, ScrollShadow } from "@heroui/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
-import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import clsx from "clsx";
-import SchemeLogo from "@/components/schemes/scheme-logo";
-import CategoryTag from "@/components/schemes/category-tag";
-import SectionLabel from "@/components/schemes/section-label";
-import BulletItem from "@/components/schemes/bullet-item";
-import AgencyContactCard from "@/components/schemes/agency-contact-card";
-import StatusBanner from "@/components/feedback/status-banner";
-import { AlertCircle, Check, ExternalLink, Share2 } from "lucide-react";
-import { track } from "@/lib/analytics";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { msg } from "@lingui/core/macro";
-import type { I18n } from "@lingui/core";
-import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
-  productButtonOutlineNeutral,
-  productButtonProminent,
-  productButtonSolidAmber,
-  productCardHeadingLg,
-  productSegmentedIndicator,
-  productSegmentedList,
-  productSegmentedTab,
-} from "@/lib/design-system/product-styles";
-import PageShell from "@/components/layout/page-shell";
+  AlertCircle,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  ExternalLink,
+  type LucideIcon,
+  Mail,
+  MapPin,
+  Phone,
+  Search,
+  Share2,
+} from "lucide-react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import FeedbackPrompt from "@/components/feedback/feedback-prompt";
+import StatusBanner from "@/components/feedback/status-banner";
+import { CompactFooter } from "@/components/layout/footer";
+import Citation from "@/components/schemes/citation";
+import { OpensInNewTab } from "@/components/schemes/opens-in-new-tab";
+import SchemeLogo from "@/components/schemes/scheme-logo";
+import SchemeTags from "@/components/schemes/scheme-tags";
+import SimilarSchemes from "@/components/schemes/similar-schemes";
+import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
+import { track } from "@/lib/analytics";
+import { getCatalogCategoryPath } from "@/lib/catalog-seo";
+import { isCitation, keepCitationsTogether, withoutCitations } from "@/lib/citations";
+import { keepPhoneLinks, linkContacts, phoneHref } from "@/lib/link-contacts";
 import {
   getSchemeCategory,
   resolveSchemeCategory,
 } from "@/lib/design-system/categories";
-import { getCatalogCategoryPath } from "@/lib/catalog-seo";
-import NextLink from "next/link";
-import { ChevronRight } from "lucide-react";
+import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
+import { closingGlow, headerGlow, logoTint } from "@/lib/design-system/logo-tint";
+import { timeout as motionTimeout } from "@/lib/design-system/motion";
 import {
-  type SchemeDetailAnchor,
-  useSchemeDetailStickyOffset,
-  useSchemeSectionNavigation,
-} from "@/hooks/use-scheme-detail-navigation";
-import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
-import FeedbackPrompt from "@/components/feedback/feedback-prompt";
-import {
-  cssTransition,
-  timeout as motionTimeout,
-} from "@/lib/design-system/motion";
-import { Footer } from "@/components/layout/footer";
+  productButtonProminent,
+  productButtonSolidAmber,
+  productPageShell,
+  sectionHeading,
+} from "@/lib/design-system/product-styles";
+import { useChat } from "@/providers/chat-provider";
+import type { SchemePageData } from "@/lib/scheme-page.server";
+import { capitalize, cn, siteOf } from "@/lib/utils";
+import type { BranchContact, Scheme } from "@/types/types";
+
+const shell = "mx-auto w-full max-w-[68rem] px-5 sm:px-8";
+/**
+ * Text on the left, the logo and what to do next on the right. The header uses
+ * it too, so a long name stops before the logo. Tablets get the phone layout:
+ * a side column there leaves the text cramped beside mostly empty space.
+ */
+const columns =
+  "lg:grid lg:grid-cols-[minmax(0,40rem)_17rem] lg:justify-between lg:gap-x-12";
+const rule = "border-t border-(--schemes-ink)/15";
+/** For English scheme data: its own size, so the larger Chinese and Tamil minimum around it does not apply. */
+const englishText = "text-base leading-relaxed";
+/** The summary and details open the page, a step larger than the facts under them. */
+const leadText = "text-[1.0625rem] leading-relaxed text-(--schemes-ink) md:text-lg md:leading-relaxed";
+/** Longer than about 25 words, a summary is a paragraph, and bold paragraphs are hard to read. */
+const MAX_BOLD_SUMMARY = 160;
+/** A name longer than this would take four lines at the full size. */
+const LONG_NAME = 60;
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--schemes-blue-600)";
 
 // Scheme descriptions sometimes use literal bullet glyphs (• ● ‣ ·) on their
 // own blank-line-separated lines instead of Markdown list syntax, which
 // react-markdown renders as standalone paragraphs. Rewrite them into real list
-// items so they render as one tight <ul>.
+// items so they render as one tight <ul>. Some use "–", some leave out the space
+// after "•", and some indent their sub-points.
 function normalizeBulletMarkdown(text: string): string {
-  const isBullet = (line: string) => /^\s*[•●‣·]\s+/.test(line);
-  const toItem = (line: string) => line.replace(/^\s*[•●‣·]\s+/, "- ");
+  const BULLET = /^(\s*)(?:[•●‣·]\s*|–\s+)(?=\S)/;
+  const isBullet = (line: string) => BULLET.test(line);
+  const indentOf = (line: string) => BULLET.exec(line)![1].length;
   const out: string[] = [];
   let prevWasBullet = false;
+  let listIndent = 0;
 
   for (const line of text.split("\n")) {
     if (isBullet(line)) {
@@ -66,7 +91,8 @@ function normalizeBulletMarkdown(text: string): string {
       if (!prevWasBullet && prev !== undefined && prev.trim() !== "") {
         out.push("");
       }
-      out.push(toItem(line));
+      if (!prevWasBullet) listIndent = indentOf(line);
+      out.push(line.replace(BULLET, indentOf(line) > listIndent ? "  - " : "- "));
       prevWasBullet = true;
     } else if (line.trim() === "" && prevWasBullet) {
       // Swallow blank lines that merely separated bullets; keeps the list tight.
@@ -81,23 +107,41 @@ function normalizeBulletMarkdown(text: string): string {
   return out.join("\n");
 }
 
-function MarkdownWrapper({ text }: { text: string }) {
+/** A link inside scheme text, or the source of a fact in it. */
+function TextLink({ href = "", title, children }: { href?: string; title?: string; children?: ReactNode }) {
+  if (isCitation(children, href)) return <Citation number={String(children)} href={href} title={title} />;
+  const external = /^\s*https?:/i.test(href);
+  // Web links are left to Enhanced Measurement, like the address link below.
+  const onClick = () => {
+    if (href.startsWith("tel:")) track("agency_contact_click", { contact_method: "phone" });
+    if (href.startsWith("mailto:")) track("agency_contact_click", { contact_method: "email" });
+  };
   return (
-    <div
-      className={`${styles.showMarker} text-base leading-relaxed text-(--schemes-ink-soft)`}
+    <a
+      href={href}
+      onClick={onClick}
+      {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+      className={cn("font-semibold text-(--schemes-blue-600) underline underline-offset-4 hover:no-underline", focusRing)}
     >
-      <Markdown>{normalizeBulletMarkdown(text)}</Markdown>
+      {children}
+      {external && <OpensInNewTab />}
+    </a>
+  );
+}
+
+/** Text from the scheme's record. It is English whatever language the page is in. */
+function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
+  return (
+    <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[keepCitationsTogether]}>
+        {linkContacts(normalizeBulletMarkdown(text))}
+      </Markdown>
     </div>
   );
 }
 
-function ShareButton({
-  scheme,
-  className,
-}: {
-  scheme: Scheme;
-  className: string;
-}) {
+function ShareButton({ scheme, className }: { scheme: Scheme; className?: string }) {
+  const { t } = useLingui();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   const flash = (next: "copied" | "failed") => {
@@ -149,127 +193,428 @@ function ShareButton({
     track("scheme_shared", { share_outcome: "failed" });
   };
 
+  const label = {
+    idle: t({ message: "Share scheme", comment: "Button: share this scheme page" }),
+    copied: t({ message: "Link copied", comment: "Share button: the link was copied to clipboard" }),
+    failed: t({ message: "Copy failed, try again", comment: "Share button: the clipboard copy failed" }),
+  }[status];
+  const Icon = { idle: Share2, copied: Check, failed: AlertCircle }[status];
+
   return (
-    <button
-      type="button"
-      onClick={handleShare}
-      className={clsx(
-        productButtonOutlineNeutral,
-        productButtonProminent,
-        "w-full",
-        status === "failed"
-          ? "border-(--schemes-status-alert-border)! text-(--schemes-status-alert-text)!"
-          : "",
-        className,
-      )}
-    >
-      {status === "copied" ? (
-        <>
-          <Check size={14} strokeWidth={2} className="shrink-0" />
-          <Trans comment="Share button: the link was copied to clipboard">
-            Link copied
-          </Trans>
-        </>
-      ) : status === "failed" ? (
-        <>
-          <AlertCircle size={14} strokeWidth={2} className="shrink-0" />
-          <Trans comment="Share button: the clipboard copy failed">
-            Copy failed, try again
-          </Trans>
-        </>
-      ) : (
-        <>
-          <Share2 size={14} strokeWidth={2} className="shrink-0" />
-          <Trans comment="Button: share this scheme page">Share scheme</Trans>
-        </>
-      )}
-    </button>
+    <span className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={handleShare}
+        aria-label={label}
+        title={label}
+        className={cn(
+          "inline-flex size-12 shrink-0 items-center justify-center rounded-lg border border-(--schemes-ink)/20 bg-white text-(--schemes-blue-900) transition-colors hover:bg-(--schemes-blue-50)",
+          focusRing,
+          status === "failed" &&
+            "border-(--schemes-status-alert-border) text-(--schemes-status-alert-text)",
+          className,
+        )}
+      >
+        <Icon size={18} strokeWidth={2} aria-hidden="true" />
+      </button>
+      <span role="status" className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap">
+        {status !== "idle" && (
+          <span className="block rounded-md bg-(--schemes-blue-900) px-3 py-1.5 text-sm font-semibold text-white">
+            {label}
+          </span>
+        )}
+      </span>
+    </span>
   );
 }
 
-function VisitWebsiteButton({
-  href,
-  className,
-}: {
-  href: string;
-  className?: string;
-}) {
+/** Names the site it opens, so people can judge it before they tap. */
+function VisitWebsiteButton({ href, showSite = true, className }: { href: string; showSite?: boolean; className?: string }) {
+  const site = showSite && siteOf(href);
   return (
-    <Link
+    <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`${productButtonSolidAmber} ${productButtonProminent} w-full whitespace-normal text-center no-underline hover:no-underline ${className ?? ""}`}
+      className={cn(
+        productButtonSolidAmber,
+        productButtonProminent,
+        "text-base text-center no-underline hover:no-underline",
+        focusRing,
+        className,
+      )}
     >
-      <ExternalLink size={14} strokeWidth={2} className="shrink-0" />
-      <Trans comment="Button: open the scheme's official website in a new tab">
-        Visit website
-      </Trans>
-    </Link>
+      <span className="min-w-0 leading-tight">
+        <Trans comment="Button: open the scheme's official website in a new tab">
+          Visit website
+        </Trans>{" "}
+        {site && (
+          <span lang="en" className="block truncate text-xs font-normal leading-tight">
+            {site}
+          </span>
+        )}{" "}
+        <OpensInNewTab />
+      </span>
+      <ExternalLink size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+    </a>
   );
 }
 
-function buildJumpAnchors(
-  scheme: Scheme,
-  i18n: I18n,
-): SchemeDetailAnchor[] {
-  const anchors: SchemeDetailAnchor[] = [];
-  if (scheme.description)
-    anchors.push({
-      id: "overview",
-      label: i18n._(
-        msg({
-          message: "Overview",
-          comment: "Tab label: summary and category section on a scheme page",
-        }),
-      ),
-    });
-  const hasQualifies =
-    (scheme.targetAudience && scheme.targetAudience.length > 0) ||
-    (scheme.benefits && scheme.benefits.length > 0) ||
-    scheme.eligibilityText;
-  if (hasQualifies)
-    anchors.push({
-      id: "qualifies",
-      label: i18n._(
-        msg({
-          message: "Who qualifies",
-          comment: "Tab label: eligibility requirements section on a scheme page",
-        }),
-      ),
-    });
-  if (scheme.howToApply)
-    anchors.push({
-      id: "how-to-apply",
-      label: i18n._(
-        msg({
-          message: "How to apply",
-          comment: "Tab label: application steps section on a scheme page",
-        }),
-      ),
-    });
-  if (scheme.serviceArea || (scheme.contact && scheme.contact.length > 0)) {
-    anchors.push({
-      id: "agency",
-      label: i18n._(
-        msg({
-          message: "Agency details",
-          comment: "Tab label: agency contact and location section on a scheme page",
-        }),
-      ),
-    });
-  }
-  return anchors;
+/**
+ * A label with its answer beside it. Links bring their own 44px of height on
+ * touch screens. On phones a branch's links also need the full width.
+ */
+function Fact({ label, links, branch, children }: { label: ReactNode; links?: boolean; branch?: boolean; children: ReactNode }) {
+  // Contacts sit under a heading of their own.
+  const Label = links || branch ? "h3" : "h2";
+  return (
+    <section
+      // Tamil labels are long single words, so they get more room, or their own line on narrow screens.
+      className={cn(
+        "grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-4 py-2 not-[:lang(ta)]:grid lg:grid [&:lang(ta)]:grid-cols-[11rem_minmax(0,1fr)]",
+        links && "py-0 lg:pointer-fine:py-2",
+        branch && "max-sm:block! max-sm:pb-0 max-sm:not-first:pt-6",
+      )}
+    >
+      <Label className="text-sm leading-relaxed text-(--schemes-muted)">{label}</Label>
+      <div className="min-w-0 text-base leading-relaxed text-(--schemes-ink)">
+        {children}
+      </div>
+    </section>
+  );
 }
 
-export default function SchemeDetail({ scheme }: { scheme: Scheme }) {
+const factHeading = cn(sectionHeading, "mb-2");
+
+/** Long text under its own heading. */
+function TextSection({ id, heading, text, children }: { id?: string; heading: ReactNode; text: string; children?: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-20">
+      <h2 className={factHeading}>{heading}</h2>
+      <SchemeText text={text} />
+      {children}
+    </section>
+  );
+}
+
+function OfficialWebsite({ href, children }: { href: string; children?: ReactNode }) {
+  return href ? <TextLink href={href}>{children}</TextLink> : children;
+}
+
+/** On every scheme page, next to what people check before they apply. */
+function DetailsCanChange({ link }: { link: string }) {
+  return (
+    // Chinese and Tamil have no italics: browsers only slant them, which is hard to read.
+    <p className="mt-4 max-w-[68ch] text-sm leading-relaxed text-pretty text-(--schemes-muted) italic [&:is(:lang(zh),:lang(ta))]:not-italic">
+      <Trans comment="Disclaimer in small print on every scheme page. The link opens the scheme's own website">
+        Details can change. Check the{" "}
+        <OfficialWebsite href={link}>official website</OfficialWebsite> for the
+        latest.
+      </Trans>
+    </p>
+  );
+}
+
+// Tags are stored capitalised. In a sentence only names keep the capital.
+const PROPER_NOUN = /^(?:[A-Z]{2}|Chinese|Eurasian|Indian|Malay|Sikh)/;
+
+function TagSentence({ tags }: { tags: string[] }) {
+  return (
+    <span lang="en" className={englishText}>
+      {tags
+        .map((tag, index) =>
+          index === 0 || PROPER_NOUN.test(tag)
+            ? tag
+            : tag.charAt(0).toLowerCase() + tag.slice(1),
+        )
+        .join(", ")}
+    </span>
+  );
+}
+
+function ContactLink({
+  href,
+  external,
+  icon: Icon,
+  onClick,
+  children,
+}: {
+  href: string;
+  external?: boolean;
+  icon: LucideIcon;
+  onClick?: () => void;
+  children: string;
+}) {
+  return (
+    <a
+      lang="en"
+      href={href}
+      onClick={onClick}
+      {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+      className={cn(
+        englishText,
+        "flex min-h-11 items-center justify-between gap-4 font-semibold wrap-anywhere text-(--schemes-ink) no-underline transition-colors hover:text-(--schemes-blue-600) hover:no-underline lg:pointer-fine:mb-2 lg:pointer-fine:min-h-0 lg:pointer-fine:last:mb-0",
+        focusRing,
+      )}
+    >
+      {/* A long email breaks after the @, not in the middle of a word. */}
+      <span>
+        {children.split(/(?<=@)/).map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && <wbr />}
+            {part}
+          </Fragment>
+        ))}
+        {external && <> <OpensInNewTab /></>}
+      </span>
+      <Icon size={18} className="shrink-0 text-(--schemes-muted)" aria-hidden="true" />
+    </a>
+  );
+}
+
+function PhoneAndEmailLinks({ contact, only }: { contact: BranchContact; only?: "phone" | "email" }) {
+  const ways = [
+    { method: "phone", icon: Phone, values: contact.phones },
+    { method: "email", icon: Mail, values: contact.emails },
+  ] as const;
+  return ways
+    .filter(({ method }) => !only || method === only)
+    .flatMap(({ method, icon, values }) =>
+      (values ?? []).map((value) => (
+        <ContactLink
+          key={value}
+          href={method === "phone" ? phoneHref(value) : `mailto:${value}`}
+          icon={icon}
+          onClick={() => track("agency_contact_click", { contact_method: method })}
+        >
+          {value}
+        </ContactLink>
+      )),
+    );
+}
+
+/** No track() call: Enhanced Measurement already counts https clicks. */
+function AddressLink({ contact, schemeName }: { contact: BranchContact; schemeName: string }) {
+  if (!contact.address) return null;
+  return (
+    <ContactLink
+      external
+      icon={MapPin}
+      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schemeName} ${contact.address}`)}`}
+    >
+      {contact.address}
+    </ContactLink>
+  );
+}
+
+const isReachable = ({ phones, emails, address }: BranchContact) =>
+  Boolean(phones?.length || emails?.length || address);
+
+/** More branches than this go across the page instead of down one column. */
+const MAX_STACKED_BRANCHES = 2;
+
+function hasContactFacts({ contact, serviceArea }: Scheme) {
+  return Boolean(serviceArea) || contact.some((one) => isReachable(one) || one.planningArea);
+}
+
+/** Records sometimes list the same branch twice. */
+const reachableBranches = ({ contact }: Scheme) => [
+  ...new Map(contact.filter(isReachable).map((one) => [JSON.stringify(one), one])).values(),
+];
+
+function ContactFacts({ scheme }: { scheme: Scheme }) {
+  const reachable = reachableBranches(scheme);
+  const areaOf = ({ planningArea }: BranchContact) =>
+    planningArea && capitalize(planningArea.toLowerCase());
+  // Where the scheme is. Several branches are named by their areas instead, which
+  // leaves only the areas nobody can be reached in.
+  const areas = new Set(
+    scheme.contact
+      .filter((contact) => reachable.length === 1 || !isReachable(contact))
+      .map(areaOf)
+      .filter(Boolean),
+  );
+
+  return (
+    <section>
+      {reachable.length > 0 && (
+        <h2 className={cn(factHeading, "mb-1")}>
+          <Trans comment="Section heading on a scheme page: phone, email and address">Contact details</Trans>
+        </h2>
+      )}
+      <div className={cn(reachable.length > MAX_STACKED_BRANCHES && "md:grid md:grid-cols-2 md:gap-x-10 lg:gap-x-16")}>
+        {reachable.length === 1 ? (
+          <>
+            {reachable[0].phones?.length ? (
+              <Fact links label={<Trans comment="Row label on a scheme page: phone numbers">Phone</Trans>}>
+                <PhoneAndEmailLinks contact={reachable[0]} only="phone" />
+              </Fact>
+            ) : null}
+            {reachable[0].emails?.length ? (
+              <Fact links label={<Trans comment="Row label on a scheme page: email addresses">Email</Trans>}>
+                <PhoneAndEmailLinks contact={reachable[0]} only="email" />
+              </Fact>
+            ) : null}
+            {reachable[0].address && (
+              <Fact links label={<Trans comment="Row label on a scheme page: street address, opens a map">Address</Trans>}>
+                <AddressLink contact={reachable[0]} schemeName={scheme.schemeName} />
+              </Fact>
+            )}
+          </>
+        ) : (
+          // Several branches: each keeps its own phone, email and address.
+          reachable.map((contact, index) => (
+            <Fact
+              key={index}
+              branch
+              label={
+                areaOf(contact) ? (
+                  <span lang="en">{areaOf(contact)}</span>
+                ) : (
+                  <Trans comment="Row label on a scheme page: contact details of a branch with no area">
+                    Contact details
+                  </Trans>
+                )
+              }
+            >
+              <PhoneAndEmailLinks contact={contact} />
+              <AddressLink contact={contact} schemeName={scheme.schemeName} />
+            </Fact>
+          ))
+        )}
+        {areas.size > 0 && (
+          <Fact label={<Trans comment="Row label on a scheme page: planning areas the scheme is in">Location</Trans>}>
+            <span lang="en" className={englishText}>{[...areas].join(", ")}</span>
+          </Fact>
+        )}
+        {scheme.serviceArea && (
+          <Fact label={<Trans comment="Section label: geographic coverage">Service area</Trans>}>
+            <span lang="en" className={englishText}>{scheme.serviceArea}</span>
+          </Fact>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Says so when we hold nothing, so a short page does not look broken and the next step is clear. */
+function MissingFacts({ scheme }: { scheme: Scheme }) {
   const { t, i18n } = useLingui();
-  const hasCategory = (type: string) => getSchemeCategory(type) !== undefined;
-  const sortedTypes = [...scheme.schemeType].sort((a, b) => {
-    return Number(hasCategory(b)) - Number(hasCategory(a));
+  const missing = [
+    !scheme.eligibilityText &&
+      t({ message: "who can apply", comment: "Item in the list of details a scheme page is missing, after the label 'Not listed yet'" }),
+    !scheme.howToApply &&
+      t({ message: "how to apply", comment: "Item in the list of details a scheme page is missing, after the label 'Not listed yet'" }),
+    !scheme.contact.some(isReachable) &&
+      t({ message: "contact details", comment: "Item in the list of details a scheme page is missing, after the label 'Not listed yet'" }),
+  ].filter((item) => item !== false);
+  if (missing.length === 0) return null;
+  const list = new Intl.ListFormat(i18n.locale).format(missing);
+
+  return (
+    <Fact label={<Trans comment="Row label on a scheme page: details we do not have for this scheme">Not listed yet</Trans>}>
+      <Trans comment="list names the missing details, e.g. 'who can apply and contact details'">
+        Check the agency’s website for {list}.
+      </Trans>
+    </Fact>
+  );
+}
+
+/** The scheme's name and its one button, once the header's own button has scrolled off the top. */
+function PinnedTitle({ scheme }: { scheme: Scheme }) {
+  return (
+    <div className="absolute inset-x-0 top-0 border-b border-(--schemes-ink)/10 bg-(--tint-band)">
+      <div className={cn(shell, "flex h-14 items-center justify-between gap-6")}>
+        <p lang="en" className="truncate text-base font-semibold text-(--schemes-blue-900)">
+          {scheme.schemeName}
+        </p>
+        <VisitWebsiteButton href={scheme.link} showSite={false} className="min-h-10 shrink-0 px-5 py-1.5" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Takes a visitor's situation and searches with it on the home page, as the
+ * landing page does. The scheme goes with it, so "similar to this but higher
+ * subsidies" works. A chat already open in this tab carries on with it as the
+ * next message, so nothing in it is lost.
+ */
+function SearchEntry({ schemeId, schemeName }: Pick<Scheme, "schemeId" | "schemeName">) {
+  const { t } = useLingui();
+  const router = useRouter();
+  const { setMessages } = useChat();
+  const [query, setQuery] = useState("");
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Six lines, then it scrolls.
+  useAutoGrowTextarea(boxRef, query, { lineHeight: 24, collapsedMaxHeight: 144, expandedMaxHeight: 144 });
+  const label = t({
+    message: "Describe your situation",
+    comment: "Placeholder and label of the search box at the end of a scheme page",
   });
 
-  // Keyed on the scheme id, so navigating between schemes in a session reports
+  const search = () => {
+    const text = query.trim();
+    if (!text) {
+      boxRef.current?.focus();
+      return;
+    }
+    track("select_content", { content_type: "scheme_search_entry", item_id: schemeId });
+    setMessages((messages) => [...messages, { type: "user", text, scheme: { id: schemeId, name: schemeName } }]);
+    // A second press before the page changes finds nothing to send.
+    setQuery("");
+    router.push("/");
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        search();
+      }}
+      className="mt-4 flex min-h-14 max-w-[40rem] items-end gap-3 rounded-[1.75rem] bg-white py-1.5 pl-5 pr-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--schemes-blue-600)"
+    >
+      <Search size={20} className="mt-3 shrink-0 self-start text-(--schemes-muted)" aria-hidden="true" />
+      <textarea
+        ref={boxRef}
+        rows={1}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter also picks a word while typing Chinese, which must not search.
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          search();
+        }}
+        aria-label={label}
+        placeholder={label}
+        className="my-2.5 min-h-6 min-w-0 flex-1 resize-none bg-transparent text-base leading-6 text-(--schemes-ink) outline-none placeholder:text-(--schemes-muted)"
+      />
+      <button
+        type="submit"
+        aria-label={t({ message: "Search", comment: "Button to submit the search query" })}
+        className={cn("flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-(--tint-text) text-white", focusRing)}
+      >
+        <ArrowRight size={20} aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
+
+/** Roughly how many lines a text takes in one of the two lower columns. */
+const linesOf = (text: string) =>
+  withoutCitations(text).split("\n").reduce((lines, line) => lines + Math.ceil(line.length / 55), 0);
+
+type SchemeDetailProps = { scheme: Scheme } & SchemePageData;
+
+export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDetailProps) {
+  const { t, i18n } = useLingui();
+  const category = resolveSchemeCategory(scheme.schemeType);
+  const mainType =
+    scheme.schemeType.find((type) => getSchemeCategory(type)) ??
+    scheme.schemeType[0];
+
+  // Keyed on the scheme, so navigating between schemes in a session reports
   // each one once rather than only the first.
   useEffect(() => {
     track("view_item", {
@@ -277,423 +622,312 @@ export default function SchemeDetail({ scheme }: { scheme: Scheme }) {
         {
           item_id: scheme.schemeId,
           item_name: scheme.schemeName,
-          item_category: sortedTypes[0],
+          item_category: mainType,
         },
       ],
     });
-  }, [scheme.schemeId, scheme.schemeName, sortedTypes]);
+  }, [scheme.schemeId, scheme.schemeName, mainType]);
 
-  const jumpAnchors = useMemo(
-    () => buildJumpAnchors(scheme, i18n),
-    // The labels are translated here, so a language switch has to rebuild them.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scheme, i18n, i18n.locale],
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsInView, setActionsInView] = useState(true);
+  useEffect(() => {
+    const actions = actionsRef.current;
+    if (!actions) return;
+    // Out of view below a short window is not reached yet, not scrolled away. The
+    // buttons go under the menu, not the top of the window, so "top" is still positive.
+    const observer = new IntersectionObserver(([entry]) =>
+      setActionsInView(entry.isIntersecting || entry.boundingClientRect.top > window.innerHeight / 2),
+    );
+    observer.observe(actions);
+    return () => observer.disconnect();
+  }, []);
+
+  const crumb = cn(
+    "inline-flex min-h-11 items-center underline-offset-4 hover:underline",
+    focusRing,
   );
-  const stickyHeaderRef = useRef<HTMLDivElement>(null);
-  const { isHidden: stickyHeaderHidden } = useHideOnScroll();
-  const stickyHeaderOffset = useSchemeDetailStickyOffset(stickyHeaderRef);
-  const { activeAnchor, selectAnchor } = useSchemeSectionNavigation({
-    anchors: jumpAnchors,
-    stickyOffset: stickyHeaderOffset,
-    headerRef: stickyHeaderRef,
-  });
-  const hasCoverage =
-    (scheme.targetAudience && scheme.targetAudience.length > 0) ||
-    (scheme.benefits && scheme.benefits.length > 0) ||
-    Boolean(scheme.eligibilityText) ||
-    Boolean(scheme.howToApply);
-  const hasDetail =
-    Boolean(scheme.description) ||
-    (scheme.targetAudience && scheme.targetAudience.length > 0) ||
-    (scheme.benefits && scheme.benefits.length > 0) ||
-    Boolean(scheme.eligibilityText) ||
-    Boolean(scheme.howToApply) ||
-    Boolean(scheme.serviceArea) ||
-    (scheme.contact && scheme.contact.length > 0);
+  const hasName = Boolean(scheme.schemeName);
 
-  const sectionScrollMarginStyle = {
-    scrollMarginTop: "var(--scheme-detail-sticky-offset, 224px)",
-  } satisfies CSSProperties;
+  const manyBranches = reachableBranches(scheme).length > MAX_STACKED_BRANCHES;
+  const lastUpdated =
+    scheme.lastUpdated &&
+    new Intl.DateTimeFormat(i18n.locale, {
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Singapore",
+    }).format(new Date(scheme.lastUpdated));
+  // An unreachable website has its own notice at the top, which says the same.
+  const canChange = scheme.status !== "inactive" && <DetailsCanChange link={scheme.link} />;
+  const facts = [
+    scheme.eligibilityText && (
+      <TextSection
+        key="who"
+        heading={<Trans comment="Section heading on a scheme page: the eligibility rules">Who can apply</Trans>}
+        text={scheme.eligibilityText}
+      >
+        {canChange}
+      </TextSection>
+    ),
+    scheme.howToApply && (
+      <TextSection
+        key="how"
+        id="how-to-apply"
+        heading={<Trans comment="Section heading: instructions for applying">How to apply</Trans>}
+        text={scheme.howToApply}
+      >
+        {!scheme.eligibilityText && canChange}
+      </TextSection>
+    ),
+    !manyBranches && hasContactFacts(scheme) && (
+      <ContactFacts key="contact" scheme={scheme} />
+    ),
+  ].filter(Boolean);
+  const hasMore = facts.length > 0 || manyBranches;
+  // Side by side from tablets up: the first on the left, whatever follows on the
+  // right. Contacts go under "Who can apply" when that is clearly the shorter text.
+  const contactsLeft =
+    facts.length === 3 &&
+    linesOf(scheme.howToApply) - linesOf(scheme.eligibilityText) >= 2;
+  const place = (index: number) =>
+    index === (contactsLeft ? 1 : 0)
+      ? cn("md:row-span-2 md:row-start-1", index === 1 && "md:col-start-2")
+      : !contactsLeft && "md:col-start-2";
 
   return (
-    <PageShell
-      contentClassName="pb-8"
-      footer={
-        // The fixed mobile action bar overlays the end of the page, so the
-        // footer carries that clearance in its own colour.
-        <div className="bg-neutral-950 pb-24 md:pb-0">
-          <Footer />
-        </div>
-      }
+    <div
+      style={logoTint(look.hues)}
+      className={cn(
+        productPageShell,
+        "relative bg-(--schemes-surface) max-lg:scroll-pb-16 motion-safe:scroll-smooth lg:scroll-pt-14",
+      )}
     >
-      <div
-        ref={stickyHeaderRef}
-        // Full-bleed on mobile, so the band carries its own inset.
-        className="sticky top-0 z-20 -mt-8 mb-8 ml-[calc(50%-50vw)] w-screen border-b border-(--schemes-border-neutral) bg-(--schemes-surface) px-3 md:mx-auto md:w-full md:max-w-3xl"
-      >
-        <div
-          className={clsx(
-            // pt only. The jump nav below owns its own top padding, so this
-            // row must not also contribute a bottom gap.
-            "overflow-hidden pt-3 md:max-h-none md:translate-y-0 md:opacity-100",
-            cssTransition.disclosureState,
-            "flex flex-col gap-3",
-            stickyHeaderHidden
-              ? "max-md:max-h-0 max-md:-translate-y-full max-md:pt-0 max-md:opacity-0"
-              : "max-md:translate-y-0 max-md:opacity-100",
-          )}
-        >
-          <div className="flex items-center justify-between gap-4 text-left">
-            <div className="flex min-w-0 items-center gap-4 md:gap-5">
-              {/* Same src, so the second img is a cache hit, not a fetch. */}
-              <div className="md:hidden">
-                <SchemeLogo
-                  agency={scheme.agency}
-                  image={scheme.image}
-                  size="lg"
-                />
-              </div>
-              <div className="hidden md:block">
-                <SchemeLogo
-                  agency={scheme.agency}
-                  image={scheme.image}
-                  size="xl"
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-2">
-                {(() => {
-                  const category = resolveSchemeCategory(scheme.schemeType);
-                  if (category) {
-                    return (
-                      <nav
-                        aria-label={t({
-                          message: "Breadcrumb",
-                          comment: "Aria label for the breadcrumb navigation at the top of the scheme page",
-                        })}
-                        className="flex items-center gap-1 text-xs text-(--schemes-muted)"
-                      >
-                        <NextLink
-                          href="/catalog"
-                          className="transition-colors hover:text-(--schemes-blue-600)"
-                        >
-                          <Trans comment="Breadcrumb: link to the main catalog page">
-                            Catalogue
-                          </Trans>
-                        </NextLink>
-                        <ChevronRight size={12} strokeWidth={2} aria-hidden />
-                        <NextLink
-                          href={getCatalogCategoryPath(category)}
-                          className="transition-colors hover:text-(--schemes-blue-600)"
-                        >
-                          {i18n._(CATEGORY_LABELS[category])}
-                        </NextLink>
-                      </nav>
-                    );
-                  }
-                  return null;
-                })()}
-                {scheme.agency && (
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-(--schemes-muted)">
-                    {scheme.agency}
-                  </p>
-                )}
-                {scheme.schemeName && (
-                  <h1 className="text-balance text-xl font-semibold leading-snug text-(--schemes-blue-900) md:text-2xl">
-                    {scheme.schemeName}
-                  </h1>
-                )}
-                {scheme.summary && (
-                  <p className="line-clamp-2 max-w-2xl text-xs leading-relaxed text-(--schemes-ink-soft) md:text-sm">
-                    {scheme.summary}
-                  </p>
-                )}
-              </div>
-            </div>
+      <div className="sticky top-0 z-20 hidden h-0 lg:block">
+        {scheme.link && !actionsInView && <PinnedTitle scheme={scheme} />}
+      </div>
 
-            <div className="hidden w-full max-w-52 flex-col gap-2 md:flex">
-              {scheme.link && <VisitWebsiteButton href={scheme.link} />}
-              <ShareButton scheme={scheme} className="" />
-            </div>
-          </div>
-        </div>
-        {jumpAnchors.length > 1 && (
+      <header className="overflow-hidden bg-(--tint-band)" style={{ background: headerGlow(look.hues) }}>
+        <div className={cn(shell, "relative")}>
+          {/* The half round behind every cover on the similar schemes shelf, here behind this one. */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              styles.arch,
+              "absolute bottom-0 right-1 h-[7.25rem] w-28 rounded-t-full bg-white/50 sm:right-4 lg:right-[6.5rem] lg:h-46 lg:w-60 xl:-right-2 xl:h-50 xl:w-88",
+            )}
+          />
           <nav
             aria-label={t({
-              message: "On this page",
-              comment: "Aria label for the section navigation tabs on a scheme page",
+              message: "Breadcrumb",
+              comment: "Aria label for the breadcrumb navigation at the top of the scheme page",
             })}
-            // Owns top and bottom padding: the hero above animates its own to 0 on scroll.
-            className={clsx(
-              "py-3",
-              cssTransition.borderState,
-              stickyHeaderHidden && "max-md:border-transparent",
-            )}
+            className="relative flex items-center gap-1 pt-1 text-sm text-(--tint-text) md:pt-3"
           >
-            <ScrollShadow
-              orientation="horizontal"
-              className="w-full touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 sm:overflow-x-visible"
-              hideScrollBar
-              size={20}
-            >
-              <div
-                className={`${productSegmentedList} flex w-max min-w-full gap-1 p-1 sm:w-full`}
-              >
-                {jumpAnchors.map((anchor) => {
-                  const isActive = activeAnchor === anchor.id;
-                  return (
-                    <a
-                      key={anchor.id}
-                      href={`#${anchor.id}`}
-                      aria-current={isActive ? "location" : undefined}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        selectAnchor(anchor.id);
-                      }}
-                      className={clsx(
-                        productSegmentedTab,
-                        "inline-flex min-h-10 items-center justify-center whitespace-nowrap px-3 py-2 no-underline transition-[background-color,box-shadow] hover:bg-white/60 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400) sm:min-w-0 sm:flex-1 sm:whitespace-normal sm:text-center sm:leading-snug",
-                        isActive && productSegmentedIndicator,
-                      )}
-                    >
-                      {anchor.label}
-                    </a>
-                  );
-                })}
-              </div>
-            </ScrollShadow>
-          </nav>
-        )}
-      </div>
-
-      {scheme.status === "inactive" && (
-        <StatusBanner
-          variant="alert"
-          title={t({
-            message: "We couldn't reach this scheme's website",
-            comment: "Alert banner title: the scheme's URL failed health check",
-          })}
-          className="mx-auto mb-8 max-w-3xl"
-        >
-          <p>
-            <Trans>
-              Its official link failed our last check, so the details below may
-              be out of date. Contact the agency to confirm before you apply.
-            </Trans>
-          </p>
-        </StatusBanner>
-      )}
-
-      {!hasDetail && (
-        <section className="mb-10 rounded-xl border border-(--schemes-status-info-border) bg-(--schemes-status-info-bg) p-6">
-          <p className="mb-3 text-sm leading-relaxed text-(--schemes-status-info-text)">
-            <Trans>
-              We don&apos;t have detailed information for this scheme yet. The
-              agency website has the full picture, including eligibility and how
-              to apply.
-            </Trans>
-          </p>
-          {scheme.link && (
-            <Link
-              href={scheme.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-semibold text-(--schemes-blue-600) hover:underline"
-            >
-              <Trans>Visit the agency website →</Trans>
+            <Link href="/catalog" className={crumb}>
+              <Trans comment="Breadcrumb: link to the main catalog page">
+                Catalogue
+              </Trans>
             </Link>
-          )}
-        </section>
-      )}
-
-      {scheme.description && (
-        <section
-          id="overview"
-          className="mx-auto mb-10 max-w-3xl"
-          style={sectionScrollMarginStyle}
-        >
-          <h2 className={productCardHeadingLg}>
-            <Trans comment="Section heading: summary and category">
-              Overview
-            </Trans>
-          </h2>
-          <div className="flex flex-col gap-6">
-            <MarkdownWrapper text={scheme.description} />
-            {sortedTypes && sortedTypes.length > 0 && (
-              <div>
-                <SectionLabel>
-                  <Trans comment="Section label: the category tags for a scheme">
-                    Scheme type
-                  </Trans>
-                </SectionLabel>
-                <div className="flex flex-wrap gap-2">
-                  {sortedTypes.map((t) => (
-                    <CategoryTag key={t} label={t} size="md" />
-                  ))}
-                </div>
-              </div>
+            {category && (
+              <>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                <Link href={getCatalogCategoryPath(category)} className={crumb}>
+                  {i18n._(CATEGORY_LABELS[category])}
+                </Link>
+              </>
             )}
-          </div>
-        </section>
-      )}
-
-      {hasCoverage && (
-        <section
-          id="qualifies"
-          className="mx-auto mb-10 max-w-3xl"
-          style={sectionScrollMarginStyle}
-        >
-          <h2 className={productCardHeadingLg}>
-            <Trans comment="Section heading: who can apply for this scheme">
-              Who qualifies
-            </Trans>
-          </h2>
-
-          <div className="flex flex-col gap-8">
-            <div className="flex flex-col gap-6 lg:flex-row">
-              {scheme.targetAudience && scheme.targetAudience.length > 0 && (
-                <div className="flex-1">
-                  <SectionLabel>
-                    <Trans comment="Section label: the groups who are eligible">
-                      Eligibility groups
-                    </Trans>
-                  </SectionLabel>
-                  <div className="flex flex-col gap-2">
-                    {scheme.targetAudience.map((t) => (
-                      <BulletItem key={t}>{t}</BulletItem>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {scheme.benefits && scheme.benefits.length > 0 && (
-                <div className="flex-1">
-                  <SectionLabel>
-                    <Trans comment="Section label: the benefits provided">
-                      What you receive
-                    </Trans>
-                  </SectionLabel>
-                  <div className="flex flex-col gap-2">
-                    {scheme.benefits.map((b) => (
-                      <BulletItem key={b}>{b}</BulletItem>
-                    ))}
-                  </div>
-                </div>
+          </nav>
+          <div className={cn("relative flex items-end justify-between gap-4 pb-5 pt-3 lg:pb-9 lg:pt-12", columns)}>
+            <div lang="en" className="min-w-0">
+              <h1
+                className={cn(
+                  "font-(family-name:--font-head) font-semibold text-pretty wrap-break-word text-(--schemes-blue-900)",
+                  scheme.schemeName.length > LONG_NAME
+                    ? "text-2xl lg:text-3xl"
+                    : "text-[1.75rem] lg:text-[2.5rem]",
+                  "leading-[1.15] lg:leading-[1.15]",
+                )}
+              >
+                {hasName ? scheme.schemeName : scheme.agency}
+              </h1>
+              {hasName && scheme.agency && scheme.agency !== scheme.schemeName && (
+                <p className="mt-1.5 text-base text-(--tint-text) lg:text-lg">
+                  {scheme.agency}
+                </p>
               )}
             </div>
-
-            {scheme.eligibilityText && (
-              <div>
-                <SectionLabel>
-                  <Trans comment="Section label: detailed eligibility criteria">
-                    Eligibility details
-                  </Trans>
-                </SectionLabel>
-                <MarkdownWrapper text={scheme.eligibilityText} />
-              </div>
-            )}
+            <SchemeLogo
+              agency={scheme.agency || scheme.schemeName}
+              image={scheme.image}
+              size="lg"
+              onDark={look.onDark}
+              className="lg:hidden"
+            />
           </div>
-        </section>
-      )}
+        </div>
+      </header>
 
-      {scheme.howToApply && (
-        <section
-          id="how-to-apply"
-          className="mx-auto mb-10 max-w-3xl"
-          style={sectionScrollMarginStyle}
-        >
-          <h2 className={productCardHeadingLg}>
-            <Trans comment="Section heading: instructions for applying">
-              How to apply
-            </Trans>
-          </h2>
-          <MarkdownWrapper text={scheme.howToApply} />
-        </section>
-      )}
-
-      {(scheme.serviceArea ||
-        (scheme.contact && scheme.contact.length > 0)) && (
-        <section
-          id="agency"
-          className="mx-auto mb-10 max-w-3xl"
-          style={sectionScrollMarginStyle}
-        >
-          <h2 className={productCardHeadingLg}>
-            <Trans comment="Section heading: agency contact and location">
-              Agency details
-            </Trans>
-          </h2>
-          <div className="flex flex-col gap-6">
-            {scheme.serviceArea && (
-              <div>
-                <SectionLabel>
-                  <Trans comment="Section label: geographic coverage">
-                    Service area
-                  </Trans>
-                </SectionLabel>
-                <p className="text-sm leading-relaxed text-(--schemes-ink-soft)">
-                  {scheme.serviceArea}
-                </p>
-              </div>
-            )}
-
-            {scheme.contact && scheme.contact.length > 0 && (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {scheme.contact.map((c, i) => (
-                  <AgencyContactCard
-                    key={i}
-                    contact={c}
-                    schemeName={scheme.schemeName}
-                    agency={scheme.agency}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      <StatusBanner
-        title={t({
-          message: "Important Information",
-          comment: "Info banner heading: disclaimer about scheme accuracy",
-        })}
-        className="mx-auto mb-8 max-w-3xl p-6"
+      <div
+        className={cn(shell, "flex flex-col", columns)}
       >
-        <div className="flex flex-col gap-4">
-          <p>
-            <Trans>
-              Scheme details may change. Check the official agency website for
-              the latest eligibility, benefits, and application information.
-            </Trans>
-          </p>
-          <div className="flex flex-col gap-3">
-            <p>
-              <Trans>
-                Help keep Schemes.sg accurate by correcting this listing or
-                contributing a new scheme.
+        {/* Below desktop only the tags are left of this column, and they come first. */}
+        <aside className="lg:col-start-2 lg:row-start-1 lg:-mt-24 lg:pb-7">
+          <div className="hidden lg:block">
+            <SchemeLogo
+              agency={scheme.agency || scheme.schemeName}
+              image={scheme.image}
+              size="hero"
+              onDark={look.onDark}
+            />
+            <div ref={actionsRef} className="mt-5 flex gap-2">
+              {scheme.link && (
+                <VisitWebsiteButton href={scheme.link} className="flex-1 px-3 py-1.5" />
+              )}
+              <ShareButton scheme={scheme} className="h-auto min-h-12" />
+            </div>
+          </div>
+          <SchemeTags
+            tags={tags}
+            hasSimilar={similar.length > 0}
+            hasSteps={Boolean(scheme.howToApply)}
+            className="pt-4 max-md:-mx-5 max-md:overflow-x-auto max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8 md:flex-wrap lg:pt-6"
+          />
+        </aside>
+
+        <div className={cn("min-w-0 pb-5 pt-5 md:pb-7 lg:col-start-1 lg:row-start-1 lg:pt-8", !hasMore && "pb-12 md:pb-16")}>
+          {scheme.status === "inactive" && (
+            <StatusBanner
+              variant="alert"
+              title={t({
+                message: "We couldn't reach this scheme's website",
+                comment: "Alert banner title: the scheme's URL failed health check",
+              })}
+              className="mb-6"
+            >
+              <p>
+                <Trans>
+                  Its official link failed our last check, so the details below may
+                  be out of date. Contact the agency to confirm before you apply.
+                </Trans>
+              </p>
+            </StatusBanner>
+          )}
+
+          {i18n.locale !== "en" && (
+            <p className="mb-4 text-sm text-(--schemes-muted)">
+              <Trans comment="Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language">
+                These details are in English. You can{" "}
+                <Link href={`/#${new URLSearchParams({ search: scheme.schemeName })}`} target="_blank" rel="noopener noreferrer" className={cn("font-semibold text-(--schemes-blue-600) underline underline-offset-4", focusRing)}>
+                  ask our chat
+                </Link>{" "}
+                about them in your language.
               </Trans>
             </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FeedbackPrompt
-                variant="correction"
-                schemeId={scheme.schemeId}
-                schemeName={scheme.schemeName}
-              />
-              <FeedbackPrompt variant="general" />
-            </div>
+          )}
+
+          {scheme.summary && (
+            <p
+              lang="en"
+              className={cn(
+                leadText,
+                "max-w-[68ch] text-pretty",
+                scheme.summary.length <= MAX_BOLD_SUMMARY && "font-semibold",
+              )}
+            >
+              {scheme.summary}
+            </p>
+          )}
+          {scheme.description && (
+            <section className="mt-3">
+              <h2 className="sr-only">
+                <Trans comment="Heading for screen readers on a scheme page: the full description">Details</Trans>
+              </h2>
+              <SchemeText text={scheme.description} className={leadText} />
+            </section>
+          )}
+
+          <div className={cn((scheme.summary || scheme.description) && [rule, "mt-6 pt-3"])}>
+            {scheme.targetAudience.length > 0 && (
+              <Fact
+                label={t({
+                  message: "Who it’s for",
+                  comment: "Row label on a scheme page and filter label in the catalogue: the groups a scheme helps",
+                })}
+              >
+                <TagSentence tags={scheme.targetAudience} />
+              </Fact>
+            )}
+            {scheme.benefits.length > 0 && (
+              <Fact label={<Trans comment="Row label on a scheme page: the kinds of help a scheme gives, as categories">Type of help</Trans>}>
+                <TagSentence tags={scheme.benefits} />
+              </Fact>
+            )}
+            {lastUpdated && (
+              <Fact label={<Trans comment="Row label on a scheme page: month the scheme's record last changed">Last updated</Trans>}>
+                {lastUpdated}
+              </Fact>
+            )}
+            {facts.length === 0 && <MissingFacts scheme={scheme} />}
+            {!scheme.eligibilityText && !scheme.howToApply && canChange}
           </div>
         </div>
-      </StatusBanner>
+      </div>
 
-      <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-(--schemes-border-neutral) bg-(--schemes-surface) p-3 md:hidden">
-        <div className="mx-auto grid max-w-sm grid-cols-2 gap-3">
-          <ShareButton scheme={scheme} className="h-full" />
-          {scheme.link ? (
-            <VisitWebsiteButton href={scheme.link} className="h-full" />
-          ) : (
-            <div aria-hidden="true" />
+      {hasMore && (
+        <div className={cn(shell, "flex flex-col gap-6 pb-12 md:pb-16")}>
+          {facts.length > 0 && (
+            <div className={cn(rule, "grid gap-x-10 gap-y-7 pt-5 md:grid-cols-2 md:grid-rows-[auto_1fr] md:pt-7 lg:gap-x-16")}>
+              {facts.map((fact, index) => (
+                <div key={index} className={cn("min-w-0", place(index))}>
+                  {fact}
+                </div>
+              ))}
+              <div className="min-w-0 empty:hidden md:col-start-2">
+                <MissingFacts scheme={scheme} />
+              </div>
+            </div>
+          )}
+          {manyBranches && (
+            <div className={cn(rule, "pt-5 md:pt-7")}>
+              <ContactFacts scheme={scheme} />
+            </div>
           )}
         </div>
+      )}
+
+      {similar.length > 0 && (
+        <div className={cn(shell, "pb-16 md:pb-20")}>
+          <SimilarSchemes schemes={similar} />
+        </div>
+      )}
+
+      <section aria-labelledby="search-heading" className="bg-(--tint-band)" style={{ background: closingGlow(look.hues) }}>
+        <div className={cn(shell, "py-12 md:py-14")}>
+          <h2 id="search-heading" className={sectionHeading}>
+            <Trans comment="Heading above the search box at the end of a scheme page, for people this scheme does not suit">
+              Not quite right for you?
+            </Trans>
+          </h2>
+          <SearchEntry schemeId={scheme.schemeId} schemeName={scheme.schemeName} />
+        </div>
+      </section>
+
+      <div className={cn(shell, "py-5")}>
+        <FeedbackPrompt
+          variant="correction"
+          schemeId={scheme.schemeId}
+          schemeName={scheme.schemeName}
+        />
       </div>
-    </PageShell>
+
+      <CompactFooter className="max-lg:pb-16" />
+
+      {/* 53px, so with the navbar it stays under a fifth of an 844px screen. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex justify-end gap-2 border-t border-(--schemes-ink)/15 bg-white px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 md:justify-center lg:hidden">
+        {scheme.link && (
+          <VisitWebsiteButton href={scheme.link} className="min-h-11 flex-1 py-1 md:max-w-[28rem]" />
+        )}
+        <ShareButton scheme={scheme} className="size-11" />
+      </div>
+    </div>
   );
 }

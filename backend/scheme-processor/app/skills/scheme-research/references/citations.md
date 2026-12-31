@@ -12,7 +12,9 @@ A citation is an ordinary Markdown link whose text is only a number:
 - The name in quotes is what the reader sees: what the document is, with its year and page. No double quotes inside it.
 - For a PDF, end the address with `#page=N`, the page that holds the fact.
 - Don't cite the listing's own link, or a page that the same field already links by name. A plain "contact them to ask" line
-  needs none.
+  or an emergency helpline needs none.
+- Cite every line that holds such a fact, even when the line above cites the same source. In a line with several facts, check
+  that the source, and the PDF page, supports each one.
 - Links that people act on, such as forms and portals, stay in the sentence as named links. They are not citations.
 - Every citation needs proof from the same address, and every outside source in the proof needs a citation.
 - Citations don't count towards the word limits. They do count towards the 2,900 characters that the Slack form holds.

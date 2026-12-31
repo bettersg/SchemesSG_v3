@@ -218,14 +218,20 @@ export function getSchemeCategory(label: string): SchemeCategory | undefined {
   return canonicalCategory ?? SCHEME_TYPE_CATEGORY_MAP[normalized];
 }
 
+/** The categories a scheme's types belong to, each once, in the scheme's order. */
+export function resolveSchemeCategories(
+  schemeTypes: string[],
+): SchemeCategory[] {
+  const categories = schemeTypes
+    .map(getSchemeCategory)
+    .filter((category) => category !== undefined);
+  return [...new Set(categories)];
+}
+
 export function resolveSchemeCategory(
   schemeTypes: string[],
 ): SchemeCategory | undefined {
-  for (const type of schemeTypes) {
-    const category = getSchemeCategory(type);
-    if (category) return category;
-  }
-  return undefined;
+  return resolveSchemeCategories(schemeTypes)[0];
 }
 
 export function getSchemeCategoryClassName(label: string) {

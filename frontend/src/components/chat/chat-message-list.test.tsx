@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ChatMessageList from "./chat-message-list";
 import { THINKING_PHRASES } from "./thinking-phrases";
 import { I18nWrapper } from "@/test/i18n-wrapper";
 import { i18n } from "@lingui/core";
+import { activateLocale } from "@/i18n/lingui";
 
 // The spinner is a canvas/wasm Lottie player with nothing to assert on, and
 // letting it fetch its animation would trip the suite's unhandled-request guard.
@@ -160,5 +161,94 @@ describe("ChatMessageList", () => {
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText(ANY_PHRASE)).not.toBeInTheDocument();
+  });
+
+  const tableReply = [
+    "| Programme | Main support |",
+    "|---|---|",
+    "| **Work Start** | Coaching, 10~20 hours or 30~40 hours |",
+  ].join("\n");
+
+  it.each([
+    {
+      state: "streaming",
+      props: { messages: userTurn, streamingBlocks: [tableReply], isGenerating: true },
+    },
+    {
+      state: "finished",
+      props: {
+        messages: [...userTurn, { type: "bot" as const, text: tableReply }],
+        streamingBlocks: [],
+      },
+    },
+  ])("shows a Markdown table as a table in a $state reply (#527)", ({ props }) => {
+    render(
+      <I18nWrapper>
+        <ChatMessageList {...props} />
+      </I18nWrapper>,
+    );
+
+    expect(
+      within(screen.getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent),
+    ).toEqual(["Programme", "Main support"]);
+    expect(screen.getByRole("cell", { name: "Work Start" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "Coaching, 10~20 hours or 30~40 hours" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not turn a web address and the Chinese text after it into a broken link (#527)", () => {
+    const reply = "申请网址：https://example.test/apply，查询电话请看官网。";
+    render(
+      <I18nWrapper>
+        <ChatMessageList
+          messages={[...userTurn, { type: "bot", text: reply }]}
+          streamingBlocks={[]}
+        />
+      </I18nWrapper>,
+    );
+
+    expect(screen.getByText(reply)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  describe("emergency numbers in an answer (#574)", () => {
+    const renderAnswer = (text: string) =>
+      render(
+        <I18nWrapper>
+          <ChatMessageList
+            messages={[...userTurn, { type: "bot", text }]}
+            streamingBlocks={[]}
+          />
+        </I18nWrapper>,
+      );
+    const phoneLinks = () =>
+      screen.queryAllByRole("link").map((link) => link.getAttribute("href"));
+
+    afterEach(() => act(() => activateLocale("en")));
+
+    it.each([
+      ["en", "If you feel unsafe, call **999**.", "In immediate danger, call 999 for the police or 995 for an ambulance or fire."],
+      ["en", "After a bad fall, call **995**.", "In immediate danger, call 999 for the police or 995 for an ambulance or fire."],
+      ["zh", "如有即时危险，请拨打999。", "如正面临危险，请拨打 999 报警，或拨打 995 呼叫救护车或消防。"],
+      ["ms", "Jika anda dalam bahaya, hubungi 999.", "Jika anda dalam bahaya sekarang, hubungi 999 untuk polis atau 995 untuk ambulans atau kebakaran."],
+      ["ta", "ஆபத்து என்றால் 999-ஐ அழைக்கவும்.", "உடனடி ஆபத்தில் இருந்தால், காவல்துறைக்கு 999, ஆம்புலன்ஸ் அல்லது தீயணைப்புக்கு 995 என்ற எண்ணை அழைக்கவும்."],
+    ] as const)("shows both under an answer that gives one (%s: %s)", async (locale, answer, line) => {
+      await activateLocale(locale);
+      renderAnswer(answer);
+
+      expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === line)).toBeInTheDocument();
+      expect(phoneLinks()).toEqual(["tel:999", "tel:995"]);
+    });
+
+    it.each([
+      "Call **999** for the police or **995** for an ambulance.",
+      "Here are two rental schemes that may help.",
+      "The grant pays $995 a month, up to $1,995. Apply at Blk 999 Jurong West.",
+    ])("adds nothing under: %s", (answer) => {
+      renderAnswer(answer);
+
+      expect(phoneLinks()).toEqual([]);
+    });
   });
 });

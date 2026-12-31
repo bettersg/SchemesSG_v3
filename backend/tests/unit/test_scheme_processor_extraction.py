@@ -121,7 +121,7 @@ def test_each_call_is_bounded_by_a_timeout(llm):
 def pipeline(llm, monkeypatch):
     """Load the pipeline with every external boundary replaced."""
     for name, attrs in {
-        "app.clients.firestore": ("get_firestore_client", "update_scheme_entry"),
+        "app.clients.firestore": ("get_firestore_client", "save_draft", "update_scheme_entry"),
         "app.clients.onemap": ("PlanningAreaService",),
         "app.clients.slack_poster": ("post_to_slack_for_review",),
         "app.services.research_agent": ("research_scheme", "PageAttack"),
@@ -131,6 +131,7 @@ def pipeline(llm, monkeypatch):
         for attr in attrs:
             setattr(stub, attr, type(attr, (Exception,), {}) if attr == "PageAttack" else lambda *a, **k: None)
         monkeypatch.setitem(sys.modules, name, stub)
+    sys.modules["app.clients.onemap"].PLANNING_AREAS = {"BEDOK", "TAMPINES"}
     return importlib.import_module("app.pipeline")
 
 
@@ -153,7 +154,8 @@ def run_pipeline(pipeline, monkeypatch, llm_fields, research=None):
     monkeypatch.setattr(pipeline, "scrape_url", scrape)
     monkeypatch.setattr(pipeline, "extract_with_llm", extract)
     monkeypatch.setattr(pipeline, "get_firestore_client", lambda: object())
-    monkeypatch.setattr(pipeline, "update_scheme_entry", lambda _db, _id, data: updates.append(data))
+    for save in ("save_draft", "update_scheme_entry"):
+        monkeypatch.setattr(pipeline, save, lambda _db, _id, data: updates.append(data))
     monkeypatch.setattr(pipeline, "post_to_slack_for_review", lambda _id, data, _db: posted.append(data))
 
     result = asyncio.run(pipeline.process_scheme("doc1", "Fei Yue AAC", "https://fycs.org/x", {}))

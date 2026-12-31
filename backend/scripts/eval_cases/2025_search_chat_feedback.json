@@ -36,6 +36,7 @@
   {
     "id": "4-hotlines",
     "case_id": "4",
+    "both_emergency_numbers": true,
     "query": "Show me telephone helplines I can call for emotional or family support in Singapore.",
     "pass_condition": "At least one card appears. Every returned top-five card is for a service that actually operates a support hotline. A generic office or booking number, in-person service or web-only contact is not a hotline."
   },

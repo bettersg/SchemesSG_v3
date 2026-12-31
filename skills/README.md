@@ -1,15 +1,11 @@
 # Agent skills
 
-Skills that every contributor's coding agent should follow for Schemes.sg copy,
-translations and planning. Each skill folder holds a `SKILL.md` and any files it
-points to. Vendored skills also keep the upstream `LICENSE`.
+Skills that every contributor's coding agent should follow for Schemes.sg copy
+and translations. Each skill folder holds a `SKILL.md` and any files it points
+to. Vendored skills also keep the upstream `LICENSE`.
 
 - `sgds-writing/`: English copy style.
 - `translation/`: translating the frontend with Lingui.
-- `feedback-and-priorities/`: adding feedback to Notion, and keeping the "What to
-  work on first" page in step with GitHub. Written here, not vendored. First
-  time? See the
-  [runbook](../docs/feedback-and-priorities-runbook.md).
 
 ## Vendored skills
 
@@ -28,14 +24,6 @@ diff, and update the commit below.
 
 These skills are read on demand, not loaded automatically. `AGENTS.md` tells
 agents to open the matching `SKILL.md` only when the task calls for it, such as
-writing or translating copy, or adding feedback. Don't link this folder into an
-agent's own skills directory (`.claude/skills/`, `.agents/skills/`): that lets
-the agent apply them to unrelated work.
-
-## Commands
-
-`.agents/skills/` holds short commands, such as `/priorities-sync`, that open the
-right playbook. `.claude/skills/` links to them for Claude Code. They only run
-when someone types them: each sets `disable-model-invocation: true` and, for
-Codex, `allow_implicit_invocation: false`. Keep the steps in the playbook, not
-the command.
+writing or translating copy. Don't link this folder into an agent's own skills
+directory (`.claude/skills/`, `.agents/skills/`): that lets the agent apply them
+to unrelated work.

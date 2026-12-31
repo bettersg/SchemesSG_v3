@@ -66,7 +66,7 @@ export default defineConfig({
       url: `${E2E_API_ORIGIN}/health`,
     },
     {
-      command: "npm run dev -- --webpack --hostname 127.0.0.1 --port 3100",
+      command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
       env: {
         NEXT_PUBLIC_API_BASE_URL: E2E_API_ORIGIN,
         NEXT_PUBLIC_FB_API_KEY: E2E_FIREBASE_CONFIG.apiKey,

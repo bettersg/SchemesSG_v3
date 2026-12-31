@@ -8,6 +8,7 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
+from app import content_check
 from app.content_check import (
     DIFF_TRUNCATION_MARKER,
     MAX_SNAPSHOT_BYTES,
@@ -25,10 +26,12 @@ from app.content_check import (
     page_entries,
     page_hash,
     phone_key,
+    research_changes,
     scraped_pages,
     truncate_record_diff,
     truncate_snapshot_pages,
 )
+from app.services.research_agent import PageAttack
 
 
 NOW = datetime(2026, 11, 1, tzinfo=timezone.utc)
@@ -37,6 +40,8 @@ LINK = "https://example.org/aid"
 
 class FakeStore:
     """Same methods as ContentStore, backed by dicts."""
+
+    db = None
 
     def __init__(self, scheme=None):
         self.scheme = scheme
@@ -102,15 +107,38 @@ def reviewer(changes=None, error=None):
     async def review(scheme, pages):
         calls.append(pages)
         if error:
-            raise ReviewError(error)
+            raise error if isinstance(error, Exception) else ReviewError(error)
         return changes or []
 
     review.calls = calls
     return review
 
 
-def run(store, scrape=None, review=None):
-    return asyncio.run(check_scheme("s1", store, scrape or scraper({LINK: "x"}), review or reviewer(), now=NOW))
+def researcher(values=None, researched=True, concerns=(), notes=(), error=None):
+    """Gives each out-of-date field the value in `values`, or keeps the quick reviewer's."""
+    calls = []
+
+    async def research(db, scheme_id, scheme, scraped, suggestions):
+        calls.append({"scheme_id": scheme_id, "scraped": scraped, "fields": [s["field"] for s in suggestions]})
+        if error:
+            raise error
+        return {
+            "suggestions": [{**s, "new_value": (values or {}).get(s["field"], s["new_value"])} for s in suggestions],
+            "researched": researched,
+            "concerns": list(concerns),
+            "notes": list(notes),
+        }
+
+    research.calls = calls
+    return research
+
+
+def run(store, scrape=None, review=None, research=None):
+    return asyncio.run(
+        check_scheme(
+            "s1", store, scrape or scraper({LINK: "x"}), review or reviewer(), research or researcher(), now=NOW
+        )
+    )
 
 
 #### Skips
@@ -520,3 +548,345 @@ def test_truncate_record_diff_caps_large_new_snapshot():
     assert size <= MAX_SNAPSHOT_BYTES
     assert truncated["new_snapshot"]["pages"]["h1"]["text"].endswith(SNAPSHOT_TRUNCATION_MARKER)
 
+
+#### Research of out-of-date listings (#606)
+
+
+OLD_PAGE, NEW_PAGE = {LINK: "Open to those aged 60 and above"}, {LINK: "Open to those aged 65 and above"}
+STALE = {"field": "eligibility", "new_value": "Age 65 and above", "quote": "aged 65 and above", "page_url": LINK}
+
+
+@pytest.mark.parametrize(
+    "new_pages, changes",
+    [(OLD_PAGE, [STALE]), (NEW_PAGE, []), (NEW_PAGE, [{**STALE, "new_value": "age 60 and above."}])],
+    ids=["page did not change", "change does not matter", "suggestion says the same as the listing"],
+)
+def test_agent_runs_only_when_a_field_is_out_of_date(new_pages, changes):
+    store, research = FakeStore(scheme(OLD_PAGE)), researcher()
+    assert run(store, scraper(new_pages), reviewer(changes), research)["outcome"] == "unchanged"
+    assert research.calls == [] and store.records == []
+
+
+def test_out_of_date_field_gets_the_agents_value_and_keeps_the_quote():
+    store = FakeStore(scheme(OLD_PAGE))
+    research = researcher({"eligibility": "- Aged 65 and above"}, notes=["how to apply could not be confirmed"])
+    result = run(store, scraper(NEW_PAGE), reviewer([STALE]), research)
+
+    assert result["outcome"] == "flagged" and "not researched" not in result["detail"]
+    [call] = research.calls
+    assert call["scheme_id"] == "s1" and call["fields"] == ["eligibility"]
+    assert call["scraped"]["pages"][0]["text"] == NEW_PAGE[LINK]  # the scrape that the check already did
+    [record] = store.records
+    assert record["suggestions"] == [{**STALE, "new_value": "- Aged 65 and above"}]
+    assert record["researched"] is True
+    assert record["review_notes"] == ["how to apply could not be confirmed"]
+
+
+def test_failed_research_still_flags_and_shows_in_the_summary():
+    store = FakeStore(scheme(OLD_PAGE))
+    result = run(store, scraper(NEW_PAGE), reviewer([STALE]), researcher(researched=False, notes=["Not researched"]))
+    assert result["outcome"] == "flagged" and "not researched" in result["detail"]
+    [record] = store.records
+    assert record["suggestions"] == [STALE] and record["researched"] is False
+
+
+def test_nothing_is_flagged_when_the_agent_says_the_listing_is_still_right():
+    store = FakeStore(scheme(OLD_PAGE, eligibility='Age 60 and above [1](https://example.org/a.pdf "Fact sheet")'))
+    result = run(store, scraper(NEW_PAGE), reviewer([STALE]), researcher({"eligibility": "Age 60 and above"}))
+    assert result["outcome"] == "unchanged" and store.records == []
+    assert store.scheme["content_pages"] == baseline(NEW_PAGE)
+
+
+def test_a_concern_is_flagged_even_with_no_field_to_change():
+    store = FakeStore(scheme(OLD_PAGE))
+    research = researcher(
+        {"eligibility": "Age 60 and above"}, concerns=["This scheme seems to have ended"], notes=["Closed in May"]
+    )
+    assert run(store, scraper(NEW_PAGE), reviewer([STALE]), research)["outcome"] == "flagged"
+    assert store.records[0]["review_notes"] == ["This scheme seems to have ended", "Closed in May"]
+
+
+def test_contact_gone_alone_does_not_run_the_agent():
+    store, research = FakeStore(scheme({LINK: "Call 6123 4567 for help"})), researcher()
+    result = run(store, scraper({LINK: "Call us for help"}), reviewer(), research)
+    assert result["outcome"] == "flagged" and research.calls == []
+    assert store.records[0]["researched"] is None and store.records[0]["review_notes"] == []
+
+
+def found(
+    concern="none", notes=None, to_check=(), name="Aid Fund", link=LINK, area="No Location", logo=None, **fields
+):
+    """What research_scheme returns."""
+    return {
+        "scheme_name": name,
+        "scheme_url": link,
+        "link_text": "page text",
+        "planning_area": area,
+        "logo_url": logo,
+        "llm_fields": fields,
+        "research": {"concern": concern, "duplicate_name": None, "notes": notes, "to_check": list(to_check)},
+    }
+
+
+def run_research_changes(monkeypatch, outcome, *suggestions, tags=None, **live):
+    """research_changes with the agent and the tagger replaced. Returns its result and what the agent was given."""
+    given = {}
+
+    async def fake_research(db, name, link, scraped, **kwargs):
+        given.update(kwargs, name=name, link=link, scraped=scraped)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def fake_tags(fields, name, text):
+        given["tagged"] = True
+        return tags or {}
+
+    monkeypatch.setattr(content_check, "research_scheme", fake_research)
+    monkeypatch.setattr(content_check, "tag_taxonomy", fake_tags)
+    result = asyncio.run(research_changes("db", "s1", scheme(**live), {"content": "page"}, list(suggestions)))
+    return result, given
+
+
+def test_agent_is_told_what_changed(monkeypatch):
+    result, given = run_research_changes(
+        monkeypatch, found(eligibility="- Aged 65 and above", summary="New words"), STALE
+    )
+    assert (given["name"], given["link"], given["target_scheme_id"]) == ("Aid Fund", LINK, "s1")
+    assert "eligibility" in given["request_note"] and STALE["quote"] in given["request_note"]
+    assert result == {
+        "suggestions": [{**STALE, "new_value": "- Aged 65 and above"}],  # not the summary: nothing said that it's old
+        "researched": True,
+        "concerns": [],
+        "notes": [],
+    }
+    assert "tagged" not in given
+
+
+def test_out_of_date_tags_come_from_the_tagger(monkeypatch):
+    stale = {**STALE, "field": "who_is_it_for", "new_value": ["Adults"]}
+    result, _ = run_research_changes(monkeypatch, found(summary="x"), stale, tags={"who_is_it_for": ["Seniors"]})
+    assert result["suggestions"][0]["new_value"] == ["Seniors"]
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_a_value_the_agent_cannot_give_stays_and_is_named(monkeypatch, value):
+    stale = {**STALE, "field": "address", "new_value": "3 Sample Street"}
+    result, _ = run_research_changes(monkeypatch, found(address=value), stale)
+    assert result["suggestions"] == [stale] and result["researched"] is True
+    assert any("address" in note and "quick read" in note for note in result["notes"])
+
+
+def test_volunteer_sees_the_agents_doubts(monkeypatch):
+    outcome = found(
+        "duplicate",
+        "Fees differ by centre.",
+        ["how to apply could not be confirmed"],
+        "Aid Fund Plus",
+        "https://example.org/plus",
+        eligibility="x",
+    )
+    outcome["research"]["duplicate_name"] = "Help Fund"
+    result, _ = run_research_changes(monkeypatch, outcome, STALE)
+    assert result["concerns"] == ["Looks like a duplicate of Help Fund"]
+    text = "\n".join(result["notes"])
+    for part in (
+        "Fees differ by centre.",
+        "how to apply could not be confirmed",
+        "Aid Fund Plus",
+        "https://example.org/plus",
+    ):
+        assert part in text
+
+
+def test_agents_notes_are_readable_and_say_that_other_fields_did_not_change(monkeypatch):
+    text = "Added an address. See the [grant form](https://forms.example.org/a?id=1)."
+    outcome = found(notes=text, to_check=["how to apply is only partly known"], eligibility="x")
+    result, _ = run_research_changes(monkeypatch, outcome, STALE)
+    assert result["notes"] == [
+        content_check.WHOLE_SCHEME,
+        "how to apply is only partly known",
+        "Added an address. See the grant form.",
+    ]
+
+
+@pytest.mark.parametrize("outcome", [None, RuntimeError("bad draft")], ids=["no draft", "error"])
+def test_no_draft_keeps_the_quick_values(monkeypatch, outcome):
+    result, _ = run_research_changes(monkeypatch, outcome, STALE)
+    assert result["suggestions"] == [STALE] and result["researched"] is False
+    assert "Not researched" in result["notes"][0]
+
+
+@pytest.mark.parametrize("caught_by", ["quick reviewer", "agent"])
+def test_page_that_attacks_ai_tools_reaches_a_volunteer_with_no_values(caught_by):
+    """Not even a phone number from the page: it may be the attacker's."""
+    store = FakeStore(scheme({LINK: "Call 6123 4567. Age 60 and above"}))
+    attack = PageAttack("blocked")
+    review = reviewer(error=attack) if caught_by == "quick reviewer" else reviewer([STALE])
+    result = run(store, scraper({LINK: "Call 6999 9999. Age 65 and above"}), review, researcher(error=attack))
+    assert result["outcome"] == "flagged"
+    [record] = store.records
+    assert record["suggestions"] == [] and record["contact_check"] == [] and record["researched"] is False
+    assert "control AI tools" in record["review_notes"][0]
+
+
+def test_quick_reviewer_tells_an_attack_from_other_errors(monkeypatch):
+    """The error that litellm raises when Azure's prompt shield blocks a page: only this attribute says why."""
+    blocked = RuntimeError("The response was filtered")
+    blocked.provider_specific_fields = {
+        "innererror": {"content_filter_result": {"jailbreak": {"detected": True, "filtered": True}}}
+    }
+    calls = []
+
+    async def fail(**kwargs):
+        calls.append(1)
+        raise blocked
+
+    monkeypatch.setattr("litellm.acompletion", fail)
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT_SEA", "https://example.org")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY_SEA", "key")
+    with pytest.raises(PageAttack):
+        asyncio.run(content_check.review_changes(scheme(), "Page: x"))
+    assert len(calls) == 1  # asking again would not help
+
+
+def test_placeholder_never_replaces_a_rule(monkeypatch):
+    """When its proof fails, the agent's text only says who to ask."""
+    result, _ = run_research_changes(
+        monkeypatch, found(eligibility="Contact Example Org to check if you can apply."), STALE
+    )
+    assert result["suggestions"] == [STALE]
+    assert any("eligibility" in note and "quick read" in note for note in result["notes"])
+
+
+@pytest.mark.parametrize("confirmed, words", [(True, "is paused"), (False, "may be paused")])
+def test_volunteer_is_told_of_a_pause(monkeypatch, confirmed, words):
+    outcome = found(eligibility="x")
+    outcome["research"]["paused"] = {"notice": "No intake until further notice", "url": LINK, "confirmed": confirmed}
+    [concern] = run_research_changes(monkeypatch, outcome, STALE)[0]["concerns"]
+    assert words in concern and "No intake until further notice" in concern and LINK in concern
+
+
+def test_new_address_brings_its_planning_area(monkeypatch):
+    stale = {**STALE, "field": "address", "new_value": "254 Outram Road"}
+    result, _ = run_research_changes(
+        monkeypatch, found(address="254 Outram Road, Singapore 169051", area="OUTRAM"), stale
+    )
+    assert [(s["field"], s["new_value"]) for s in result["suggestions"]] == [
+        ("address", "254 Outram Road, Singapore 169051"),
+        ("planning_area", "OUTRAM"),
+    ]
+    result, _ = run_research_changes(monkeypatch, found(address="", area="No Location"), stale)
+    assert [s["field"] for s in result["suggestions"]] == ["address"]
+
+
+def test_planning_area_is_kept_unless_it_is_the_same():
+    stale = {**STALE, "field": "address", "new_value": "254 Outram Road"}
+
+    async def with_area(db, scheme_id, scheme, scraped, suggestions):
+        area = {**stale, "field": "planning_area", "new_value": "OUTRAM"}
+        return {"suggestions": [*suggestions, area], "researched": True, "concerns": [], "notes": []}
+
+    for live, fields in (("BEDOK", ["address", "planning_area"]), (["OUTRAM"], ["address"])):
+        store = FakeStore(scheme(OLD_PAGE, planning_area=live))
+        run(store, scraper(NEW_PAGE), reviewer([stale]), with_area)
+        assert [s["field"] for s in store.records[0]["suggestions"]] == fields
+
+
+def test_same_tags_in_another_order_are_not_a_change():
+    change = {"field": "who_is_it_for", "new_value": ["Caregivers", "Seniors"]}
+    assert filter_suggestions([change], {"who_is_it_for": ["Seniors", "Caregivers"]}) == []
+    assert filter_suggestions([change], {"who_is_it_for": ["Seniors"]}) == [change]
+
+
+def test_a_slash_or_capitals_are_not_another_link_or_name(monkeypatch):
+    result, _ = run_research_changes(monkeypatch, found(name="AID FUND", link=LINK + "/", eligibility="x"), STALE)
+    assert result["notes"] == []
+
+
+#### Several centres
+
+
+BEDOK, OUTRAM = "1 Bedok Road, Singapore 460001", "254 Outram Road, Singapore 169051"
+NEW_ADDRESS = {**STALE, "field": "address", "new_value": "Bedok and Outram"}
+TWO = {"address": [BEDOK, OUTRAM], "phone": ["6111 1111", ""], "email": ["", "b@example.org"]}
+AREAS = ["BEDOK", "OUTRAM"]
+
+
+@pytest.mark.parametrize(
+    "live",
+    [
+        {"address": [BEDOK], "phone": "6111 1111", "planning_area": "BEDOK"},
+        {
+            "address": [BEDOK, "9 Old Road, Singapore 460009"],
+            "phone": ["6111 1111", ""],
+            "planning_area": ["BEDOK"] * 2,
+        },
+        {"address": None, "planning_area": ["BEDOK", "TAMPINES"]},
+    ],
+    ids=["one centre until now", "one centre moved", "older listing with only areas"],
+)
+def test_centres_are_suggested_together(monkeypatch, live):
+    result, _ = run_research_changes(monkeypatch, found(area=AREAS, **TWO), STALE, NEW_ADDRESS, **live)
+    assert result["suggestions"][1] == {
+        **NEW_ADDRESS,
+        "field": "centres",
+        "new_value": {**TWO, "planning_area": AREAS},
+    }
+    assert [s["field"] for s in result["suggestions"]] == ["eligibility", "centres"] and result["concerns"] == []
+
+
+def test_the_same_centres_are_not_a_change(monkeypatch):
+    other_order = {field: values[::-1] for field, values in TWO.items()}
+    for live in ({**TWO, "planning_area": AREAS}, {**other_order, "planning_area": AREAS[::-1]}):
+        result, _ = run_research_changes(monkeypatch, found(area=AREAS, **TWO), NEW_ADDRESS, **live)
+        assert result["suggestions"] == [] and result["concerns"] == []
+
+
+@pytest.mark.parametrize(
+    "outcome", [None, found(address=[], phone=[], email=[], area=[])], ids=["no draft", "no centres"]
+)
+def test_one_address_never_replaces_several_centres(monkeypatch, outcome):
+    """The quick reviewer gives one line of text, and approving it would drop every other centre."""
+    result, _ = run_research_changes(monkeypatch, outcome, NEW_ADDRESS, **TWO, planning_area=AREAS)
+    assert result["suggestions"] == []
+    [concern] = result["concerns"]
+    assert "several centres" in concern and STALE["quote"] in concern
+
+
+def test_live_phone_stays_when_the_agent_found_none_for_that_centre(monkeypatch):
+    """Only the address was out of date."""
+    new = {"address": [BEDOK, OUTRAM, "9 New Road, Singapore 520009"], "phone": "", "email": ""}
+    outcome = found(area=[*AREAS, "TAMPINES"], **new)
+    result, _ = run_research_changes(monkeypatch, outcome, NEW_ADDRESS, **TWO, planning_area=AREAS)
+    [suggestion] = result["suggestions"]
+    assert suggestion["new_value"] == {
+        "address": new["address"],
+        "phone": ["6111 1111", "", ""],
+        "email": ["", "b@example.org", ""],
+        "planning_area": [*AREAS, "TAMPINES"],
+    }
+
+
+def test_centres_that_differ_only_in_area_are_not_a_change(monkeypatch):
+    """The row can't show an area, so its New and Old would look the same."""
+    result, _ = run_research_changes(
+        monkeypatch, found(area=AREAS, **TWO), NEW_ADDRESS, **TWO, planning_area=["BEDOK"]
+    )
+    assert result["suggestions"] == []
+
+
+def test_agent_that_agrees_with_the_quick_value_is_not_called_silent(monkeypatch):
+    stale = {**STALE, "field": "address", "new_value": BEDOK}
+    result, _ = run_research_changes(monkeypatch, found(address=BEDOK, area="BEDOK"), stale)
+    assert [s["field"] for s in result["suggestions"]] == ["address", "planning_area"] and result["notes"] == []
+
+
+def test_logo_found_for_a_scheme_without_one_is_offered(monkeypatch):
+    logo = "https://example.org/logo.png"
+    result, _ = run_research_changes(monkeypatch, found(logo=logo, eligibility="x"), STALE)
+    assert result["notes"] == [f"This scheme has no logo. Research found one: {logo}"]
+    result, _ = run_research_changes(
+        monkeypatch, found(logo=logo, eligibility="x"), STALE, image="https://example.org/a.png"
+    )
+    assert result["notes"] == []

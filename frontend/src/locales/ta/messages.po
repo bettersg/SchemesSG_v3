@@ -7,6 +7,12 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: ta\n"
 
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'
+#. placeholder {0}: tag.count
+#: src/components/schemes/scheme-tags.tsx
+msgid ", {0, plural, one {# scheme} other {# schemes}}"
+msgstr ", {0, plural, one {# திட்டம்} other {# திட்டங்கள்}}"
+
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
 msgid ", selected"
@@ -25,6 +31,11 @@ msgstr "(GitHub-இல் உள்ள மாற்றம், புதிய �
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "(நீங்கள் கடைசியாக வந்ததிலிருந்து புதியவை)"
+
+#. Read out after a link that opens a new tab
+#: src/components/schemes/opens-in-new-tab.tsx
+msgid "(opens in a new tab)"
+msgstr "(புதிய தாவலில் திறக்கும்)"
 
 #. placeholder {0}: daySchemes.length
 #: src/components/landing/whats-new-page-content.tsx
@@ -75,7 +86,7 @@ msgstr "{0, plural, one {# திட்டத்திற்கான விர�
 msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
 msgstr "{0, plural, one {# திட்டத்தைக் காட்டு} other {# திட்டங்களைக் காட்டு}}"
 
-#. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
+#. Catalogue heading: selected categories, audiences and agencies (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
 msgid "{categoriesLabel} in {areasLabel}"
 msgstr "{areasLabel}-இல் உள்ள {categoriesLabel}"
@@ -137,15 +148,19 @@ msgstr "ஒரு தொண்டூழியர் விவரங்களை�
 msgid "About"
 msgstr "எங்களைப் பற்றி"
 
+#. Row label on a scheme page: street address, opens a map
+#: src/components/schemes/scheme-detail.tsx
+msgid "Address"
+msgstr "முகவரி"
+
+#. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
+#: src/components/catalog/catalog-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
 msgstr "அமைப்பு"
 
-#. Section heading: agency contact and location
-#. Tab label: agency contact and location section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Agency details"
 msgstr "அமைப்பின் விவரங்கள்"
 
@@ -182,10 +197,10 @@ msgstr "AI கருவி வலைப்பக்கத்திலிரு�
 msgid "Ang Mo Kio"
 msgstr "ஆங் மோ கியோ"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "பெயர் தேவையில்லை · தனிப்பட்ட தரவு சேமிக்கப்படாது"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "அரசாங்கச் சேவை அல்ல · பெயரின்றி · AI தவறு செய்யலாம்"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -232,6 +247,11 @@ msgstr "கிளைகளும் தொடர்பு விவரங்க�
 #: src/components/schemes/scheme-detail.tsx
 msgid "Breadcrumb"
 msgstr "பக்க இருப்பிட வழிகாட்டி"
+
+#. Footer: heading that opens the list of scheme categories
+#: src/components/layout/footer.tsx
+msgid "Browse by category"
+msgstr "பிரிவு வாரியாகப் பார்க்கவும்"
 
 #. Footer banner, followed by the better.sg logo image: the sentence must end where the logo starts
 #: src/components/layout/footer.tsx
@@ -311,6 +331,11 @@ msgstr "உரையாடல்"
 #: src/components/chat/chat-message-list.tsx
 msgid "Check phone numbers on the official website before calling."
 msgstr "அழைப்பதற்கு முன், அதிகாரப்பூர்வ இணையதளத்தில் தொலைபேசி எண்களைச் சரிபார்க்கவும்."
+
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "இவற்றுக்கு அமைப்பின் இணையதளத்தைப் பார்க்கவும்: {list}."
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
@@ -398,6 +423,17 @@ msgstr "உங்கள் விருப்பங்களைக் கரு�
 msgid "Contact"
 msgstr "தொடர்புகொள்ள"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "contact details"
+msgstr "தொடர்பு விவரங்கள்"
+
+#. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
+#: src/components/schemes/scheme-detail.tsx
+msgid "Contact details"
+msgstr "தொடர்பு விவரங்கள்"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Contact your nearest Social Service Office to discuss your circumstances and next steps."
 msgstr "உங்கள் நிலைமையையும் அடுத்த படிகளையும் பற்றிப் பேச, அருகிலுள்ள சமூகச் சேவை அலுவலகத்தைத் தொடர்புகொள்ளவும்."
@@ -441,7 +477,9 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "\"{url}\" இணையப்பக்கத்தைப் படிக்க முடியவில்லை."
 
 #. Label above the demo search input in the features tutorial
+#. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Describe your situation"
 msgstr "உங்கள் நிலைமையை விவரிக்கவும்"
 
@@ -453,6 +491,16 @@ msgstr "உங்கள் நிலைமையை விவரித்து,
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "உங்கள் நிலைமையை உங்கள் சொந்த வார்த்தைகளில் விவரிக்கவும். கடினமான சொற்கள் இல்லாமல், உங்களுக்குச் சிறப்பாகப் பொருந்தக்கூடிய திட்டங்களை நாங்கள் கண்டறிகிறோம்."
+
+#. Heading for screen readers on a scheme page: the full description
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details"
+msgstr "விவரங்கள்"
+
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "விவரங்கள் மாறக்கூடும். சமீபத்திய தகவல்களுக்கு <0>அதிகாரப்பூர்வ இணையதளத்தைப்</0> பார்க்கவும்."
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -499,17 +547,9 @@ msgstr "எ.கா., https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "கல்வி"
 
-#. Section label: detailed eligibility criteria
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility details"
-msgstr "தகுதி நிபந்தனை விவரங்கள்"
-
-#. Section label: the groups who are eligible
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility groups"
-msgstr "தகுதி நிபந்தனைகளுக்கு உட்பட்ட பிரிவினர்"
-
+#. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "மின்னஞ்சல்"
 
@@ -623,6 +663,11 @@ msgstr "நிதி உதவி"
 msgid "Financial support for households facing temporary difficulty with essential expenses."
 msgstr "அத்தியாவசியச் செலவுகளைச் சமாளிக்கத் தற்காலிகமாகச் சிரமப்படும் வீட்டில் வசிப்பவர்களுக்கு நிதி உதவி."
 
+#. Aria label for the list of tags on a scheme page. Each tag opens a list of schemes
+#: src/components/schemes/scheme-tags.tsx
+msgid "Find more schemes"
+msgstr "மேலும் திட்டங்களைக் கண்டறியவும்"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Find schemes that fit you"
 msgstr "உங்களுக்குப் பொருத்தமான திட்டங்களைக் கண்டறியவும்"
@@ -710,10 +755,6 @@ msgstr "இதற்குத் தேவையான கவனத்தைச�
 msgid "Health & Wellbeing"
 msgstr "சுகாதாரம் மற்றும் நல்வாழ்வு"
 
-#: src/components/schemes/scheme-detail.tsx
-msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
-msgstr "இந்தப் பதிவைத் திருத்தியோ, புதிய திட்டத்தைப் பரிந்துரைத்தோ Schemes.sg தகவல்கள் சரியாக இருக்க உதவவும்."
-
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "உங்கள் மதிப்புமிக்க கருத்துகளால் Schemes.sg-ஐ மேம்படுத்த உதவவும்"
@@ -755,10 +796,16 @@ msgstr "பொருத்தமான திட்டங்களை AI எப�
 msgid "How it works:"
 msgstr "இது செயல்படும் விதம்:"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "how to apply"
+msgstr "எப்படி விண்ணப்பிப்பது"
+
 #. Section heading: instructions for applying
-#. Tab label: application steps section on a scheme page
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "விண்ணப்பிக்கும் முறை"
 
@@ -834,15 +881,15 @@ msgstr "எனக்கு மூத்தோர் அல்லது பரா
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "நான் தனிப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
 
-#. Info banner heading: disclaimer about scheme accuracy
-#: src/components/schemes/scheme-detail.tsx
-msgid "Important Information"
-msgstr "முக்கியத் தகவல்"
-
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Improved"
 msgstr "மேம்படுத்தப்பட்டது"
+
+#: src/app/(main)/feedback/page.tsx
+#: src/components/chat/chat-message-list.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "உடனடி ஆபத்தில் இருந்தால், காவல்துறைக்கு <0>999</0>, ஆம்புலன்ஸ் அல்லது தீயணைப்புக்கு <1>995</1> என்ற எண்ணை அழைக்கவும்."
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
@@ -888,6 +935,11 @@ msgstr "நாங்கள் சேர்க்காத திட்டம் 
 msgid "Language: {currentLanguage}"
 msgstr "மொழி: {currentLanguage}"
 
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "கடைசியாகப் புதுப்பிக்கப்பட்டது"
+
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Last updated {updatedDate}"
@@ -922,6 +974,8 @@ msgid "Loading schemes"
 msgstr "திட்டங்கள் ஏற்றப்படுகின்றன"
 
 #. Filter label: filter schemes by location
+#. Row label on a scheme page: planning areas the scheme is in
+#: src/components/schemes/scheme-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Location"
 msgstr "இடம்"
@@ -990,14 +1044,10 @@ msgstr "பெயர்"
 msgid "Narrow down to the schemes that fit"
 msgstr "வடிகட்டிகள் மூலம் பொருந்தும் திட்டங்களை மட்டும் காணவும்"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "வழிசெலுத்தல்"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "வழிசெலுத்தல் தாவல்கள்"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1074,15 +1124,20 @@ msgstr "வடகிழக்குத் தீவுகள்"
 msgid "Not helpful"
 msgstr "பயனுள்ளதாக இல்லை"
 
+#. Row label on a scheme page: details we do not have for this scheme
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not listed yet"
+msgstr "இன்னும் விவரம் இல்லை"
+
+#. Heading above the search box at the end of a scheme page, for people this scheme does not suit
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not quite right for you?"
+msgstr "உங்களுக்குப் பொருந்தவில்லையா?"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "நொவீனா"
-
-#. Aria label for the section navigation tabs on a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "On this page"
-msgstr "இந்தப் பக்கத்தில்"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -1113,10 +1168,7 @@ msgstr "எங்கள் கூட்டாளர்கள்"
 msgid "Outram"
 msgstr "ஊட்ரம்"
 
-#. Section heading: summary and category
-#. Tab label: summary and category section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Overview"
 msgstr "கண்ணோட்டம்"
 
@@ -1129,6 +1181,11 @@ msgstr "பாசிர் ரிஸ்"
 #: src/lib/planning-area-labels.ts
 msgid "Paya Lebar"
 msgstr "பாய லேபார்"
+
+#. Row label on a scheme page: phone numbers
+#: src/components/schemes/scheme-detail.tsx
+msgid "Phone"
+msgstr "தொலைபேசி"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Picturing your situation"
@@ -1199,6 +1256,11 @@ msgstr "\"{url}\" இணையப்பக்கத்தைப் படிக�
 msgid "Reading your question"
 msgstr "உங்கள் கேள்வியைப் படிக்கிறது"
 
+#. Catalogue: link that removes one filter; value is an audience or agency name
+#: src/components/catalog/catalog-detail.tsx
+msgid "Remove filter: {value}"
+msgstr "வடிகட்டியை நீக்கவும்: {value}"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
@@ -1218,14 +1280,15 @@ msgstr "ரிவர் வேலி"
 msgid "Rochor"
 msgstr "ரோச்சோர்"
 
+#. Under the home page search box. It describes Schemes.sg
+#: src/components/chat/chat-landing-input.tsx
+msgid "Run by volunteers. Not a government service."
+msgstr "தொண்டூழியர்கள் நடத்துவது. அரசாங்கச் சேவை அல்ல."
+
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
 msgid "Scheme details found"
 msgstr "திட்ட விவரங்கள் கண்டறியப்பட்டன"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details may change. Check the official agency website for the latest eligibility, benefits, and application information."
-msgstr "திட்ட விவரங்கள் மாறலாம். அண்மைய தகுதி நிபந்தனைகள், கிடைக்கும் உதவிகள், விண்ணப்ப விவரங்களுக்கு அமைப்பின் அதிகாரப்பூர்வ இணையத்தளத்தைப் பார்க்கவும்."
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme link"
@@ -1234,11 +1297,6 @@ msgstr "திட்ட இணைப்பு"
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme name"
 msgstr "திட்டத்தின் பெயர்"
-
-#. Section label: the category tags for a scheme
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme type"
-msgstr "திட்ட வகை"
 
 #. Footer column heading
 #. Mobile tab label for the results list
@@ -1280,10 +1338,12 @@ msgstr "மேலே செல்லவும்"
 
 #. Button to submit the search query
 #. Button to submit the search query
+#. Button to submit the search query
 #. Footer link
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/layout/footer.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Search"
 msgstr "தேடல்"
 
@@ -1389,11 +1449,6 @@ msgstr "சேவைப் பகுதி"
 msgid "Share feedback"
 msgstr "கருத்துத் தெரிவிப்பைப் பகிரவும்"
 
-#. Link button to open general feedback form
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Share general feedback"
-msgstr "பொதுவான கருத்துத் தெரிவிப்பைப் பகிரவும்"
-
 #. Button on the demo scheme page
 #. Button: share this scheme page
 #: src/components/landing/sections/features-section.tsx
@@ -1420,6 +1475,26 @@ msgstr "முந்தைய புதுப்பிப்புகளைக�
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"
 msgstr "குறைவாகக் காட்டு"
+
+#. Aria label: arrow that moves the row of similar schemes forward
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show more schemes"
+msgstr "மேலும் திட்டங்களைக் காட்டவும்"
+
+#. Aria label: arrow that moves the row of similar schemes back
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show previous schemes"
+msgstr "முந்தைய திட்டங்களைக் காட்டவும்"
+
+#. Tag on a scheme page: jumps down to the similar schemes on the same page
+#: src/components/schemes/scheme-tags.tsx
+msgid "Similar"
+msgstr "ஒத்தவை"
+
+#. Section heading: other schemes like this one
+#: src/components/schemes/similar-schemes.tsx
+msgid "Similar schemes"
+msgstr "ஒத்த திட்டங்கள்"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1460,6 +1535,11 @@ msgstr "அமைப்புகளின் இணையத்தளங்க�
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
 msgstr "சாத்தியக்கூறுகளை வரிசைப்படுத்துகிறது"
+
+#. Read out for a small number after a fact on a scheme page. It opens a card that links to the web page the fact comes from. {number} is the number and {name} the title of that page
+#: src/components/schemes/citation.tsx
+msgid "Source {number}: {name}"
+msgstr "ஆதாரம் {number}: {name}"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1536,6 +1616,11 @@ msgstr "திட்டத் திருத்தத்தைப் பரி�
 msgid "Sungei Kadut"
 msgstr "சுங்கை காடுட்"
 
+#. Screen reader name for a table of schemes in a chat answer
+#: src/components/chat/chat-markdown.tsx
+msgid "Table"
+msgstr "அட்டவணை"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Tampines"
@@ -1582,6 +1667,11 @@ msgstr "பதில் முடிவதற்குள் இணைப்ப�
 msgid "The official webpage where details about this scheme can be found"
 msgstr "இந்தத் திட்டத்தைப் பற்றிய விவரங்களைக் காணக்கூடிய அதிகாரப்பூர்வ இணையப்பக்கம்"
 
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "இந்த விவரங்கள் ஆங்கிலத்தில் உள்ளன. இவை பற்றி உங்கள் மொழியில் <0>உரையாடலில் கேட்கலாம்</0>."
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"
 msgstr "உங்களுக்கு என்ன தேவை என்று சிந்திக்கிறது"
@@ -1594,6 +1684,11 @@ msgstr "யார் உதவ முடியும் என்று சி�
 msgid "Thinking this through"
 msgstr "இதை ஆழமாகச் சிந்திக்கிறது"
 
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
+#: src/app/(main)/feedback/page.tsx
+msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+msgstr "இந்தப் படிவம் Schemes.sg பற்றிய கருத்துகளுக்கு மட்டுமே. அவசர நிலைமைகளிலோ விண்ணப்பங்களிலோ எங்களால் உதவ முடியாது."
+
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
 msgstr "தற்போதுள்ள இணைப்புகள் துண்டிக்கப்படாமல் இருக்க இந்தப் பக்கம் வைக்கப்பட்டுள்ளது. தற்போது பட்டியலிடப்பட்டுள்ள ஆதரவுத் திட்டங்களைக் கண்டறிய திட்டப் பட்டியலை உலாவவும்."
@@ -1601,6 +1696,11 @@ msgstr "தற்போதுள்ள இணைப்புகள் துண�
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This scheme is no longer listed"
 msgstr "இந்தத் திட்டம் இனி பட்டியலிடப்படவில்லை"
+
+#. 1771 is Singapore's national mental health helpline
+#: src/app/(main)/feedback/page.tsx
+msgid "To speak to someone now, call <0>1771</0>."
+msgstr "இப்போதே ஒருவரிடம் பேச, <0>1771</0> என்ற எண்ணை அழைக்கவும்."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1641,6 +1741,11 @@ msgstr "துவாஸ்"
 msgid "Turning this over"
 msgstr "இதை ஆராய்கிறது"
 
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "உதவி வகை"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
 msgstr "உங்கள் நிலைமைக்கு எந்த ஆதரவு பொருந்தலாம் என்பதைப் புரிந்துகொள்கிறோம்"
@@ -1648,10 +1753,6 @@ msgstr "உங்கள் நிலைமைக்கு எந்த ஆதர
 #: src/components/landing/sections/features-section.tsx
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "அமைப்பு, பிரிவு, தகுதி நிபந்தனைகள் மற்றும் உங்களுக்குத் தேவையான ஆதரவின் வகை ஆகியவற்றின் அடிப்படையில் திட்டங்களைச் சுருக்க வடிகட்டிகளைப் பயன்படுத்தவும்."
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Visit the agency website →"
-msgstr "அமைப்பின் இணையத்தளத்திற்குச் செல்லவும் →"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -1685,10 +1786,6 @@ msgstr "உங்கள் பரிந்துரையை அனுப்ப 
 #: src/components/landing/sections/faq-section.tsx
 msgid "We cover 10 areas: financial assistance, family and children, health and wellbeing, housing and food, education, employment and training, seniors and caregiving, disability and transport, legal and safety, and community support."
 msgstr "நாங்கள் 10 பிரிவுகளை உள்ளடக்குகிறோம்: நிதி உதவி, குடும்பம் மற்றும் பிள்ளைகள், சுகாதாரம் மற்றும் நல்வாழ்வு, வீடமைப்பு மற்றும் உணவு, கல்வி, வேலைவாய்ப்பு மற்றும் பயிற்சி, மூத்தோர் மற்றும் பராமரிப்பு, மாற்றுத்திறன் மற்றும் போக்குவரத்து, சட்டம் மற்றும் பாதுகாப்பு, சமூக ஆதரவு."
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "We don't have detailed information for this scheme yet. The agency website has the full picture, including eligibility and how to apply."
-msgstr "இந்தத் திட்டத்தின் விரிவான தகவல்கள் எங்களிடம் இன்னும் இல்லை. தகுதி நிபந்தனைகள், விண்ணப்பிக்கும் முறை உள்ளிட்ட முழு விவரங்களும் அமைப்பின் இணையத்தளத்தில் உள்ளன."
 
 #: src/components/landing/sections/agencies-section.tsx
 msgid "We index schemes from key government ministries, statutory boards, and community organisations."
@@ -1743,11 +1840,6 @@ msgstr "Schemes.sg என்றால் என்ன?"
 msgid "What types of schemes are covered?"
 msgstr "என்ன வகையான திட்டங்கள் உள்ளன?"
 
-#. Section label: the benefits provided
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you receive"
-msgstr "உங்களுக்கு என்ன கிடைக்கும்"
-
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates
 #. What's new page heading
@@ -1757,10 +1849,24 @@ msgstr "உங்களுக்கு என்ன கிடைக்கும�
 msgid "What's new"
 msgstr "புதியவை"
 
-#. Section heading: who can apply for this scheme
-#. Tab label: eligibility requirements section on a scheme page
-#: src/components/landing/sections/features-section.tsx
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
 #: src/components/schemes/scheme-detail.tsx
+msgid "who can apply"
+msgstr "யார் விண்ணப்பிக்கலாம்"
+
+#. Section heading on a scheme page: the eligibility rules
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who can apply"
+msgstr "யார் விண்ணப்பிக்கலாம்"
+
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#: src/components/catalog/catalog-detail.tsx
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who it’s for"
+msgstr "யாருக்கானது"
+
+#: src/components/landing/sections/features-section.tsx
 msgid "Who qualifies"
 msgstr "யார் தகுதி பெறுவார்கள்"
 

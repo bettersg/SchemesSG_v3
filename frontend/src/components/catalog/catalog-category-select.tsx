@@ -12,11 +12,11 @@ import {
   CATALOG_CATEGORY_ICON_SRC,
   CATALOG_CATEGORY_OPTIONS,
   type CatalogCategory,
-  type SchemeCategory,
 } from "@/lib/design-system/categories";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { planningAreaLabel } from "@/lib/planning-area-labels";
 import {
+  type CatalogFilterState,
   PLANNING_AREAS,
   getCatalogFilterHref,
   toggleValue,
@@ -27,9 +27,8 @@ type CatalogFilterKind = "category" | "area";
 type CatalogCategorySelectProps = {
   /** Which list this control picks from. */
   kind?: CatalogFilterKind;
-  /** Every selected category, the route's first; empty means all. */
-  selectedCategories: SchemeCategory[];
-  selectedAreas: string[];
+  /** Everything selected, the route's category first. Links keep what this control does not edit. */
+  selection: CatalogFilterState;
   className?: string;
 };
 
@@ -105,14 +104,12 @@ function OptionRow({
 // in the query string.
 function FilterList({
   kind,
-  selectedCategories,
-  selectedAreas,
+  selection,
   onNavigate,
   size,
 }: {
   kind: CatalogFilterKind;
-  selectedCategories: SchemeCategory[];
-  selectedAreas: string[];
+  selection: CatalogFilterState;
   onNavigate: () => void;
   size: "sm" | "lg";
 }) {
@@ -123,7 +120,7 @@ function FilterList({
   // navigation commits. Building hrefs from the committed selection would drop
   // the first area; this local copy updates on click. The list remounts each
   // time the panel opens, so it starts from the committed selection.
-  const [areas, setAreas] = useState(selectedAreas);
+  const [areas, setAreas] = useState(selection.areas);
   // "All" leads; the categories follow in alphabetical order of the label shown,
   // using the language's own collation (pinyin order for Chinese).
   const collator = new Intl.Collator(i18n.locale);
@@ -150,13 +147,14 @@ function FilterList({
             icon={CATALOG_CATEGORY_ICON_SRC[cat]}
             isSelected={
               cat === "All"
-                ? selectedCategories.length === 0
-                : selectedCategories.includes(cat)
+                ? selection.categories.length === 0
+                : selection.categories.includes(cat)
             }
-            href={getCatalogFilterHref(
-              cat === "All" ? [] : toggleValue(selectedCategories, cat),
-              selectedAreas,
-            )}
+            href={getCatalogFilterHref({
+              ...selection,
+              categories:
+                cat === "All" ? [] : toggleValue(selection.categories, cat),
+            })}
             // A category change can change the route, which remounts the page.
             onNavigate={onNavigate}
           />
@@ -170,7 +168,7 @@ function FilterList({
               comment: "Catalogue filter option: no planning area filter",
             })}
             isSelected={areas.length === 0}
-            href={getCatalogFilterHref(selectedCategories, [])}
+            href={getCatalogFilterHref({ ...selection, areas: [] })}
             onNavigate={() => setAreas([])}
           />
           {/* Area rows keep the panel open: the route stays the same, so
@@ -181,10 +179,10 @@ function FilterList({
               lg={lg}
               label={planningAreaLabel(i18n, area)}
               isSelected={areas.includes(area)}
-              href={getCatalogFilterHref(
-                selectedCategories,
-                toggleValue(areas, area),
-              )}
+              href={getCatalogFilterHref({
+                ...selection,
+                areas: toggleValue(areas, area),
+              })}
               onNavigate={() => setAreas(toggleValue(areas, area))}
             />
           ))}
@@ -199,8 +197,7 @@ function FilterList({
 // on mobile where popover rows are too small to tap reliably.
 function CatalogCategorySelect({
   kind = "category",
-  selectedCategories,
-  selectedAreas,
+  selection,
   className,
 }: CatalogCategorySelectProps) {
   const { t, i18n } = useLingui();
@@ -211,6 +208,7 @@ function CatalogCategorySelect({
   // than the overlay state object Drawer takes.
   const [popoverOpen, setPopoverOpen] = useState(false);
 
+  const { categories: selectedCategories, areas: selectedAreas } = selection;
   const isCategory = kind === "category";
   const primary: CatalogCategory = selectedCategories[0] ?? "All";
   const selected = isCategory ? selectedCategories : selectedAreas;
@@ -285,8 +283,7 @@ function CatalogCategorySelect({
   const list = (size: "sm" | "lg", close: () => void) => (
     <FilterList
       kind={kind}
-      selectedCategories={selectedCategories}
-      selectedAreas={selectedAreas}
+      selection={selection}
       onNavigate={close}
       size={size}
     />
@@ -317,7 +314,7 @@ function CatalogCategorySelect({
         <Drawer.Content placement="bottom" className="bg-transparent">
           <Drawer.Dialog className="flex max-h-[80vh] flex-col rounded-t-2xl bg-(--schemes-surface) pt-3 outline-none">
             <Drawer.Handle />
-            <h2 className="shrink-0 px-4 pb-2 pt-1 font-(--font-head) text-lg font-semibold text-(--schemes-blue-900)">
+            <h2 className="shrink-0 px-4 pb-2 pt-1 font-(family-name:--font-head) text-lg font-semibold text-(--schemes-blue-900)">
               {isCategory
                 ? t({
                     message: "Categories",

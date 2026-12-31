@@ -5,7 +5,7 @@ and self-selects), but the LLM receives only the top-ranked slice with minimal
 keys, to bound per-turn token cost. The slice is a pure, testable function.
 """
 
-from search import LLM_RESULT_LIMIT, slim_for_llm, MINIMAL_LLM_KEYS
+from search import LLM_RESULT_LIMIT, MINIMAL_LLM_KEYS, slim_for_llm, without_citations
 
 
 def _schemes(n):
@@ -46,3 +46,15 @@ def test_llm_slice_returns_all_when_below_limit():
     """A small result set is returned whole."""
     slimmed = slim_for_llm(_schemes(5), LLM_RESULT_LIMIT)
     assert len(slimmed) == 5
+
+
+def test_whole_records_reach_the_llm_without_citations():
+    scheme = {
+        "eligibility": 'Consent [2](https://a.sg/f "Form (2026), page 1") [3](https://b.sg). See [rules](https://a.sg/r)',
+        "scheme_type": ["Healthcare"],
+        "phone": None,
+    }
+
+    assert without_citations([scheme]) == [
+        {"eligibility": "Consent. See [rules](https://a.sg/r)", "scheme_type": ["Healthcare"], "phone": None}
+    ]

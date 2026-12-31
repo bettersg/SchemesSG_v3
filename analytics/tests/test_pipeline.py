@@ -162,3 +162,16 @@ def test_new_batches_replace_this_tasks_old_ones(tmp_path):
     write_batches(tmp_path, "portal", todo, 1)
     assert [p.name for p in write_batches(tmp_path, "needs", todo[:1], 1)] == ["needs_000.csv"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["needs_000.csv", "portal_000.csv", "portal_001.csv", "portal_002.csv"]
+
+
+def test_export_counts_only_the_tools_the_agent_chose():
+    from schemes_analytics.export import _summarise_messages
+
+    lookup = {"name": "retrieve_schemes_by_ids", "args": {}}
+    messages = [
+        {"role": "assistant", "content": "", "tool_calls": [{**lookup, "id": "page_1f"}]},  # the page they came from
+        {"role": "user", "content": "similar to this"},
+        {"role": "assistant", "content": "", "tool_calls": [{**lookup, "id": "call_1"}]},
+    ]
+
+    assert _summarise_messages(messages)["tools"] == "retrieve_schemes_by_ids:1"

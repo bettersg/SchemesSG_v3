@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { makeScheme } from "@/test/fixtures/scheme";
+import type { Scheme } from "@/types/types";
+import { getSchemeTags, pickSimilarSchemes } from "./scheme-relations";
+
+/** Names follow the 28 Dec 2026 catalogue, cut down to what the page reads. */
+const scheme = (
+  schemeId: string,
+  agency: string,
+  needs: string[],
+  audience: string[],
+  overrides: Partial<Scheme> = {},
+) =>
+  makeScheme({
+    schemeId,
+    schemeName: schemeId,
+    agency,
+    schemeType: needs,
+    targetAudience: audience,
+    link: `https://${schemeId}.test`,
+    ...overrides,
+  });
+
+const respite = scheme("respite-care", "Loving Heart", ["Caregiver Support"], ["Caregivers"]);
+const carers = scheme("carer-support", "Apex Day Centre", ["Caregiver Support"], ["Caregivers"]);
+const collaborating = scheme("collaborating-with-caregivers", "TOUCH Community Services", ["Caregiver Support"], ["Caregivers"]);
+const legalAid = scheme("legal-aid", "Legal Aid Bureau", ["Legal Aid"], ["Low income"]);
+const grief = scheme("grief-group", "NCCS", ["Mental Health"], ["Individuals struggling with loss"]);
+const catalogue = [respite, carers, collaborating, legalAid, grief];
+
+/** The API sends only close matches, best first. The page takes some away and adds none. */
+const similarIds = (source: Scheme, all: Scheme[], close = all.map((s) => s.schemeId)) =>
+  pickSimilarSchemes(source, all, close).map((s) => s.schemeId);
+
+describe("pickSimilarSchemes", () => {
+  it("lists the close matches, best first, and nothing else from the catalogue", () => {
+    expect(similarIds(collaborating, catalogue, ["carer-support", "respite-care"])).toEqual(["carer-support", "respite-care"]);
+    expect(similarIds(collaborating, catalogue, ["respite-care"])).toEqual(["respite-care"]);
+    expect(similarIds(legalAid, catalogue, [])).toEqual([]);
+  });
+
+  it("skips a scheme the API still knows but the catalogue no longer lists", () => {
+    expect(similarIds(collaborating, catalogue, ["deleted", "respite-care"])).toEqual(["respite-care"]);
+  });
+
+  it("never lists the scheme itself or one that is no longer listed", () => {
+    const inactive = { ...carers, schemeId: "inactive", schemeName: "Closed", status: "inactive" as const };
+    const retired = { ...carers, schemeId: "retired", schemeName: "Moved", status: "retired" as const };
+
+    expect(similarIds(collaborating, [respite, carers, collaborating, inactive, retired])).toEqual(["respite-care", "carer-support"]);
+  });
+
+  it("keeps schemes from its own agency, and several from another, in the order they match", () => {
+    const own = { ...respite, schemeId: "own", schemeName: "Carer Lighthouse", agency: collaborating.agency, link: collaborating.link };
+    const second = { ...respite, schemeId: "second", schemeName: "Home Respite", agency: respite.agency };
+
+    expect(similarIds(collaborating, [own, respite, second])).toEqual(["own", "respite-care", "second"]);
+  });
+
+  it("lists a scheme once when the catalogue has it twice", () => {
+    const hdb = (schemeId: string, agency: string, link: string) => ({ ...respite, schemeId, schemeName: "Enhancement for Active Seniors (EASE)", agency, link });
+
+    expect(
+      similarIds(collaborating, [
+        hdb("ease", "Housing & Development Board", "https://hdb.test/ease"),
+        hdb("ease-again", "Housing and Development Board (HDB)", "https://aic.test/ease"),
+        { ...respite, schemeId: "centre", schemeName: "Counselling Centre (CC)", link: "https://cc.test" },
+        { ...respite, schemeId: "centre-again", schemeName: "Counselling Centre", agency: "Reseller", link: "https://cc.test" },
+        { ...collaborating, schemeId: "this-scheme-again" },
+      ]),
+    ).toEqual(["ease", "centre"]);
+  });
+
+  it("stops at twelve", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...carers, schemeId: `c${i}`, schemeName: `Scheme ${i}` }));
+
+    expect(similarIds(collaborating, many)).toHaveLength(12);
+  });
+});
+
+describe("getSchemeTags", () => {
+  const sibling = { ...grief, schemeId: "sibling", agency: "Touch Community Services (TCS)" };
+
+  it("offers the category, then up to three audiences, then the agency, each with the size of the list it opens", () => {
+    expect(getSchemeTags(collaborating, [...catalogue, sibling], { "Seniors & Caregiving": 131 })).toEqual([
+      { kind: "category", value: "Seniors & Caregiving", href: "/catalog/seniors-caregiving", count: 131 },
+      { kind: "audience", value: "Caregivers", href: "/catalog?audience=Caregivers", count: 3 },
+      { kind: "agency", value: "TOUCH Community Services", href: "/catalog?agency=TOUCH+Community+Services", count: 2 },
+    ]);
+  });
+
+  it("leaves out an audience or agency whose list would hold only this scheme", () => {
+    expect(getSchemeTags(legalAid, [legalAid, grief], {})).toEqual([
+      { kind: "category", value: "Legal & Safety", href: "/catalog/legal-safety", count: undefined },
+    ]);
+  });
+
+  it("names each category once and keeps to three audiences", () => {
+    const broad = scheme("broad", "Solo", ["Healthcare", "Mental Health"], ["Seniors", "Families", "Youth", "Adults"]);
+    const twin = { ...broad, schemeId: "twin", agency: "Other" };
+
+    expect(getSchemeTags(broad, [broad, twin], {}).map((tag) => tag.value)).toEqual(["Health & Wellbeing", "Seniors", "Families", "Youth"]);
+  });
+});

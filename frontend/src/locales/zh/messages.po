@@ -7,6 +7,12 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: zh\n"
 
+#. Read out after a tag's name by screen readers, e.g. 'Caregivers, 113 schemes'
+#. placeholder {0}: tag.count
+#: src/components/schemes/scheme-tags.tsx
+msgid ", {0, plural, one {# scheme} other {# schemes}}"
+msgstr "，{0, plural, other {# 个援助计划}}"
+
 #. Screen-reader suffix on the selected catalogue filter option
 #: src/components/catalog/catalog-category-select.tsx
 msgid ", selected"
@@ -25,6 +31,11 @@ msgstr "（GitHub 上的更改，在新标签页中打开）"
 #: src/components/layout/navbar.tsx
 msgid "(new since your last visit)"
 msgstr "（您上次访问后有新内容）"
+
+#. Read out after a link that opens a new tab
+#: src/components/schemes/opens-in-new-tab.tsx
+msgid "(opens in a new tab)"
+msgstr "（在新标签页中打开）"
 
 #. placeholder {0}: daySchemes.length
 #: src/components/landing/whats-new-page-content.tsx
@@ -75,7 +86,7 @@ msgstr "{0, plural, one {已获取 # 个援助计划的详细信息。} other {�
 msgid "{0, plural, one {Show # scheme} other {Show # schemes}}"
 msgstr "{0, plural, one {显示 # 个援助计划} other {显示 # 个援助计划}}"
 
-#. Catalogue heading: selected categories (or All schemes), then the planning areas they are filtered to
+#. Catalogue heading: selected categories, audiences and agencies (or All schemes), then the planning areas they are filtered to
 #: src/components/catalog/catalog-detail.tsx
 msgid "{categoriesLabel} in {areasLabel}"
 msgstr "{areasLabel}的{categoriesLabel}"
@@ -137,15 +148,19 @@ msgstr "义工会审核并批准刊登"
 msgid "About"
 msgstr "关于我们"
 
+#. Row label on a scheme page: street address, opens a map
+#: src/components/schemes/scheme-detail.tsx
+msgid "Address"
+msgstr "地址"
+
+#. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
+#: src/components/catalog/catalog-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Agency"
 msgstr "机构"
 
-#. Section heading: agency contact and location
-#. Tab label: agency contact and location section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Agency details"
 msgstr "机构详情"
 
@@ -182,10 +197,10 @@ msgstr "人工智能工具从网页收集公开资料"
 msgid "Ang Mo Kio"
 msgstr "宏茂桥"
 
-#. Privacy notice below the chat input
+#. Always shown below the chat input. Keep it short, because it has to fit one line on a phone. You use Schemes.sg without giving your name, it is not a government service, and its AI answers can be wrong
 #: src/components/chat/chat-input-bar.tsx
-msgid "Anonymous · No personal data stored"
-msgstr "匿名使用 · 不储存个人资料"
+msgid "Anonymous · Not a government service · AI can be wrong"
+msgstr "匿名使用 · 非政府服务 · AI 可能出错"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Apply directly with the agency"
@@ -232,6 +247,11 @@ msgstr "分处与联系方式"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Breadcrumb"
 msgstr "面包屑导航"
+
+#. Footer: heading that opens the list of scheme categories
+#: src/components/layout/footer.tsx
+msgid "Browse by category"
+msgstr "按分类浏览"
 
 #. Footer banner, followed by the better.sg logo image: the sentence must end where the logo starts
 #: src/components/layout/footer.tsx
@@ -311,6 +331,11 @@ msgstr "对话"
 #: src/components/chat/chat-message-list.tsx
 msgid "Check phone numbers on the official website before calling."
 msgstr "拨打前，请在官方网站核对电话号码。"
+
+#. list names the missing details, e.g. 'who can apply and contact details'
+#: src/components/schemes/scheme-detail.tsx
+msgid "Check the agency’s website for {list}."
+msgstr "请到机构网站查看{list}。"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Checking what's out there for you"
@@ -398,6 +423,17 @@ msgstr "正在考虑您的各种选择"
 msgid "Contact"
 msgstr "联系我们"
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "contact details"
+msgstr "联系方式"
+
+#. Row label on a scheme page: contact details of a branch with no area
+#. Section heading on a scheme page: phone, email and address
+#: src/components/schemes/scheme-detail.tsx
+msgid "Contact details"
+msgstr "联系方式"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Contact your nearest Social Service Office to discuss your circumstances and next steps."
 msgstr "联系附近的社会服务处，讨论您的情况和下一步。"
@@ -441,7 +477,9 @@ msgid "Couldn’t read \"{url}\"."
 msgstr "无法读取“{url}”。"
 
 #. Label above the demo search input in the features tutorial
+#. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Describe your situation"
 msgstr "描述您的情况"
 
@@ -453,6 +491,16 @@ msgstr "描述您的情况，寻找您可能符合资格的援助计划。这里
 #: src/components/landing/sections/features-section.tsx
 msgid "Describe your situation in your own words. We find the schemes that fit best, without the jargon."
 msgstr "用自己的话说说您的情况。我们会用简单易懂的方式，帮您找到最合适的援助计划。"
+
+#. Heading for screen readers on a scheme page: the full description
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details"
+msgstr "详情"
+
+#. Disclaimer in small print on every scheme page. The link opens the scheme's own website
+#: src/components/schemes/scheme-detail.tsx
+msgid "Details can change. Check the <0>official website</0> for the latest."
+msgstr "详情可能会有变动，请查看<0>官方网站</0>了解最新信息。"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -499,17 +547,9 @@ msgstr "例如：https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "教育"
 
-#. Section label: detailed eligibility criteria
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility details"
-msgstr "申请资格详情"
-
-#. Section label: the groups who are eligible
-#: src/components/schemes/scheme-detail.tsx
-msgid "Eligibility groups"
-msgstr "适用人群"
-
+#. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "电邮"
 
@@ -623,6 +663,11 @@ msgstr "经济援助"
 msgid "Financial support for households facing temporary difficulty with essential expenses."
 msgstr "为暂时面对困难的家庭提供基本生活开支援助。"
 
+#. Aria label for the list of tags on a scheme page. Each tag opens a list of schemes
+#: src/components/schemes/scheme-tags.tsx
+msgid "Find more schemes"
+msgstr "查找更多援助计划"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Find schemes that fit you"
 msgstr "找到适合您的援助计划"
@@ -710,10 +755,6 @@ msgstr "正在仔细斟酌您的需求"
 msgid "Health & Wellbeing"
 msgstr "健康与身心"
 
-#: src/components/schemes/scheme-detail.tsx
-msgid "Help keep Schemes.sg accurate by correcting this listing or contributing a new scheme."
-msgstr "您可以更正这项资料或推荐新的援助计划，帮助 Schemes.sg 保持资料准确。"
-
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
@@ -755,10 +796,16 @@ msgstr "人工智能匹配是如何运作的？"
 msgid "How it works:"
 msgstr "运作方式："
 
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
+#: src/components/schemes/scheme-detail.tsx
+msgid "how to apply"
+msgstr "如何申请"
+
 #. Section heading: instructions for applying
-#. Tab label: application steps section on a scheme page
+#. Section heading: instructions for applying
 #: src/components/landing/sections/features-section.tsx
 #: src/components/schemes/scheme-detail.tsx
+#: src/components/schemes/scheme-tags.tsx
 msgid "How to apply"
 msgstr "如何申请"
 
@@ -834,15 +881,15 @@ msgstr "我需要年长者或看护者支持"
 msgid "I'm a single parent looking for financial assistance…"
 msgstr "我是单亲家长，想找经济援助……"
 
-#. Info banner heading: disclaimer about scheme accuracy
-#: src/components/schemes/scheme-detail.tsx
-msgid "Important Information"
-msgstr "重要信息"
-
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Improved"
 msgstr "已改进"
+
+#: src/app/(main)/feedback/page.tsx
+#: src/components/chat/chat-message-list.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "如正面临危险，请拨打 <0>999</0> 报警，或拨打 <1>995</1> 呼叫救护车或消防。"
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
@@ -888,6 +935,11 @@ msgstr "知道我们遗漏了哪些援助计划吗？欢迎推荐，帮助更多
 msgid "Language: {currentLanguage}"
 msgstr "语言：{currentLanguage}"
 
+#. Row label on a scheme page: month the scheme's record last changed
+#: src/components/schemes/scheme-detail.tsx
+msgid "Last updated"
+msgstr "最后更新"
+
 #. What's new page: when the scheme search index last refreshed; date is like 1 Dec 2026
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Last updated {updatedDate}"
@@ -922,6 +974,8 @@ msgid "Loading schemes"
 msgstr "正在加载援助计划"
 
 #. Filter label: filter schemes by location
+#. Row label on a scheme page: planning areas the scheme is in
+#: src/components/schemes/scheme-detail.tsx
 #: src/components/schemes/schemes-filter.tsx
 msgid "Location"
 msgstr "地点"
@@ -990,14 +1044,10 @@ msgstr "姓名"
 msgid "Narrow down to the schemes that fit"
 msgstr "缩小范围，找到适合您的援助计划"
 
-#. Aria label for the main navigation tabs
+#. Aria label for the main navigation
 #: src/components/layout/navbar.tsx
 msgid "Navigation"
 msgstr "导航"
-
-#: src/components/layout/navbar.tsx
-msgid "Navigation tabs"
-msgstr "导航标签页"
 
 #. What's new page: label on a new feature
 #: src/components/landing/whats-new-page-content.tsx
@@ -1074,15 +1124,20 @@ msgstr "东北群岛"
 msgid "Not helpful"
 msgstr "没有帮助"
 
+#. Row label on a scheme page: details we do not have for this scheme
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not listed yet"
+msgstr "暂无资料"
+
+#. Heading above the search box at the end of a scheme page, for people this scheme does not suit
+#: src/components/schemes/scheme-detail.tsx
+msgid "Not quite right for you?"
+msgstr "不太适合您？"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "诺维娜"
-
-#. Aria label for the section navigation tabs on a scheme page
-#: src/components/schemes/scheme-detail.tsx
-msgid "On this page"
-msgstr "本页导航"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -1113,10 +1168,7 @@ msgstr "合作伙伴"
 msgid "Outram"
 msgstr "欧南"
 
-#. Section heading: summary and category
-#. Tab label: summary and category section on a scheme page
 #: src/components/landing/sections/features-section.tsx
-#: src/components/schemes/scheme-detail.tsx
 msgid "Overview"
 msgstr "概览"
 
@@ -1129,6 +1181,11 @@ msgstr "巴西立"
 #: src/lib/planning-area-labels.ts
 msgid "Paya Lebar"
 msgstr "巴耶利峇"
+
+#. Row label on a scheme page: phone numbers
+#: src/components/schemes/scheme-detail.tsx
+msgid "Phone"
+msgstr "电话"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Picturing your situation"
@@ -1199,6 +1256,11 @@ msgstr "正在读取网页“{url}”"
 msgid "Reading your question"
 msgstr "正在阅读您的问题"
 
+#. Catalogue: link that removes one filter; value is an audience or agency name
+#: src/components/catalog/catalog-detail.tsx
+msgid "Remove filter: {value}"
+msgstr "移除筛选条件：{value}"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
@@ -1218,14 +1280,15 @@ msgstr "里峇峇利"
 msgid "Rochor"
 msgstr "梧槽"
 
+#. Under the home page search box. It describes Schemes.sg
+#: src/components/chat/chat-landing-input.tsx
+msgid "Run by volunteers. Not a government service."
+msgstr "由义工运营，并非政府服务。"
+
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
 msgid "Scheme details found"
 msgstr "已找到援助计划详情"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme details may change. Check the official agency website for the latest eligibility, benefits, and application information."
-msgstr "援助计划的详情可能会更改。请到机构的官方网站查看最新的申请资格、援助内容和申请方法。"
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme link"
@@ -1234,11 +1297,6 @@ msgstr "援助计划链接"
 #: src/app/(main)/contribute/page.tsx
 msgid "Scheme name"
 msgstr "援助计划名称"
-
-#. Section label: the category tags for a scheme
-#: src/components/schemes/scheme-detail.tsx
-msgid "Scheme type"
-msgstr "援助计划类型"
 
 #. Footer column heading
 #. Mobile tab label for the results list
@@ -1280,10 +1338,12 @@ msgstr "返回顶部"
 
 #. Button to submit the search query
 #. Button to submit the search query
+#. Button to submit the search query
 #. Footer link
 #: src/components/catalog/catalog-detail.tsx
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/layout/footer.tsx
+#: src/components/schemes/scheme-detail.tsx
 msgid "Search"
 msgstr "搜索"
 
@@ -1389,11 +1449,6 @@ msgstr "服务范围"
 msgid "Share feedback"
 msgstr "分享反馈"
 
-#. Link button to open general feedback form
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Share general feedback"
-msgstr "分享一般反馈"
-
 #. Button on the demo scheme page
 #. Button: share this scheme page
 #: src/components/landing/sections/features-section.tsx
@@ -1420,6 +1475,26 @@ msgstr "显示更早的更新"
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Show fewer"
 msgstr "收起"
+
+#. Aria label: arrow that moves the row of similar schemes forward
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show more schemes"
+msgstr "显示更多援助计划"
+
+#. Aria label: arrow that moves the row of similar schemes back
+#: src/components/schemes/similar-schemes.tsx
+msgid "Show previous schemes"
+msgstr "显示上一组援助计划"
+
+#. Tag on a scheme page: jumps down to the similar schemes on the same page
+#: src/components/schemes/scheme-tags.tsx
+msgid "Similar"
+msgstr "类似计划"
+
+#. Section heading: other schemes like this one
+#: src/components/schemes/similar-schemes.tsx
+msgid "Similar schemes"
+msgstr "类似的援助计划"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1460,6 +1535,11 @@ msgstr "不必花几个小时逐一搜索各机构的网站。说说您的情况
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
 msgstr "正在梳理各种可能性"
+
+#. Read out for a small number after a fact on a scheme page. It opens a card that links to the web page the fact comes from. {number} is the number and {name} the title of that page
+#: src/components/schemes/citation.tsx
+msgid "Source {number}: {name}"
+msgstr "来源 {number}：{name}"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1536,6 +1616,11 @@ msgstr "建议更正援助计划内容"
 msgid "Sungei Kadut"
 msgstr "双溪加株"
 
+#. Screen reader name for a table of schemes in a chat answer
+#: src/components/chat/chat-markdown.tsx
+msgid "Table"
+msgstr "表格"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Tampines"
@@ -1582,6 +1667,11 @@ msgstr "连接在回答完成前中断了。准备好后请重新发送。"
 msgid "The official webpage where details about this scheme can be found"
 msgstr "可查看这项援助计划详情的官方网页"
 
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "以下详情只有英文。您可以用自己的语言<0>在对话中询问</0>。"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"
 msgstr "正在思考您的需求"
@@ -1594,6 +1684,11 @@ msgstr "正在思考谁能提供帮助"
 msgid "Thinking this through"
 msgstr "正在深入思考"
 
+#. Below the feedback form. 'Applications' are applications for a scheme, not software
+#: src/app/(main)/feedback/page.tsx
+msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+msgstr "此表格只用于提供有关 Schemes.sg 的反馈。我们无法处理紧急情况或援助申请。"
+
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
 msgstr "本页面得以保留，以免现有链接失效。请浏览目录以查找当前列出的援助计划。"
@@ -1601,6 +1696,11 @@ msgstr "本页面得以保留，以免现有链接失效。请浏览目录以查
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This scheme is no longer listed"
 msgstr "此援助计划已不再列出"
+
+#. 1771 is Singapore's national mental health helpline
+#: src/app/(main)/feedback/page.tsx
+msgid "To speak to someone now, call <0>1771</0>."
+msgstr "如想立即找人倾诉，请拨打 <0>1771</0>。"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1641,6 +1741,11 @@ msgstr "大士"
 msgid "Turning this over"
 msgstr "正在反复斟酌"
 
+#. Row label on a scheme page: the kinds of help a scheme gives, as categories
+#: src/components/schemes/scheme-detail.tsx
+msgid "Type of help"
+msgstr "援助类型"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Understanding what support may fit your situation"
 msgstr "了解哪些援助可能适合您的情况"
@@ -1648,10 +1753,6 @@ msgstr "了解哪些援助可能适合您的情况"
 #: src/components/landing/sections/features-section.tsx
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "使用筛选条件，按机构、分类、申请资格和所需支持类型对援助计划进行精准搜索。"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "Visit the agency website →"
-msgstr "前往机构网站 →"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -1685,10 +1786,6 @@ msgstr "无法发送您的建议。请过几分钟再试。"
 #: src/components/landing/sections/faq-section.tsx
 msgid "We cover 10 areas: financial assistance, family and children, health and wellbeing, housing and food, education, employment and training, seniors and caregiving, disability and transport, legal and safety, and community support."
 msgstr "我们涵盖10个领域：经济援助、家庭与儿童、健康与身心、住房与食品、教育、就业与培训、年长者与看护、残障与交通、法律与安全，以及社区支持。"
-
-#: src/components/schemes/scheme-detail.tsx
-msgid "We don't have detailed information for this scheme yet. The agency website has the full picture, including eligibility and how to apply."
-msgstr "我们目前还没有这项援助计划的详细资料。请到机构网站查看完整信息，包括申请资格和申请方法。"
 
 #: src/components/landing/sections/agencies-section.tsx
 msgid "We index schemes from key government ministries, statutory boards, and community organisations."
@@ -1743,11 +1840,6 @@ msgstr "什么是 Schemes.sg？"
 msgid "What types of schemes are covered?"
 msgstr "涵盖哪些类型的援助计划？"
 
-#. Section label: the benefits provided
-#: src/components/schemes/scheme-detail.tsx
-msgid "What you receive"
-msgstr "可获得的援助"
-
 #. Footer link to the page listing new schemes and site updates
 #. Navbar link to the page listing new schemes and site updates
 #. What's new page heading
@@ -1757,10 +1849,24 @@ msgstr "可获得的援助"
 msgid "What's new"
 msgstr "最新动态"
 
-#. Section heading: who can apply for this scheme
-#. Tab label: eligibility requirements section on a scheme page
-#: src/components/landing/sections/features-section.tsx
+#. Item in the list of details a scheme page is missing, after the label 'Not listed yet'
 #: src/components/schemes/scheme-detail.tsx
+msgid "who can apply"
+msgstr "谁可以申请"
+
+#. Section heading on a scheme page: the eligibility rules
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who can apply"
+msgstr "谁可以申请"
+
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#. Row label on a scheme page and filter label in the catalogue: the groups a scheme helps
+#: src/components/catalog/catalog-detail.tsx
+#: src/components/schemes/scheme-detail.tsx
+msgid "Who it’s for"
+msgstr "适用对象"
+
+#: src/components/landing/sections/features-section.tsx
 msgid "Who qualifies"
 msgstr "谁符合资格"
 

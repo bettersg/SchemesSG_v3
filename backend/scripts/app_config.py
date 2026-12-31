@@ -21,6 +21,7 @@ FUNCTIONS_REQUIRED = frozenset({
     "FB_TOKEN_URI",
     "FB_TYPE",
     "FB_UNIVERSE_DOMAIN",
+    "ONEMAP_EMAIL",
     "OPENAI_API_VERSION",
     "OPENAI_EMBEDDING_API_VERSION",
     "PROCESSOR_SERVICE_URL",
@@ -33,7 +34,6 @@ FUNCTIONS_OPTIONAL = frozenset({
     "LANGFUSE_BASE_URL",
     "LANGFUSE_PUBLIC_KEY",
 })
-PROCESSOR_ONLY = frozenset({"ONEMAP_EMAIL"})
 FRONTEND_REQUIRED = frozenset({
     "NEXT_PUBLIC_API_BASE_URL",
     "NEXT_PUBLIC_FB_API_KEY",
@@ -114,7 +114,7 @@ def parse_app_config(payload: bytes, project: str) -> tuple[dict[str, str], dict
     if not isinstance(data, dict) or data.keys() != {"backend", "frontend"}:
         raise ValueError("expected backend and frontend objects")
 
-    backend = validate_section("backend", data["backend"], FUNCTIONS_REQUIRED | PROCESSOR_ONLY, FUNCTIONS_OPTIONAL)
+    backend = validate_section("backend", data["backend"], FUNCTIONS_REQUIRED, FUNCTIONS_OPTIONAL)
     frontend = validate_section("frontend", data["frontend"], FRONTEND_REQUIRED, FRONTEND_OPTIONAL)
     for section, key in ((backend, "FB_PROJECT_ID"), (frontend, "NEXT_PUBLIC_FIREBASE_PROJECT_ID")):
         if section[key] != project:

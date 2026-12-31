@@ -90,6 +90,10 @@ def fake_ai(calls):
     return review
 
 
+async def fake_research(db, scheme_id, scheme, scraped, suggestions):
+    return {"suggestions": suggestions, "researched": True, "concerns": [], "notes": ["Check the fee"]}
+
+
 def scheme_doc(pages=None):
     doc = {"scheme": "Aid Fund", "agency": "Example Org", "link": LINK, "eligibility": "Age 60 and above"}
     if pages is not None:
@@ -119,11 +123,13 @@ def test_changed_page_with_saved_text_reaches_the_ai():
     pages, new = hashed("Age 60 and above. Apply online.")
     db = FakeDb({"s1": scheme_doc(pages)}, {"s1": saved_text(new)})
     calls = []
-    [r] = asyncio.run(run(db, ["s1"], scrape_returning("Age 65 and above. Apply online."), fake_ai(calls)))
+    scrape = scrape_returning("Age 65 and above. Apply online.")
+    [r] = asyncio.run(run(db, ["s1"], scrape, fake_ai(calls), fake_research))
     assert r["outcome"] == "flagged"
     assert len(calls) == 1
     assert r["pages_changed"] == [{"url": LINK, "change": "changed"}]
     assert r["suggestions"][0]["old_value"] == "Age 60 and above"
+    assert (r["researched"], r["review_notes"]) == (True, ["Check the fee"])
 
 
 def test_empty_page_is_scrape_failed_and_the_run_carries_on():

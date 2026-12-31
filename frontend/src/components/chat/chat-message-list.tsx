@@ -1,8 +1,9 @@
 "use client";
-import ReactMarkdown from "react-markdown";
 import { Message } from "@/providers";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ChatMarkdown } from "@/components/chat/chat-markdown";
 import { ChatScrollAnchor } from "@/components/chat/chat-scroll-anchor";
 import { MessageEntrance } from "@/components/chat/message-entrance";
 import { StreamingAssistantMessage } from "@/components/chat/streaming-assistant-message";
@@ -10,6 +11,7 @@ import { StreamStatusSteps } from "@/components/chat/stream-status-steps";
 import { SchemeUpdateNotice } from "@/components/chat/scheme-update-notice";
 import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
+import { givesOneEmergencyNumber } from "@/lib/emergency-numbers";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
 import { useReducedMotion } from "framer-motion";
@@ -29,6 +31,9 @@ const SchemesSGAvatar = () => {
     </div>
   );
 };
+
+const phoneLink =
+  "font-semibold text-(--schemes-blue-600) underline underline-offset-2 hover:no-underline";
 
 interface ChatMessageListProps {
   messages: Message[];
@@ -146,14 +151,20 @@ export default function ChatMessageList({
                 ? renderSteps(msg.statusSteps)
                 : null}
               <div className="w-full break-words text-sm leading-relaxed text-(--schemes-ink-soft)">
-                <div className="markdown-content prose prose-sm max-w-none text-(--schemes-ink-soft)">
-                  <ReactMarkdown>{msg.text}</ReactMarkdown>
-                </div>
+                <ChatMarkdown text={msg.text} />
               </div>
               {msg.checkNumbers ? (
                 <p className="text-xs leading-relaxed text-(--schemes-muted)">
                   <Trans comment="Note under a chat answer that gives a phone number">
                     Check phone numbers on the official website before calling.
+                  </Trans>
+                </p>
+              ) : null}
+              {givesOneEmergencyNumber(msg.text) ? (
+                <p className="text-sm leading-relaxed text-(--schemes-ink-soft)">
+                  <Trans>
+                    In immediate danger, call <a href="tel:999" className={phoneLink}>999</a> for the police or{" "}
+                    <a href="tel:995" className={phoneLink}>995</a> for an ambulance or fire.
                   </Trans>
                 </p>
               ) : null}
@@ -179,7 +190,16 @@ export default function ChatMessageList({
             </div>
           ) : (
             <div className="max-w-[min(90%,450px)] wrap-break-words rounded-2xl rounded-br-md bg-(--schemes-blue-50) px-3.5 py-2.5 text-sm leading-relaxed text-(--schemes-ink)">
-              {msg.text}
+              {msg.scheme ? (
+                <Link
+                  href={`/schemes/${msg.scheme.id}`}
+                  lang="en"
+                  className="block pb-1.5 text-xs font-semibold text-(--schemes-blue-600) underline underline-offset-2 hover:no-underline"
+                >
+                  {msg.scheme.name}
+                </Link>
+              ) : null}
+              <p>{msg.text}</p>
             </div>
           )}
         </MessageEntrance>

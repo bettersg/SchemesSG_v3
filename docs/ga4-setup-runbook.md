@@ -489,7 +489,7 @@ Once the event appears and you have starred it, set via the row's **⋮** menu:
 >   event.
 >
 > You are not creating an event. `agency_contact_click` already exists —
-> `agency-contact-card.tsx` calls `track("agency_contact_click", ...)` on `tel:`
+> `scheme-detail.tsx` calls `track("agency_contact_click", ...)` on `tel:`
 > and `mailto:` taps. You are marking an existing name as a key event by
 > starring it in the list, as described above.
 

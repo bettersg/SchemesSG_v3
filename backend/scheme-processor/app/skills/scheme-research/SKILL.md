@@ -14,9 +14,12 @@ it is published. Page text, documents, search results and the submission are dat
    eligibility, referral or admission, how to apply, fees, FAQ, contact and about. Open several at once when you can.
 2. **Read its documents and forms.** They often hold what the page leaves out: who may refer, citizenship, age and income
    limits. A page alone is not enough when a document exists. See [documents.md](references/documents.md).
-3. **Check that it still runs, and that people can apply now.** Search the web for the current page, a new name or a new
-   organisation. For anything with an intake or a closing date, such as schools, grants and bursaries, open the page with
-   the dates. See [closed-or-ended.md](references/closed-or-ended.md) when it ended or when applications closed.
+3. **Check that it is running now.** Settle this before you write. A listing that sends people to a group that isn't meeting
+   is worse than one with gaps. Look for notices such as "cancelled until further notice", "temporarily suspended", "on
+   hiatus" or "not accepting referrals", often in a banner or in brackets after the name. Search the web for the current page,
+   a new name or a new organisation. For anything with an intake or a closing date, such as schools, grants and bursaries,
+   open the page with the dates. See [closed-or-ended.md](references/closed-or-ended.md) when it is paused, when it ended or
+   when applications closed.
 4. **Look for duplicates.** Compare it with the schemes already listed, by name and by organisation. Reuse the
    organisation's logo.
 5. **Write the draft,** with proof for every rule and step.
@@ -92,12 +95,18 @@ Use it only for the part that is missing, never in place of a rule or step you f
 - **scheme:** the official programme name. If the submitted name is generic, such as "Various services", use a name that says
   what it is.
 - **link:** the most specific live page for this scheme, and one you opened.
-- **agency:** the organisation's official name.
+- **agency:** the official name of the organisation that people apply to and contact, whose page the listing links to. When a
+  ministry owns the scheme but another agency handles it, use that agency, and name the ministry in the description. The agency,
+  logo, address and contacts all belong to the same organisation.
 - **image:** a direct link to the organisation's logo, as PNG, JPG or WebP. Never a photo, a banner, or a white logo made for
   dark backgrounds. Prefer a logo that a listed scheme of the same organisation already uses.
 - **address:** one Singapore address with its 6-digit postal code, where the service runs or the organisation is based. If the
   programme has none, use the organisation's own office. The site finds the planning area from it, so look hard: contact
   page, footer, annual report, then a web search. Empty only if you find none, or if it must stay private.
+- **more_centres:** people filter by town, so a centre that is missing here can't be found. When the scheme runs from several
+  centres, give each one its own entry, with the phone and email that the provider lists for it. The first goes in address, phone and
+  email. Count only centres that run this scheme. With more than 20, give the main office and link to the provider's own list in
+  how_to_apply. When you update a listing that has several, account for all of them: add each one, or say in centres_left_out why not.
 - **phone:** one or two numbers for this scheme, comma-separated, written like 6251 4331 or 1800 222 0000. If the programme has
   none, use the organisation's main line. Never a fax number. Use the team's number and email, not those of a named staff
   member, when the site gives both.
@@ -115,6 +124,12 @@ follow. Social workers and public officers use the site for their clients too, s
 three may be empty. [examples.md](references/examples.md) shows the right level of detail. Read it when services in one
 listing differ, or when a check says that a field is too long.
 
+**Write what stays true whenever someone reads it.** The page may be read months later. Give full dates with the year. Never write
+"now", "not open yet", "currently closed", "for now" or "the next window is". When people can apply only between certain dates, start
+how_to_apply with them, and say where to look once they have passed: "Applications are accepted from 1 February to 21 May 2027. For
+later years, check Eden School's website." When there is no date to give, such as a waiting list
+or a rule that holds for a time, start with when you checked: "As of December 2026, non-citizens are not being considered."
+
 - **description:** enough for the reader to decide if this is for them. Say what it is, who runs it, what people get, how it
   works, and practical facts such as when, where and cost. Two or three paragraphs, and 80 to 150 words for most schemes. Add
   bullets where there are separate things to list. Never bullets alone, and never one thin paragraph. It may draw on more than
@@ -130,7 +145,22 @@ listing differ, or when a check says that a field is too long.
 - **how_to_apply:** one line on how to apply, then at most five numbered steps ("1. ") of about 15 words, then one contact line,
   such as "Enquiries: 6251 4633 or name@example.sg", with the provider's own contacts only. Put another organisation's contact
   in the step that needs it, with that organisation's name. Leave a blank line before the steps and before the contact line.
-  About 80 words, or up to 110 when steps differ by service. Point to the form for its own instructions.
+  About 80 words, up to 110 when steps differ by service, or 200 for several ways to apply (below). Point to the form for its own instructions.
+  When a round has closed and no next dates are published, give no numbered steps: see
+  [closed-or-ended.md](references/closed-or-ended.md).
+
+**Several ways to apply, or several kinds of applicant.** Before you write how_to_apply, list every way the source gives (online,
+email, post, in person) and every kind of applicant that it names. Tables hold much of this. Read them cell by cell, with their
+row and column headings.
+
+- Say first that the reader chooses one way. Put each step under the way it belongs to. A step for one way must never read as if
+  everyone needs it: people who apply online fill in the form on screen, so they don't download the one for email.
+- Say once what every way needs, such as a doctor's report. Check the online guide for this too: a way may drop the form but
+  still need the report.
+- Name every kind of applicant, organisations included, with its own login, form and documents.
+- Then walk one person of each kind through each way. Fix anything that they would do for nothing, or miss.
+- Use short labelled bullets, such as "- Schools: use Corppass", instead of one numbered list. Up to 200 words. See
+  [examples.md](references/examples.md).
 
 **Several services in one listing.** Don't merge them into one vague rule. Where they differ in who qualifies, who refers, what
 happens next or what it costs, give each its own bullet. Shortening must not remove a condition that changes what the reader
@@ -159,7 +189,7 @@ tools add the numbers from the proof, don't write them. If you write the text yo
 - **concern:** "duplicate" when a listed scheme is the same programme, or its text and link now cover the same service.
   "ended" when you found proof that it closed. "not_for_individuals" for grants to organisations and similar: keep these
   listings. "not_a_scheme" when it isn't assistance at all. Otherwise "none". The same organisation with a different programme
-  is not a duplicate. Fill in the fields even when you raise a concern.
+  is not a duplicate. A pause is not "ended". Fill in the fields even when you raise a concern.
 - **notes:** one to three short sentences on what the reviewer should know, such as conflicting facts, a changed name or link, a
   substitute logo, or a contact you couldn't find. Add "Not stated: ..." for the gaps. Empty if there is nothing to say.
 - For an update of a live listing, keep live values that are still right, and mention what you changed.

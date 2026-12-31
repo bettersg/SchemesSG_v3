@@ -27,14 +27,19 @@ test("user can search from the landing page and receive streamed results", async
     "I'm a single parent looking for financial assistance…",
   );
   await waitForHydration(searchInput);
-  const searchTab = page.getByRole("tab", { name: "Search schemes" });
-  await expect(searchTab).toHaveAttribute("aria-selected", "true");
+  // An empty box, and nothing sent yet.
+  await expect(searchInput).toHaveValue("");
+  expect(network.chatRequests).toEqual([]);
+  const searchTab = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Search schemes" });
+  await expect(searchTab).toHaveAttribute("aria-current", "page");
   await expect(searchTab).toHaveCSS("background-color", "rgb(250, 204, 21)");
-  await expect(page.getByRole("tab", { name: "Catalogue" })).toHaveCSS(
+  await expect(page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Catalogue" })).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );
   await page.evaluate(() => document.fonts.ready);
+  // Type only the part that wraps. WebKit in CI needs about 0.2s for each key on this page.
+  await searchInput.fill("A 70-year-old man lives alone and needs");
 
   // Sample the rendered composer in the browser while typing, so the check
   // catches a collapse between keystrokes without a Playwright call per character.
@@ -49,10 +54,7 @@ test("user can search from the landing page and receive streamed results", async
     });
     return { heights, observer };
   });
-  await searchInput.pressSequentially(
-    "A 70-year-old man lives alone and needs help with his daily expenses. What financial assistance can he get in Singapore?",
-    { delay: 10 },
-  );
+  await searchInput.pressSequentially(" help with his daily expenses.", { delay: 10 });
   const heights = await composer.evaluate(({ heights, observer }) => {
     observer.disconnect();
     return heights;

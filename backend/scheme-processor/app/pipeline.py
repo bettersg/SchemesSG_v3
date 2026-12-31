@@ -9,7 +9,8 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from app.clients.firestore import get_firestore_client, update_scheme_entry
+from app.clients.centres import read_centres, to_fields, with_live
+from app.clients.firestore import get_firestore_client, save_draft, update_scheme_entry
 from app.clients.onemap import PlanningAreaService
 from app.clients.slack_poster import post_to_slack_for_review
 from app.services.extraction import extract_contacts
@@ -137,6 +138,15 @@ async def process_scheme(
             except Exception as e:
                 logger.warning(f"Planning area extraction failed: {e}")
 
+        # An update keeps the live centres. The research agent does this itself, and says which it left out.
+        if db and target_scheme_id and not research:
+            live = db.collection("schemes").document(target_scheme_id).get().to_dict() or {}
+            centres = with_live(read_centres(llm_fields, planning_area), read_centres(live, live.get("planning_area")))
+            if len(centres) > 1:
+                contact = to_fields(centres)
+                planning_area = contact.pop("planning_area")
+                llm_fields.update(contact)
+
         # Prepare processed data
         processing_status = "completed"
         error_msg = None
@@ -185,7 +195,7 @@ async def process_scheme(
 
         # Step 5: Update Firestore
         logger.info(f"Step 5: Updating Firestore for {doc_id}")
-        update_scheme_entry(
+        save_draft(
             db,
             doc_id,
             {

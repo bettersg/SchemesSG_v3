@@ -13,12 +13,13 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from app.clients.centres import read_centres
 from app.services import web_reader
+from app.services.fact_check import today
 from app.services.citations import strip
 from app.services.research_draft import DraftChanges, Research, SchemeDraft, is_address
 from app.services.research_hooks import CodeChecks, Limits, SecondReader, Skill, Verdict, turns
@@ -34,7 +35,7 @@ API_VERSION = "2025-04-01-preview"
 MODEL_TIMEOUT_SECONDS = 120  # a full draft is up to 8,000 tokens, about 60 seconds; a call that is cut off starts again
 WRAP_UP_SECONDS = 90  # kept back so the model can still write and submit a draft when time runs short
 PAGE_CHARS = 7000
-SUBMITTED_PAGE_CHARS = 12000
+SUBMITTED_PAGE_CHARS = 20000
 LIVE_FIELDS = (
     "scheme", "agency", "link", "image", "address", "planning_area", "phone", "email", "description", "eligibility",
     "how_to_apply", "summary", "search_booster", "service_area", "status",
@@ -61,8 +62,9 @@ class PageAttack(Exception):
     """Azure's prompt shield found text on a page that tries to take over the model."""
 
 
-def _is_prompt_attack(error: Exception) -> bool:
-    details = f"{error} {getattr(error, 'body', '')}"
+def is_prompt_attack(error: Exception) -> bool:
+    # OpenAI's client says why in body, litellm in provider_specific_fields
+    details = f"{error} {getattr(error, 'body', '')} {getattr(error, 'provider_specific_fields', '')}"
     return bool(re.search(r"""["'](?:jailbreak|indirect_attack)["']\s*:\s*\{[^}]*["']filtered["']\s*:\s*true""", details, re.I))
 
 
@@ -165,8 +167,7 @@ def build_agent(model):
 
 
 def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict], request_note: str) -> str:
-    today = datetime.now(timezone(timedelta(hours=8))).strftime("%d %B %Y")
-    parts = [f"Today is {today}.", f"Submitted name: {scheme_name}", f"Submitted link: {scheme_url}"]
+    parts = [f"Today is {today():%d %B %Y}.", f"Submitted name: {scheme_name}", f"Submitted link: {scheme_url}"]
     if live:
         values = {k: live.get(k) for k in LIVE_FIELDS}
         values["description"] = live.get("llm_description") or live.get("description")
@@ -214,6 +215,7 @@ async def research_scheme(
     try:
         every = await asyncio.to_thread(_listed_schemes, db)
         live = every.get(target_scheme_id) if target_scheme_id else None
+        run.live_centres = read_centres(live, live.get("planning_area")) if live else []
         run.known_images = {s.get("image") for s in every.values() if s.get("status") != "retired"}
         run.listed = {i: s for i, s in every.items() if s.get("status") not in ("retired", "inactive")}
         for url, text in [
@@ -239,7 +241,7 @@ async def research_scheme(
             run = run.last_checked
     except Exception as e:
         logger.error(f"Research failed after {taken} turns: {e}")
-        if run.draft is None and _is_prompt_attack(e):
+        if is_prompt_attack(e):
             raise PageAttack(str(e)) from e
     logger.info(
         f"Research: {taken} turns, {len(run.pages)} pages, {tokens} tokens, {time.monotonic() - started:.0f}s, "

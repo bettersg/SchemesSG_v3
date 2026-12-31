@@ -12,7 +12,7 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import compute_vec_scores, rank_results
+from .scorers import compute_vec_scores, rank_results, similar_match, town_adjustment
 
 
 load_dotenv(find_dotenv())
@@ -41,10 +41,21 @@ RETRIEVAL_LIMIT = 1000  # Firestore's max find_nearest limit; effectively "all c
 # Ranking carries relevance; this only trims the tail. Tune against real queries.
 RELEVANCE_THRESHOLD = 0.6
 SAFETY_CEILING = 300  # hard upper bound on results returned, regardless of request
+MIXED_CEILING = 200  # for several queries: 300 came to 1001 KB on dev, and Firestore refuses a save over 1 MiB
 # How many top-ranked schemes the LLM reads to write its answer. The UI shows all
 # relevant results (the user scrolls); the LLM only needs the top slice, which
 # bounds per-turn token cost as the corpus grows.
 LLM_RESULT_LIMIT = 50
+# How many of the closest schemes `similar_scheme_ids` considers. On the Dec 2026
+# corpus, 100 finds everything worth showing, for an eighth of the reads.
+SIMILAR_POOL_SIZE = 100
+# Below this, two schemes are not similar enough to say so, and a page shows a
+# short row or none. In blind ratings of 69 schemes it cut useless suggestions
+# from 20% to 5%. Those used an open embedding model, so check real rows after
+# changing ours. Raise it for fewer, surer rows.
+SIMILAR_MIN_MATCH = 0.3
+# What `similar_match` reads, and `status`.
+SIMILAR_FIELDS = ["scheme", "search_booster", "scheme_type", "what_it_gives", "who_is_it_for", "status"]
 
 
 def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str]) -> tuple[List[Dict], List[str]]:
@@ -71,10 +82,71 @@ def fetch_schemes_by_ids(firebase_manager: FirebaseManager, scheme_ids: List[str
         public_data["scheme_id"] = doc.id
         scheme_details_by_id[doc.id] = public_data
 
-    scheme_details = [scheme_details_by_id[scheme_id] for scheme_id in unique_scheme_ids if scheme_id in scheme_details_by_id]
+    scheme_details = [
+        scheme_details_by_id[scheme_id] for scheme_id in unique_scheme_ids if scheme_id in scheme_details_by_id
+    ]
     missing_scheme_ids = [scheme_id for scheme_id in unique_scheme_ids if scheme_id not in scheme_details_by_id]
 
     return scheme_details, missing_scheme_ids
+
+
+def _nearest(db, vector: Vector, limit: int) -> tuple[List[str], List[float]]:
+    """Ids and real cosine distances of the schemes closest to a vector."""
+    vector_query = (
+        db.collection(EMBEDDINGS_COLLECTION)
+        .select(["vector_distance"])
+        .find_nearest(
+            vector_field="embedding",
+            query_vector=vector,
+            distance_measure=DistanceMeasure.COSINE,
+            limit=limit,
+            distance_result_field="vector_distance",
+        )
+    )
+    results = vector_query.get()
+    return [doc.id for doc in results], [doc.to_dict().get("vector_distance") for doc in results]
+
+
+def similar_scheme_ids(firebase_manager: FirebaseManager, scheme_id: str) -> List[str]:
+    """
+    Schemes similar enough to stand in for this one, best match first. Often few,
+    sometimes none: nothing is added to fill a row.
+
+    It reads the embedding search already stores, so no model is called. Also empty
+    when the scheme has no embedding: unknown, unlisted, or not indexed yet.
+    """
+    db = firebase_manager.firestore_client
+    own = db.collection(EMBEDDINGS_COLLECTION).document(scheme_id).get()
+    if not own.exists:
+        return []
+
+    # One extra, because the closest scheme to a scheme is itself.
+    nearest = zip(*_nearest(db, own.get("embedding"), SIMILAR_POOL_SIZE + 1))
+    distances = {other_id: distance for other_id, distance in nearest if other_id != scheme_id}
+    furthest = max(distances.values(), default=0)
+    if not furthest:
+        return []
+
+    schemes = db.collection(SCHEMES_COLLECTION)
+    refs = [schemes.document(doc_id) for doc_id in [scheme_id, *distances]]
+    # A scheme that was just unlisted or deleted keeps its embedding until the next reindex.
+    found = {doc.id: doc.to_dict() for doc in db.get_all(refs, field_paths=SIMILAR_FIELDS) if doc.exists}
+    details = {doc_id: data for doc_id, data in found.items() if data.get("status") not in NON_SEARCHABLE_STATUSES}
+    if scheme_id not in details:
+        return []
+
+    # Distances mean different things in different embedding models. Measured
+    # against the furthest of the pool, four models agree on what is close.
+    matches = {
+        other_id: similar_match(1 - distance / furthest, details[scheme_id], details[other_id])
+        for other_id, distance in distances.items()
+        if other_id in details
+    }
+    return sorted(
+        (other_id for other_id, match in matches.items() if match >= SIMILAR_MIN_MATCH),
+        key=matches.__getitem__,
+        reverse=True,
+    )
 
 
 class SearchModel:
@@ -159,21 +231,9 @@ class SearchModel:
         # asking Firestore to return the actual cosine distance per match.
         # find_nearest returns at most the whole collection, so a sentinel limit
         # above the corpus size means "retrieve everything".
-        embeddings_collection = self.__class__.db.collection(EMBEDDINGS_COLLECTION)
-        vector_query = embeddings_collection.select(["vector_distance"]).find_nearest(
-            vector_field="embedding",
-            query_vector=Vector(vec),
-            distance_measure=DistanceMeasure.COSINE,
-            limit=pool_size,
-            distance_result_field="vector_distance",
-        )
-
-        # Get matching doc_ids and their real cosine distances from the results
         started_at = perf_counter()
-        embedding_results = vector_query.get()
-        log_elapsed(logger, trace_id, "firestore_vector_query", started_at, candidate_count=len(embedding_results))
-        ids = [doc.id for doc in embedding_results]
-        distances = [doc.to_dict().get("vector_distance") for doc in embedding_results]
+        ids, distances = _nearest(self.__class__.db, Vector(vec), pool_size)
+        log_elapsed(logger, trace_id, "firestore_vector_query", started_at, candidate_count=len(ids))
 
         if not ids:
             logger.warning(f"No vector search results for query: {query_text}")
@@ -210,6 +270,8 @@ class SearchModel:
         threshold: Optional[float] = None,
         requested_target: Optional[int] = None,
         trace_id: str | None = None,
+        exclude_scheme_id: str | None = None,
+        town: str | None = None,
     ) -> pd.DataFrame:
         """
         Perform hybrid vector + BM25 retrieval, then return a relevance-driven
@@ -221,6 +283,9 @@ class SearchModel:
         never pad below `threshold` to hit the number. When no target is given,
         all above-threshold results are returned. A hard `SAFETY_CEILING` always
         applies. The result count therefore varies with the query.
+
+        `town` is a planning area. It moves schemes there up and schemes only in
+        other towns down, before `requested_target` is counted out.
         """
         if threshold is None:
             threshold = RELEVANCE_THRESHOLD
@@ -240,5 +305,16 @@ class SearchModel:
         ranked = self.rank(query_text, results).drop_duplicates("scheme_id")
         log_elapsed(logger, trace_id, "bm25_hybrid_ranking", started_at, candidate_count=len(results))
 
-        relevant = ranked[ranked["combined_scores"] >= threshold]
+        relevant = ranked[(ranked["combined_scores"] >= threshold) & (ranked["scheme_id"] != exclude_scheme_id)]
+        if town:
+            # The ceiling comes first, so that a town only reorders.
+            relevant = relevant.head(SAFETY_CEILING)
+            adjustments = [
+                town_adjustment(
+                    town, scheme.get("planning_area"), scheme.get("service_area"), scheme.get("what_it_gives")
+                )
+                for scheme in relevant.to_dict(orient="records")
+            ]
+            relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)
+            relevant = relevant.sort_values("combined_scores", ascending=False)
         return relevant.head(cap)

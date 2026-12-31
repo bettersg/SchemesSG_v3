@@ -74,11 +74,11 @@ function SchemeCard({
           to sit against. Most agency logos are a wordmark, which needs the
           resulting 64px tile to be legible at all. */}
       <div className="flex items-start gap-3">
-        <SchemeLogo agency={scheme.agency} image={scheme.image} />
+        <SchemeLogo agency={scheme.agency || scheme.schemeName} image={scheme.image} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Heading
             title={scheme.schemeName}
-            className="font-(--font-head) text-[0.95rem] font-semibold leading-snug text-(--schemes-blue-900) line-clamp-2"
+            className="text-[0.95rem] font-semibold leading-snug text-(--schemes-blue-900) line-clamp-2"
           >
             {scheme.schemeName}
           </Heading>

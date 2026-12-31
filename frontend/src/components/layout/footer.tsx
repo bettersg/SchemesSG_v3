@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Separator } from "@heroui/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,6 +10,15 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { CATALOG_CATEGORY_OPTIONS } from "@/lib/design-system/categories";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { getCatalogCategoryPath } from "@/lib/catalog-seo";
+import { cn } from "@/lib/utils";
+
+/**
+ * A plain link for an address with a section in it. Next ignores a second click
+ * on one, after the reader has scrolled away.
+ */
+function FooterLink(props: { href: string; className: string; children: React.ReactNode }) {
+  return props.href.includes("#") ? <a {...props} /> : <Link {...props} />;
+}
 
 function FooterLinkColumn({
   heading,
@@ -35,20 +44,13 @@ function FooterLinkColumn({
                   </Trans>
                 </span>
               </span>
-            ) : link.href.startsWith("/") ? (
-              <Link
-                href={link.href}
-                className="text-sm hover:text-white transition-colors cursor-pointer"
-              >
-                {link.label}
-              </Link>
             ) : (
-              <a
+              <FooterLink
                 href={link.href}
                 className="text-sm hover:text-white transition-colors cursor-pointer"
               >
                 {link.label}
-              </a>
+              </FooterLink>
             )}
           </li>
         ))}
@@ -74,14 +76,14 @@ function getSchemesLinks(label: (descriptor: MessageDescriptor) => string) {
   ];
 }
 
-export function Footer() {
+function useFooterLinks() {
   const { i18n } = useLingui();
   const schemesLinks = getSchemesLinks((d) => i18n._(d));
 
   const productLinks = [
     { label: <Trans comment="Footer link">Search</Trans>, href: "/" },
-    { label: <Trans comment="Footer link">Features</Trans>, href: "#features" },
-    { label: <Trans comment="Footer link">FAQ</Trans>, href: "#faq" },
+    { label: <Trans comment="Footer link">Features</Trans>, href: "/about#features" },
+    { label: <Trans comment="Footer link">FAQ</Trans>, href: "/about#faq" },
   ];
 
   const resourceLinks = [
@@ -121,7 +123,87 @@ export function Footer() {
     },
   ];
 
+  return { schemesLinks, productLinks, resourceLinks, legalLinks };
+}
+
+/**
+ * A page cached last year, or a server still on UTC, can disagree with the
+ * browser about the year. Keep the served one: a mismatch makes React rebuild
+ * the whole page, which can lose a tap (#622).
+ */
+function Copyright() {
   const year = new Date().getFullYear();
+  return (
+    <span suppressHydrationWarning>
+      <Trans comment="Footer copyright notice with year placeholder">
+        © {year} Schemes.sg. All rights reserved.
+      </Trans>
+    </span>
+  );
+}
+
+/**
+ * For scheme pages, where people are reading. The same links as the full
+ * footer in a fraction of the height. Category links stay in the HTML at every
+ * width for search engines (#447); phones fold them away.
+ */
+export function CompactFooter({ className }: { className?: string }) {
+  const { t } = useLingui();
+  const { schemesLinks, productLinks, resourceLinks, legalLinks } =
+    useFooterLinks();
+  const list = (links: { label: React.ReactNode; href: string; comingSoon?: boolean }[]) => (
+    <ul className="flex flex-wrap gap-x-5">
+      {links
+        .filter((link) => !link.comingSoon)
+        .map((link) => (
+          <li key={link.href}>
+            <FooterLink
+              href={link.href}
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:text-(--schemes-blue-600) hover:underline focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) lg:pointer-fine:min-h-7"
+            >
+              {link.label}
+            </FooterLink>
+          </li>
+        ))}
+    </ul>
+  );
+  const categoriesLabel = t({
+    message: "Browse by category",
+    comment: "Footer: heading that opens the list of scheme categories",
+  });
+
+  return (
+    <footer
+      className={cn("bg-(--schemes-surface) text-sm text-(--schemes-muted)", className)}
+    >
+      <div className="mx-auto w-full max-w-[68rem] px-5 pb-5 sm:px-8 md:pb-6">
+        <div className="border-t border-(--schemes-ink)/15 pt-1 md:pt-3">
+          <details className="group md:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-(--schemes-ink) focus-visible:outline-2 focus-visible:outline-(--schemes-blue-600) [&::-webkit-details-marker]:hidden">
+              {categoriesLabel}
+              <ChevronRight size={18} aria-hidden="true" className="group-open:rotate-90" />
+            </summary>
+            {list(schemesLinks)}
+          </details>
+          <nav aria-label={categoriesLabel} className="hidden md:block">
+            {list(schemesLinks)}
+          </nav>
+          {list([...productLinks, ...resourceLinks, ...legalLinks])}
+          <p className="mt-2">
+            <Copyright />{" "}
+            <a href="https://better.sg" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4 lg:pointer-fine:min-h-0">
+              better.sg
+            </a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function Footer() {
+  const { schemesLinks, productLinks, resourceLinks, legalLinks } =
+    useFooterLinks();
 
   return (
     <footer className="bg-neutral-950 text-neutral-400 py-16 px-6">
@@ -198,9 +280,7 @@ export function Footer() {
 
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-neutral-400 sm:flex-row">
           <p>
-            <Trans comment="Footer copyright notice with year placeholder">
-              © {year} Schemes.sg. All rights reserved.
-            </Trans>
+            <Copyright />
           </p>
           <p>
             <Trans comment="Footer location text">

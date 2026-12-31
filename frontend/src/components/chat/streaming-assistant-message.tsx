@@ -1,6 +1,6 @@
 "use client";
 
-import ReactMarkdown from "react-markdown";
+import { ChatMarkdown } from "./chat-markdown";
 import { MessageEntrance } from "./message-entrance";
 
 type StreamingAssistantMessageProps = {
@@ -17,9 +17,7 @@ export function StreamingAssistantMessage({
       aria-live="polite"
       className="w-full max-w-full break-words text-sm leading-relaxed text-(--schemes-ink-soft)"
     >
-      <div className="markdown-content prose prose-sm max-w-none text-(--schemes-ink-soft)">
-        <ReactMarkdown>{text}</ReactMarkdown>
-      </div>
+      <ChatMarkdown text={text} />
     </MessageEntrance>
   );
 }

@@ -34,10 +34,6 @@ type FeedbackPromptProps =
   | {
       variant: "contribution";
       className?: string;
-    }
-  | {
-      variant: "general";
-      className?: string;
     };
 
 // Compact ghost icon button for the per-response action row (thumbs/copy/more).
@@ -213,26 +209,9 @@ export default function FeedbackPrompt(props: FeedbackPromptProps) {
     );
   }
 
-  if (props.variant === "contribution") {
-    return (
-      <Link
-        href="/contribute"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          "inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-(--schemes-blue-100) bg-white px-3 py-2 text-sm font-semibold text-(--schemes-blue-600) no-underline transition-[background-color,border-color,color] hover:bg-(--schemes-blue-50) hover:text-(--schemes-blue-900) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-100)",
-          props.className,
-        )}
-      >
-        <PlusCircle size={16} strokeWidth={2} className="shrink-0" />
-        <Trans comment="Link button to contribute a new scheme">Contribute a new scheme</Trans>
-      </Link>
-    );
-  }
-
   return (
     <Link
-      href="/feedback"
+      href="/contribute"
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
@@ -240,8 +219,8 @@ export default function FeedbackPrompt(props: FeedbackPromptProps) {
         props.className,
       )}
     >
-      <MessageSquareText size={16} strokeWidth={2} className="shrink-0" />
-      <Trans comment="Link button to open general feedback form">Share general feedback</Trans>
+      <PlusCircle size={16} strokeWidth={2} className="shrink-0" />
+      <Trans comment="Link button to contribute a new scheme">Contribute a new scheme</Trans>
     </Link>
   );
 }

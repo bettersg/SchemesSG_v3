@@ -22,6 +22,13 @@ def test_router_prompt_preserves_cards_for_fresh_searches():
     assert "without replacing the full search result cards" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
+def test_router_prompt_searches_every_need_in_one_call():
+    # The cards keep only the last search, so a second one hid the first need's schemes (#501).
+    assert "Call search_schemes once per message, with one query for each" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "multiple times (for example twice)" not in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "the right centre depends on their address and ask for their town" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
 def test_router_prompt_keeps_cards_in_sync_for_user_requested_refinements():
     assert "current message asks you to narrow, shortlist, rank" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "you MUST call filter_rerank_by_directive in the same turn" in ROUTER_AGENT_SYSTEM_TEMPLATE
@@ -42,3 +49,17 @@ def test_router_prompt_keeps_hardship_and_figures_of_speech_out_of_crisis_mode()
     for ordinary in ("worn out from caregiving", "grieving", "in debt", "pregnant as an adult"):
         assert ordinary in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "this rent is killing me" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_gives_both_emergency_numbers_in_any_reply():
+    # A routine hotline question got only 999, or only 995 (#574).
+    assert "In any reply, crisis or not" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "Police 999 when someone is threatened or unsafe" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "SCDF 995 for an ambulance or fire" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_explains_messages_sent_from_a_schemes_page():
+    # The key agent/scheme_page.py marks the record with.
+    assert '"opened_from_scheme_page"' in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "never ask which scheme they mean" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "similar to this but higher subsidies" in ROUTER_AGENT_SYSTEM_TEMPLATE
