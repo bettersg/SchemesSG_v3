@@ -887,6 +887,10 @@ msgstr "我是单亲家长，想找经济援助……"
 msgid "Improved"
 msgstr "已改进"
 
+#: src/app/(main)/feedback/page.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "如正面临危险，请拨打 <0>999</0> 报警，或拨打 <1>995</1> 呼叫救护车或消防。"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "我的个人信息安全吗？"
@@ -1114,6 +1118,11 @@ msgstr "目前还没有更新。"
 msgid "North-Eastern Islands"
 msgstr "东北群岛"
 
+#. Always shown below the chat input. The first sentence describes Schemes.sg
+#: src/components/chat/chat-input-bar.tsx
+msgid "Not a government service. AI answers can be wrong, so check with the official source."
+msgstr "并非政府服务。人工智能的回答可能有误，请向官方来源核实。"
+
 #. Thumbs-down button tooltip and aria label
 #. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
@@ -1275,6 +1284,11 @@ msgstr "里峇峇利"
 #: src/lib/planning-area-labels.ts
 msgid "Rochor"
 msgstr "梧槽"
+
+#. Under the home page search box. It describes Schemes.sg
+#: src/components/chat/chat-landing-input.tsx
+msgid "Run by volunteers. Not a government service."
+msgstr "由义工运营，并非政府服务。"
 
 #. Chat status step: full scheme details loaded
 #: src/lib/status-step-copy.ts
@@ -1675,6 +1689,11 @@ msgstr "正在思考谁能提供帮助"
 msgid "Thinking this through"
 msgstr "正在深入思考"
 
+#. Above the feedback form. 'Applications' are applications for a scheme, not software
+#: src/app/(main)/feedback/page.tsx
+msgid "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications."
+msgstr "此表格只用于提供有关 Schemes.sg 的反馈。我们无法处理紧急情况或援助申请。"
+
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This page has been kept so existing links do not break. Browse the catalog to find currently listed support schemes."
 msgstr "本页面得以保留，以免现有链接失效。请浏览目录以查找当前列出的援助计划。"
@@ -1682,6 +1701,11 @@ msgstr "本页面得以保留，以免现有链接失效。请浏览目录以查
 #: src/components/schemes/retired-scheme-notice.tsx
 msgid "This scheme is no longer listed"
 msgstr "此援助计划已不再列出"
+
+#. 1771 is Singapore's national mental health helpline
+#: src/app/(main)/feedback/page.tsx
+msgid "To speak to someone now, call <0>1771</0>."
+msgstr "如想立即找人倾诉，请拨打 <0>1771</0>。"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts

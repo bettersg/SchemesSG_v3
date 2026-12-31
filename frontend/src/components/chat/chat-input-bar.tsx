@@ -125,6 +125,9 @@ export default function ChatInputBar({
         <ShieldCheck size={9} strokeWidth={2} />
         <Trans comment="Privacy notice below the chat input">Anonymous · No personal data stored</Trans>
       </p>
+      <p className="mt-1 text-center text-xs text-balance text-(--schemes-muted)">
+        <Trans comment="Always shown below the chat input. The first sentence describes Schemes.sg">Not a government service. AI answers can be wrong, so check with the official source.</Trans>
+      </p>
     </div>
   );
 }

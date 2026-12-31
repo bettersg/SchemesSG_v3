@@ -54,6 +54,24 @@ function getFeedbackContext(searchParams: URLSearchParams) {
   return null;
 }
 
+const phoneLink = "font-semibold text-(--schemes-blue-600) underline underline-offset-4";
+
+// Also in the fallback, so it is there before the form loads.
+const notice = (
+  <p className="text-sm leading-relaxed text-(--schemes-ink)">
+    <Trans comment="Above the feedback form. 'Applications' are applications for a scheme, not software">
+      This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications.
+    </Trans>{" "}
+    <Trans>
+      In immediate danger, call <a href="tel:999" className={phoneLink}>999</a> for the police or{" "}
+      <a href="tel:995" className={phoneLink}>995</a> for an ambulance or fire.
+    </Trans>{" "}
+    <Trans comment="1771 is Singapore's national mental health helpline">
+      To speak to someone now, call <a href="tel:1771" className={phoneLink}>1771</a>.
+    </Trans>
+  </p>
+);
+
 function FeedbackForm() {
   const { t, i18n } = useLingui();
   const searchParams = useSearchParams();
@@ -134,6 +152,7 @@ function FeedbackForm() {
         <p className={productSubheading}>
           <Trans>Help us improve Schemes.sg with your valuable input</Trans>
         </p>
+        {notice}
         {feedbackContext && (
           <p className="mt-1 text-sm font-semibold text-(--schemes-blue-600)">
             {i18n._(feedbackContext.label)}
@@ -221,6 +240,7 @@ function FeedbackFallback() {
         <p className={productSubheading}>
           <Trans>Help us improve Schemes.sg with your valuable input</Trans>
         </p>
+        {notice}
       </div>
     </PageShell>
   );

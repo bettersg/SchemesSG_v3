@@ -28,6 +28,14 @@ const PAGES = FULL
     ]
   : ["/", "/catalog", "/feedback", "/schemes/bright-start-support"];
 
+// In the line under the home page search box, and in the one under the chat box.
+const NOT_GOVERNMENT = {
+  en: "Not a government service",
+  zh: "并非政府服务",
+  ta: "அரசாங்கச் சேவை அல்ல",
+  ms: "Bukan perkhidmatan pemerintah",
+};
+
 // Under `next dev` a route compiles on its first visit, and that compile can
 // make the page still open reload itself and abort the next navigation.
 // Compiling every page before a browser page is open keeps the hops between
@@ -53,7 +61,7 @@ for (const locale of LOCALES) {
     }, locale);
 
     for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
       for (const path of PAGES) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute(
@@ -129,6 +137,12 @@ for (const locale of LOCALES) {
         });
 
         const where = `${path} at ${width}px`;
+        if (path === "/" && width >= 390) {
+          await expect(
+            page.getByText(NOT_GOVERNMENT[locale]),
+            `${where}: who runs the site shows without scrolling`,
+          ).toBeInViewport({ ratio: 1 });
+        }
         expect(layout.scrolledSideways, `${where} scrolls sideways`).toBe(0);
         expect(layout.clipped, `${where}: text spills out of a control`).toEqual(
           [],
@@ -170,6 +184,11 @@ for (const locale of LOCALES) {
 
       const tabs = page.getByRole("tab").filter({ visible: true });
       await expect(tabs).toHaveCount(2);
+      await expect(
+        page.getByText(NOT_GOVERNMENT[locale]).filter({ visible: true }),
+      ).toBeInViewport({ ratio: 1 });
+      // A trial click fails if something covers the message box.
+      await page.getByRole("textbox").click({ trial: true });
       await tabs.nth(1).click();
       await expect(
         page.locator('a[href^="/schemes/"]').filter({ visible: true }).first(),

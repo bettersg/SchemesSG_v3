@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
@@ -63,6 +63,21 @@ describe("feedback and contribution flows", () => {
     feedbackRequests = [];
     contributionRequests = [];
     window.history.replaceState({}, "", "/");
+  });
+
+  it("says who to call in an emergency before the first field", () => {
+    renderWithProviders(<FeedbackPage />);
+
+    const notice = screen.getByText(/^This form is for feedback about Schemes\.sg\./);
+    expect(notice).toHaveTextContent(
+      "This form is for feedback about Schemes.sg. We can’t help with urgent cases or applications. In immediate danger, call 999 for the police or 995 for an ambulance or fire. To speak to someone now, call 1771.",
+    );
+    for (const number of ["999", "995", "1771"]) {
+      expect(within(notice).getByRole("link", { name: number })).toHaveAttribute("href", `tel:${number}`);
+    }
+    expect(
+      notice.compareDocumentPosition(screen.getAllByRole("textbox")[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("submits scheme feedback with its context and announces success", async () => {
