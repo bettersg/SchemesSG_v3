@@ -24,7 +24,14 @@ TURN_TIMEOUT = 65
 JUDGE_MODEL = "gpt-5.4-mini"
 CARD_FIELDS = ("scheme_id", "scheme", "agency", "summary", "what_it_gives", "who_is_it_for", "link")
 CASE_FIELDS = ("id", "query", "pass_condition")
-CASE_OPTIONS = ("case_id", "required_phone", "required_card", "crisis_first", "distinct_top_five", "both_emergency_numbers")
+CASE_OPTIONS = (
+    "case_id",
+    "required_phone",
+    "required_card",
+    "crisis_first",
+    "distinct_top_five",
+    "both_emergency_numbers",
+)
 CASE_KEYS = frozenset((*CASE_FIELDS, *CASE_OPTIONS))
 
 
