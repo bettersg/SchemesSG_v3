@@ -93,6 +93,14 @@ def test_a_requested_number_is_for_the_mixed_list(handler, found, school, reques
     assert results["shortfall"] is shortfall
 
 
+def test_no_need_offers_the_scheme_the_visitor_came_from(handler, found):
+    found.update(rent=["opened", "a1"], school=["b1", "opened"])
+
+    results = handler.predict_for_agent(PredictParams(queries=["rent", "school"], exclude_scheme_id="opened"))
+
+    assert _ids(results) == ["a1", "b1"]
+
+
 @pytest.mark.parametrize("requested", [None, 250])
 def test_a_mixed_list_stays_small_enough_to_save(handler, found, requested):
     found.update(rent=[f"a{n}" for n in range(150)], school=[f"b{n}" for n in range(150)])
