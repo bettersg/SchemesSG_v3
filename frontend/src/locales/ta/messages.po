@@ -887,6 +887,10 @@ msgstr "நான் தனிப் பெற்றோர். நிதி உ�
 msgid "Improved"
 msgstr "மேம்படுத்தப்பட்டது"
 
+#: src/components/chat/chat-message-list.tsx
+msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
+msgstr "உடனடி ஆபத்தில் இருந்தால், காவல்துறைக்கு <0>999</0>, ஆம்புலன்ஸ் அல்லது தீயணைப்புக்கு <1>995</1> என்ற எண்ணை அழைக்கவும்."
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "என் தனிப்பட்ட தகவல்கள் பாதுகாப்பாக உள்ளனவா?"
