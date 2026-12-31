@@ -65,6 +65,8 @@
     "firebase": "^12.11.0",
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.7.0",
+    "mdast-util-gfm-table": "^2.0.1",
+    "micromark-extension-gfm-table": "^2.1.2",
     "next": "16.2.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

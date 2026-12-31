@@ -1607,6 +1607,11 @@ msgstr "திட்டத் திருத்தத்தைப் பரி�
 msgid "Sungei Kadut"
 msgstr "சுங்கை காடுட்"
 
+#. Screen reader name for a table of schemes in a chat answer
+#: src/components/chat/chat-markdown.tsx
+msgid "Table"
+msgstr "அட்டவணை"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Tampines"
