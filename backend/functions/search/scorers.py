@@ -20,6 +20,10 @@ NO_PLACE = frozenset({"", "none", "no location"})
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
 )
+# How far a phone line moves up when someone wants to call. On 14 saved searches, 0.15 still left a WhatsApp-only
+# service in the first five.
+PHONE_BOOST = 0.2
+PHONE_LINE = re.compile(r"(?<!whatsapp )(?<!text )\b(helpline|hotline)", re.IGNORECASE)
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -68,6 +72,20 @@ def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gi
         if not located or any(item.lower().startswith(APPLIED_FOR) for item in _as_list(what_it_gives)):
             return 0.0
     return -OTHER_TOWN_DROP
+
+
+def takes_calls(scheme: dict[str, Any]) -> bool:
+    """Whether a scheme is a phone line, going by its own words.
+
+    The tag also covers services that only take texts, and the phone field can hold a WhatsApp number. Only the start of
+    `how_to_apply` counts, because later steps often name someone else's emergency line.
+    """
+    if "Helpline services" not in _as_list(scheme.get("what_it_gives")):
+        return False
+    name, summary, how_to_apply = (
+        " ".join(_as_list(scheme.get(field))) for field in ("scheme", "summary", "how_to_apply")
+    )
+    return any(map(PHONE_LINE.search, (name, summary, how_to_apply[:120])))
 
 
 def compute_vec_scores(ids: list[str], distances: list[float]) -> pd.DataFrame:

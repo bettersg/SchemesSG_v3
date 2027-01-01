@@ -1,7 +1,7 @@
 """Search tool defined for agent use."""
 
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Literal
 
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
@@ -26,6 +26,7 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
+CALL_TO_TALK = "call about feelings, family, violence, health or addiction"
 # Almost nobody lives in these planning areas. Someone who says "Boon Lay" or "Paya Lebar" lives in the one next to it.
 NOT_LIVED_IN = {
     "BOON LAY", "CENTRAL WATER CATCHMENT", "CHANGI BAY", "MARINA EAST", "MARINA SOUTH", "NORTH-EASTERN ISLANDS",
@@ -74,6 +75,17 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
+    # Every case has its own answer here, because with a yes or no the model also said yes to a hotline about rent.
+    contact: Literal[
+        "not said", "text or chat", "call a named organisation", "call about practical help", CALL_TO_TALK
+    ] = Field(
+        default="not said",
+        description=(
+            "How the user asks to reach help. Practical help is money, debt, food, housing, work, legal or similar. "
+            "When they ask for a helpline, hotline or someone to talk to by phone about feelings, family, violence, "
+            "health or addiction, phone lines come first."
+        ),
+    )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
 
     # 2. Add config to allow arbitrary types so Pydantic handles ToolRuntime smoothly
@@ -89,6 +101,7 @@ def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
+    contact: str = "not said",
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -103,8 +116,12 @@ def _search_schemes_sync(
         session_id = runtime.config.get("configurable", {}).get("thread_id")
         opened_scheme_id = runtime.config.get("configurable", {}).get("opened_scheme_id")
 
-    # A centre can look at several needs together, so it should be among the results.
-    if len(queries) > 1 and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries):
+    # A centre can look at several needs together, so it should be among the results, unless they want to call someone.
+    if (
+        len(queries) > 1
+        and contact != CALL_TO_TALK
+        and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries)
+    ):
         queries = [*queries, FAMILY_SERVICE_CENTRE]
     params = PredictParams(
         queries=queries,
@@ -112,6 +129,7 @@ def _search_schemes_sync(
         session_id=session_id,  # Passes the extracted session_id here
         exclude_scheme_id=opened_scheme_id or None,
         town=town,
+        by_phone=contact == CALL_TO_TALK,
     )
 
     try:
