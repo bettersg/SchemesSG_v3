@@ -201,6 +201,7 @@ def filter_rerank_by_directive(
     return {
         "filtered_reranked_doc_id": new_doc_id,
         "schemes": sorted_schemes_dicts,
+        "note": "The cards now show these schemes, in this order. Recommend the same ones in the same order.",
         "llm_response": result.get("llm_response", ""),
     }
 
