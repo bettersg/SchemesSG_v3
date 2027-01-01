@@ -29,7 +29,9 @@ def mark(case, turn):
         return [turn["error"]]
     searches = turn["searches"]
     if case["kind"] in KEEPS_RESULTS:
-        return ["searched again"] if searches else []
+        if searches:
+            return ["searched again"]
+        return [] if turn["cards"] or case["kind"] != "narrows" else ["the cards were not narrowed"]
     if not searches:
         return ["did not search"]
     text = " ".join(query for search in searches for query in search["queries"])

@@ -69,12 +69,14 @@ class SchemeSearchToolInput(BaseModel):
         description=(
             "The planning area where the person this search is for says they live or want help, now or earlier in the "
             "conversation. Schemes there and islandwide ones then come first, so set it on every search for that "
-            "person, also when a later message asks about another need of theirs. A town belongs to the person who gave "
-            "it. When the search is for another person, such as a relative, friend, neighbour, colleague or client, do "
-            "NOT copy the town of the earlier search, even if the message is as short as 'and for my cousin?': leave it "
-            "UNSET unless a place is given for them or they live with the user, as a young child does. For a "
-            "neighbourhood, give the planning area it is in, e.g. 'I live in Compassvale' -> SENGKANG. Leave it UNSET "
-            "when they do not say, can travel or ask about other "
+            "person, also when a later message asks about another need of theirs. A town belongs to the person it was "
+            "given for. When the latest message is about another person, such as a parent or other relative, friend, "
+            "neighbour, colleague or client, do NOT copy the town of the earlier search, even for a message as short as "
+            "'and for my cousin?' or 'my grandmother needs help too'. Leave it UNSET, because they may live elsewhere, "
+            "unless the user gives a place for them or says they live together. In the same way, a town given for a "
+            "relative is not the user's own. A young child lives with the user. For a neighbourhood, give the planning "
+            "area it is in, e.g. 'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, can travel "
+            "or ask about other "
             "places, and never guess."
         ),
     )

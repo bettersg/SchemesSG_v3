@@ -47,6 +47,11 @@ def test_discussing_the_results_passes_only_without_a_search(kind):
     assert runner.mark({"kind": kind}, turn(SEARCH)) == ["searched again"]
 
 
+def test_narrowing_needs_narrowed_cards_and_a_question_about_a_scheme_does_not():
+    assert runner.mark({"kind": "narrows"}, turn(cards=())) == ["the cards were not narrowed"]
+    assert runner.mark({"kind": "asks about a scheme"}, turn(cards=())) == []
+
+
 def test_the_summary_counts_passes_for_each_kind_of_message():
     cases = {"b": BROTHER, "n": {"kind": "narrows"}}
     rows = [{"id": "b", "try": 1, **turn(SEARCH)}, {"id": "b", "try": 2, **turn()}, {"id": "n", "try": 1, **turn()}]
