@@ -12,7 +12,7 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import compute_vec_scores, rank_results, similar_match, town_adjustment
+from .scorers import PHONE_BOOST, compute_vec_scores, rank_results, similar_match, takes_calls, town_adjustment
 
 
 load_dotenv(find_dotenv())
@@ -272,6 +272,7 @@ class SearchModel:
         trace_id: str | None = None,
         exclude_scheme_id: str | None = None,
         town: str | None = None,
+        by_phone: bool = False,
     ) -> pd.DataFrame:
         """
         Perform hybrid vector + BM25 retrieval, then return a relevance-driven
@@ -285,7 +286,8 @@ class SearchModel:
         applies. The result count therefore varies with the query.
 
         `town` is a planning area. It moves schemes there up and schemes only in
-        other towns down, before `requested_target` is counted out.
+        other towns down, before `requested_target` is counted out. `by_phone`
+        moves phone lines up in the same way.
         """
         if threshold is None:
             threshold = RELEVANCE_THRESHOLD
@@ -316,5 +318,10 @@ class SearchModel:
                 for scheme in relevant.to_dict(orient="records")
             ]
             relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)
+            relevant = relevant.sort_values("combined_scores", ascending=False)
+        if by_phone:
+            relevant = relevant.head(SAFETY_CEILING)
+            boosts = [PHONE_BOOST if takes_calls(scheme) else 0.0 for scheme in relevant.to_dict(orient="records")]
+            relevant = relevant.assign(combined_scores=relevant["combined_scores"] + boosts)
             relevant = relevant.sort_values("combined_scores", ascending=False)
         return relevant.head(cap)

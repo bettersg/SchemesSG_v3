@@ -74,6 +74,14 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
+    by_phone: bool = Field(
+        default=False,
+        description=(
+            "True when the user asks for a helpline or hotline, or for someone to call or talk to by phone. Services "
+            "that take calls then come first. False when they want to text or chat, when they ask for help without "
+            "saying how, and when they ask for the number of an organisation they name."
+        ),
+    )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
 
     # 2. Add config to allow arbitrary types so Pydantic handles ToolRuntime smoothly
@@ -89,6 +97,7 @@ def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
+    by_phone: bool = False,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -103,8 +112,12 @@ def _search_schemes_sync(
         session_id = runtime.config.get("configurable", {}).get("thread_id")
         opened_scheme_id = runtime.config.get("configurable", {}).get("opened_scheme_id")
 
-    # A centre can look at several needs together, so it should be among the results.
-    if len(queries) > 1 and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries):
+    # A centre can look at several needs together, so it should be among the results, unless they want to call someone.
+    if (
+        len(queries) > 1
+        and not by_phone
+        and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries)
+    ):
         queries = [*queries, FAMILY_SERVICE_CENTRE]
     params = PredictParams(
         queries=queries,
@@ -112,6 +125,7 @@ def _search_schemes_sync(
         session_id=session_id,  # Passes the extracted session_id here
         exclude_scheme_id=opened_scheme_id or None,
         town=town,
+        by_phone=by_phone,
     )
 
     try:
