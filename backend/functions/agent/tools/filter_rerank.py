@@ -32,7 +32,11 @@ RERANKER_COLLECTION_NAME = "filterRerankResults"
 class FilterRerankInput(BaseModel):
     doc_id: str = Field(
         ...,
-        description="ID of the document containing the schemes list to filter/rerank. This should be provided in the current context for the tool to access.",
+        description=(
+            "ID of the saved schemes list to filter/rerank, from an earlier tool result. To narrow or re-rank a shortlist, "
+            "use its filtered_reranked_doc_id. A shortlist holds only the schemes it kept, so when the user wants more or "
+            "other schemes, such as the best 5 after the best 3, use the ID of the search it came from."
+        ),
     )
     directive: str = Field(
         ...,
@@ -41,12 +45,12 @@ class FilterRerankInput(BaseModel):
 
 
 RERANKER_TEMPLATE = """
-You are provided a list of schemes in JSON format.
-{schemes_json}
+You are provided a list of schemes, one per line. Each line starts with the scheme's number, then its record in JSON.
+{numbered_schemes}
 Your task is to filter and rerank this list based on the following directive:
 {directive}
-Return a JSON array of zero-based indices representing the new order and selection of schemes that best fulfills the directive.
-Only include indices of schemes that meet the criteria, and order them according to the directive. Do not include any indices of schemes that should be excluded based on the directive.
+Return only a JSON array with the numbers of the schemes that best fulfill the directive, in the new order. Copy each number from the start of that scheme's line.
+Only include numbers of schemes that meet the criteria, and order them according to the directive. Do not include the number of any scheme that should be excluded based on the directive.
 """
 
 
@@ -66,13 +70,13 @@ def _retrieve_search_results_by_doc_id(doc_id: str) -> str:
     try:
         firebase_manager = FirebaseManager()
         print(f"Retrieving schemes context for doc_id: {doc_id}")
-        doc_ref = firebase_manager.firestore_client.collection(QUERY_COLLECTION_NAME).document(doc_id)
-        doc = doc_ref.get()
-        if doc.exists:
-            return doc.to_dict().get("schemes_response", [])
-        else:
-            logger.warning(f"No document found for doc_id: {doc_id}")
-            return ""
+        # The ID is a search's, or an earlier shortlist's when the user narrows again.
+        for collection_name in (QUERY_COLLECTION_NAME, RERANKER_COLLECTION_NAME):
+            doc = firebase_manager.firestore_client.collection(collection_name).document(doc_id).get()
+            if doc.exists:
+                return doc.to_dict().get("schemes_response", [])
+        logger.warning(f"No document found for doc_id: {doc_id}")
+        return ""
     except Exception as e:
         logger.error(f"Error retrieving schemes list for doc_id {doc_id}: {e}")
         return ""
@@ -90,7 +94,8 @@ def _filter_rerank(
         }
     )
     llm = llm_manager.get_llm()
-    llm_response = llm.invoke(RERANKER_TEMPLATE.format(schemes_json=json.dumps(schemes_dict), directive=directive))
+    numbered_schemes = "\n".join(f"{number}: {json.dumps(scheme)}" for number, scheme in enumerate(schemes_dict))
+    llm_response = llm.invoke(RERANKER_TEMPLATE.format(numbered_schemes=numbered_schemes, directive=directive))
     llm_text = llm_response.content if hasattr(llm_response, "content") else str(llm_response)
 
     try:
@@ -108,7 +113,7 @@ def _sort_json_array_by_indices(schemes_dict: list, indices: list[int]) -> str:
         data = schemes_dict
         if not isinstance(data, list):
             raise ValueError("Input JSON is not an array.")
-        sorted_data = [data[i] for i in indices if 0 <= i < len(data)]
+        sorted_data = [data[i] for i in dict.fromkeys(indices) if 0 <= i < len(data)]
         return sorted_data
     except Exception as e:
         logger.error(f"Error sorting JSON array by indices: {e}")
@@ -200,6 +205,7 @@ def filter_rerank_by_directive(
     return {
         "filtered_reranked_doc_id": new_doc_id,
         "schemes": sorted_schemes_dicts,
+        "note": "The cards now show these schemes, in this order. Recommend only these, in the same order.",
         "llm_response": result.get("llm_response", ""),
     }
 
