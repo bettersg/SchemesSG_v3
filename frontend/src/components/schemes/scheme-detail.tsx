@@ -133,8 +133,8 @@ function TextLink({ href = "", title, children }: { href?: string; title?: strin
 function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
     <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
-      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[keepCitationsTogether]}>
-        {linkContacts(normalizeBulletMarkdown(text))}
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} remarkPlugins={[linkContacts]} rehypePlugins={[keepCitationsTogether]}>
+        {normalizeBulletMarkdown(text)}
       </Markdown>
     </div>
   );

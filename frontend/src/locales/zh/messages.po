@@ -215,6 +215,11 @@ msgstr "您确定要开始新对话吗？您的对话记录和搜索结果将被
 msgid "Ask a follow-up question…"
 msgstr "继续提问……"
 
+#. Line above suggested questions in a chat. Pressing one puts it in this chat's message box. It does not open a website
+#: src/components/chat/follow-up-suggestions.tsx
+msgid "Ask in this chat:"
+msgstr "在此对话中提问："
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
 msgstr "可通过全岛的社会服务处获得援助。"

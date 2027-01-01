@@ -32,6 +32,40 @@ _SCRIPT_WORDS = {
 }
 _LATIN_WORD = re.compile(r"[A-Za-z]+")
 
+# A suggestion only fills the message box, so these promise something it can't do.
+# "^" is the start of the full request: a label such as "Visit requirements" is a fair question.
+# _ASKS_* let through requests that only ask about it, such as "Check whether I can book an appointment".
+# shortcut: a word list, which misses new wordings; add one when it is seen.
+_ASKS_FIRST = r"(?:(?!%s).)*"
+_ASKS_EN = _ASKS_FIRST % r"\b(?:check|find out|how|if|whether)\b"
+_ASKS_MS = _ASKS_FIRST % r"\b(?:semak|cara|sama ada|boleh)\b"
+_ASKS_ZH = _ASKS_FIRST % r"是否|[可能]否|可以|如何|怎[么麼样樣]|了解|比[较較]|查[看找询詢]|[确確][认認]"
+PROMISES_WEBSITE_OR_FORM = re.compile(
+    "|".join(
+        [
+            r"https?://|www\.",
+            # English
+            r"^(?:open|visit|submit|download|(?:book|make|schedule) an?)\b|\bclick\b",
+            r"\b(?:(?:web ?)?sites?|(?:web ?|home ?)?pages?|portals?|e-?services?|forms?(?! of\b)|links?|urls?|web address(?:es)?)\b",
+            "^" + _ASKS_EN + r"\b(?:book|make|schedule|arrange) an? (?:\w+ )?appointment",
+            r"\bapply (?:here|now)\b|\b(?:appl(?:y|ication)|register|sign up|go)\b.*\bonline\b|\bonline appl",
+            # Malay
+            r"^(?:buka|lawati|tempah|hantar|muat turun|buat temu janji)\b|\bklik\b",
+            "^" + _ASKS_MS + r"\b(?:mem)?buat temu ?janji",
+            r"\b(?:laman|halaman|tapak web|alamat web|borang|pautan)\b|mohon.*\b(?:di sini|sekarang|dalam talian|online)\b",
+            # Chinese, simplified and traditional
+            r"^(?:访问|訪問|提交|下载|下載)|打开|打開|点击|點擊",
+            r"[网網][站页頁址]|官[网網]|站点|站點|页面|頁面|门户|門戶|链接|鏈接|连结|連結|申[请請]表|填表",
+            "^" + _ASKS_ZH + "(?:预约|預約)",
+            r"(?:^|\n)" + _ASKS_ZH + r"(?:[网網线線]上|上[网網]|在[线線]|立即|在此).{0,2}申[请請]",
+            # Tamil
+            r"(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க|முகவரி)|வெப்சைட்|தளத்தை|பக்கத்தை|படிவ|விண்ணப்ப\S* இணைப்ப|முன்பதிவு",
+            r"(?:இணைய|ஆன்லைன|இங்கே).*விண்ணப்ப",
+        ]
+    ),
+    re.IGNORECASE,
+)
+
 
 def written_language(text: str) -> str | None:
     """Tamil or Chinese when that script carries the message, None otherwise.
@@ -116,6 +150,7 @@ def sanitize_followup_content(content: object) -> object:
     sanitized = {
         remove_square_bracket_placeholders(str(key)): remove_square_bracket_placeholders(str(value))
         for key, value in followups.items()
+        if not PROMISES_WEBSITE_OR_FORM.search(f"{value}\n{key}")
     }
     return json.dumps(sanitized)
 
