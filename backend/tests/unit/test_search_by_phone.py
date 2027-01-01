@@ -64,13 +64,14 @@ def test_a_phone_line_from_beyond_the_ceiling_stays_out(model):
     assert len(results) == SAFETY_CEILING and "late" not in set(results["scheme_id"])
 
 
-def test_a_town_and_a_request_to_call_both_count(model):
-    model.search.return_value = SCHEMES.assign(planning_area=["BEDOK", "SENGKANG", "BEDOK", "BEDOK"])
+@pytest.mark.parametrize("office", ["BEDOK", "SENGKANG", "No Location"])
+def test_a_phone_line_moves_up_wherever_its_office_is(model, office):
+    model.search.return_value = SCHEMES.assign(planning_area=["BEDOK", "SENGKANG", office, "BEDOK"])
 
     results = model.aggregate_and_rank_results("telephone helplines", town="SENGKANG", by_phone=True)
 
     assert dict(zip(results["scheme_id"], results["combined_scores"])) == pytest.approx(
-        {"centre": 0.95, "line": 0.75, "whatsapp": 0.7}
+        {"centre": 0.95, "line": 0.95, "whatsapp": 0.7}
     )
 
 
