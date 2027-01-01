@@ -34,7 +34,12 @@ def _notes(messages):
 
 
 def test_a_message_after_a_search_gets_the_reminder_however_late_it_is():
-    later = [*SEARCHED, HumanMessage("Is there a deadline?"), AIMessage("No."), HumanMessage("Only for children below 3")]
+    later = [
+        *SEARCHED,
+        HumanMessage("Is there a deadline?"),
+        AIMessage("No."),
+        HumanMessage("Only for children below 3"),
+    ]
 
     assert _notes(later) == [FOLLOW_UP_REMINDER]
 
