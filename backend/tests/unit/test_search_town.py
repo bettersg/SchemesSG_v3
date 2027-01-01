@@ -6,7 +6,7 @@ cut-off, so it never changes which schemes come back. The vector search and BM25
 
 import pandas as pd
 import pytest
-from agent.tools.search import TOWNS, search_schemes_tool
+from agent.tools.search import TOWNS, SchemeSearchToolInput, search_schemes_tool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from search.handler import QueryHandler
 from search.retriever import SAFETY_CEILING, SearchModel
@@ -131,6 +131,8 @@ def test_the_model_is_given_the_towns_to_choose_from():
 
     assert set(town["anyOf"][0]["enum"]) == TOWNS
     assert "JURONG WEST" in TOWNS and "BOON LAY" not in TOWNS  # Boon Lay estate is in Jurong West
+    # Without this, "what about for my brother?" was searched in the user's own town (#558).
+    assert "do NOT copy the town of the earlier search" in town["description"]
 
 
 @pytest.mark.parametrize(
@@ -151,3 +153,9 @@ def test_the_agents_town_reaches_the_search_and_an_unknown_one_is_ignored(model,
     results = search_schemes_tool.invoke({"queries": ["activities for seniors"], **town})
 
     assert [scheme["scheme_id"] for scheme in results["data"]] == expected
+
+
+@pytest.mark.parametrize("town", ["ANG MO KIO", "ANG MO KEO", "Ang Mo Kong"])
+def test_a_misspelt_ang_mo_kio_is_still_ang_mo_kio(town):
+    # In Chinese chats the search lost the town in more than half of the tries (#558).
+    assert SchemeSearchToolInput(queries=["someone to go to hospital with"], town=town).town == "ANG MO KIO"

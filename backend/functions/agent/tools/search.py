@@ -69,9 +69,15 @@ class SchemeSearchToolInput(BaseModel):
         description=(
             "The planning area where the person this search is for says they live or want help, now or earlier in the "
             "conversation. Schemes there and islandwide ones then come first, so set it on every search for that "
-            "person, also when a later message asks about another need of theirs. When the search is for someone "
-            "else, use only the place given for them. For a neighbourhood, give the planning area it is in, e.g. "
-            "'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, can travel or ask about other "
+            "person, also when a later message asks about another need of theirs. A town belongs to the person it was "
+            "given for, and to everyone who lives with them, as in 'we live in Bedok'. A baby or young child lives with "
+            "the user. Keep that town while the messages are still about them. When the latest message is about another "
+            "person, such as a parent or other relative, friend, neighbour, colleague or client, do NOT copy the town of "
+            "the earlier search, even for a message as short as 'and for my cousin?' or 'my grandmother needs help "
+            "too'. Leave it UNSET, because they may live elsewhere, unless the user gives a place for them. In the same "
+            "way, a town given for a relative is not the user's own. For a neighbourhood, give the planning area it is "
+            "in, e.g. 'I live in Compassvale' -> SENGKANG. Leave it UNSET when they do not say, can travel or ask about "
+            "other "
             "places, and never guess."
         ),
     )
@@ -95,7 +101,10 @@ class SchemeSearchToolInput(BaseModel):
     @field_validator("town")
     @classmethod
     def ignore_unknown_town(cls, town: str | None) -> str | None:
-        return town.upper() if town and town.upper() in TOWNS else None
+        town = (town or "").upper()
+        if town.startswith("ANG MO "):  # in Chinese chats the model often writes "ANG MO KEO" or "ANG MO KONG"
+            return "ANG MO KIO"
+        return town if town in TOWNS else None
 
 
 def _search_schemes_sync(
