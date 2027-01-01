@@ -41,17 +41,17 @@ PROMISES_WEBSITE_OR_FORM = re.compile(
             r"https?://|www\.",
             # English
             r"^(?:open|visit|submit|download|(?:book|make|schedule) an?)\b|\bclick\b",
-            r"\b(?:(?:web ?)?sites?|(?:web ?|home ?)?pages?|portals?|e-?services?|forms?(?! of\b)|links?|urls?)\b",
+            r"\b(?:(?:web ?)?sites?|(?:web ?|home ?)?pages?|portals?|e-?services?|forms?(?! of\b)|links?|urls?|web address(?:es)?)\b",
             r"\bapply (?:here|now)\b|\b(?:appl(?:y|ication)|register|sign up|go)\b.*\bonline\b|\bonline appl",
             # Malay
             r"^(?:buka|lawati|tempah|hantar|muat turun|buat temu janji)\b|\bklik\b",
-            r"\b(?:laman|halaman|tapak web|borang|pautan)\b|mohon.*\b(?:di sini|sekarang|dalam talian|online)\b",
+            r"\b(?:laman|halaman|tapak web|alamat web|borang|pautan)\b|mohon.*\b(?:di sini|sekarang|dalam talian|online)\b",
             # Chinese, simplified and traditional
             r"^(?:访问|訪問|预约|預約|提交|下载|下載)|打开|打開|点击|點擊",
-            r"[网網][站页頁址]|官[网網]|站点|站點|页面|頁面|门户|門戶|链接|鏈接|连结|連結|申[请請]表",
-            r"(?:[网網线線]上|在[线線]|立即|在此).{0,2}申[请請]",
+            r"[网網][站页頁址]|官[网網]|站点|站點|页面|頁面|门户|門戶|链接|鏈接|连结|連結|申[请請]表|填表",
+            r"(?:[网網线線]上|上[网網]|在[线線]|立即|在此).{0,2}申[请請]",
             # Tamil
-            r"(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க)|வெப்சைட்|தளத்தை|பக்கத்தை|படிவ|விண்ணப்ப\S* இணைப்ப|முன்பதிவு",
+            r"(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க|முகவரி)|வெப்சைட்|தளத்தை|பக்கத்தை|படிவ|விண்ணப்ப\S* இணைப்ப|முன்பதிவு",
             r"(?:இணைய|ஆன்லைன|இங்கே).*விண்ணப்ப",
         ]
     ),
