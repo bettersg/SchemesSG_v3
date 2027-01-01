@@ -70,10 +70,12 @@ def _crisis_skill_loaded_this_turn(messages: list) -> bool:
 
 
 def _chooses_after_a_search(messages: list) -> bool:
-    """Whether the next step picks a tool for a message sent after a search. Loading a guide first doesn't end that."""
+    """Whether the next step picks a tool for a message sent after a search. Loading the crisis guide doesn't end that."""
     latest = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=0)
-    results = [message.name for message in messages[latest:] if message.type == "tool"]
-    return any(message.name == "search_schemes" for message in messages[:latest]) and set(results) <= {"load_skills"}
+    used = {message.name for message in messages[latest:] if message.type == "tool"}
+    return any(message.name == "search_schemes" for message in messages[:latest]) and (
+        not used or (used == {"load_skills"} and _crisis_skill_loaded_this_turn(messages))
+    )
 
 
 class RouterAgentState(TypedDict):

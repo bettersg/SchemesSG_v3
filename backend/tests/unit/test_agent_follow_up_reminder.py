@@ -63,15 +63,24 @@ def test_a_first_message_and_the_answer_after_a_tool_get_no_reminder():
     assert _notes(answering) == []
 
 
-def test_loading_a_guide_first_keeps_the_reminder_for_the_next_step():
-    # Someone stressed who wanted to talk got helplines, but still saw the food schemes they asked about before.
-    guided = [
+def _after_a_guide(message, skill):
+    return [
         *SEARCHED,
-        HumanMessage("I'm so stressed, I need to talk to someone"),
+        HumanMessage(message),
         _call("load_skills", "2"),
-        ToolMessage("the guide", tool_call_id="2", name="load_skills"),
+        ToolMessage(f'{{"skill": "{skill}"}}', tool_call_id="2", name="load_skills"),
     ]
+
+
+def test_the_crisis_guide_keeps_the_reminder_until_chat_has_searched():
+    # Someone stressed who wanted to talk got helplines, but still saw the food schemes they asked about before.
+    guided = _after_a_guide("I'm so stressed, I need to talk to someone", "crisis_support")
     searched = [*guided, _call("search_schemes", "3"), ToolMessage("9", tool_call_id="3", name="search_schemes")]
 
     assert _notes(guided) == [FOLLOW_UP_REMINDER]
     assert _notes(searched) == []
+
+
+def test_writing_an_email_gets_no_reminder():
+    # With it, chat narrowed the list to the one scheme the email was for.
+    assert _notes(_after_a_guide("Help me write to the first one", "draft_email")) == []
