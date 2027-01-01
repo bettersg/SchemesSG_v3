@@ -39,7 +39,7 @@ def test_router_prompt_updates_cards_when_a_shortlist_is_narrowed_again():
     # Outside English, chat often re-ranked a shortlist without the cards, or changed its mind after them (#560).
     assert "when they narrow or re-rank a shortlist again, in any language" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "call filter_rerank_by_directive last" in ROUTER_AGENT_SYSTEM_TEMPLATE
-    assert "recommend exactly the schemes it returned, in that order" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "recommend only the schemes it returned, in that order" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
 def test_router_prompt_loads_crisis_skill_for_risk_signals():

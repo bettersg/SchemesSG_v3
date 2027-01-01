@@ -32,7 +32,11 @@ RERANKER_COLLECTION_NAME = "filterRerankResults"
 class FilterRerankInput(BaseModel):
     doc_id: str = Field(
         ...,
-        description="ID of the document containing the schemes list to filter/rerank. This should be provided in the current context for the tool to access.",
+        description=(
+            "ID of the saved schemes list to filter/rerank, from an earlier tool result. To narrow or re-rank a shortlist, "
+            "use its filtered_reranked_doc_id. A shortlist holds only the schemes it kept, so when the user wants more or "
+            "other schemes, such as the best 5 after the best 3, use the ID of the search it came from."
+        ),
     )
     directive: str = Field(
         ...,
@@ -201,7 +205,7 @@ def filter_rerank_by_directive(
     return {
         "filtered_reranked_doc_id": new_doc_id,
         "schemes": sorted_schemes_dicts,
-        "note": "The cards now show these schemes, in this order. Recommend the same ones in the same order.",
+        "note": "The cards now show these schemes, in this order. Recommend only these, in the same order.",
         "llm_response": result.get("llm_response", ""),
     }
 
