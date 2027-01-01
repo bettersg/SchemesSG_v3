@@ -11,6 +11,13 @@ describe("linkContacts", () => {
     expect(linkContacts("(https://example.sg/apply?id=1)")).toBe("([https://example.sg/apply?id=1](https://example.sg/apply?id=1))");
   });
 
+  it("ends a web address before the text or table border that follows it without a space", () => {
+    const link = "[https://a.sg/apply?id=1](https://a.sg/apply?id=1)";
+    for (const after of ["，查询电话请看官网。", "。", "申请", "இல் விண்ணப்பிக்கவும்", "|Call|", "’s", "😀"]) {
+      expect(linkContacts(`https://a.sg/apply?id=1${after}`)).toBe(link + after);
+    }
+  });
+
   it("leaves links that are already Markdown alone", () => {
     for (const text of ["[Apply](https://example.sg/apply)", "[a@b.sg](mailto:a@b.sg)", "<https://example.sg>", "[Apply [here]](https://example.sg/apply)", "`https://example.sg`"]) {
       expect(linkContacts(text)).toBe(text);
