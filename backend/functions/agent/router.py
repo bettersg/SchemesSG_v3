@@ -69,6 +69,13 @@ def _crisis_skill_loaded_this_turn(messages: list) -> bool:
     return False
 
 
+def _chooses_after_a_search(messages: list) -> bool:
+    """Whether the next step picks a tool for a message sent after a search. Loading a guide first doesn't end that."""
+    latest = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=0)
+    results = [message.name for message in messages[latest:] if message.type == "tool"]
+    return any(message.name == "search_schemes" for message in messages[:latest]) and set(results) <= {"load_skills"}
+
+
 class RouterAgentState(TypedDict):
     messages: Annotated[list[AIMessage | HumanMessage | SystemMessage], add_messages]
 
@@ -118,7 +125,7 @@ class RouterAgentGraph:
                 stage = "answer_model_call"
                 break
         prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
-        if stage == "routing_model_call" and any(message.name == "search_schemes" for message in all_messages):
+        if _chooses_after_a_search(all_messages):
             # Late in a chat the instructions above lost to the history: narrowing ran a new search (#558).
             prompt.append(SystemMessage(FOLLOW_UP_REMINDER))
         language = written_language(latest_user_message(state))
