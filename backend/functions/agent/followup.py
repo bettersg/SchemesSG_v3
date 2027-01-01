@@ -33,15 +33,29 @@ _SCRIPT_WORDS = {
 _LATIN_WORD = re.compile(r"[A-Za-z]+")
 
 # A suggestion only fills the message box, so these promise something it can't do.
+# "^" is the start of the full request: a label such as "Visit requirements" is a fair question.
 # shortcut: a word list, which misses new wordings; add one when it is seen.
 PROMISES_WEBSITE_OR_FORM = re.compile(
-    r"https?://|www\."
-    r"|^(?:(?:open|visit|book|submit|download|buka|lawati|tempah|hantar)\b|打开|访问|预约|提交|下载)"
-    r"|\b(?:web ?sites?|(?:web ?|home ?)?pages?|forms?|links?|urls?)\b|\bapply (?:here|now|online)\b"
-    r"|\b(?:laman|halaman|tapak web|borang|pautan)\b|mohon (?:di sini|sekarang|dalam talian)\b"
-    r"|网站|网页|网址|官网|链接|页面|申请表|(?:网上|在线|立即|在此)申请"
-    r"|(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க)|பக்கத்தை|படிவ|(?:இணைய|ஆன்லைன|இங்கே)\S* விண்ணப்ப",
-    re.IGNORECASE | re.MULTILINE,
+    "|".join(
+        [
+            r"https?://|www\.",
+            # English
+            r"^(?:open|visit|submit|download|(?:book|make|schedule) an?)\b|\bclick\b",
+            r"\b(?:(?:web ?)?sites?|(?:web ?|home ?)?pages?|portals?|e-?services?|forms?(?! of\b)|links?|urls?)\b",
+            r"\bapply (?:here|now)\b|\b(?:appl(?:y|ication)|register|sign up|go)\b.*\bonline\b|\bonline appl",
+            # Malay
+            r"^(?:buka|lawati|tempah|hantar|muat turun|buat temu janji)\b|\bklik\b",
+            r"\b(?:laman|halaman|tapak web|borang|pautan)\b|mohon.*\b(?:di sini|sekarang|dalam talian|online)\b",
+            # Chinese, simplified and traditional
+            r"^(?:访问|訪問|预约|預約|提交|下载|下載)|打开|打開|点击|點擊",
+            r"[网網][站页頁址]|官[网網]|站点|站點|页面|頁面|门户|門戶|链接|鏈接|连结|連結|申[请請]表",
+            r"(?:[网網线線]上|在[线線]|立即|在此).{0,2}申[请請]",
+            # Tamil
+            r"(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க)|வெப்சைட்|தளத்தை|பக்கத்தை|படிவ|விண்ணப்ப\S* இணைப்ப|முன்பதிவு",
+            r"(?:இணைய|ஆன்லைன|இங்கே).*விண்ணப்ப",
+        ]
+    ),
+    re.IGNORECASE,
 )
 
 
@@ -128,7 +142,7 @@ def sanitize_followup_content(content: object) -> object:
     sanitized = {
         remove_square_bracket_placeholders(str(key)): remove_square_bracket_placeholders(str(value))
         for key, value in followups.items()
-        if not PROMISES_WEBSITE_OR_FORM.search(f"{key}\n{value}")
+        if not PROMISES_WEBSITE_OR_FORM.search(f"{value}\n{key}")
     }
     return json.dumps(sanitized)
 

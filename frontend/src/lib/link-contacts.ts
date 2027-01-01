@@ -5,20 +5,38 @@ const EMAIL = String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`;
 const WEB = String.raw`(?:https?:\/\/|www\.)[^\s<>()\[\]*\x60|\x80-\uffff]*[^\s<>()\[\]*\x60|\x80-\uffff.,;:!?'"]`;
 /**
  * Singapore numbers only: 8 digits, or 1800 with 7. Longer runs are reference
- * numbers, and "3000-6000" is a range: numbers written with a dash start with 6, 8 or 9.
+ * numbers, and "3000-6000" is a range: numbers written with a dash start with 6, 8 or 9,
+ * and don't have round hundreds on both sides.
  */
-const PHONE = String.raw`(?<![\w$-])(?:\+65[ -]?)?(?:[3689]\d{3} ?\d{4}|[689]\d{3}-\d{4}|1800(?:[ -]?\d){7})(?![\w-])`;
-// Code and existing Markdown links come first, so they are matched whole and left alone.
-const CONTACT = new RegExp(String.raw`\x60[^\x60\n]*\x60|\[(?:[^\[\]]|\[[^\]]*\])*\]\((?:\S+?\s+"(?:\\.|[^"\\])*"|[^)]*)\)|<[^>\s]+>|(${EMAIL})|(${WEB})|(${PHONE})`, "g");
+const PHONE = String.raw`(?<![\w$-])(?:\+65[ -]?)?(?:[3689]\d{3} ?\d{4}|(?!\d\d00-\d\d00)[689]\d{3}-\d{4}|1800(?:[ -]?\d){7})(?![\w-])`;
+const CONTACT = new RegExp(`(${EMAIL})|(${WEB})|${PHONE}`, "g");
 
-/** Turn the phone numbers, emails and web addresses typed in scheme text into Markdown links. */
-export function linkContacts(text: string): string {
-  return text.replace(CONTACT, (match, email?: string, web?: string, phone?: string) => {
-    if (email) return `[${email}](mailto:${email})`;
-    if (web) return `[${web}](${web.startsWith("www.") ? `https://${web}` : web})`;
-    if (phone) return `[${phone}](${phoneHref(phone)})`;
-    return match;
-  });
+type MarkdownNode = { type: string; value?: string; url?: string; children?: MarkdownNode[] };
+
+function linkText(text: string): MarkdownNode[] {
+  const nodes: MarkdownNode[] = [];
+  let end = 0;
+  for (const match of text.matchAll(CONTACT)) {
+    const [value, email, web] = match;
+    const url = email ? `mailto:${email}` : web ? (web.startsWith("www.") ? `https://${web}` : web) : phoneHref(value);
+    nodes.push({ type: "text", value: text.slice(end, match.index) }, { type: "link", url, children: [{ type: "text", value }] });
+    end = match.index + value.length;
+  }
+  return [...nodes, { type: "text", value: text.slice(end) }];
+}
+
+/**
+ * A remark plugin that links the phone numbers, emails and web addresses typed in text.
+ * It runs after the text is parsed: Markdown written around an address first would
+ * break bold in Chinese and Tamil, where the next word touches it.
+ */
+export function linkContacts() {
+  const visit = (node: MarkdownNode) => {
+    if (!node.children || node.type === "link" || node.type === "linkReference") return;
+    node.children.forEach(visit);
+    node.children = node.children.flatMap((child) => (child.type === "text" ? linkText(child.value!) : [child]));
+  };
+  return visit;
 }
 
 /** Spaces and dashes are for reading. The tel: format does not allow the spaces. */

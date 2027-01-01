@@ -17,6 +17,7 @@ const remarkPlugins: Options["remarkPlugins"] = [
       fromMarkdownExtensions: [gfmTableFromMarkdown()],
     });
   },
+  linkContacts,
 ];
 
 function ScrollableTable({ children }: { children?: ReactNode }) {
@@ -55,7 +56,7 @@ export function ChatMarkdown({ text }: { text: string }) {
         components={{ a: AnswerLink, table: ScrollableTable }}
         urlTransform={keepPhoneLinks}
       >
-        {linkContacts(text)}
+        {text}
       </ReactMarkdown>
     </div>
   );
