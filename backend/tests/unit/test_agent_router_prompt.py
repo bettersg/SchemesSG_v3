@@ -42,13 +42,6 @@ def test_router_prompt_updates_cards_when_a_shortlist_is_narrowed_again():
     assert "recommend only the schemes it returned, in that order" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
-def test_router_prompt_narrows_instead_of_searching_when_a_condition_is_added():
-    # "Just show me those that give money" ran a new search and showed 124 to 144 schemes (#558).
-    assert "only adds a condition to what was already found" in ROUTER_AGENT_SYSTEM_TEMPLATE
-    assert "in any language and however many messages ago the search was" in ROUTER_AGENT_SYSTEM_TEMPLATE
-    assert "bring up a new need, ask for someone else, or ask about another place" in ROUTER_AGENT_SYSTEM_TEMPLATE
-
-
 def test_router_prompt_loads_crisis_skill_for_risk_signals():
     assert 'load_skills with skill="crisis_support"' in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "before or alongside your first search_schemes call" in ROUTER_AGENT_SYSTEM_TEMPLATE

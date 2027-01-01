@@ -16,7 +16,7 @@ from utils.logging_setup import setup_logging
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
 from .followup import FollowupSubgraph, latest_user_message, written_language
-from .prompts.router import REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
+from .prompts.router import FOLLOW_UP_REMINDER, REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
     fetch_webpage_tool,
@@ -118,6 +118,9 @@ class RouterAgentGraph:
                 stage = "answer_model_call"
                 break
         prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
+        if stage == "routing_model_call" and any(message.name == "search_schemes" for message in all_messages):
+            # Late in a chat the instructions above lost to the history: narrowing ran a new search (#558).
+            prompt.append(SystemMessage(FOLLOW_UP_REMINDER))
         language = written_language(latest_user_message(state))
         if language:
             # Last in the prompt so it outweighs the history and tool results,
