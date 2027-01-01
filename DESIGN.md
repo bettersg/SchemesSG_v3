@@ -358,6 +358,8 @@ Wayfinding rules) but are the signature of the landing register:
   and `bg-blue-300/20`, `~600px`, `blur-[120px]`, `pointer-events-none`, absolutely
   positioned behind content. They tint the off-white with the brand's own blue and
   amber rather than adding new hues. Used in hero, features, and CTA sections.
+  Behind a text box, draw the glow with the `.glow-orbs` gradient in `globals.css`
+  instead: WebKit draws a blur again for every letter typed, so typing lags.
 - **Grain overlay:** the `.grain-overlay` utility (3% fractal-noise SVG mask) over
   the hero. Adds paper tooth so the large flat off-white doesn't read as sterile.
 - **Dark CTA fold:** the closing CTA section inverts to a dark surface with white
@@ -423,7 +425,7 @@ as debt, not precedent, when extending the brand surface:
 ### Don't:
 - **Don't** use the gov.sg starchy template. No navy-and-white officialese, no dense policy paragraphs, no mandatory-looking forms.
 - **Don't** use the charity sympathy aesthetic. No stock photos of grief, no donation-CTA framing, no pity hierarchy. We are a wayfinding tool, not a fundraiser.
-- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages is the one gradient), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
+- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages and the home page's `.glow-orbs` are the only gradients), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
 - **Don't** ship identical icon-heading-text card grids. The library is not a SaaS pricing page.
 - **Don't** use `border-left` greater than 1px as a colored accent stripe on cards or callouts. Use a full border or a background tint instead.
 - **Don't** apply gradient text via `background-clip: text`. Solid color, weight contrast.
