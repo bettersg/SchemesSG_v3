@@ -1,0 +1,126 @@
+"""Unit tests for putting services that take calls first when someone wants to call.
+
+Behaviour under test: asking to call moves phone lines up after the relevance cut-off, so it never changes which
+schemes come back, and nothing moves without it. The vector search and BM25 ranking are stubbed.
+"""
+
+import pandas as pd
+import pytest
+from agent.tools.search import search_schemes_tool
+from search.handler import QueryHandler
+from search.retriever import SAFETY_CEILING, SearchModel
+
+
+HELPLINE = ["Counselling", "Helpline services"]
+SCHEMES = pd.DataFrame(
+    [
+        ("whatsapp", 0.90, HELPLINE, "A confidential WhatsApp helpline.", "Send a WhatsApp message to 8000 0000."),
+        ("centre", 0.85, ["Counselling"], "Counselling at a family centre.", "Call the hotline of a centre near you."),
+        ("line", 0.75, HELPLINE, "Emotional support.", "Call the 24-hour hotline at 1800 000 0000."),
+        ("irrelevant", 0.55, HELPLINE, "A helpline for pet owners.", "Call the helpline."),
+    ],
+    columns=["scheme_id", "combined_scores", "what_it_gives", "summary", "how_to_apply"],
+)
+TODAY = ["whatsapp", "centre", "line"]
+LINES_FIRST = ["line", "whatsapp", "centre"]
+
+
+@pytest.fixture
+def model(mocker):
+    mocker.patch.object(SearchModel, "_instance", None)
+    mocker.patch.object(SearchModel, "initialised", True)
+    model = SearchModel(mocker.MagicMock())
+    mocker.patch.object(model, "search", return_value=SCHEMES)
+    mocker.patch.object(model, "rank", side_effect=lambda _query, results: results)
+    return model
+
+
+def test_without_a_request_to_call_the_order_and_scores_are_as_before(model):
+    results = model.aggregate_and_rank_results("emotional support")
+
+    pd.testing.assert_frame_equal(results, SCHEMES.head(3))
+
+
+def test_a_request_to_call_reorders_the_same_schemes(model):
+    results = model.aggregate_and_rank_results("telephone helplines", by_phone=True)
+
+    assert results["scheme_id"].tolist() == LINES_FIRST
+    assert results["combined_scores"].tolist() == pytest.approx([0.95, 0.9, 0.85])
+
+
+def test_a_requested_count_is_taken_after_phone_lines_move_up(model):
+    results = model.aggregate_and_rank_results("telephone helplines", requested_target=1, by_phone=True)
+
+    assert results["scheme_id"].tolist() == ["line"]
+
+
+def test_a_phone_line_from_beyond_the_ceiling_stays_out(model):
+    others = [(f"s{n}", 0.9, ["Counselling"], "", "") for n in range(SAFETY_CEILING)]
+    late = ("late", 0.89, HELPLINE, "A helpline.", "")
+    model.search.return_value = pd.DataFrame([*others, late], columns=SCHEMES.columns)
+
+    results = model.aggregate_and_rank_results("telephone helplines", by_phone=True)
+
+    assert len(results) == SAFETY_CEILING and "late" not in set(results["scheme_id"])
+
+
+def test_a_town_and_a_request_to_call_both_count(model):
+    model.search.return_value = SCHEMES.assign(planning_area=["BEDOK", "SENGKANG", "BEDOK", "BEDOK"])
+
+    results = model.aggregate_and_rank_results("telephone helplines", town="SENGKANG", by_phone=True)
+
+    assert dict(zip(results["scheme_id"], results["combined_scores"])) == pytest.approx(
+        {"centre": 0.95, "line": 0.75, "whatsapp": 0.7}
+    )
+
+
+@pytest.mark.parametrize(
+    ("scheme", "moves"),
+    [
+        ({"scheme": "Counselling Hotline (Mandarin)"}, True),
+        ({"summary": "Two helplines for carers."}, True),
+        ({"how_to_apply": "Reach out via the 24-hour hotline, WhatsApp or email."}, True),
+        ({"scheme": "Youth Text Helpline"}, False),
+        ({"summary": "A WhatsApp helpline."}, False),
+        ({"summary": "A WhatsApp helpline.", "how_to_apply": "Or call the hotline at 1800 000 0000."}, True),
+        ({"how_to_apply": "Fill in the form. " * 10 + "In danger, call the police hotline."}, False),
+        ({"summary": "Help for carers.", "how_to_apply": "Call the office to book."}, False),
+        ({"summary": "A helpline.", "what_it_gives": ["Counselling"]}, False),
+        ({"summary": "A helpline.", "what_it_gives": float("nan")}, False),  # what pandas makes of a missing field
+        ({"scheme": float("nan"), "summary": None, "how_to_apply": float("nan")}, False),
+    ],
+)
+def test_what_a_listing_says_decides_whether_it_takes_calls(model, scheme, moves):
+    model.search.return_value = pd.DataFrame(
+        [{"scheme_id": "s", "combined_scores": 0.7, "what_it_gives": HELPLINE} | scheme]
+    )
+
+    results = model.aggregate_and_rank_results("telephone helplines", by_phone=True)
+
+    assert results["combined_scores"].tolist() == pytest.approx([0.9 if moves else 0.7])
+
+
+@pytest.mark.parametrize(("asked", "expected"), [({"by_phone": True}, LINES_FIRST), ({}, TODAY)])
+def test_the_agents_request_to_call_reaches_the_search(model, mocker, asked, expected):
+    mocker.patch("agent.tools.search.FirebaseManager")
+    mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
+
+    results = search_schemes_tool.invoke({"queries": ["telephone helplines"], **asked})
+
+    assert [scheme["scheme_id"] for scheme in results["data"]] == expected
+
+
+@pytest.mark.parametrize(
+    ("asked", "searched"),
+    [
+        ({"by_phone": True}, {"helpline for stress", "helpline for carers"}),
+        ({}, {"helpline for stress", "helpline for carers", "Family Service Centre"}),
+    ],
+)
+def test_a_family_service_centre_is_not_added_to_a_request_to_call(model, mocker, asked, searched):
+    mocker.patch("agent.tools.search.FirebaseManager")
+    mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
+
+    search_schemes_tool.invoke({"queries": ["helpline for stress", "helpline for carers"], **asked})
+
+    assert {call.args[0] for call in model.search.call_args_list} == searched
