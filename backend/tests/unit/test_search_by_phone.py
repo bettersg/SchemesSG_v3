@@ -101,7 +101,7 @@ def test_what_a_listing_says_decides_whether_it_takes_calls(model, scheme, moves
     assert results["combined_scores"].tolist() == pytest.approx([0.9 if moves else 0.7])
 
 
-@pytest.mark.parametrize(("asked", "expected"), [({"by_phone": True}, LINES_FIRST), ({}, TODAY)])
+@pytest.mark.parametrize(("asked", "expected"), [({"call_about": "feelings"}, LINES_FIRST), ({}, TODAY)])
 def test_the_agents_request_to_call_reaches_the_search(model, mocker, asked, expected):
     mocker.patch("agent.tools.search.FirebaseManager")
     mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
@@ -114,7 +114,7 @@ def test_the_agents_request_to_call_reaches_the_search(model, mocker, asked, exp
 @pytest.mark.parametrize(
     ("asked", "searched"),
     [
-        ({"by_phone": True}, {"helpline for stress", "helpline for carers"}),
+        ({"call_about": "feelings"}, {"helpline for stress", "helpline for carers"}),
         ({}, {"helpline for stress", "helpline for carers", "Family Service Centre"}),
     ],
 )

@@ -1,7 +1,7 @@
 """Search tool defined for agent use."""
 
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Literal
 
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
@@ -74,12 +74,14 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
-    by_phone: bool = Field(
-        default=False,
+    call_about: Literal["feelings", "family", "violence", "illness or caregiving", "addiction"] | None = Field(
+        default=None,
         description=(
-            "True when the user asks for a helpline or hotline, or for someone to call or talk to by phone. Services "
-            "that take calls then come first. False when they want to text or chat, when they ask for help without "
-            "saying how, and when they ask for the number of an organisation they name."
+            "What the user wants to talk about, only when they ask for a helpline or hotline, or for someone to call or "
+            "talk to by phone. Services that take calls then come first. Leave unset when none of these fits, such as "
+            "for money, debt, food, housing, work or legal help, even when they ask for a hotline or a number to call: "
+            "unrelated phone lines would come first. Also leave unset when they want to text or chat, when they ask "
+            "for help without saying how, and when they ask for the number of an organisation they name."
         ),
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
@@ -97,7 +99,7 @@ def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
-    by_phone: bool = False,
+    call_about: str | None = None,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -115,7 +117,7 @@ def _search_schemes_sync(
     # A centre can look at several needs together, so it should be among the results, unless they want to call someone.
     if (
         len(queries) > 1
-        and not by_phone
+        and not call_about
         and not any(FAMILY_SERVICE_CENTRE.lower() in query.lower() for query in queries)
     ):
         queries = [*queries, FAMILY_SERVICE_CENTRE]
@@ -125,7 +127,7 @@ def _search_schemes_sync(
         session_id=session_id,  # Passes the extracted session_id here
         exclude_scheme_id=opened_scheme_id or None,
         town=town,
-        by_phone=by_phone,
+        by_phone=call_about is not None,
     )
 
     try:
