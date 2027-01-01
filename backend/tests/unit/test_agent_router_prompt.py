@@ -70,3 +70,10 @@ def test_router_prompt_explains_messages_sent_from_a_schemes_page():
     assert '"opened_from_scheme_page"' in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "never ask which scheme they mean" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "similar to this but higher subsidies" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_gives_the_address_of_a_website_it_sends_people_to():
+    # Replies said to apply through a website and left out its address (#565).
+    assert "says they can apply online, include the web address" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    # Without this, chat read more web pages to find one, and took a wrong helpline number from them.
+    assert "The link in the scheme's record is enough for this" in ROUTER_AGENT_SYSTEM_TEMPLATE

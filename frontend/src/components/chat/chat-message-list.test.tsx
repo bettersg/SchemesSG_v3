@@ -197,8 +197,14 @@ describe("ChatMessageList", () => {
     ).toBeInTheDocument();
   });
 
-  it("does not turn a web address and the Chinese text after it into a broken link (#527)", () => {
-    const reply = "申请网址：https://example.test/apply，查询电话请看官网。";
+  it.each([
+    "Apply at https://example.test/apply.",
+    "申请网址：https://example.test/apply，查询电话请看官网。",
+    "Mohon di **https://example.test/apply**.",
+    "https://example.test/apply என்ற முகவரியில் விண்ணப்பிக்கவும்.",
+    "|Scheme|Website|\n|---|---|\n|Care Grant|https://example.test/apply|",
+    "See the [scheme page](https://example.test/apply).",
+  ])("opens a web address in a new tab, without the words around it (#527, #565): %s", (reply) => {
     render(
       <I18nWrapper>
         <ChatMessageList
@@ -208,8 +214,24 @@ describe("ChatMessageList", () => {
       </I18nWrapper>,
     );
 
-    expect(screen.getByText(reply)).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /^(https:\/\/example\.test\/apply|scheme page)\s?\(opens in a new tab\)$/ });
+    expect(link).toHaveAttribute("href", "https://example.test/apply");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("makes a phone number in an answer callable, in the same tab", () => {
+    render(
+      <I18nWrapper>
+        <ChatMessageList
+          messages={[...userTurn, { type: "bot", text: "Call 6123 4567." }]}
+          streamingBlocks={[]}
+        />
+      </I18nWrapper>,
+    );
+
+    const link = screen.getByRole("link", { name: "6123 4567" });
+    expect(link).toHaveAttribute("href", "tel:61234567");
+    expect(link).not.toHaveAttribute("target");
   });
 
   describe("emergency numbers in an answer (#574)", () => {

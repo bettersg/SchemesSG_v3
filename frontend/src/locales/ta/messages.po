@@ -215,6 +215,11 @@ msgstr "புதிய உரையாடலைத் தொடங்க வி
 msgid "Ask a follow-up question…"
 msgstr "மேலும் கேட்கவும்…"
 
+#. Line above suggested questions in a chat. Pressing one puts it in this chat's message box. It does not open a website
+#: src/components/chat/follow-up-suggestions.tsx
+msgid "Ask in this chat:"
+msgstr "இந்த உரையாடலில் கேட்கவும்:"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
 msgstr "தீவு முழுவதும் உள்ள சமூகச் சேவை அலுவலகங்கள் வழியாக உதவி கிடைக்கும்."

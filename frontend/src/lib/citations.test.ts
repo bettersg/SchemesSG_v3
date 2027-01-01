@@ -53,6 +53,7 @@ describe("withoutCitations", () => {
 describe("linkContacts beside a citation", () => {
   it("does not link a number or address inside a title", () => {
     const text = 'consent [2](https://a.sg/x "Form (2026), call 6817 4202 or see www.b.sg")';
-    expect(linkContacts(text)).toBe(text);
+    const html = (remarkPlugins: (typeof linkContacts)[]) => renderToStaticMarkup(createElement(Markdown, { remarkPlugins }, text));
+    expect(html([linkContacts])).toBe(html([]));
   });
 });

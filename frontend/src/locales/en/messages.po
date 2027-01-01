@@ -215,6 +215,11 @@ msgstr "Are you sure you want to start a new chat? Your chat history and search 
 msgid "Ask a follow-up question…"
 msgstr "Ask a follow-up question…"
 
+#. Line above suggested questions in a chat. Pressing one puts it in this chat's message box. It does not open a website
+#: src/components/chat/follow-up-suggestions.tsx
+msgid "Ask in this chat:"
+msgstr "Ask in this chat:"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
 msgstr "Available islandwide through Social Service Offices."
