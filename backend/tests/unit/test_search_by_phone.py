@@ -1,7 +1,7 @@
 """Unit tests for putting services that take calls first when someone wants to call.
 
 Behaviour under test: asking to call moves phone lines up after the relevance cut-off, so it never changes which
-schemes come back, and nothing moves without it. The vector search and BM25 ranking are stubbed.
+schemes come back. Nothing moves without it, or when no phone line is about the topic. The vector search and BM25 ranking are stubbed.
 """
 
 import pandas as pd
@@ -16,7 +16,7 @@ SCHEMES = pd.DataFrame(
     [
         ("whatsapp", 0.90, HELPLINE, "A confidential WhatsApp helpline.", "Send a WhatsApp message to 8000 0000."),
         ("centre", 0.85, ["Counselling"], "Counselling at a family centre.", "Call the hotline of a centre near you."),
-        ("line", 0.75, HELPLINE, "Emotional support.", "Call the 24-hour hotline at 1800 000 0000."),
+        ("line", 0.82, HELPLINE, "Emotional support.", "Call the 24-hour hotline at 1800 000 0000."),
         ("irrelevant", 0.55, HELPLINE, "A helpline for pet owners.", "Call the helpline."),
     ],
     columns=["scheme_id", "combined_scores", "what_it_gives", "summary", "how_to_apply"],
@@ -45,7 +45,17 @@ def test_a_request_to_call_reorders_the_same_schemes(model):
     results = model.aggregate_and_rank_results("telephone helplines", by_phone=True)
 
     assert results["scheme_id"].tolist() == LINES_FIRST
-    assert results["combined_scores"].tolist() == pytest.approx([0.95, 0.9, 0.85])
+    assert results["combined_scores"].tolist() == pytest.approx([1.02, 0.9, 0.85])
+
+
+@pytest.mark.parametrize(("best_match", "expected"), [(0.78, TODAY), (0.79, LINES_FIRST)])
+def test_phone_lines_move_up_only_when_one_is_about_the_topic(model, best_match, expected):
+    """Otherwise a hotline about debt, which has none, would bring up lines for other problems."""
+    model.search.return_value = SCHEMES.assign(combined_scores=[0.90, 0.85, best_match, 0.55])
+
+    results = model.aggregate_and_rank_results("hotline about debt", by_phone=True)
+
+    assert results["scheme_id"].tolist() == expected
 
 
 def test_a_requested_count_is_taken_after_phone_lines_move_up(model):
@@ -71,7 +81,7 @@ def test_a_phone_line_moves_up_wherever_its_office_is(model, office):
     results = model.aggregate_and_rank_results("telephone helplines", town="SENGKANG", by_phone=True)
 
     assert dict(zip(results["scheme_id"], results["combined_scores"])) == pytest.approx(
-        {"centre": 0.95, "line": 0.95, "whatsapp": 0.7}
+        {"line": 1.02, "centre": 0.95, "whatsapp": 0.7}
     )
 
 
@@ -93,12 +103,12 @@ def test_a_phone_line_moves_up_wherever_its_office_is(model, office):
 )
 def test_what_a_listing_says_decides_whether_it_takes_calls(model, scheme, moves):
     model.search.return_value = pd.DataFrame(
-        [{"scheme_id": "s", "combined_scores": 0.7, "what_it_gives": HELPLINE} | scheme]
+        [{"scheme_id": "s", "combined_scores": 0.8, "what_it_gives": HELPLINE} | scheme]
     )
 
     results = model.aggregate_and_rank_results("telephone helplines", by_phone=True)
 
-    assert results["combined_scores"].tolist() == pytest.approx([0.9 if moves else 0.7])
+    assert results["combined_scores"].tolist() == pytest.approx([1.0 if moves else 0.8])
 
 
 @pytest.mark.parametrize(("asked", "expected"), [({"call_about": "feelings"}, LINES_FIRST), ({}, TODAY)])

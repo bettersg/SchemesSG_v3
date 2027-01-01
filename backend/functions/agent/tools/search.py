@@ -74,15 +74,17 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
-    call_about: Literal["feelings", "family", "violence", "illness or caregiving", "addiction"] | None = Field(
-        default=None,
-        description=(
-            "What the user wants to talk about, only when they ask for a helpline or hotline, or for someone to call or "
-            "talk to by phone. Services that take calls then come first. Leave unset when none of these fits, such as "
-            "for money, debt, food, housing, work or legal help, even when they ask for a hotline or a number to call: "
-            "unrelated phone lines would come first. Also leave unset when they want to text or chat, when they ask "
-            "for help without saying how, and when they ask for the number of an organisation they name."
-        ),
+    call_about: Literal["feelings", "family", "violence or abuse", "illness or caregiving", "addiction"] | None = (
+        Field(
+            default=None,
+            description=(
+                "Leave unset unless the user asks for a helpline or hotline, or for someone to call or talk to by phone. "
+                "Then it is what they want to talk about, and services that take calls come first. Also leave unset when "
+                "none of these fits, such as for money, debt, food, housing, work or legal help, even when they ask for a "
+                "number to call: unrelated phone lines would come first. Also leave unset when they want to text or chat, "
+                "and when they ask for the number of an organisation they name."
+            ),
+        )
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
 

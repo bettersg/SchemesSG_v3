@@ -12,7 +12,15 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import PHONE_BOOST, compute_vec_scores, rank_results, similar_match, takes_calls, town_adjustment
+from .scorers import (
+    PHONE_BOOST,
+    PHONE_MATCH,
+    compute_vec_scores,
+    rank_results,
+    similar_match,
+    takes_calls,
+    town_adjustment,
+)
 
 
 load_dotenv(find_dotenv())
@@ -287,7 +295,8 @@ class SearchModel:
 
         `town` is a planning area. It moves schemes there up and schemes only in
         other towns down, before `requested_target` is counted out. `by_phone`
-        moves phone lines up in the same way, whatever town they are in.
+        moves phone lines up in the same way, whatever town they are in, if one of
+        them is about the topic.
         """
         if threshold is None:
             threshold = RELEVANCE_THRESHOLD
@@ -311,9 +320,11 @@ class SearchModel:
         if town or by_phone:
             # The ceiling comes first, so that these only reorder.
             relevant = relevant.head(SAFETY_CEILING)
+            schemes = relevant.to_dict(orient="records")
+            lines_first = by_phone and any(s["combined_scores"] >= PHONE_MATCH and takes_calls(s) for s in schemes)
             adjustments = []
-            for scheme in relevant.to_dict(orient="records"):
-                if by_phone and takes_calls(scheme):
+            for scheme in schemes:
+                if lines_first and takes_calls(scheme):
                     adjustments.append(PHONE_BOOST)  # in any town, because people can call from anywhere
                 elif town:
                     adjustments.append(
