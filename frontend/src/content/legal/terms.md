@@ -10,7 +10,7 @@ Schemes.sg is a volunteer-built information service operated by a registered Sin
 
 Schemes.sg is an information service. It is not an emergency service, a helpline, or a crisis response service. Nobody monitors what you type, and we cannot respond to an urgent situation.
 
-If you or another person is in immediate danger, call [995](tel:995).
+If you or another person is in immediate danger, call [999](tel:999) (police) or [995](tel:995) (ambulance and fire).
 
 If you need to speak to someone now, call [1771](tel:1771).
 
