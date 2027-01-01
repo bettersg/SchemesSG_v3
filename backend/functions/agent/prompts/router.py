@@ -32,6 +32,6 @@ REPLY_LANGUAGE_REMINDER = """Before writing, check whether the user has asked in
 
 FOLLOW_UP_REMINDER = """The user already has a list of schemes from an earlier search. Before you choose a tool, decide what their latest message does:
 - It only limits that list, such as who it is for, what it costs or what it gives: call filter_rerank_by_directive, not search_schemes. This holds in any language, however long ago the search was, and even when the condition could be a search of its own.
-- It brings up a new need, another person or another place: call search_schemes. Set its town only if the user gave that town for the person this search is for, or for a home they share.
+- It brings up a new need, another person or another place: call search_schemes. Set its town only if the user gave that town for the person this search is for, or for a home they share. Wanting to talk to someone about stress or feelings is a need too: if you load crisis_support for it, call search_schemes in the same step.
 - It asks about schemes they were shown: answer about those.
 - Anything else: follow your other instructions."""

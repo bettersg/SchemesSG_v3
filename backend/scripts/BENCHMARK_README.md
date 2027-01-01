@@ -118,7 +118,7 @@ uv run --frozen python scripts/run_followup_search_eval.py scripts/benchmark_out
   --histories scripts/benchmark_out/followup-histories
 ```
 
-- The 38 conversations are in `eval_cases/2026_followup_search.json`. They are made up, and include changes late in a
+- The 40 conversations are in `eval_cases/2026_followup_search.json`. They are made up, and include changes late in a
   conversation, messages in Chinese, Malay and Tamil, and messages that mix a new need with a question about a scheme.
 - The earlier messages are played once and kept in the `--histories` folder. The last message is then asked three
   times after them. Use the same folder for a before and an after, so that only the last turn differs.
