@@ -23,9 +23,6 @@ SERVES_EVERYWHERE = re.compile(
 # How far a phone line moves up when someone wants to call. On 14 saved searches, 0.15 still left a WhatsApp-only
 # service in the first five.
 PHONE_BOOST = 0.2
-# How well the best phone line must match before any move up, so that a topic without one, such as debt, keeps its own
-# schemes first. In test chats it scored 0.79 or more for nearly all topics with a line, and less for most without.
-PHONE_MATCH = 0.79
 PHONE_LINE = re.compile(r"(?<!whatsapp )(?<!text )\b(helpline|hotline)", re.IGNORECASE)
 
 
