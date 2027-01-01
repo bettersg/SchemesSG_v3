@@ -32,6 +32,18 @@ _SCRIPT_WORDS = {
 }
 _LATIN_WORD = re.compile(r"[A-Za-z]+")
 
+# A suggestion only fills the message box, so these promise something it can't do.
+# shortcut: a word list, which misses new wordings; add one when it is seen.
+PROMISES_WEBSITE_OR_FORM = re.compile(
+    r"https?://|www\."
+    r"|^(?:(?:open|visit|book|submit|download|buka|lawati|tempah|hantar)\b|打开|访问|预约|提交|下载)"
+    r"|\b(?:web ?sites?|(?:web ?|home ?)?pages?|forms?|links?|urls?)\b|\bapply (?:here|now|online)\b"
+    r"|\b(?:laman|halaman|tapak web|borang|pautan)\b|mohon (?:di sini|sekarang|dalam talian)\b"
+    r"|网站|网页|网址|官网|链接|页面|申请表|(?:网上|在线|立即|在此)申请"
+    r"|(?:இணைய|வலை)(?:த்|ப்)? ?(?:தள|பக்க)|பக்கத்தை|படிவ|(?:இணைய|ஆன்லைன|இங்கே)\S* விண்ணப்ப",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 
 def written_language(text: str) -> str | None:
     """Tamil or Chinese when that script carries the message, None otherwise.
@@ -116,6 +128,7 @@ def sanitize_followup_content(content: object) -> object:
     sanitized = {
         remove_square_bracket_placeholders(str(key)): remove_square_bracket_placeholders(str(value))
         for key, value in followups.items()
+        if not PROMISES_WEBSITE_OR_FORM.search(f"{key}\n{value}")
     }
     return json.dumps(sanitized)
 
