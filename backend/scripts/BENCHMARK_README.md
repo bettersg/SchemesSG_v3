@@ -107,6 +107,26 @@ uv run --frozen python scripts/run_town_search_eval.py score scripts/benchmark_o
 
 An unlabelled scheme counts as the wrong need, so label new schemes before you compare runs from different months.
 
+## Follow-up messages
+
+`run_followup_search_eval.py` measures whether chat searches again when someone brings up a new need or asks for a
+different person, and keeps the results when they narrow them or ask about a scheme (#558). It reads development, and
+saves nothing to Firestore. From `backend/`, with `functions/.env` set up:
+
+```bash
+uv run --frozen python scripts/run_followup_search_eval.py scripts/benchmark_out/followup-before.jsonl \
+  --histories scripts/benchmark_out/followup-histories
+```
+
+- The 30 conversations are in `eval_cases/2026_followup_search.json`. They are made up, and include changes late in a
+  conversation, messages in Chinese, Malay and Tamil, and messages that mix a new need with a question about a scheme.
+- The earlier messages are played once and kept in the `--histories` folder. The last message is then asked three
+  times after them. Use the same folder for a before and an after, so that only the last turn differs.
+- It checks whether chat searched, the words and town of that search, and that new cards came back. Read the answers in
+  the output file yourself.
+- It makes one model call at a time. Narrowing sends the whole list of schemes to the model, about 67,000 tokens. At
+  the model's limit it stops, and the same command carries on from there. `--only` runs the conversations you name.
+
 ## Search and chat case files
 
 Use the same runner for any case file. From `backend/`, set up
@@ -167,6 +187,7 @@ and the displayed cards. Ragas documents this pattern in its
 | `run_search_benchmark_legacy.py` | Historical FAISS comparator used by the A/B table; reads torch/FAISS artifacts from `functions/ml_logic/`, which are untracked and survive the package's removal only in checkouts that already had them |
 | `agent_eval_queries.py` | Agent tool-use and response test cases |
 | `run_agent_eval.py` | Phase 1: run the agent and save in-memory-backed traces |
+| `run_followup_search_eval.py` | Whether a follow-up message searches again or keeps the results |
 | `run_search_chat_eval.py` | Capture and score synthetic queries from a selected case file |
 | `eval_cases/2025_search_chat_feedback.json` | The synthetic queries and expectations for #566 |
 | `score_ragas_from_traces.py` | Phase 2: score faithfulness and response relevancy |

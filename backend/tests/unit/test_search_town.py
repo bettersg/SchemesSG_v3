@@ -131,6 +131,8 @@ def test_the_model_is_given_the_towns_to_choose_from():
 
     assert set(town["anyOf"][0]["enum"]) == TOWNS
     assert "JURONG WEST" in TOWNS and "BOON LAY" not in TOWNS  # Boon Lay estate is in Jurong West
+    # Without this, "what about for my brother?" was searched in the user's own town (#558).
+    assert "do NOT copy the town of the earlier search" in town["description"]
 
 
 @pytest.mark.parametrize(
