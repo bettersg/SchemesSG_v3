@@ -38,7 +38,9 @@ export function useAutoGrowTextarea(
     const el = ref.current;
     if (!el) return;
     const cap = expanded ? expandedMaxHeight : collapsedMaxHeight;
-    const composerWidth = el.parentElement?.getBoundingClientRect().width;
+    const composer = el.parentElement;
+    const composerBox = composer?.getBoundingClientRect();
+    const composerWidth = composerBox?.width;
     if (!multiline && composerWidth) {
       inlineLayout.current = {
         widthInset: composerWidth - el.getBoundingClientRect().width,
@@ -52,6 +54,9 @@ export function useAutoGrowTextarea(
     // Neutralise both, collapse to 0, measure, then restore.
     const prevMinHeight = el.style.minHeight;
     const placeholder = el.placeholder;
+    // Hold the composer's height meanwhile. If it shrinks and grows back, the
+    // page around it moves, and WebKit draws all of it again for every letter.
+    if (composer && composerBox) composer.style.minHeight = `${composerBox.height}px`;
     el.placeholder = "";
     el.style.minHeight = "0px";
     el.style.height = "0px";
@@ -71,6 +76,7 @@ export function useAutoGrowTextarea(
     el.style.height = Math.min(natural, cap) + "px";
     el.style.minHeight = prevMinHeight;
     el.placeholder = placeholder;
+    if (composer) composer.style.minHeight = "";
     setMultiline(needsMultiline);
     // The expand affordance is only meaningful once content exceeds the
     // collapsed cap (i.e. there's more to reveal than the collapsed view shows).
