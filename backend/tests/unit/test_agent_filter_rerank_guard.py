@@ -95,3 +95,8 @@ def test_the_model_sees_each_scheme_with_the_number_that_picks_it(narrow):
     for number, name in enumerate(("Food", "Rent", "Care", "School")):
         assert f'{number}: {{"scheme": "{name}"}}' in prompt.splitlines()
         assert narrow("search-1", f"[{number}]")[2] == [name]
+
+
+def test_a_scheme_picked_twice_gets_one_card(narrow):
+    _, _, cards = narrow("search-1", "[2, 2, 0]")
+    assert cards == ["Care", "Food"]

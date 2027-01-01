@@ -109,7 +109,7 @@ def _sort_json_array_by_indices(schemes_dict: list, indices: list[int]) -> str:
         data = schemes_dict
         if not isinstance(data, list):
             raise ValueError("Input JSON is not an array.")
-        sorted_data = [data[i] for i in indices if 0 <= i < len(data)]
+        sorted_data = [data[i] for i in dict.fromkeys(indices) if 0 <= i < len(data)]
         return sorted_data
     except Exception as e:
         logger.error(f"Error sorting JSON array by indices: {e}")
