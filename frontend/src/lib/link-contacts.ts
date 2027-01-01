@@ -2,7 +2,9 @@ import { defaultUrlTransform } from "react-markdown";
 
 const EMAIL = String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`;
 // Plain ASCII only: Chinese has no space between an address and the words after it.
-const WEB = String.raw`(?:https?:\/\/|www\.)[^\s<>()\[\]*\x60|\x80-\uffff]*[^\s<>()\[\]*\x60|\x80-\uffff.,;:!?'"]`;
+const WEB_CHAR = String.raw`[^\s<>()\[\]*\x60|\x80-\uffff]`;
+// Brackets belong to an address only as a pair, as in ".../scheme-(kifas)".
+const WEB = String.raw`(?:https?:\/\/|www\.)(?:${WEB_CHAR}|\(${WEB_CHAR}*\))*(?:(?![.,;:!?'"])${WEB_CHAR}|\(${WEB_CHAR}*\))`;
 /**
  * Singapore numbers only: 8 digits, or 1800 with 7. Longer runs are reference
  * numbers, and "3000-6000" is a range: numbers written with a dash start with 6, 8 or 9,

@@ -28,6 +28,15 @@ describe("linkContacts", () => {
     }
   });
 
+  it("keeps brackets that are part of a web address, and not the ones around it", () => {
+    const url = "https://www.ecda.gov.sg/fee-assistance-scheme-(kifas)";
+    for (const address of [url, `${url}/other-fees`]) {
+      expect(shown(`Details: ${address}.`)).toBe(`Details: [${address}](${address}).`);
+      expect(shown(`KiFAS (${address})`)).toBe(`KiFAS ([${address}](${address}))`);
+      expect(shown(`详情：${address}。`)).toBe(`详情：[${address}](${address})。`);
+    }
+  });
+
   it("leaves links and code that are already Markdown alone", () => {
     expect(shown("[Apply](https://example.sg/apply)")).toBe("[Apply](https://example.sg/apply)");
     expect(shown("[www.example.sg](https://example.sg/apply)")).toBe("[www.example.sg](https://example.sg/apply)");
