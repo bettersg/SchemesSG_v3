@@ -63,6 +63,7 @@ def ask(message, history):
     """One turn of the real agent. Returns what it did and the conversation so far."""
     from agent.engine import TURN_DEADLINE_S
     from agent.router import RouterAgentGraph
+    from agent.tools.search import SchemeSearchToolInput
     from langchain_core.messages import AIMessage, HumanMessage
 
     graph = RouterAgentGraph(firestore_client=None).graph  # a new one each time, because it caches its answers
@@ -89,7 +90,11 @@ def ask(message, history):
     turn = {
         "message": message,
         "tools": [call["name"] for call in calls],
-        "searches": [call["args"] for call in calls if call["name"] == "search_schemes"],
+        "searches": [
+            SchemeSearchToolInput(**call["args"]).model_dump(include={"queries", "town"})  # as the search uses them
+            for call in calls
+            if call["name"] == "search_schemes"
+        ],
         "cards": cards,
         "answer": answer,
         "error": error,

@@ -100,7 +100,10 @@ class SchemeSearchToolInput(BaseModel):
     @field_validator("town")
     @classmethod
     def ignore_unknown_town(cls, town: str | None) -> str | None:
-        return town.upper() if town and town.upper() in TOWNS else None
+        town = (town or "").upper()
+        if town.startswith("ANG MO "):  # in Chinese chats the model often writes "ANG MO KEO" or "ANG MO KONG"
+            return "ANG MO KIO"
+        return town if town in TOWNS else None
 
 
 def _search_schemes_sync(
