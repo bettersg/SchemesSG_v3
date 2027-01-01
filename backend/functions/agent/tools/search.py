@@ -83,7 +83,8 @@ class SchemeSearchToolInput(BaseModel):
         description=(
             "How the user asks to reach help. Practical help is money, debt, food, housing, work, legal or similar. "
             "When they ask for a helpline, hotline or someone to talk to by phone about feelings, family, violence, "
-            "health or addiction, phone lines come first."
+            "health or addiction, phone lines come first. For practical help, leave words such as hotline or phone out "
+            "of the queries, because they bring up unrelated phone lines."
         ),
     )
     # 1. REMOVED session_id from here so the LLM doesn't see or input it.
