@@ -403,8 +403,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     if (!label || !message) return;
     if (streamingBlocksRef.current.some(Boolean)) return;
 
-    const step: StatusStep = {
-      id: `${requestId}-${Date.now()}-${phase ?? label}`,
+    const step: Omit<StatusStep, "id"> = {
       label,
       message,
       phase,
@@ -416,7 +415,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
         statusStepsRef.current = prev;
         return prev;
       }
-      const next = [...prev, step];
+      // By place and not by time, because two steps can arrive in the same millisecond.
+      const next = [...prev, { ...step, id: `${requestId}-${prev.length}` }];
       statusStepsRef.current = next;
       return next;
     });

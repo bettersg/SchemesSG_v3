@@ -248,6 +248,45 @@ describe("chat provider flow", () => {
   });
 });
 
+describe("how the town was found (#405)", () => {
+  it("shows the postal code lookup as steps of its own, also when they arrive together", async () => {
+    const errors = vi.spyOn(console, "error");
+    const step = (code: string, params: object) => ({
+      type: "action_message",
+      data: { phase: "action_message", label: code, message: code, code, params },
+    });
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          step("postal.start", { postal_code: "670111" }),
+          step("postal.end", { postal_code: "670111", town: "BUKIT PANJANG" }),
+          step("search.start", { query: "transport" }),
+          step("search.end", { query: "transport", count: 3 }),
+          { type: "text", data: { text: "Here is transport help." } },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Transport help near 670111" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Here is transport help.");
+
+    await user.click(screen.getAllByRole("button", { name: "How I found these (4 steps)" })[0]);
+
+    expect(screen.getAllByText(/^Looking up postal code 670111 on OneMap/).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("OneMap: 670111 is in Bukit Panjang. Schemes there come first.").length,
+    ).toBeGreaterThan(0);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes("same key"))).toEqual([]);
+  });
+});
+
 describe("phone numbers in an answer (#514)", () => {
   // A distinct question per test: chat-page de-duplicates first requests by their text.
   function renderAnswer(message: string, events: unknown[]) {
