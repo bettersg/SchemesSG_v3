@@ -270,11 +270,16 @@ def dated(text: str) -> str:
     return f"As of {today():%B %Y}, {text}"
 
 
-def quoted_elsewhere(draft: SchemeDraft) -> List[str]:
-    """Sentences of the description with proof from a page other than the listing's own. Each gets a citation, so each is checked.
-    Only an entry for this very sentence counts: a borrowed one could put a number behind words that nobody compared."""
-    lines = {line_key(undated(statement(item.line))) for item in draft.evidence if not same_page(item.url, draft.link)}
-    return [each for each in sentences(draft.description) if line_key(undated(statement(each))) in lines]
+def quoted_elsewhere(draft: SchemeDraft) -> Dict[str, set]:
+    """Sentences of the description with proof from pages other than the listing's own, and those pages. Each gets a citation, so
+    each is checked. Only an entry for this very sentence counts: a borrowed one could put a number behind words that nobody
+    compared."""
+    pages: Dict[str, set] = {}
+    for item in draft.evidence:
+        if not same_page(item.url, draft.link):
+            pages.setdefault(line_key(undated(statement(item.line))), set()).add(address_key(item.url))
+    found = {each: pages.get(line_key(undated(statement(each)))) for each in sentences(draft.description)}
+    return {sentence: urls for sentence, urls in found.items() if urls}
 
 
 def checked_sentences(draft: SchemeDraft) -> List[str]:

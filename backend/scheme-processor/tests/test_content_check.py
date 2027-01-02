@@ -797,7 +797,7 @@ def test_live_text_stays_when_the_agent_found_nothing(monkeypatch, value):
     """When its proof fails, the agent's text only says who to ask."""
     result, _ = run_research_changes(monkeypatch, found(eligibility=value, phone=None), STALE, phone="6123 4567")
     assert not {"eligibility", "phone"} & suggested(result).keys()
-    assert result["notes"] == ["Research found nothing for these, so the live text stays: eligibility, phone"]
+    assert result["notes"] == ["Research gave nothing better for these, so the live text stays: eligibility, phone"]
 
 
 def test_a_change_that_research_could_not_confirm_still_reaches_a_volunteer(monkeypatch):
@@ -810,8 +810,17 @@ def test_a_change_that_research_could_not_confirm_still_reaches_a_volunteer(monk
     ]
     assert result["notes"] == [
         "the fee is not confirmed",
-        "Research found nothing for these, so the live text stays: eligibility",
+        "Research gave nothing better for these, so the live text stays: eligibility",
     ]
+
+
+def test_a_field_that_lost_most_of_its_rules_never_replaces_the_live_one(monkeypatch):
+    """KDF's listing has four rules. In a trial, the proof of all but one failed, and the one that was left would have replaced them."""
+    outcome = found(eligibility="- One rule that is left", how_to_apply="Call them.")
+    outcome["research"]["mostly_removed"] = ["eligibility"]
+    for live, kept in (("- Four good rules", True), (None, False)):
+        result, _ = run_research_changes(monkeypatch, outcome, STALE, eligibility=live)
+        assert ("eligibility" not in suggested(result)) is kept and "how_to_apply" in suggested(result)
 
 
 def test_contact_that_the_agent_found_elsewhere_is_not_gone(monkeypatch):

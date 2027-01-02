@@ -534,7 +534,7 @@ async def research_changes(
         return None
 
     research, area, concerns = found["research"], found["planning_area"], _concerns(found["research"])
-    values = keep_live_rules(found["llm_fields"], scheme)
+    values = keep_live_rules(found["llm_fields"], scheme, research.get("mostly_removed") or [])
     text = found["link_text"] or scraped.get("content") or ""
     values |= await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
     values |= {"scheme": found["scheme_name"], "link": found["scheme_url"]}
@@ -575,7 +575,7 @@ async def research_changes(
     missing = [f for f in ("eligibility", "how_to_apply", *contact) if len(live) < 2 and scheme.get(f) and not values.get(f)]
     if missing and not contacts_gone:
         names = ", ".join(missing).replace("_", " ")
-        notes.append(f"Research found nothing for these, so the live text stays: {names}")
+        notes.append(f"Research gave nothing better for these, so the live text stays: {names}")
     return {
         "suggestions": suggestions,
         # The agent found it on another page, so it still works

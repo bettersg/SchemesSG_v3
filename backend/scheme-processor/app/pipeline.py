@@ -101,7 +101,7 @@ async def process_scheme(
         if db and target_scheme_id:
             live = db.collection("schemes").document(target_scheme_id).get().to_dict() or {}
         if research:
-            llm_fields = keep_live_rules(research["llm_fields"], live)
+            llm_fields = keep_live_rules(research["llm_fields"], live, research["research"].get("mostly_removed") or [])
             planning_area = research["planning_area"] or "No Location"
             # The first good image on the page is a guess, so it never competes with a logo that we have
             logo_url = research["logo_url"] or (None if live.get("image") else logo_url)

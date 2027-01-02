@@ -158,9 +158,12 @@ def test_the_card_asks_for_a_review_when_most_steps_were_removed():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**{**GOOD, "how_to_apply": "Step a here.\n\n1. Step b here.\n2. Lost a label?"}))
     run.unproven = {"Step a here.": "x", "Step b here.": "x"}
 
-    assert any("half or more of how to apply was removed" in item for item in research_result.result(run)["research"]["to_check"])
+    research = research_result.result(run)["research"]
+    assert any("half or more of how to apply was removed" in item for item in research["to_check"])
+    assert research["mostly_removed"] == ["how_to_apply"]  # so that an update keeps the live steps
     run.unproven = {"Step a here.": "x"}
-    assert not any("was removed" in item for item in research_result.result(run)["research"]["to_check"])
+    research = research_result.result(run)["research"]
+    assert not any("was removed" in item for item in research["to_check"]) and research["mostly_removed"] == []
 
 
 def test_an_address_with_a_stray_bracket_can_be_linked():
@@ -1910,6 +1913,26 @@ def test_a_fact_in_the_description_is_cited_after_its_sentence_also_from_a_child
 def test_a_sentence_of_the_description_without_its_own_proof_gets_no_number():
     values = research_result.result(described_run(lines=["Volunteers come every Saturday and stay for one hour."]))
     assert GUIDE not in values["llm_fields"]["llm_description"]
+
+
+def test_a_full_stop_in_a_name_does_not_end_the_sentence():
+    line = "Started by the Brothers of St. Gabriel in 1948."
+    run = described_run(f"{line} It helps seniors.", lines=[])
+    run.pages[GUIDE] = f"Befriending. {line}"
+    run.draft.evidence += [Evidence(line=line, quote=line, url=GUIDE, scope="organisation", source_name="History")]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert text == f'{line} [1]({GUIDE} "History") It helps seniors.'
+
+
+def test_a_sentence_from_many_pages_is_asked_about_and_never_loses_a_source():
+    line = "It has homes, visits, calls and trips."
+    run = described_run(f"{line} It helps seniors.", lines=[])
+    for word in ("homes", "visits", "calls", "trips"):
+        run.pages[f"{GUIDE}/{word}"] = f"Befriending. We have {word} for seniors."
+        run.draft.evidence += [Evidence(line=line, quote=f"We have {word} for seniors", url=f"{GUIDE}/{word}", scope="scheme", source_name=word)]
+    assert "(4 pages)" in research_checks.reminders(run)["description sources"]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert [word in text for word in ("/homes ", "/visits ", "/calls ", "/trips ")] == [True] * 4
 
 
 def test_cited_sentences_of_the_description_are_checked_like_rules():

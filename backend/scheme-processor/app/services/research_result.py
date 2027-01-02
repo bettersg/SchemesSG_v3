@@ -142,9 +142,11 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
+    mostly_removed = []
     for name in PROVEN_FIELDS:  # what is left can mislead, such as only the step for a lost label
         lost = [line for line in claims(getattr(draft, name)) if line in run.unproven]
         if 0 < len(claims(value[name])) <= len(lost):
+            mostly_removed.append(name)
             to_check.append(f"half or more of {name.replace('_', ' ')} was removed because its proof failed; the notes list the lines")
     if notice and not pause:
         why = "the second check says otherwise" if run.pause_agrees is False else "no opened page has that notice"
@@ -200,6 +202,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             "duplicate_name": (run.listed.get(value["duplicate_of"]) or {}).get("scheme"),
             "notes": " ".join(notes) or None,
             "to_check": to_check,
+            "mostly_removed": mostly_removed,
             "field_sources": sources,
             "citations": [{"number": number, "name": source.name, "url": source.url} for number, source in enumerate(order, 1)],
             "evidence": [item.model_dump() for item in draft.evidence],

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from app.clients.centres import Centre, left_out
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
-from app.services.citations import strip
+from app.services.citations import MOST_PER_LINE, strip
 from app.services.extraction import is_generic_email
 from app.services.fact_check import (
     ASK,
@@ -483,8 +483,14 @@ def reminders(run: Research) -> Dict[str, str]:
                 "this scheme to more_centres. For the others, say why in centres_left_out"
             )
         advice["documents"] = _unopened_pdfs(run)
-        others = [url for url in run.opened if not same_page(url, run.draft.link)]
-        if others and not quoted_elsewhere(run.draft):
+        others, quoted = [url for url in run.opened if not same_page(url, run.draft.link)], quoted_elsewhere(run.draft)
+        crowded = [f'"{sentence}" ({len(urls)} pages)' for sentence, urls in quoted.items() if len(urls) > MOST_PER_LINE]
+        if crowded:
+            advice["description sources"] = (
+                f"these sentences join facts from many pages: {'; '.join(crowded)}. Give each fact its own bullet or sentence, with "
+                "its own entry in evidence, so that readers can see which source is for what"
+            )
+        if others and not quoted:
             advice["description sources"] = (
                 f"no sentence of the description has an entry in evidence from a page other than {run.draft.link}. Add one for each "
                 "sentence with a fact from another page that you opened, such as a page of one service, a PDF or a news story, so that "

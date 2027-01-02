@@ -347,7 +347,9 @@ def missing_proof(
     return failed
 
 
-SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+SENTENCE_BREAK = re.compile(  # not after "St." in a name
+    r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bNo\.)\s+(?=[A-Z])"
+)
 
 
 def sentences(text: str) -> List[str]:
@@ -505,11 +507,11 @@ def keep_proven(text: str, failed: Dict[str, str], placeholder: str) -> str:
     )) if part)
 
 
-def keep_live_rules(fields: Dict[str, Any], live: Dict[str, Any]) -> Dict[str, Any]:
-    """The agent's fields, without a "Contact X to ask how to apply." where the live listing has text: the agent writes that
-    when it found no rule, and it must not replace one."""
+def keep_live_rules(fields: Dict[str, Any], live: Dict[str, Any], mostly_removed: List[str] = ()) -> Dict[str, Any]:
+    """The agent's fields, without what must not replace text of the live listing: a "Contact X to ask how to apply.", which the
+    agent writes when it found no rule, and a field that lost half or more of its lines because their proof failed."""
     return {
         name: value
         for name, value in fields.items()
-        if not (live.get(name) and isinstance(value, str) and ASK.search(value) and not claims(value))
+        if not (live.get(name) and isinstance(value, str) and (name in mostly_removed or ASK.search(value) and not claims(value)))
     }

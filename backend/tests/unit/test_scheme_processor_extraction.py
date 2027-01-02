@@ -132,7 +132,7 @@ def pipeline(llm, monkeypatch):
             setattr(stub, attr, type(attr, (Exception,), {}) if attr == "PageAttack" else lambda *a, **k: None)
         monkeypatch.setitem(sys.modules, name, stub)
     sys.modules["app.clients.onemap"].PLANNING_AREAS = {"BEDOK", "TAMPINES"}
-    sys.modules["app.services.fact_check"].keep_live_rules = lambda fields, _live: fields
+    sys.modules["app.services.fact_check"].keep_live_rules = lambda fields, *_: fields
     return importlib.import_module("app.pipeline")
 
 

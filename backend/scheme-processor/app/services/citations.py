@@ -29,7 +29,7 @@ from app.services.research_draft import FORM_CHARS, LINK, Research, address_key,
 
 # With or without the address: the model sometimes writes a bare [1]
 CITATION = re.compile(r'\s*\[\d{1,2}\](?:\(https?://[^\s)]+(?:\s+"[^"]*")?\)|(?!\())')
-MOST_PER_LINE = 3
+MOST_PER_LINE = 3  # in the description, more are asked about (research_checks.reminders), but never left out
 CITED_FIELDS = ("description", *PROVEN_FIELDS)  # in the order of the scheme page, which the numbers follow
 
 
@@ -66,7 +66,7 @@ def _supporting(line: str, evidence: list) -> list:
     return [item for item in evidence_for(line, evidence) if numbers_in(plain(item.line)) <= numbers_in(plain(line))]
 
 
-def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source]:
+def _sources(line: str, evidence: list, run: Research, link: str, most: int | None = MOST_PER_LINE) -> List[Source]:
     """Where a line comes from, other than the listing's own page."""
     found = {}
     # A joined quote can span two pages of a PDF. Every source comes before the second page of any.
@@ -79,7 +79,7 @@ def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source
         title = run.opened[item.url].title if item.url in run.opened else ""
         url = _safe(item.url) + (f"#page={number}" if number else "")
         found.setdefault(url, Source(url, _name(item.source_name, item.url, page, title, number)))
-    return list(found.values())[:MOST_PER_LINE]
+    return list(found.values())[:most]
 
 
 def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, str], List[Source], List[Source]]:
@@ -102,7 +102,7 @@ def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, st
         for line in text.splitlines():
             parts = SENTENCE_BREAK.split(line) if name == "description" else [line]
             found = [
-                _sources(statement(part), evidence, run, link)
+                _sources(statement(part), evidence, run, link, None if name == "description" else MOST_PER_LINE)
                 if claims(part) and (name != "description" or key(part) in described)
                 else []
                 for part in parts
