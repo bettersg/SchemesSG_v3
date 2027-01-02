@@ -24,6 +24,8 @@ export function streamResponse(events: unknown[]) {
  */
 export function stubChatEnvironment() {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // jsdom has no animations; the phone layout's tabs ask for them on a switch.
+  Element.prototype.getAnimations = () => [];
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn((query: string) => ({

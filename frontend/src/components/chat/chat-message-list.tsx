@@ -11,7 +11,8 @@ import { StreamStatusSteps } from "@/components/chat/stream-status-steps";
 import { SchemeUpdateNotice } from "@/components/chat/scheme-update-notice";
 import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
-import { givesOneEmergencyNumber } from "@/lib/emergency-numbers";
+import type { Rating, RatingSave } from "@/hooks/use-message-ratings";
+import { givesCrisisNumber, givesOneEmergencyNumber } from "@/lib/emergency-numbers";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
 import { useReducedMotion } from "framer-motion";
@@ -40,7 +41,8 @@ interface ChatMessageListProps {
   streamingBlocks: string[];
   statusSteps?: StatusStep[];
   isGenerating?: boolean;
-  onMsgRate?: (index: number, rating: "up" | "down") => void;
+  onThumb?: (index: number, thumb: Rating) => void;
+  ratingSave?: (index: number) => RatingSave | undefined;
   onNoticePress?: (e: PressEvent) => void;
 }
 
@@ -49,7 +51,8 @@ export default function ChatMessageList({
   streamingBlocks,
   statusSteps = [],
   isGenerating,
-  onMsgRate,
+  onThumb,
+  ratingSave,
   onNoticePress,
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -124,6 +127,10 @@ export default function ChatMessageList({
   const latestBotMessageIndex = messages.findLastIndex(
     (message) => message.type === "bot",
   );
+  // Someone in danger or distress shouldn't be asked to rate the help they were given.
+  const hasCrisisAnswer = messages.some(
+    (message) => message.type === "bot" && givesCrisisNumber(message.text),
+  );
 
   return (
     <ScrollShadow
@@ -184,7 +191,9 @@ export default function ChatMessageList({
                   variant="rating"
                   text={msg.text}
                   rating={msg.rating}
-                  onMsgRate={(rating) => onMsgRate?.(i, rating)}
+                  ask={i === latestBotMessageIndex && !hasCrisisAnswer}
+                  save={ratingSave?.(i)}
+                  onThumb={(thumb) => onThumb?.(i, thumb)}
                 />
               </MessageEntrance>
             </div>
