@@ -5,6 +5,11 @@ on:
     # 02:17 Asia/Singapore. Off the top of the hour to reduce runner delays.
     - cron: "17 18 * * *"
   workflow_dispatch:
+  # Pull requests into main only, which are releases and hotfixes. Other pull
+  # requests run Chromium alone, so without this a fault in Safari or Firefox
+  # first shows the night after a release.
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read

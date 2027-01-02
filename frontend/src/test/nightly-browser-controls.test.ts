@@ -28,7 +28,7 @@ describe("nightly browser controls", () => {
     expect(nightlyConfig.testIgnore).toBe("dev-smoke/**");
   });
 
-  it("runs only on a schedule or manual dispatch with bounded artifacts", () => {
+  it("runs on a schedule, by hand and on releases, with bounded artifacts", () => {
     const workflowPath = resolve(
       process.cwd(),
       "../.github/workflows/nightly-browser.yml",
@@ -37,7 +37,8 @@ describe("nightly browser controls", () => {
 
     expect(workflow).toMatch(/^  schedule:$/m);
     expect(workflow).toMatch(/^  workflow_dispatch:$/m);
-    expect(workflow).not.toMatch(/^  pull_request:$/m);
+    // Every pull request into main, so these can be required checks there.
+    expect(workflow).toMatch(/^  pull_request:\n    branches: \[main\]\n\n/m);
     expect(workflow).toContain("browser: [chromium, firefox, webkit]");
     expect(workflow).toContain("retention-days: 7");
     expect(workflow).not.toContain("secrets.");
