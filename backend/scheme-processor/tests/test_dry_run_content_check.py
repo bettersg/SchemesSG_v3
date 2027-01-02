@@ -90,8 +90,8 @@ def fake_ai(calls):
     return review
 
 
-async def fake_research(db, scheme_id, scheme, scraped, suggestions):
-    return {"suggestions": suggestions, "researched": True, "concerns": [], "notes": ["Check the fee"]}
+async def fake_research(db, scheme_id, scheme, scraped, stale, contacts_gone):
+    return {"suggestions": stale, "contacts_gone": contacts_gone, "concerns": [], "notes": ["Check the fee"]}
 
 
 def scheme_doc(pages=None):

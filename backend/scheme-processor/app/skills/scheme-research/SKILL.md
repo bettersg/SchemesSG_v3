@@ -192,4 +192,6 @@ tools add the numbers from the proof, don't write them. If you write the text yo
   is not a duplicate. A pause is not "ended". Fill in the fields even when you raise a concern.
 - **notes:** one to three short sentences on what the reviewer should know, such as conflicting facts, a changed name or link, a
   substitute logo, or a contact you couldn't find. Add "Not stated: ..." for the gaps. Empty if there is nothing to say.
-- For an update of a live listing, keep live values that are still right, and mention what you changed.
+- For an update of a live listing, start from the live text. Where its facts are still right and it follows these rules, keep
+  its wording, sentence by sentence. Change only what is wrong, missing, unclear or too thin. The reviewer compares old and
+  new line by line, so other words for the same facts cost them time. In notes, say what you changed.

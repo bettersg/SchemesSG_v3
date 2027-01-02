@@ -8,7 +8,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 import re
 from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
 from app.services.web_reader import visible_text
@@ -496,3 +496,13 @@ def keep_proven(text: str, failed: Dict[str, str], placeholder: str) -> str:
     return "\n\n".join(part for part in (EMERGENCY if EMERGENCY in result else "", placeholder, *(
         line for line in result.splitlines() if line.lower().startswith("enquir")
     )) if part)
+
+
+def keep_live_rules(fields: Dict[str, Any], live: Dict[str, Any]) -> Dict[str, Any]:
+    """The agent's fields, without a "Contact X to ask how to apply." where the live listing has text: the agent writes that
+    when it found no rule, and it must not replace one."""
+    return {
+        name: value
+        for name, value in fields.items()
+        if not (live.get(name) and isinstance(value, str) and ASK.search(value) and not claims(value))
+    }

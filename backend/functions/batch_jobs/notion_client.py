@@ -106,6 +106,10 @@ class NotionClient:
                 return users
             cursor = result["next_cursor"]
 
+    def emails_by_user(self) -> Dict[str, str]:
+        people = ((user["id"], (user.get("person") or {}).get("email")) for user in self.list_users())
+        return {user_id: email.lower() for user_id, email in people if email}
+
     def trash_page(self, page_id: str) -> dict:
         """Move a row to Notion's trash (restorable there for ~30 days)."""
         return self._call("PATCH", f"/pages/{page_id}", {"in_trash": True})

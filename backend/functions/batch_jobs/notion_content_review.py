@@ -1,20 +1,22 @@
 """
-Notion review queue for the monthly content check (issue #407).
+Notion review board: every change to a scheme is approved or rejected there (#407, #637).
 
-Two jobs, both plain Notion API calls (no Notion AI):
+A row is an Edit, a New scheme or a Retire request. Edits come from the monthly content check (``contentChecks``) and, like the
+other two, from submissions (``schemeEntries`` with ``review_status: pending``, see entry_review.py). The row's Check ID is the
+ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
 
 1. Hourly push (``push_pending``, run by ``scheduled_notion_content_review``): each record the
    monthly Cloud Run job flagged gets one row in the Notion review database. Fields the AI (or the
    contact check) says are out of date are pre-filled with the new value and tagged in "Changed by
    AI"; a ✏️ box per change in the row body shows the previous value and the source page, and a 🔎 box
-   says what the research agent couldn't confirm (the record's ``review_notes``). A scheme
-   already in the queue has its row refreshed, unless a volunteer has already set it to Approved or
-   Rejected. The scheme's field values at push time are saved on the record as ``pushed_values``.
+   says what the research agent couldn't confirm (the record's ``review_notes``). A new monthly check of a
+   scheme refreshes the row of the last one, unless a volunteer has already set it to Approved or
+   Rejected. A submission always has a row of its own. The scheme's field values at push time are saved on the record as ``pushed_values``.
 2. Hourly sweep (same scheduled function, after the push): rows set to Approved or Rejected are applied
    to Firestore, recorded on their ``contentChecks`` record, then moved to Notion's trash.
    - Approved: only fields that differ from ``pushed_values`` (changed by the AI or the volunteer) are
-     written, so anything else that changed the scheme since the push is kept. If Firestore also
-     changed such a field, the row's value still wins and a warning is logged. A column missing from
+     written, so anything else that changed the scheme since the push is kept. If someone else also
+     changed such a field, the row goes back to Pending once, with the value that is live now. A column missing from
      the row is skipped. Planning area stored as a list is saved back as a list. Records pushed
      before ``pushed_values`` existed compare against the scheme as it is now. Plus the new page hashes.
      A scheme with several centres has one line per centre in its Centres column, in the Slack form's
@@ -24,7 +26,8 @@ Two jobs, both plain Notion API calls (no Notion AI):
    - Rejected: only the new page hashes are saved, so the same change is not flagged again.
    - Both: last_scraped_update (the website's "Last updated") becomes the decision time, since a
      volunteer has confirmed the listing.
-   - Scheme retired, or replaced through a Slack update since the push: nothing is written.
+   - Scheme retired, or its link replaced since the push: nothing is written.
+   - Submissions are saved by new_scheme/approval_handler.py, as their cards in Slack were.
    A row whose Firestore write fails stays in Notion and is retried next hour.
    - Record already decided (an earlier run wrote it but the row was not trashed): nothing is written
      again; the row is just trashed.
@@ -39,9 +42,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from fb_manager.firebaseManager import get_firestore_client
+from firebase_admin import firestore
 from firebase_functions import options, scheduler_fn
 from loguru import logger
-from new_scheme.approval_handler import renumber_citations
+from new_scheme.approval_handler import approve_entry, reject_entry, renumber_citations, retire_entry
 from new_scheme.centres import (
     NO_AREA,
     Centre,
@@ -57,6 +61,17 @@ from new_scheme.taxonomy import translate_legacy
 from utils.catalog_filtering import as_datetime
 from utils.runtime_secrets import RUNTIME_SECRETS
 
+from batch_jobs.entry_review import (
+    EDIT,
+    ENTRIES,
+    NEW,
+    RETIRE,
+    draft_changes,
+    draft_scheme,
+    entry_kind,
+    entry_notes,
+    target_id,
+)
 from batch_jobs.notion_client import NotionClient, decode_row, encode_properties, rich_text
 
 
@@ -64,8 +79,8 @@ SCHEMES = "schemes"
 CHECKS = "contentChecks"
 CONTENT_TEXTS = "schemeContent"
 RETIRED_STATUS = "retired"
-# Decided records are kept this long (Firestore TTL on expires_at); pending ones never expire.
-DECIDED_RETENTION = timedelta(days=183)
+# Skipped records are kept this long (Firestore TTL on expires_at). Decided ones stay: the review leaderboard counts them.
+SKIPPED_RETENTION = timedelta(days=183)
 
 STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED = "Pending", "Approved", "Rejected"
 
@@ -126,6 +141,7 @@ COLUMN_TYPES = {
     FIELD_TO_COLUMN["link"]: "url",
     FIELD_TO_COLUMN["image"]: "files",  # shows the picture, not just its address
     "Status": "select",
+    "Type": "select",
     "Changed by AI": "multi_select",
     "Last updated": "date",
     "Scheme ID": "rich_text",
@@ -145,6 +161,14 @@ LIST_FIELDS = tuple(ALLOWED_OPTIONS)
 
 class SendBack(ValueError):
     """An Approved row that the volunteer has to fix first. The message says how."""
+
+    again = " Then set Status to Approved again."
+
+
+class CannotSave(SendBack):
+    """An Approved row that can only be rejected."""
+
+    again = " Set Status to Rejected to remove this row."
 
 
 def notion_option(tag: str) -> str:
@@ -309,6 +333,7 @@ def row_properties(
     scheme: Dict[str, Any],
     changes: Dict[str, Dict[str, Any]],
     diff: Optional[str] = None,
+    kind: str = EDIT,
 ) -> Dict[str, Any]:
     """Plain row values: every field pre-filled, changed fields holding the new value.
     "Last updated" is when the listing was last saved (the website's "Last updated"), so the
@@ -327,6 +352,7 @@ def row_properties(
     values.update(
         {
             "Status": STATUS_PENDING,
+            "Type": kind,
             "Changed by AI": [FIELD_LABELS[field] for field in FIELD_COLUMNS.values() if field in changes],
             "Last updated": listed.date().isoformat() if listed else None,
             "Scheme ID": scheme_id,
@@ -346,11 +372,31 @@ def _box(emoji: str, color: str, text: List[dict]) -> dict:
     return {"type": "callout", "callout": {"icon": icon, "color": f"{color}_background", "rich_text": text}}
 
 
+INTRO = {
+    EDIT: (
+        "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
+        "the old value, copy it back into the field. Fix any other field you notice. New in the box "
+        "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
+        "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it was)."
+    ),
+    NEW: (
+        "This scheme is not on SchemesSG yet. The fields hold the AI's draft: check them against the link and "
+        "the numbered sources, and fix what is wrong. Then set Status to Approved (adds the scheme to "
+        "SchemesSG) or Rejected (it is not added)."
+    ),
+    RETIRE: (
+        "Someone asked to retire this scheme. Set Status to Approved to take it off SchemesSG and out of search "
+        "for good, or to Rejected to keep it. The fields show the live listing, and changes to them are not saved."
+    ),
+}
+
+
 def review_blocks(
     scheme: Dict[str, Any],
     changes: Dict[str, Dict[str, Any]],
     contact_check: List[Dict[str, Any]],
     review_notes: List[str],
+    kind: str = EDIT,
 ) -> List[dict]:
     """Row body: a how-to note, what to check before approving, a note for contacts gone from the site
     that are not in the phone/email fields, then one ✏️ box per changed field (new value, old value, the AI's quote
@@ -360,17 +406,15 @@ def review_blocks(
             "ℹ️",
             "gray",
             rich_text(
-                "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
-                "the old value, copy it back into the field. Fix any other field you notice. New in the box "
-                "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
-                "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
-                "was). Text in this section is not saved. Only edit the values: don't rename, add or "
+                INTRO[kind] + " Text in this section is not saved. Only edit the values: don't rename, add or "
                 "delete columns. If Centres is filled in, write each centre on its own line as "
                 "address | phone | email, and delete the line of a centre that closed. To add a second "
                 "centre to a scheme that has one, list both there. To change the logo, add the link of "
                 "another image to Logo."
             ),
         )
+        if kind != RETIRE
+        else _box("🛑", "red", rich_text(INTRO[RETIRE]))
     ]
     if review_notes:
         listed = "\n".join(f"- {note}" for note in review_notes)
@@ -415,18 +459,32 @@ def review_blocks(
     return blocks
 
 
-def existing_rows(notion: NotionClient, data_source: str) -> Dict[str, Dict[str, Any]]:
-    """Scheme ID -> {page_id, status, check_id} for every row in the review database."""
-    rows = {}
+def existing_rows(notion: NotionClient, data_source: str) -> List[Dict[str, Any]]:
+    """{page_id, status, check_id, scheme_id} for every row on the review board."""
+    rows = []
     for page in notion.query_all(data_source):
         values = decode_row(page)
-        if values.get("Scheme ID"):
-            rows[values["Scheme ID"]] = {
+        rows.append(
+            {
                 "page_id": page["id"],
                 "status": values.get("Status"),
                 "check_id": values.get("Check ID"),
+                "scheme_id": values.get("Scheme ID"),
             }
+        )
     return rows
+
+
+def row_of(db, rows: List[Dict[str, Any]], scheme_id: str, record_id: str, is_entry: bool) -> Optional[Dict[str, Any]]:
+    """The row to refresh: this record's own after a push that failed halfway, or the last monthly check's. A submission's row
+    is never replaced by another record."""
+    for row in rows:
+        if row["check_id"] == record_id:
+            return row
+        if not is_entry and row["scheme_id"] == scheme_id:
+            if not (row["check_id"] and db.collection(ENTRIES).document(row["check_id"]).get().exists):
+                return row
+    return None
 
 
 def sync_tag_options(notion: NotionClient, data_source: str) -> None:
@@ -437,19 +495,21 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
         for field, tags in TAG_OPTIONS.items()
     }
     properties[DIFF_COLUMN] = {"rich_text": {}}
+    properties["Type"] = {"select": {"options": [{"name": kind} for kind in (EDIT, NEW, RETIRE)]}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
     properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
     notion.update_data_source(data_source, properties)
 
 
 def push_flagged(
-    check_ids: List[str],
+    check_ids: Sequence[str],
     db=None,
     notion: Optional[NotionClient] = None,
     cfg: Optional[Dict[str, str]] = None,
     now: Optional[datetime] = None,
+    entry_ids: Sequence[str] = (),
 ) -> Dict[str, Any]:
-    """Put each flagged scheme's contentChecks record into the Notion review queue."""
+    """Put each flagged scheme's contentChecks record, and each submission, on the Notion review board."""
     cfg = cfg or notion_config()
     if not cfg:
         logger.info("Notion review push skipped: NOTION_* not set")
@@ -464,30 +524,39 @@ def push_flagged(
     except Exception as e:
         logger.error(f"Notion tag dropdown sync failed (push continues): {e}")
     rows = existing_rows(notion, cfg["data_source"])
-    for check_id in check_ids:
+    for collection, record_id in [*((CHECKS, i) for i in check_ids), *((ENTRIES, i) for i in entry_ids)]:
         try:
-            record = db.collection(CHECKS).document(check_id).get().to_dict()
+            is_entry = collection == ENTRIES
+            record = db.collection(collection).document(record_id).get().to_dict()
             if not record:
-                raise ValueError(f"contentChecks/{check_id} not found")
-            scheme_id = record["scheme_id"]
-            scheme = db.collection(SCHEMES).document(scheme_id).get().to_dict() or {}
+                raise ValueError(f"{collection}/{record_id} not found")
+            kind = entry_kind(record) if is_entry else EDIT
+            scheme_id = target_id(record) if is_entry else record["scheme_id"]
+            scheme = (db.collection(SCHEMES).document(scheme_id).get().to_dict() or {}) if scheme_id else {}
             # Taken before translation, so translated or dropped tags count as changed on approval.
-            pushed_values = field_snapshot(scheme)
+            pushed_values = field_snapshot(scheme) if scheme else {}
+            if is_entry:
+                record = {**record, **entry_record(db, record, scheme)}
+            if kind == NEW:
+                scheme = draft_scheme(record, {})
             # Old-vocabulary tags shown in today's terms (some move field); approving saves them that way.
             scheme.update(translate_legacy({field: _as_list(scheme.get(field)) for field in LIST_FIELDS}))
             changes = suggested_changes(scheme, record)
             diff = record.get("diff") if record.get("diff") is not None else record.get("text_diff")
+            notes = list(record.get("review_notes") or [])
+            row = row_of(db, rows, scheme_id, record_id, is_entry)
+            for other in rows:
+                if scheme_id and other["scheme_id"] == scheme_id and other is not row:
+                    link = f"https://app.notion.com/p/{other['page_id'].replace('-', '')}"
+                    notes.append(f"Another row is about this scheme too. Read both before you approve one: {link}")
             props = encode_properties(
-                row_properties(scheme_id, check_id, scheme, changes, diff=diff),
+                row_properties(scheme_id, record_id, scheme, changes, diff=diff, kind=kind),
                 COLUMN_TYPES,
             )
-            blocks = review_blocks(
-                scheme, changes, record.get("contact_check") or [], record.get("review_notes") or []
-            )
-            row = rows.get(scheme_id)
+            blocks = review_blocks(scheme, changes, record.get("contact_check") or [], notes, kind=kind)
             if row and row["status"] in (STATUS_APPROVED, STATUS_REJECTED):
                 # The hourly sweep is about to apply the verdict; the next monthly check catches anything newer.
-                logger.warning(f"Notion row for {scheme_id} is {row['status']}; not refreshed with check {check_id}")
+                logger.warning(f"Notion row for {scheme_id} is {row['status']}; not refreshed with {record_id}")
                 counts["skipped_decided"] += 1
                 continue
             batch = db.batch()
@@ -495,25 +564,38 @@ def push_flagged(
                 notion.update_page(row["page_id"], props)
                 notion.replace_children(row["page_id"], blocks)
                 page_id = row["page_id"]
-                if row.get("check_id") and row["check_id"] != check_id:
+                if row.get("check_id") and row["check_id"] != record_id:
                     # The volunteer only ever sees the newest check, so the one it replaces is deleted.
                     batch.delete(db.collection(CHECKS).document(row["check_id"]))
                 counts["updated"] += 1
+                rows.remove(row)
             else:
                 page_id = notion.create_page(cfg["data_source"], props, blocks)["id"]
                 counts["created"] += 1
             batch.update(
-                db.collection(CHECKS).document(check_id),
+                db.collection(collection).document(record_id),
                 {"notion_page_id": page_id, "pushed_at": now, "pushed_values": pushed_values},
             )
             batch.commit()
-            rows[scheme_id] = {"page_id": page_id, "status": STATUS_PENDING, "check_id": check_id}
+            rows.append({"page_id": page_id, "status": STATUS_PENDING, "check_id": record_id, "scheme_id": scheme_id})
         except Exception as e:
-            logger.error(f"Notion review push failed for check {check_id}: {e}")
+            logger.error(f"Notion review push failed for {collection}/{record_id}: {e}")
             counts["failed"] += 1
 
     logger.info(f"Notion review push: {counts}")
     return counts
+
+
+def entry_record(db, entry: Dict[str, Any], scheme: Dict[str, Any]) -> Dict[str, Any]:
+    """What a submission's row shows, under the names that a contentChecks record has."""
+    kind, other = entry_kind(entry), entry.get("mergedInto")
+    if kind != NEW and not scheme:
+        raise ValueError(f"scheme {target_id(entry)!r} not found")
+    merge_target = db.collection(SCHEMES).document(other).get().to_dict() if other else None
+    return {
+        "suggestions": draft_changes(entry, scheme) if kind == EDIT else [],
+        "review_notes": entry_notes(entry, merge_target),
+    }
 
 
 #### Hourly sweep
@@ -557,7 +639,7 @@ def approved_update(
     pushed before it existed) the row is compared with the scheme as it is now.
 
     - A column missing from the row is skipped, never blanked.
-    - If Firestore also changed the field since the push, the row's value wins (logged).
+    - If Firestore also changed the field since the push, the row's value wins: see ``checked_update``.
     - Tag fields keep only allowed options (older tags no longer on the list are dropped).
     - A new address brings its planning area, unless the volunteer typed one.
     - Planning area stored as a list is saved as a list (the row's text split on commas).
@@ -589,10 +671,6 @@ def approved_update(
                     f"{column} was changed, but this scheme has several centres. Make that change in Centres."
                 )
             continue
-        if pushed_values is not None and _stored_form(field, current[field]) != _stored_form(
-            field, pushed_values.get(field)
-        ):
-            logger.warning(f"Notion review {scheme_id}: {field} changed in Firestore since the push; row value saved")
         update[field] = new
     if update.get("address") and update.get("planning_area") in (None, *(each.area for each in suggested)):
         # Nobody typed an area, so it follows the address. Otherwise the scheme stays listed in its old town.
@@ -616,11 +694,32 @@ def approved_update(
     return update
 
 
+def checked_update(ref, record: Dict[str, Any], values: Dict[str, Any], scheme: Dict[str, Any], suggested: Sequence[Centre]):
+    """``approved_update``, but a field that someone else changed since the push goes back to the volunteer once: another row
+    about the same scheme, or a correction. What is live now then counts as seen, so approving again saves the row."""
+    pushed = record.get("pushed_values")
+    update = approved_update(values, scheme, pushed, suggested)
+    if not pushed:
+        return update
+    live = field_snapshot(scheme)
+    unseen = [
+        field
+        for field in FIELD_COLUMNS.values()
+        if field in update
+        and _stored_form(field, live[field]) != _stored_form(field, pushed.get(field))
+        and _stored_form(field, live[field]) != _stored_form(field, update[field])
+    ]
+    if unseen:
+        ref.update({"pushed_values": {**pushed, **{field: live[field] for field in unseen}}})
+        now = "\n".join(f"- {FIELD_LABELS[field]}: {_as_text(live[field])[:1500] or '(empty)'}" for field in unseen)
+        raise SendBack(f"Someone changed this scheme after this row was made. It now says:\n{now}\nFix the row if you need to.")
+    return update
+
+
 def replaced_since_push(scheme: Dict[str, Any], record: Dict[str, Any]) -> bool:
-    """True when a Slack update-in-place (dead-link replacement) was approved after the push:
-    the volunteer reviewed the old site."""
-    approved_at, pushed_at = as_datetime(scheme.get("approved_at")), as_datetime(record.get("pushed_at"))
-    return bool(approved_at and pushed_at and approved_at > pushed_at)
+    """True when the scheme's link changed after the push, so the volunteer reviewed the old site."""
+    pushed = record.get("pushed_values") or {}
+    return "link" in pushed and scheme.get("link") != pushed["link"]
 
 
 def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple[str, Optional[str]]:
@@ -628,12 +727,18 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
     so the row stays in Notion for the next run. A record no longer pending was already applied by an
     earlier run whose trash step failed, so it is left as it is ("already_applied")."""
     check_id, scheme_id, status = values.get("Check ID"), values.get("Scheme ID"), values.get("Status")
-    if not check_id or not scheme_id:
-        raise ValueError("row has no Check ID or Scheme ID")
+    if not check_id:
+        raise ValueError("row has no Check ID")
     check_ref = db.collection(CHECKS).document(check_id)
     record = check_ref.get().to_dict()
     if not record:
-        raise ValueError(f"contentChecks/{check_id} not found")
+        # Not by the Type column, which a volunteer can change
+        entry_ref = db.collection(ENTRIES).document(check_id)
+        if entry := entry_ref.get().to_dict():
+            return apply_entry(db, entry_ref, entry, values, reviewer)
+        raise ValueError(f"{check_id} is not in {CHECKS} or {ENTRIES}")
+    if not scheme_id:
+        raise ValueError("row has no Scheme ID")
     if record.get("status") != STATUS_PENDING.lower():
         return "already_applied", f"already {record.get('status')}"
     scheme_ref = db.collection(SCHEMES).document(scheme_id)
@@ -644,39 +749,69 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
     elif scheme.get("status") == RETIRED_STATUS:
         outcome, detail = "skipped", "scheme retired"
     elif replaced_since_push(scheme, record):
-        outcome, detail = "skipped", "scheme replaced in Slack after the push"
+        outcome, detail = "skipped", "the scheme's link was replaced after the push"
     else:
         outcome, detail = ("approved", None) if status == STATUS_APPROVED else ("rejected", None)
 
-    decision = {
-        "status": outcome,
-        "decided_at": now,
-        "decided_by": reviewer,
-        "expires_at": now + DECIDED_RETENTION,
-    }
-    if detail:
-        decision["skip_reason"] = detail
+    decision = {"status": outcome, "decided_at": now, "decided_by": reviewer}
     if outcome == "skipped":
-        check_ref.update(decision)
+        check_ref.update({**decision, "skip_reason": detail, "expires_at": now + SKIPPED_RETENTION})
         return outcome, detail
 
     # Approved or Rejected, a volunteer has confirmed the listing, so the website's "Last updated"
-    # (last_scraped_update, as a Slack approval sets it) becomes the decision time.
+    # (last_scraped_update, as an approved submission sets it) becomes the decision time.
     scheme_update: Dict[str, Any] = {
         "content_pages": record.get("new_pages") or scheme.get("content_pages") or [],
         "last_scraped_update": now,
     }
     if outcome == "approved":
-        scheme_update.update(approved_update(values, scheme, record.get("pushed_values"), suggested_centres(record)))
+        scheme_update.update(checked_update(check_ref, record, values, scheme, suggested_centres(record)))
     batch = db.batch()
     batch.update(scheme_ref, scheme_update)
-    batch.update(check_ref, decision)
+    batch.update(check_ref, {**decision, "new_snapshot": firestore.DELETE_FIELD})  # up to 900 KB, and saved below
     if record.get("new_snapshot"):
         snapshot = dict(record["new_snapshot"])
         snapshot["updated_at"] = now
         batch.set(db.collection(CONTENT_TEXTS).document(scheme_id), snapshot)
     batch.commit()
     return outcome, detail
+
+
+def apply_entry(db, ref, entry: Dict[str, Any], values: Dict[str, Any], reviewer: str) -> Tuple[str, Optional[str]]:
+    """Save the decision on a submission."""
+    if entry.get("Status") in ("approved", "rejected"):
+        return "already_applied", f"already {entry['Status']}"
+    if values.get("Status") == STATUS_REJECTED:
+        reject_entry(db, ref.id, reviewer)
+        return "rejected", None
+    kind, scheme_id = entry_kind(entry), target_id(entry)
+    if kind == RETIRE:
+        try:
+            retire_entry(db, ref.id, reviewer)
+        except ValueError as e:
+            raise CannotSave(f"{e}.") from e
+        return "approved", None
+    scheme = (db.collection(SCHEMES).document(scheme_id).get().to_dict() or {}) if scheme_id else {}
+    if kind == EDIT and (not scheme or scheme.get("status") == RETIRED_STATUS):
+        raise CannotSave("This scheme is no longer on SchemesSG.")
+    update = checked_update(ref, entry, values, scheme, scheme_centres(draft_scheme(entry, scheme)))
+    empty = {field: [] if field in LIST_FIELDS else "" for field in field_snapshot({}) if field != "centres"}
+    reviewed = {**empty, **{f: v for f, v in field_snapshot(scheme).items() if f in empty and v is not None}, **update}
+    if not (reviewed["scheme"] and reviewed["link"]):
+        raise SendBack("A new scheme needs a name and a link.")
+    reviewed.pop("description", None)  # a copy of llm_description, which approve_entry makes
+    for field, form_name in (("scheme", "scheme_name"), ("link", "scheme_url"), ("image", "image_url")):
+        reviewed[form_name] = reviewed.pop(field)
+    approve_entry(db, ref.id, entry, reviewed, reviewer, changed=update.keys())
+    return "approved", None
+
+
+def reviewer_of(page: dict, emails: Dict[str, str]) -> str:
+    """Who decided a row, as the review leaderboard counts them: an email, or a Notion user ID when Notion gives none. The
+    person in Reviewer, or else whoever edited the row last."""
+    people = (page.get("properties", {}).get("Reviewer") or {}).get("people") or [page.get("last_edited_by") or {}]
+    user_id = people[0].get("id", "")
+    return emails.get(user_id, user_id)
 
 
 def sweep_decided(
@@ -696,9 +831,11 @@ def sweep_decided(
     counts = {"approved": 0, "rejected": 0, "skipped": 0, "already_applied": 0, "failed": 0}
 
     decided = {"or": [{"property": "Status", "select": {"equals": s}} for s in (STATUS_APPROVED, STATUS_REJECTED)]}
-    for page in notion.query_all(cfg["data_source"], filter=decided):
+    pages = notion.query_all(cfg["data_source"], filter=decided)
+    emails = notion.emails_by_user() if pages else {}
+    for page in pages:
         values = decode_row(page)
-        reviewer = ", ".join(values.get("Reviewer") or []) or (page.get("last_edited_by") or {}).get("id", "")
+        reviewer = reviewer_of(page, emails)
         try:
             outcome, detail = apply_row(db, values, reviewer, now)
             notion.trash_page(page["id"])
@@ -710,7 +847,7 @@ def sweep_decided(
             try:
                 # Status first: if it fails, the next run sends the row back again, without a second box
                 notion.update_page(page["id"], encode_properties({"Status": STATUS_PENDING}, COLUMN_TYPES))
-                text = rich_text(f"Not saved. {e} Then set Status to Approved again.")
+                text = rich_text(f"Not saved. {e}{e.again}")
                 notion.add_first(page["id"], [_box("⛔", "red", text)])
             except Exception as error:
                 logger.error(f"Notion review could not send back row {page.get('id')}: {error}")
@@ -728,7 +865,7 @@ def push_pending(
     cfg: Optional[Dict[str, str]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    """Find any pending contentChecks records without a Notion page and push them."""
+    """Find the contentChecks records and submissions that wait for a review and have no row yet, and push them."""
     cfg = cfg or notion_config()
     if not cfg:
         logger.info("Notion review push skipped: NOTION_* not set")
@@ -736,17 +873,20 @@ def push_pending(
     db = db or get_firestore_client()
     now = now or datetime.now(timezone.utc)
 
-    unpushed_check_ids = [
-        doc.id
-        # Firestore matches case-sensitively, and the monthly job saves "pending" in lowercase.
-        for doc in db.collection(CHECKS).where("status", "==", STATUS_PENDING.lower()).stream()
-        if not (doc.to_dict() or {}).get("notion_page_id")
-    ]
-    if not unpushed_check_ids:
+    def waiting(collection: str, field: str) -> List[str]:
+        return [
+            doc.id
+            # Firestore matches case-sensitively, and both are saved as "pending" in lowercase.
+            for doc in db.collection(collection).where(field, "==", STATUS_PENDING.lower()).stream()
+            if not (doc.to_dict() or {}).get("notion_page_id")
+        ]
+
+    check_ids, entry_ids = waiting(CHECKS, "status"), waiting(ENTRIES, "review_status")
+    if not check_ids and not entry_ids:
         return {"created": 0, "updated": 0, "skipped_decided": 0, "failed": 0}
 
-    logger.info(f"Pushing {len(unpushed_check_ids)} pending checks to Notion...")
-    return push_flagged(unpushed_check_ids, db=db, notion=notion, cfg=cfg, now=now)
+    logger.info(f"Pushing {len(check_ids)} checks and {len(entry_ids)} submissions to Notion...")
+    return push_flagged(check_ids, db=db, notion=notion, cfg=cfg, now=now, entry_ids=entry_ids)
 
 
 @scheduler_fn.on_schedule(
@@ -767,7 +907,7 @@ def push_pending(
     ],
 )
 def scheduled_notion_content_review(event: scheduler_fn.ScheduledEvent) -> None:
-    """Sync pending checks to Notion, then apply volunteer verdicts from the Notion review queue."""
+    """Put what waits for a review on the Notion board, then apply volunteer verdicts from the Notion review queue."""
     logger.info(f"Notion content review sweep triggered at {event.schedule_time}")
     push_pending()
     sweep_decided()
