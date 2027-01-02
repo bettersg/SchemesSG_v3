@@ -559,8 +559,11 @@ async def research_changes(
 
     research, area, concerns = found["research"], found["planning_area"], _concerns(found["research"])
     values = keep_live_rules(found["llm_fields"], scheme, research.get("mostly_removed") or [])
-    text = found["link_text"] or scraped.get("content") or ""
-    values |= await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
+    # The tagger picks afresh every time, and often replaces a good tag with a vaguer one
+    if untagged := {field for field in taxonomy.FIELDS if field in picked or not scheme.get(field)}:
+        text = found["link_text"] or scraped.get("content") or ""
+        tags = await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
+        values |= {field: tag for field, tag in tags.items() if field in untagged}
     values |= {"scheme": found["scheme_name"], "link": found["scheme_url"]}
     if not scheme.get("image") and (found["logo_url"] or "").startswith("https://"):
         values["image"] = found["logo_url"]

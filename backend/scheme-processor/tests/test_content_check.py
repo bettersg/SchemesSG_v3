@@ -824,6 +824,17 @@ def test_agent_is_told_what_changed_and_gives_every_field(monkeypatch):
     assert by_field["summary"]["quote"] is None
 
 
+def test_tags_change_only_when_they_are_out_of_date_or_missing(monkeypatch):
+    """In the trial, "Financial assistance for daily living expenses" became "Financial assistance (general)"."""
+    live = {"who_is_it_for": ["Seniors"], "what_it_gives": ["Food support"], "scheme_type": ["Food Support"]}
+    tags = {"who_is_it_for": ["Adults"], "what_it_gives": ["Casework"], "scheme_type": ["Healthcare"]}
+    result, given = run_research_changes(monkeypatch, found(summary="x"), STALE, tags=tags, **live)
+    assert not tags.keys() & suggested(result).keys() and "tagged" not in given
+    stale_tags = {**STALE, "field": "who_is_it_for", "new_value": ["Adults"]}
+    result, _ = run_research_changes(monkeypatch, found(summary="x"), stale_tags, tags=tags, **{**live, "scheme_type": None})
+    assert {f: v for f, v in suggested(result).items() if f in tags} == {"who_is_it_for": ["Adults"], "scheme_type": ["Healthcare"]}
+
+
 def test_source_is_the_agents_when_the_quick_check_did_not_pick_the_field(monkeypatch):
     outcome = found(how_to_apply="Call them.")
     outcome["research"]["field_sources"] = {"how_to_apply": "https://example.org/faq"}
