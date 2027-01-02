@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FeedbackPrompt from "./feedback-prompt";
+import { useMessageRatings, type Rating } from "@/hooks/use-message-ratings";
+import { fetchWithAuth } from "@/lib/api";
+import type { Message } from "@/types/chat";
 import { I18nWrapper } from "@/test/i18n-wrapper";
 
 const originalClipboard = Object.getOwnPropertyDescriptor(
@@ -19,28 +22,36 @@ afterEach(() => {
   }
 });
 
-/** The row with a parent that keeps the rating once it saves, as the chat page does. */
+vi.mock("@/lib/api", () => ({ fetchWithAuth: vi.fn() }));
+
+/** The row with the chat's real way of saving. Each save waits for finishSaving. */
 function renderRating({
-  rating: initialRating,
+  rating,
   ask = true,
-}: { rating?: "up" | "down"; ask?: boolean } = {}) {
+}: { rating?: Rating; ask?: boolean } = {}) {
   let settle: (saved: boolean) => void = () => {};
-  const onMsgRate = vi.fn<(rating: "up" | "down" | null) => void>();
+  const onSave = vi.fn<(rating: Rating | null) => void>();
+  vi.mocked(fetchWithAuth).mockImplementation(async (_url, options) => {
+    onSave(JSON.parse(String(options?.body)).rating);
+    return new Promise((resolve) => {
+      settle = (saved) => resolve(new Response(null, { status: saved ? 200 : 500 }));
+    });
+  });
 
   function Row() {
-    const [rating, setRating] = useState(initialRating);
+    const [messages, setMessages] = useState<Message[]>([
+      { type: "bot", text: "A useful answer", rating },
+    ]);
+    const { tapThumb, ratingSave } = useMessageRatings(messages, setMessages, "session-1");
+    const [message] = messages;
     return (
       <FeedbackPrompt
         variant="rating"
-        text="A useful answer"
-        rating={rating}
+        text={message.text}
+        rating={message.type === "bot" ? message.rating : undefined}
         ask={ask}
-        onMsgRate={async (next) => {
-          onMsgRate(next);
-          const saved = await new Promise<boolean>((resolve) => (settle = resolve));
-          if (saved) setRating(next ?? undefined);
-          return saved;
-        }}
+        save={ratingSave(0)}
+        onThumb={(thumb) => tapThumb(0, thumb)}
       />
     );
   }
@@ -50,7 +61,15 @@ function renderRating({
       <Row />
     </I18nWrapper>,
   );
-  return { onMsgRate, finishSaving: (saved: boolean) => act(async () => settle(saved)) };
+  return {
+    onSave,
+    finishSaving: (saved: boolean) => act(async () => settle(saved)),
+    /** The reply is in, but the page hasn't redrawn yet. */
+    replyWithoutRedraw: async () => {
+      settle(true);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    },
+  };
 }
 
 const pressed = () =>
@@ -85,10 +104,10 @@ describe("FeedbackPrompt", () => {
     });
 
     it("shows the rating at once, and says thank you only when it has saved", async () => {
-      const { onMsgRate, finishSaving } = renderRating();
+      const { onSave, finishSaving } = renderRating();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
-      expect(onMsgRate).toHaveBeenLastCalledWith("up");
+      expect(onSave).toHaveBeenLastCalledWith("up");
       expect(pressed()).toEqual(["Helpful"]);
       expect(screen.queryByText("Thank you.")).toBeNull();
 
@@ -98,35 +117,47 @@ describe("FeedbackPrompt", () => {
     });
 
     it("sends a double tap once", async () => {
-      const { onMsgRate, finishSaving } = renderRating();
+      const { onSave, finishSaving } = renderRating();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(true);
-      expect(onMsgRate.mock.calls).toEqual([["up"]]);
+      expect(onSave.mock.calls).toEqual([["up"]]);
       expect(pressed()).toEqual(["Helpful"]);
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(true);
-      expect(onMsgRate.mock.calls).toEqual([["up"], [null]]);
+      expect(onSave.mock.calls).toEqual([["up"], [null]]);
       expect(pressed()).toEqual([]);
     });
 
     it("saves a correction made while the first tap is saving, after it", async () => {
-      const { onMsgRate, finishSaving } = renderRating();
+      const { onSave, finishSaving } = renderRating();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
       expect(pressed()).toEqual(["Not helpful"]);
-      expect(onMsgRate.mock.calls).toEqual([["up"]]);
+      expect(onSave.mock.calls).toEqual([["up"]]);
 
       await finishSaving(true);
-      expect(onMsgRate.mock.calls).toEqual([["up"], ["down"]]);
+      expect(onSave.mock.calls).toEqual([["up"], ["down"]]);
       expect(pressed()).toEqual(["Not helpful"]);
       expect(screen.queryByText("Thank you.")).toBeNull();
 
       await finishSaving(true);
+      expect(pressed()).toEqual(["Not helpful"]);
+      expect(screen.getByText("Thank you.")).toBeVisible();
+    });
+
+    it("saves a tap that lands just as the save before it ends", async () => {
+      const { onSave, finishSaving, replyWithoutRedraw } = renderRating();
+
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      await replyWithoutRedraw();
+      fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
+      await finishSaving(true);
+      expect(onSave.mock.calls).toEqual([["up"], ["down"]]);
       expect(pressed()).toEqual(["Not helpful"]);
       expect(screen.getByText("Thank you.")).toBeVisible();
     });
@@ -143,11 +174,11 @@ describe("FeedbackPrompt", () => {
     });
 
     it("removes the rating with the same thumb, and asks again", async () => {
-      const { onMsgRate, finishSaving } = renderRating({ rating: "down" });
+      const { onSave, finishSaving } = renderRating({ rating: "down" });
       expect(screen.getByText("Thank you.")).toBeVisible();
 
       fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
-      expect(onMsgRate).toHaveBeenLastCalledWith(null);
+      expect(onSave).toHaveBeenLastCalledWith(null);
 
       await finishSaving(true);
       expect(pressed()).toEqual([]);

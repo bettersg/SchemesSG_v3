@@ -29,5 +29,5 @@ export function givesOneEmergencyNumber(answer: string): boolean {
 
 /** Whether an answer, in any language, gives 999, 995 or a crisis helpline: SOS, National Mindline or the anti-violence one. */
 export function givesCrisisNumber(answer: string): boolean {
-  return numbersGiven(answer, "999|995|1767|1771|1800[- ]?777[- ]?0000").size > 0;
+  return numbersGiven(answer, "999|995|1-?767|1-?771|1800[- ]?777[- ]?0000").size > 0;
 }

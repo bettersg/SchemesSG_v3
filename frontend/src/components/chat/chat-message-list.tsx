@@ -11,6 +11,7 @@ import { StreamStatusSteps } from "@/components/chat/stream-status-steps";
 import { SchemeUpdateNotice } from "@/components/chat/scheme-update-notice";
 import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
+import type { Rating, RatingSave } from "@/hooks/use-message-ratings";
 import { givesCrisisNumber, givesOneEmergencyNumber } from "@/lib/emergency-numbers";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
@@ -40,7 +41,8 @@ interface ChatMessageListProps {
   streamingBlocks: string[];
   statusSteps?: StatusStep[];
   isGenerating?: boolean;
-  onMsgRate?: (index: number, rating: "up" | "down" | null) => Promise<boolean>;
+  onThumb?: (index: number, thumb: Rating) => void;
+  ratingSave?: (index: number) => RatingSave | undefined;
   onNoticePress?: (e: PressEvent) => void;
 }
 
@@ -49,7 +51,8 @@ export default function ChatMessageList({
   streamingBlocks,
   statusSteps = [],
   isGenerating,
-  onMsgRate,
+  onThumb,
+  ratingSave,
   onNoticePress,
 }: ChatMessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -189,9 +192,8 @@ export default function ChatMessageList({
                   text={msg.text}
                   rating={msg.rating}
                   ask={i === latestBotMessageIndex && !hasCrisisAnswer}
-                  onMsgRate={async (rating) =>
-                    (await onMsgRate?.(i, rating)) ?? false
-                  }
+                  save={ratingSave?.(i)}
+                  onThumb={(thumb) => onThumb?.(i, thumb)}
                 />
               </MessageEntrance>
             </div>

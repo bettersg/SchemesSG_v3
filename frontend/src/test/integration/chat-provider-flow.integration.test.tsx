@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatPage from "@/components/chat/chat-page";
+import { CHAT_STORAGE_KEYS } from "@/lib/chat-storage";
 import { ChatProvider, useChat } from "@/providers";
 import { catalogScheme } from "@/test/fixtures/catalog";
 import {
@@ -58,6 +59,10 @@ beforeEach(() => {
   stubChatEnvironment();
   analyticsMocks.track.mockClear();
 });
+
+/** An answer's rating as the chat keeps it, which is only once it has saved. */
+const keptRating = (index: number) =>
+  JSON.parse(sessionStorage.getItem(CHAT_STORAGE_KEYS.messages) ?? "[]")[index]?.rating;
 
 describe("chat provider flow", () => {
   it("commits a streamed answer, schemes, follow-ups, and rating", async () => {
@@ -138,12 +143,11 @@ describe("chat provider flow", () => {
     });
 
     for (const [rating, pressed] of [["down", "true"], [null, "false"]] as const) {
-      const [onComputer, onPhone] = screen.getAllByRole("button", { name: "Not helpful" });
-      await user.click(onComputer);
-      // The other layout's copy shows a rating only once it has saved.
-      await waitFor(() => expect(onPhone).toHaveAttribute("aria-pressed", pressed));
+      const notHelpful = screen.getAllByRole("button", { name: "Not helpful" })[0];
+      await user.click(notHelpful);
+      await waitFor(() => expect(keptRating(1)).toBe(rating ?? undefined));
       expect(feedbackRequests.at(-1)).toMatchObject({ messageIndex: 1, rating });
-      expect(onComputer).toHaveAttribute("aria-pressed", pressed);
+      expect(notHelpful).toHaveAttribute("aria-pressed", pressed);
     }
   });
 
@@ -301,7 +305,8 @@ describe("rating an answer that can't be saved (#561)", () => {
     for (const attempt of [1, 2]) {
       await user.click(helpful());
       await waitFor(() => expect(ratings).toHaveLength(attempt));
-      expect(await screen.findByText("Rating not saved. Try again.")).toBeInTheDocument();
+      // Once in each layout.
+      expect(await screen.findAllByText("Rating not saved. Try again.")).toHaveLength(2);
       expect(helpful()).toHaveAttribute("aria-pressed", "false");
     }
 
@@ -310,16 +315,14 @@ describe("rating an answer that can't be saved (#561)", () => {
     expect(questions).toEqual(["Help with school fees", "And transport?"]);
 
     await user.click(helpful());
-    // The phone layout's copy of the same answer shows a rating only once it has saved.
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: "Helpful" })[2]).toHaveAttribute("aria-pressed", "true"),
-    );
+    await waitFor(() => expect(keptRating(1)).toBe("up"));
     expect(helpful()).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Rating not saved. Try again.")).toBeNull();
     expect(ratings).toEqual(["up", "up", "up"]);
   });
 
-  it("keeps the last rating when they change it after leaving the chat tab mid-save", async () => {
+  it("keeps the last thumb they tapped when they leave the chat tab mid-save", async () => {
+    const ratings: unknown[] = [];
     const finishSaving: (() => void)[] = [];
     server.use(
       http.post(`${TEST_API_URL}/agent_chat_message`, () =>
@@ -335,7 +338,8 @@ describe("rating an answer that can't be saved (#561)", () => {
           { type: "text", data: { text: "Here is help with transport." } },
         ]),
       ),
-      http.post(`${TEST_API_URL}/feedback`, async () => {
+      http.post(`${TEST_API_URL}/feedback`, async ({ request }) => {
+        ratings.push(((await request.json()) as { rating: unknown }).rating);
         await new Promise<void>((resolve) => finishSaving.push(resolve));
         return HttpResponse.json({ success: true });
       }),
@@ -354,17 +358,19 @@ describe("rating an answer that can't be saved (#561)", () => {
     const onPhone = (name: string) => screen.getAllByRole("button", { name })[1];
 
     await user.click(onPhone("Helpful"));
+    await user.click(onPhone("Not helpful"));
     await waitFor(() => expect(finishSaving).toHaveLength(1));
     await user.click(screen.getByRole("tab", { name: "Schemes" }));
     await user.click(screen.getByRole("tab", { name: "Chat" }));
+    expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
+    await user.click(onPhone("Helpful"));
     await user.click(onPhone("Not helpful"));
-    await waitFor(() => expect(finishSaving).toHaveLength(2));
 
     finishSaving[0]();
-    const onComputer = (name: string) => screen.getAllByRole("button", { name })[0];
-    await waitFor(() => expect(onComputer("Helpful")).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(finishSaving).toHaveLength(2));
     finishSaving[1]();
-    await waitFor(() => expect(onComputer("Not helpful")).toHaveAttribute("aria-pressed", "true"));
+    expect(await screen.findAllByText("Thank you.")).toHaveLength(2);
+    expect(ratings).toEqual(["up", "down"]);
     expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
     expect(onPhone("Helpful")).toHaveAttribute("aria-pressed", "false");
   });

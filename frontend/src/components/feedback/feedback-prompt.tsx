@@ -14,18 +14,18 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Rating, RatingSave } from "@/hooks/use-message-ratings";
 import { timeout as motionTimeout } from "@/lib/design-system/motion";
 import { Trans, useLingui } from "@lingui/react/macro";
-
-type Rating = "up" | "down";
 
 type RatingActionsProps = {
   text: string;
   rating?: Rating;
   /** Ask in words whether the answer helped, beside clearer thumbs. */
   ask?: boolean;
-  /** Saves the rating, or removes it with null. Resolves to whether it saved. */
-  onMsgRate: (rating: Rating | null) => Promise<boolean>;
+  /** The change to the rating that is being saved, or that failed to. */
+  save?: RatingSave;
+  onThumb: (thumb: Rating) => void;
   className?: string;
 };
 
@@ -52,19 +52,18 @@ function RatingActions({
   text,
   rating,
   ask = false,
-  onMsgRate,
+  save,
+  onThumb,
   className,
 }: RatingActionsProps) {
   const { t } = useLingui();
   const [copied, setCopied] = useState(false);
-  // The rating being saved (null removes it), or undefined when none is.
-  const [pending, setPending] = useState<Rating | null>();
-  const wantedRef = useRef<Rating | null>(null);
-  const [failed, setFailed] = useState(false);
-  const isSaving = pending !== undefined;
-  const shownRating = isSaving ? pending : rating;
+  const failed = save?.status === "failed";
+  const isSaving = save?.status === "saving";
+  const shownRating = isSaving ? save.rating : rating;
 
-  // The failure words can take a line of their own, below the visible chat.
+  // The failure words can take a line of their own, below the visible chat. The
+  // scroll margin clears the list's fade and its arrow to the latest answer.
   // Someone who has scrolled past the row by then keeps their place.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -80,26 +79,6 @@ function RatingActions({
     observer.observe(row);
     return () => observer.disconnect();
   }, [failed]);
-
-  const handleRate = async (thumb: Rating) => {
-    // The second half of a double tap.
-    if (isSaving && thumb === (pending ?? rating)) return;
-    const next = thumb === shownRating ? null : thumb;
-    wantedRef.current = next;
-    setPending(next);
-    setFailed(false);
-    if (isSaving) return;
-    // One save at a time, so two can't land in the wrong order. If they change
-    // their mind during one, the last choice is saved after it.
-    let sent: Rating | null;
-    let saved: boolean;
-    do {
-      sent = wantedRef.current;
-      saved = await onMsgRate(sent);
-    } while (wantedRef.current !== sent);
-    setFailed(!saved);
-    setPending(undefined);
-  };
 
   const handleCopy = async () => {
     try {
@@ -150,7 +129,7 @@ function RatingActions({
       role="group"
       aria-label={ask ? question : t`Response actions`}
       className={cn(
-        "flex w-fit scroll-mb-6 flex-wrap items-center gap-x-1.5 gap-y-1",
+        "flex w-fit scroll-mb-12 flex-wrap items-center gap-x-1.5 gap-y-1",
         className,
       )}
     >
@@ -186,7 +165,7 @@ function RatingActions({
           <button
             key={value}
             type="button"
-            onClick={() => handleRate(value)}
+            onClick={() => onThumb(value)}
             aria-label={label}
             aria-pressed={shownRating === value}
             title={label}

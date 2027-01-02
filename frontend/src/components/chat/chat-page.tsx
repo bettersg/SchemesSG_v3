@@ -10,7 +10,6 @@ import { Tabs } from "@heroui/react";
 import NewChatModal from "@/components/chat/new-chat-modal";
 import { mapToScheme } from "@/lib/scheme-mappers";
 import { ChatStreamEvent, streamChat } from "@/lib/schemes";
-import { fetchWithAuth } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { Trans, useLingui } from "@lingui/react/macro";
 
@@ -40,6 +39,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const {
     messages,
     setMessages,
+    tapThumb,
+    ratingSave,
     sessionId,
     schemes,
     setSchemes,
@@ -147,40 +148,6 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     }
     abortControllerRef.current?.abort();
     rollbackActiveRequest();
-  };
-
-  // Save a thumbs rating on a bot message, or null to remove it, and say
-  // whether it saved. The message keeps the rating only once it has.
-  const handleMsgRate = async (index: number, rating: "up" | "down" | null) => {
-    if (!sessionId) return false;
-    const rated = messages[index];
-    try {
-      const response = await fetchWithAuth(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/feedback`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            source: "chat",
-            sessionId,
-            messageIndex: index,
-            rating,
-          }),
-          signal: AbortSignal.timeout(15_000),
-        },
-      );
-      if (!response.ok) return false;
-    } catch {
-      return false;
-    }
-    // A new chat may have replaced the messages while this saved.
-    setMessages((prev) =>
-      prev.map((message, i) =>
-        i === index && message.type === "bot" && message.text === rated?.text
-          ? { ...message, rating: rating ?? undefined }
-          : message,
-      ),
-    );
-    return true;
   };
 
   const fetchResponse = async (
@@ -659,7 +626,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
             streamingBlocks={streamingBlocks}
             statusSteps={statusSteps}
             isGenerating={isGenerating}
-            onMsgRate={handleMsgRate}
+            onThumb={tapThumb}
+            ratingSave={ratingSave}
           />
 
           {/* Quick replies */}
@@ -740,7 +708,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
                 streamingBlocks={streamingBlocks}
                 statusSteps={statusSteps}
                 isGenerating={isGenerating}
-                onMsgRate={handleMsgRate}
+                onThumb={tapThumb}
+                ratingSave={ratingSave}
                 onNoticePress={handleNoticePress}
               />
 

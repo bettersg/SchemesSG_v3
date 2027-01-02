@@ -20,6 +20,7 @@ import {
   deserializeChatState,
   serializeChatState,
 } from "@/lib/chat-storage";
+import { useMessageRatings, type Rating, type RatingSave } from "@/hooks/use-message-ratings";
 
 export type {
   BotMessage,
@@ -38,6 +39,9 @@ type ChatContextType = {
   markTurnInterrupted: (turnKey: string) => void;
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  /** Rate the answer at this index, change its rating, or remove it with the same thumb. */
+  tapThumb: (index: number, thumb: Rating) => void;
+  ratingSave: (index: number) => RatingSave | undefined;
   /**
    * Lives here rather than in ChatPage so the navbar can open the reset modal
    * without ChatPage being its parent.
@@ -69,6 +73,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const [resetModalIsOpen, setResetModalIsOpen] = useState(false);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const { tapThumb, ratingSave } = useMessageRatings(messages, setMessages, sessionId);
   const [quickReplies, setQuickReplies] = useState<QuickReplySuggestion[]>([]);
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [draftMessage, setDraftMessage] = useState("");
@@ -165,6 +170,8 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         markTurnInterrupted,
         messages,
         setMessages,
+        tapThumb,
+        ratingSave,
         resetModalIsOpen,
         setResetModalIsOpen,
         schemes,
