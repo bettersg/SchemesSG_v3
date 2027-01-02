@@ -28,7 +28,7 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 # What `town_of` asks OneMap, so that people can see where the town came from.
-LOOKUP_ON_START = "Looking up postal code {postal_code} on OneMap, the government's map: its location, then its town"
+LOOKUP_ON_START = "Looking up postal code {postal_code} on OneMap: its location, then its town"
 LOOKUP_ON_END = "OneMap: {postal_code} is in {town}."
 LOOKUP_ON_FAIL = "OneMap did not give a town for {postal_code}."
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
@@ -284,7 +284,8 @@ def _search_schemes_sync(
         )
     if town:
         results["if_your_answer_gives_an_address"] = (
-            f"They expect it to be in {town}. When `where` says that it is not, your answer must say so too."
+            f"They expect it to be in {town}. When `where` says that it is not, your answer must say so too. An address is "
+            "only for the scheme it stands with, not for another one of the same organisation."
         )
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (

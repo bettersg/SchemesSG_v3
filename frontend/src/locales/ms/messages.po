@@ -1337,8 +1337,8 @@ msgstr "Menyemak poskod"
 
 #. Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name
 #: src/lib/status-step-copy.ts
-msgid "Looking up postal code {postalCode} on OneMap, the government’s map: its location, then its town"
-msgstr "Menyemak poskod {postalCode} di OneMap, peta pemerintah: lokasinya, kemudian kawasannya"
+msgid "Looking up postal code {postalCode} on OneMap: its location, then its town"
+msgstr "Menyemak poskod {postalCode} di OneMap: lokasinya, kemudian kawasannya"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts

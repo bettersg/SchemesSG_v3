@@ -37,7 +37,7 @@ const STEP_COPY: Record<string, StepCopy> = {
     label: () => msg({ message: "Looking up postal code", comment: "Chat status step: the assistant is finding out which town a postal code is in" }),
     message: (p) => {
       const postalCode = text(p, "postal_code");
-      return msg({ message: `Looking up postal code ${postalCode} on OneMap, the government’s map: its location, then its town`, comment: "Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name" });
+      return msg({ message: `Looking up postal code ${postalCode} on OneMap: its location, then its town`, comment: "Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name" });
     },
   },
   "postal.end": {

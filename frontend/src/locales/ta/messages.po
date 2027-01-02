@@ -1337,8 +1337,8 @@ msgstr "அஞ்சல் குறியீட்டைத் தேடுக�
 
 #. Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name
 #: src/lib/status-step-copy.ts
-msgid "Looking up postal code {postalCode} on OneMap, the government’s map: its location, then its town"
-msgstr "அரசாங்க வரைபடமான OneMap-இல் {postalCode} அமைந்துள்ள இடத்தையும் நகரத்தையும் தேடுகிறது"
+msgid "Looking up postal code {postalCode} on OneMap: its location, then its town"
+msgstr "OneMap-இல் {postalCode} அமைந்துள்ள இடத்தையும் நகரத்தையும் தேடுகிறது"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts

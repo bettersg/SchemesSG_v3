@@ -129,8 +129,8 @@ def test_a_town_with_nothing_relevant_is_still_an_empty_result(model):
         ("BEDOK", None, 0.65),
         (["BEDOK", "No Location"], "No Service Boundaries", 0.65),
         ("GEYLANG", "Bedok, Geylang Serai, No Service Boundaries", 0.65),
-        ("No Location", "Toa Payoh", 0.5),
-        ("HOUGANG", "Northeastern Singapore", 0.5),
+        ("No Location", "Toa Payoh", 0.4),
+        ("HOUGANG", "Northeastern Singapore", 0.4),
     ],
 )
 def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_area, expected):
@@ -149,6 +149,7 @@ def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_ar
         ("Blk 217C Compassvale Drive, Sengkang, Singapore 543217", 0.9),
         (["1 Kitchener Road, Singapore 200001", "2 Sengkang Square, Singapore 545078"], 0.9),
         ("1 Kitchener Road, Singapore 200001", 0.65),
+        ("Blk 50 Commonwealth Drive, Singapore", 0.65),
         ("9 Sengkang Road, Singapore 200001", 0.65),  # a road can run through other towns
         ("Online", 0.8),
         (None, 0.8),
@@ -173,7 +174,7 @@ def test_a_listing_without_a_town_goes_by_its_address(model, planning_area, addr
         (["Legal aid and services"], None, 0.8),
         (["Counselling", "Employment assistance"], "Singapore", 0.65),
         (["Medical transport assistance"], None, 0.65),
-        (["Financial assistance (general)"], "South West District", 0.5),
+        (["Financial assistance (general)"], "South West District", 0.4),
         (["Counselling"], "No Service Boundaries", 0.65),
     ],
 )
@@ -207,7 +208,7 @@ def test_a_phone_line_stays_put_wherever_its_office_is(model, how_to_apply, expe
         ("Nurses give home care after a stroke.", "Singapore", 0.8),
         ("A nursing home for seniors.", "Singapore", 0.65),
         ("Workshops delivered by volunteers.", "Singapore", 0.65),
-        ("Home-delivered meals in Bedok.", "Bedok", 0.5),  # for people who live elsewhere
+        ("Home-delivered meals in Bedok.", "Bedok", 0.4),  # for people who live elsewhere
     ],
 )
 def test_help_that_comes_to_people_stays_put_wherever_its_office_is(model, summary, service_area, expected):
@@ -217,6 +218,22 @@ def test_help_that_comes_to_people_stays_put_wherever_its_office_is(model, summa
     results = model.aggregate_and_rank_results("meals", town="SENGKANG")
 
     assert results["combined_scores"].tolist() == pytest.approx([expected])
+
+
+def test_a_weak_match_without_an_address_does_not_pass_a_good_one_in_another_town(model):
+    # Chat showed a group for bereaved parents first to someone whose child speaks late (#405).
+    model.search.return_value = pd.DataFrame(
+        [
+            ("speech", 0.80, 0.95, "BEDOK"),
+            ("bereavement", 0.77, 0.68, "No Location"),
+            ("early help", 0.70, 0.85, "No Location"),
+        ],
+        columns=["scheme_id", "combined_scores", "vec_similarity_score", "planning_area"],
+    )
+
+    results = model.aggregate_and_rank_results("my child speaks late", town="SENGKANG")
+
+    assert results["scheme_id"].tolist() == ["early help", "speech", "bereavement"]
 
 
 def test_the_model_is_given_the_towns_to_choose_from():

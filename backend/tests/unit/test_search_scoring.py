@@ -73,3 +73,19 @@ def test_bm25_breaks_ties_using_the_current_retriever_api():
     ranked = rank_results("school education bursary", tied_candidates)
 
     assert ranked["scheme_id"].tolist() == ["education", "healthcare", "housing"]
+
+
+def test_filler_words_and_punctuation_do_not_count_as_a_match():
+    results = pd.DataFrame(
+        [
+            ("filler", "help for a family with a need for the school", 0.5),
+            ("match", "Speech therapy. Early intervention", 0.5),
+            # A word counts for more when few schemes have it, so there have to be some without.
+            *((f"other {n}", "Meals, rent and legal advice", 0.1) for n in range(4)),
+        ],
+        columns=["scheme_id", "search_booster", "vec_similarity_score"],
+    )
+
+    ranked = rank_results("help for a child with a need for speech.", results)
+
+    assert ranked["scheme_id"].tolist()[:2] == ["match", "filler"]

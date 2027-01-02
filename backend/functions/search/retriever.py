@@ -337,7 +337,9 @@ class SearchModel:
                 if by_phone and takes_calls(scheme):
                     adjustments.append(PHONE_BOOST)  # in any town, because people can call from anywhere
                 elif town:
-                    adjustments.append(town_adjustment(place_for(town, scheme)))
+                    adjustments.append(
+                        town_adjustment(place_for(town, scheme), scheme.get("vec_similarity_score", 1.0))
+                    )
                 else:
                     adjustments.append(0.0)
             relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)

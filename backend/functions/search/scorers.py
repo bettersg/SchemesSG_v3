@@ -1,5 +1,6 @@
 import math
 import re
+import string
 from typing import Any
 
 import pandas as pd
@@ -15,7 +16,10 @@ BM25_SIMILARITY_WEIGHT = 0.3
 # people who live elsewhere.
 TOWN_BOOST = 0.1
 OTHER_TOWN_DROP = 0.15
-FOR_OTHERS_DROP = 0.3
+FOR_OTHERS_DROP = 0.4
+# Below this similarity, where the best match is 1, a scheme mostly shares words such as "child" with the search. Having no
+# address may not put it ahead of a good match in another town.
+WEAK_MATCH = 0.8
 # Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
 APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
 # The same for help that comes to people, as the scheme's name or summary words it.
@@ -25,7 +29,6 @@ COMES_TO_YOU = re.compile(
     re.IGNORECASE,
 )
 NO_PLACE = frozenset({"", "none", "no location"})
-POSTAL_CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
 )
@@ -33,6 +36,18 @@ SERVES_EVERYWHERE = re.compile(
 # service in the first five.
 PHONE_BOOST = 0.2
 PHONE_LINE = re.compile(r"(?<!whatsapp )(?<!text )\b(helpline|hotline)", re.IGNORECASE)
+
+
+# They say nothing about what someone needs, so a scheme that shares only these with a search doesn't match it.
+FILLER = frozenset(
+    "a an and any are as at be by for from get has have help i in is it me my need needs of on or our that the their they "
+    "this to was we who with you your".split()
+)
+
+
+def _words(text: str) -> list[str]:
+    words = (word.strip(string.punctuation) for word in text.lower().split())
+    return [word for word in words if word and word not in FILLER]
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -45,7 +60,7 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
         Document(page_content=content or "", metadata={"id": sid})
         for sid, content in zip(results["scheme_id"], results["search_booster"])
     ]
-    retriever = BM25Retriever.from_documents(docs)
+    retriever = BM25Retriever.from_documents(docs, preprocess_func=_words)
     retriever.k = len(docs)
 
     bm25_results = [
@@ -74,7 +89,7 @@ def place_for(town: str, scheme: dict[str, Any]) -> str:
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
         for value in (scheme.get("planning_area"), scheme.get("service_area"))
     )
-    located = located or [address for address in _as_list(scheme.get("address")) if POSTAL_CODE.search(address)]
+    located = located or [address for address in _as_list(scheme.get("address")) if re.search(r"\d", address)]
     # "Serangoon Road" is a road that runs through other towns.
     names_town = re.compile(rf"\b{re.escape(town)}\b(?!\s+r(oa)?d\b)", re.IGNORECASE).search
     if any(map(names_town, located)):
@@ -92,8 +107,10 @@ def place_for(town: str, scheme: dict[str, Any]) -> str:
     return "anywhere" if no_trip else "elsewhere"
 
 
-def town_adjustment(place: str) -> float:
-    """What to add to a scheme's score, by its `place_for` the person's town."""
+def town_adjustment(place: str, similarity: float = 1.0) -> float:
+    """What to add to a scheme's score, by its `place_for` the person's town and how well it matches the search."""
+    if place == "anywhere" and similarity < WEAK_MATCH:
+        place = "elsewhere"
     return {
         "in": TOWN_BOOST,
         "serves": TOWN_BOOST,
