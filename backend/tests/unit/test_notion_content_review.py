@@ -851,6 +851,18 @@ def test_scheduled_review_reads_notion_config_from_secret_manager():
     assert {"NOTION_API_TOKEN", "NOTION_CONTENT_CHECK_DATA_SOURCE_ID"} <= keys
 
 
+@pytest.mark.parametrize("project, used", [("schemessg", True), ("schemessg-v3-dev", False), (None, False)])
+def test_only_production_uses_the_board(monkeypatch, project, used):
+    """Development has both secrets too."""
+    monkeypatch.setenv("NOTION_API_TOKEN", "t")
+    monkeypatch.setenv("NOTION_CONTENT_CHECK_DATA_SOURCE_ID", "d")
+    monkeypatch.setenv("FB_PROJECT_ID", project) if project else monkeypatch.delenv("FB_PROJECT_ID", raising=False)
+    assert (review.notion_config() is not None) is used
+    if not used:
+        assert "skipped" in review.sweep_decided(db=FakeFirestore(), notion=FakeNotion())
+        assert "skipped" in review.push_pending(db=FakeFirestore(), notion=FakeNotion())
+
+
 #### Several centres
 
 

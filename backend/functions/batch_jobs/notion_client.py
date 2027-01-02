@@ -16,6 +16,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 
+PROD_PROJECT_ID = "schemessg"  # the only project whose jobs may use Notion: the boards have no copy for development
 NOTION_API = "https://api.notion.com/v1"
 NOTION_VERSION = "2026-03-11"
 # Notion allows ~3 requests/second per connection.

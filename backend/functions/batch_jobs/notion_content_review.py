@@ -36,7 +36,8 @@ ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
      again; the row is just trashed.
 
 Firestore stays the source of truth; Notion only holds the open review queue.
-Every entry point is a no-op unless NOTION_API_TOKEN and NOTION_CONTENT_CHECK_DATA_SOURCE_ID are set.
+Prod only: every entry point is a no-op in any other project, or when NOTION_API_TOKEN or
+NOTION_CONTENT_CHECK_DATA_SOURCE_ID isn't set.
 """
 
 import os
@@ -81,6 +82,7 @@ from batch_jobs.entry_review import (
 from batch_jobs.notion_client import (
     MARKDOWN,
     MAX_PIECES,
+    PROD_PROJECT_ID,
     NotionClient,
     decode_row,
     encode_properties,
@@ -204,10 +206,10 @@ NOTION_TO_TAG = {notion_option(tag): tag for tags in TAG_OPTIONS.values() for ta
 
 
 def notion_config() -> Optional[Dict[str, str]]:
-    """Return the Notion config from env, or None when this deploy must not touch Notion."""
+    """Return the Notion config from env, or None when this deploy must not touch Notion, as in development."""
     token = os.getenv("NOTION_API_TOKEN")
     data_source = os.getenv("NOTION_CONTENT_CHECK_DATA_SOURCE_ID")
-    if not (token and data_source):
+    if not (token and data_source) or os.getenv("FB_PROJECT_ID") != PROD_PROJECT_ID:
         return None
     return {"token": token, "data_source": data_source}
 
