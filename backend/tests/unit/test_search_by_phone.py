@@ -105,12 +105,14 @@ def test_what_a_listing_says_decides_whether_it_takes_calls(model, scheme, moves
     ("asked", "expected"),
     [
         ({"contact": CALL_TO_TALK}, LINES_FIRST),
+        ({"contact": CALL_TO_TALK, "town": "SENGKANG"}, LINES_FIRST),
         ({"contact": "call about practical help"}, TODAY),
         ({"contact": "text or chat"}, TODAY),
         ({}, TODAY),
     ],
 )
 def test_the_agents_request_to_call_reaches_the_search(model, mocker, asked, expected):
+    model.search.return_value = SCHEMES.assign(vec_similarity_score=SCHEMES["combined_scores"])
     mocker.patch("agent.tools.search.FirebaseManager")
     mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
 

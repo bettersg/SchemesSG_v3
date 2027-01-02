@@ -206,7 +206,7 @@ def test_a_phone_line_stays_put_wherever_its_office_is(model, how_to_apply, expe
     [
         ("Employment assistance", "Apply online for job help or for a course.", 0.8),
         ("Employment assistance", "Contact us to ask about job help. Visits are by appointment only.", 0.6),
-        ("Employment assistance", "Apply at the centre. Opening hours are online.", 0.6),
+        ("Employment assistance", "Apply in person or online.", 0.6),
         ("Employment assistance", None, 0.6),
         ("Day care", "Apply online.", 0.6),  # people still go there
     ],

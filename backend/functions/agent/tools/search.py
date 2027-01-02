@@ -268,7 +268,7 @@ def _search_schemes_sync(
     # the answer focused and bound per-turn token cost.
     found_there = town and any(place_for(town, scheme) == "in" for scheme in results.get("data", []))
     read = results.get("data", [])[:LLM_RESULT_LIMIT]
-    if town and not whole_town:
+    if town and not whole_town and contact != CALL_TO_TALK:  # then the phone lines stay first
         # The best matches for the need first. In the order of the cards, chat gave day care in another town the address of
         # an activity centre in theirs (#405).
         read.sort(key=lambda scheme: -scheme.get("vec_similarity_score", 0))

@@ -23,7 +23,7 @@ WEAK_MATCH = 0.8
 # Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
 APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
 # Job help mostly means a visit, unless its `how_to_apply` starts with this.
-APPLY_ONLINE = re.compile(r"^\W*apply\b[^.]*\bonline\b", re.IGNORECASE)
+APPLY_ONLINE = re.compile(r"^\W*apply online\b", re.IGNORECASE)
 # The same for help that comes to people, as the scheme's name or summary words it.
 COMES_TO_YOU = re.compile(
     r"\bhome[- ](visit|deliver|care\b|nursing|medical|personal care|help)|\bhomecare\b"
