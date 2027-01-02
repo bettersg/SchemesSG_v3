@@ -18,7 +18,7 @@ Backend services for the Singapore government schemes discovery platform.
 
 The backend consists of two main components:
 
-1. **Firebase Functions** (Python 3.10) - API endpoints, Slack handlers, Firestore triggers
+1. **Firebase Functions** (Python 3.10) - API endpoints, the Notion review job, Firestore triggers
 2. **scheme-processor** (Cloud Run, Python 3.11) - Heavy processing: web scraping, LLM extraction
 
 ### Tech Stack
@@ -26,7 +26,7 @@ The backend consists of two main components:
 - **Search**: Firestore Vector Search (migrated from ChromaDB)
 - **LLM**: Azure OpenAI for field extraction
 - **Scraping**: crawl4ai (primary) + pydoll (Cloudflare bypass)
-- **Admin Workflow**: Slack approval for new schemes
+- **Admin Workflow**: every change to a scheme is approved on a Notion board; Slack only gets plain alerts
 
 ### New Scheme Submission Flow
 ```
@@ -42,13 +42,16 @@ User submits scheme (/contribute)
   Calls scheme-processor (Cloud Run)
          │
          ▼
-  Scrape → LLM Extract → Post to Slack
+  Scrape → Research agent → Ready for review
          │
          ▼
-  Admin reviews in Slack modal
+  Hourly job adds a row to the Notion board
          │
          ▼
-  Approve → Added to schemes collection
+  Volunteer checks the row, sets Approved
+         │
+         ▼
+  Hourly job saves it to the schemes collection
 ```
 
 ### Monthly Batch Job
@@ -61,9 +64,9 @@ User submits scheme (/contribute)
 
 | Directory | Description |
 |-----------|-------------|
-| `functions/` | Firebase Functions (Python 3.10) - API endpoints, Firestore triggers, Slack handlers |
-| `functions/batch_jobs/` | Scheduled jobs (monthly link check & embedding reindex) |
-| `functions/new_scheme/` | Firestore trigger + Slack approval workflow for new submissions |
+| `functions/` | Firebase Functions (Python 3.10) - API endpoints, Firestore triggers, handlers of older Slack cards |
+| `functions/batch_jobs/` | Scheduled jobs (link check & embedding reindex, Notion review board, review leaderboard) |
+| `functions/new_scheme/` | Firestore trigger for submissions, and what an approval saves |
 | `functions/scripts/` | Setup scripts (populate embeddings, test vector search) |
 | `functions/.env` | Local development (uses local scheme-processor) |
 | `functions/.env.dev` | Dev config for scripts (`schemessg-v3-dev`) |
@@ -78,7 +81,7 @@ User submits scheme (/contribute)
 backend/
 ├── functions/                   # Firebase Functions (Python 3.10)
 │   ├── batch_jobs/              # Scheduled link check and reindex
-│   ├── new_scheme/              # Firestore trigger + Slack approval
+│   ├── new_scheme/              # Firestore trigger + approvals
 │   ├── scripts/                 # Setup scripts (embeddings, testing)
 │   ├── .env                     # Dev credentials (schemessg-v3-dev)
 │   ├── .env.prod                # Prod credentials (schemessg)
@@ -166,8 +169,8 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 | `/feedback` | POST | Submit user feedback |
 | `/retrieve_search_queries/{session_id}` | GET | Get search history |
 | `/whats_new` | GET | Public: app updates, and schemes added in the last 30 days dated by the reindex that made them searchable |
-| `/slack_trigger_message` | POST | Trigger Slack review message |
-| `/slack_interactive` | POST | Handle Slack buttons/modals |
+| `/slack_trigger_message` | POST | Trigger Slack review message (not used for reviews any more) |
+| `/slack_interactive` | POST | Handle buttons and forms of review cards from before #637 |
 | `/keep_endpoints_warm-0` | GET | Warmup function (scheduled) |
 
 ### Warmup Requests
@@ -196,7 +199,7 @@ Separate service for heavy processing tasks.
    - Used when crawl4ai fails on protected sites
 
 ### Research Agent
-After the crawl, one agent fills in the listing, so the Slack form opens with researched values. It is a single LangGraph
+After the crawl, one agent fills in the listing, so the review row holds researched values. It is a single LangGraph
 loop, built with LangChain's `create_agent` (`app/services/research_agent.py`):
 
 ```
@@ -226,12 +229,12 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Eligibility and how to apply**: every line needs an exact quote from a page it opened, with every number in that quote.
   The page must be about this exact scheme, or be a general page or form that names it. The second reader checks whose rule
   it is and that each step suits the people who can apply. A partly right line gets a corrected wording, which must pass the
-  same check. A line that still fails is removed, and the card says why. Amounts in the description need the same proof.
+  same check. A line that still fails is removed, and the row says why. Amounts in the description need the same proof.
 - **Older sources**: a line needs a date only when no current page or latest edition says it. If something newer
   disagrees, the newer source wins.
 - **Pages that disagree**: the second reader always sees the listing's own page, and writes down what any other page says
   instead. On who a provider takes, its own page beats a general page about the programme, even a ministry's. If a rule stays
-  and another page disagrees, the card says so.
+  and another page disagrees, the row says so.
 - **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
   doesn't publish something. The card gives the reviewer the gap.
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
@@ -285,10 +288,38 @@ curl -X POST http://localhost:8081/process \
    - Tags it with the taxonomy, and gets the planning area from OneMap API
    - If the agent returns no draft: one Azure OpenAI extraction call, plus contacts by regex
    - Updates Firestore with results
-   - Posts to Slack for review
-7. Admin reviews in Slack modal (can edit fields)
-8. On approval: scheme added to `schemes` collection
-9. On rejection: entry marked as rejected
+   - Marks the entry `review_status: pending`
+7. Within the hour, the entry gets a row on the Notion review board (below)
+
+An update (`typeOfRequest: update`) takes the same path. A retirement skips the scheme-processor.
+
+## Review board
+
+Every change to a scheme is a row on the "Scheme Content Review" board in Notion, whatever it came from:
+
+| Type | Comes from | Approved | Rejected |
+|---|---|---|---|
+| Edit | the monthly content check (`contentChecks`), or an update that someone sent in (`schemeEntries`) | saves the fields that changed | the listing stays. For the monthly check, the same change isn't flagged again |
+| New | a new scheme that someone sent in (`schemeEntries`) | adds the scheme | the entry is marked as rejected |
+| Retire | a retirement request (`schemeEntries`) | takes the scheme off the site and out of search | the entry is marked as rejected |
+
+`scheduled_notion_content_review` runs every hour: it adds rows for what waits, then saves rows that are Approved or Rejected and
+removes them. The fields hold the agent's draft, with its sources; boxes in the row show old and new, and what the agent couldn't
+confirm. A row goes back to Pending, with the reason, when saving it could lose something: a centre it can't read, or a field that
+someone else changed since. Column names are a contract with the board: renaming one breaks the sync. Details are in
+`functions/batch_jobs/notion_content_review.py`, and what an approval saves in `functions/new_scheme/approval_handler.py`.
+
+Cards that were posted to Slack before #637 can still be decided there.
+
+### Monthly content check
+A Cloud Run job (`scheme-processor/app/run_content_check.py`, 1st of the month) reads each scheme's page and compares it with the
+one it saved last time. A quick model says whether a field is out of date; only then does the research agent draft the whole
+listing, and every field that differs from it goes on the row. These never make a row:
+
+- a link that changed since the last check: its page is saved as the new starting point
+- a firewall, "page not found" or maintenance page: it counts as a failed check, and is never saved
+- a contact that left the page but isn't on the listing
+- a scheme that the agent gave no draft for: it is checked again at the end of the run, then reported as failed
 
 ## Batch Jobs
 
