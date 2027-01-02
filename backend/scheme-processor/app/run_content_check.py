@@ -192,7 +192,7 @@ def build_content_check_summary_message(
         blocks.append(
             {
                 "type": "context",
-                "elements": [{"type": "mrkdwn", "text": ":eyes: Within the hour, each has a row to review on the *Scheme Content Review* board in Notion"}],
+                "elements": [{"type": "mrkdwn", "text": ":eyes: Within the hour, each has a row to review on the *Schemes waiting for review* board in Notion"}],
             }
         )
 

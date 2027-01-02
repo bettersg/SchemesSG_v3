@@ -295,7 +295,7 @@ An update (`typeOfRequest: update`) takes the same path. A retirement skips the 
 
 ## Review board
 
-Every change to a scheme is a row on the "Scheme Content Review" board in Notion, whatever it came from:
+Every change to a scheme is a row on the "Schemes waiting for review" board in Notion, whatever it came from:
 
 | Type | Comes from | Approved | Rejected |
 |---|---|---|---|
