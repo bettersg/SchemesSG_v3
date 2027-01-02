@@ -270,9 +270,8 @@ def handle_new_scheme_approval(
         centres = parse_lines(approved_data.pop("centres"))
     except ValueError as e:
         return {"response_action": "errors", "errors": {"centres_block": str(e)}}
-    approved_data["eligibility"], approved_data["how_to_apply"] = renumber_citations(
-        approved_data["eligibility"], approved_data["how_to_apply"]
-    )
+    cited = ("llm_description", "eligibility", "how_to_apply")  # in the order of the scheme page
+    approved_data.update(zip(cited, renumber_citations(*(approved_data[field] for field in cited))))
 
     # Get original pipeline results to include fields not shown in Slack form
     original_data = get_processed_data_from_entry(entry_doc_id)

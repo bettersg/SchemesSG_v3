@@ -5,12 +5,11 @@ from typing import Any, Dict, Optional
 
 from app.clients.centres import Centre, left_out, same_place, to_fields
 from app.services import web_reader
-from app.services.citations import cite
+from app.services.citations import CITED_FIELDS, cite
 from app.services.fact_check import (
     ASK,
     ASK_TEXT,
     PROVEN_FIELDS,
-    amount_sentences,
     claims,
     find_quote,
     keep_proven,
@@ -25,6 +24,7 @@ from app.services.research_draft import (
     SENTENCE_END,
     Research,
     bad_links,
+    checked_sentences,
     dated,
     local_format,
     most_steps_words,
@@ -81,7 +81,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     pause = paused(run) if run.pause_agrees is not False else None  # False: the notice is about something else
     if pause:
         pause["confirmed"] = bool(run.pause_agrees)
-    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
+    for sentence in {*checked_sentences(draft)} & {*run.unproven}:  # whole sentences only
         value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     for name in PROVEN_FIELDS:
@@ -110,18 +110,20 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     shown = {name: value[name] for name in ("summary", "description", *PROVEN_FIELDS)}
     if pause:
         shown |= {name: dated(shown[name]) for name in ("summary", "description", "how_to_apply")}
-    cited, order, no_room = cite({name: shown[name] for name in PROVEN_FIELDS}, run, value["link"])
+    cited, order, no_room = cite({name: shown[name] for name in CITED_FIELDS}, run, value["link"])
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
     hidden = (
         *PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "centres", "running", "stale", "closed round",
+        "description sources",
     )  # fmt: skip
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
     notes += [f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in value["description"]]
-    kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
+    kept = [line for name in PROVEN_FIELDS for line in claims(value[name])]
+    kept += [sentence for sentence in checked_sentences(draft) if sentence in value["description"]]
     kept = [line for line in kept if line_key(line) in run.disagree]
     notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
     if found := unread_notices(run):
@@ -185,7 +187,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             "summary": shown["summary"] or None,
             **{k: cited[k] or None for k in PROVEN_FIELDS},
             **{k: value[k] or None for k in ("agency", "service_area", "search_booster")},
-            "llm_description": shown["description"] or None,
+            "llm_description": cited["description"] or None,
         },
         "link_text": next((text for url, text in run.pages.items() if same_page(url, value["link"])), ""),
         "research": {

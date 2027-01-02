@@ -65,3 +65,8 @@ def test_realistic_mixed_row_combines_scalars_and_lists():
 def test_build_desc_booster_keeps_pre_rename_word_next_to_renamed_tags():
     row = pd.Series({"who_is_it_for": ["Seniors", "Caregivers"], "scheme_type": ["Healthcare"]})
     assert build_desc_booster(row) == "Seniors (Elderly), Caregivers Healthcare"
+
+
+def test_source_links_stay_out_of_the_search_text():
+    row = {"llm_description": 'Visits are on Saturdays. [1](https://example.org/a.pdf#page=2 "Fact sheet (2022), page 2") Join us.'}
+    assert build_desc_booster(row) == "Visits are on Saturdays. Join us."

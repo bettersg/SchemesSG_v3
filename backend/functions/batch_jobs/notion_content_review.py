@@ -169,7 +169,8 @@ ALLOWED_OPTIONS = {field: set(tags) for field, tags in TAG_OPTIONS.items()}
 CENTRE_FIELDS = ("address", "phone", "email", "planning_area")
 SEE_CENTRES = "See Centres"
 AREA_SECONDS = 20  # for OneMap; nobody is waiting for this job, as they are for the Slack form
-CITED_FIELDS = ("eligibility", "how_to_apply")  # their source numbers, such as [2](https://...), count on across both
+# Their source numbers, such as [2](https://...), count on from one to the next, in the order of the scheme page
+CITED_FIELDS = ("llm_description", "eligibility", "how_to_apply")
 LIST_FIELDS = tuple(ALLOWED_OPTIONS)
 NOTION_HOSTS = ("notion.so", "notion.com", "notion.site", "notionusercontent.com")
 

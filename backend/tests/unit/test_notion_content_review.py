@@ -520,6 +520,20 @@ def test_approve_counts_source_numbers_across_both_fields():
     assert saved["how_to_apply"] == f'Send the form [2]({form} "Form")'
 
 
+def test_source_numbers_start_in_the_description():
+    page, form = "https://example.org/visits", "https://example.org/form.pdf"
+    db, notion = setup(how_to_apply=f'Send the form [1]({form} "Form")')
+    text = f'Visits are on Saturdays. [1]({page} "Visits") Everyone is welcome.'
+    flag(db, suggestions=[{"field": "llm_description", "new_value": text}])
+    push(db, notion)
+    notion.set_values("page-1", Status="Approved")
+    sweep(db, notion)
+
+    saved = db.get_document("schemes", "s1")
+    assert saved["llm_description"] == saved["description"] == text
+    assert saved["how_to_apply"] == f'Send the form [2]({form} "Form")'
+
+
 def test_approve_leaves_source_numbers_alone_when_neither_field_changed():
     db, notion = setup(how_to_apply='Send the form [2](https://example.org/form.pdf "Form")')
     flag(db, suggestions=[{"field": "summary", "new_value": "Up to $350 a month."}])

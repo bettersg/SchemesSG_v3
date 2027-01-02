@@ -416,6 +416,12 @@ def test_footer_contact_change_flags_when_main_text_hash_is_same():
     assert store.records[0]["contact_check"][0]["contact"] == "61234567"
 
 
+def test_digits_in_the_address_of_a_source_are_not_a_contact_on_the_listing():
+    source = '[1](https://example.org/2026/61234567.pdf "Form")'
+    assert not content_check.shows_contact({"llm_description": f"Visits. {source}"}, "61234567")
+    assert content_check.shows_contact({"llm_description": f"Call 6123 4567. {source}"}, "61234567")
+
+
 #### Helpers
 
 

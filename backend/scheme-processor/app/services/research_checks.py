@@ -19,7 +19,6 @@ from app.services.fact_check import (
     PROVEN_FIELDS,
     Evidence,
     about_scheme,
-    amount_sentences,
     check_lines,
     claims,
     evidence_for,
@@ -47,6 +46,7 @@ from app.services.research_draft import (
     SchemeDraft,
     address_key,
     bad_links,
+    checked_sentences,
     is_address,
     local_format,
     most_steps_words,
@@ -54,6 +54,7 @@ from app.services.research_draft import (
     other_emails,
     pause_kind,
     paused,
+    quoted_elsewhere,
     round_closed,
     same_page,
     same_site,
@@ -250,17 +251,18 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
 
 
 def _checked_lines(run: Research) -> tuple:
-    amounts = amount_sentences(run.draft.description)
-    return [line for name in PROVEN_FIELDS for line in claims(getattr(run.draft, name))] + amounts, amounts
+    described = checked_sentences(run.draft)
+    return [line for name in PROVEN_FIELDS for line in claims(getattr(run.draft, name))] + described, described
 
 
 def check_quotes(run: Research) -> None:
-    """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme."""
+    """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme. So does a sentence of
+    the description with an amount, or with a citation."""
     draft = run.draft
     draft.evidence = repair_quotes(draft.evidence, run.pages)
-    lines, amounts = _checked_lines(run)
+    lines, described = _checked_lines(run)
     run.unproven = missing_proof(
-        lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, amounts
+        lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, described
     )
     run.unproven.update({line: "blames the provider; say who to ask instead" for line in lines if BLAME.search(line)})
 
@@ -481,6 +483,13 @@ def reminders(run: Research) -> Dict[str, str]:
                 "this scheme to more_centres. For the others, say why in centres_left_out"
             )
         advice["documents"] = _unopened_pdfs(run)
+        others = [url for url in run.opened if not same_page(url, run.draft.link)]
+        if others and not quoted_elsewhere(run.draft):
+            advice["description sources"] = (
+                f"no sentence of the description has an entry in evidence from a page other than {run.draft.link}. Add one for each "
+                "sentence with a fact from another page that you opened, such as a page of one service, a PDF or a news story, so that "
+                "readers can open its source. If every fact is on that page, change nothing"
+            )
         if run.shared_steps:
             advice["shared steps"] = (
                 f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "

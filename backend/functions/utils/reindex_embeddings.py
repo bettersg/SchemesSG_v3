@@ -17,6 +17,7 @@ from google.cloud.firestore_v1.vector import Vector
 from langchain_openai import AzureOpenAIEmbeddings
 from loguru import logger
 from new_scheme.taxonomy import TAXONOMY
+from search.llm_projection import CITATION
 
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
@@ -61,7 +62,7 @@ def build_desc_booster(row) -> str:
             if items:
                 components.append(", ".join(items))
         elif pd.notna(value) and str(value).strip():
-            components.append(str(value))
+            components.append(CITATION.sub("", str(value)))
     return " ".join(components)
 
 

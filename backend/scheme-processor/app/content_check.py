@@ -357,7 +357,7 @@ def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]
 
 def shows_contact(listing: Dict[str, Any], contact: str) -> bool:
     """Whether a listing has this email or phone_key in any field, such as how to apply."""
-    text = " ".join(str(listing.get(field) or "") for field in CONTENT_FIELDS)
+    text = " ".join(strip(str(listing.get(field) or "")) for field in CONTENT_FIELDS)  # an address can hold any number
     return contact in text.lower() if "@" in contact else contact in re.sub(r"[\s()+-]", "", text)
 
 
@@ -580,7 +580,7 @@ def changes_to_review(
 
     def gained_sources(s: Dict[str, Any]) -> bool:
         new, old = (set(SOURCES.findall(str(text or ""))) for text in (s.get("new_value"), live.get(s["field"])))
-        return s["field"] in ("eligibility", "how_to_apply") and bool(new - old)
+        return s["field"] in ("llm_description", "eligibility", "how_to_apply") and bool(new - old)
 
     return [s for s in suggestions if s in new_words or gained_sources(s)]
 

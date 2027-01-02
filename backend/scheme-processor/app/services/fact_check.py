@@ -100,8 +100,8 @@ need its page for that."""
 
 class Evidence(BaseModel):
     line: str = Field(
-        description="One line of eligibility or how_to_apply, or one sentence of the description that has an amount, "
-        "as written there, without the bullet or number"
+        description="One line of eligibility or how_to_apply, or one sentence of the description that has an amount or a fact "
+        "from a page other than the listing's link, as written there, without the bullet or number"
     )
     quote: str = Field(
         description="The words on the page that say so, copied exactly. Between 3 and 60 words. Join words from "
@@ -347,10 +347,17 @@ def missing_proof(
     return failed
 
 
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+
+
+def sentences(text: str) -> List[str]:
+    """The sentences of the description. It has paragraphs, so a line can hold facts from several pages."""
+    return [part.strip() for line in text.splitlines() for part in SENTENCE_BREAK.split(_bare(line)) if part.strip()]
+
+
 def amount_sentences(text: str) -> List[str]:
     """Sentences of the description that give money or a percentage. They need the same proof as eligibility."""
-    sentences = [part.strip() for line in text.splitlines() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", _bare(line))]
-    return [sentence for sentence in sentences if re.search(r"\$\s?\d|\d\s?%", sentence)]
+    return [sentence for sentence in sentences(text) if re.search(r"\$\s?\d|\d\s?%", sentence)]
 
 
 def numbers_in(text: str) -> set:

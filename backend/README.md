@@ -248,8 +248,8 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Several ways to apply or kinds of applicant**: each has its own labelled bullet, and how to apply may then have 200 words
   instead of 110. The second reader walks one person of each kind through each way.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
-- **Citations** (`citations.py`): a rule or step quoted from any page but the listing's own gets a small numbered link to its
-  source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
+- **Citations** (`citations.py`): a rule, a step or a sentence of the description quoted from any page but the listing's own, child
+  pages included, gets a small numbered link to its source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
   the model can't invent one. The card lists these sources.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
   confirmed, when a line about closed applications was removed, when web search didn't work, or when the fallback was used.

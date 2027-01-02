@@ -1874,6 +1874,76 @@ def test_a_rule_quoted_from_another_page_is_cited_even_when_the_own_page_has_the
     assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
 
 
+GUIDE = "https://www.example-charity.sg/befriending/visits"  # a child page of the listing's own link
+VISITS = "Befriending visits. Volunteers visit every Saturday. Each visit lasts one hour. Over 200 seniors have joined since 2019."
+DESCRIBED = (
+    "Befriending pairs a senior with a volunteer. Volunteers visit every Saturday. Each visit lasts one hour. It helps people feel "
+    "less alone.\n\n- Bring your identity card.\n\nOver 200 seniors have joined since 2019."
+)
+
+
+def described_run(description=DESCRIBED, lines=("Volunteers visit every Saturday.", "Each visit lasts one hour.", "Over 200 seniors have joined since 2019.")):
+    run = cited_run(description=description)
+    run.pages[GUIDE] = VISITS
+    run.draft.evidence += [Evidence(line=line, quote=line, url=GUIDE, scope="scheme", source_name="Visits") for line in lines]
+    return run
+
+
+def test_a_fact_in_the_description_is_cited_after_its_sentence_also_from_a_child_page():
+    values = research_result.result(described_run())
+    fields, guide = values["llm_fields"], f'[1]({GUIDE} "Visits")'
+
+    first, bullet, last = fields["llm_description"].split("\n\n")
+    # Two sentences in a row from one page have one number. What the listing's own page says has none.
+    assert first == (
+        f"Befriending pairs a senior with a volunteer. Volunteers visit every Saturday. Each visit lasts one hour. {guide} "
+        "It helps people feel less alone."
+    )
+    assert bullet == f'- Bring your identity card. [2]({FACTS}#page=2 "Fact sheet for partners (2022), page 2")'
+    assert last == f"Over 200 seniors have joined since 2019. {guide}"
+    # The numbers go on in the order of the scheme page
+    assert "[2](" in fields["eligibility"] and "[1](" not in fields["eligibility"] + fields["how_to_apply"]
+    assert numbering_problems(fields["llm_description"], fields["eligibility"], fields["how_to_apply"]) == []
+    assert "](" not in fields["summary"]
+
+
+def test_a_sentence_of_the_description_without_its_own_proof_gets_no_number():
+    values = research_result.result(described_run(lines=["Volunteers come every Saturday and stay for one hour."]))
+    assert GUIDE not in values["llm_fields"]["llm_description"]
+
+
+def test_cited_sentences_of_the_description_are_checked_like_rules():
+    run = described_run()
+    research_checks.check_quotes(run)
+    assert run.unproven == {}
+    run.draft.evidence[-1].quote = "Over 900 seniors have joined"
+    research_checks.check_quotes(run)
+    assert "not on any page" in run.unproven["Over 200 seniors have joined since 2019."]
+    assert "200 seniors" not in research_result.result(run)["llm_fields"]["llm_description"]
+
+
+def test_the_second_reader_sees_the_cited_sentences_and_can_remove_one(monkeypatch):
+    run = described_run()
+    run.checker = ScriptedModel(verdict=lambda line: "unsupported" if "one hour" in line else "supported")
+    research_checks.check_quotes(run)
+    asyncio.run(research_checks.second_read(run))
+
+    asked = run.checker.checked[0].split("Lines:")[1].split("<page")[0]
+    assert "Each visit lasts one hour." in asked and "pairs a senior" not in asked  # only what gets a number
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert "one hour" not in text and f'Volunteers visit every Saturday. [1]({GUIDE} "Visits")' in text
+
+
+def test_the_model_is_asked_once_for_the_sources_of_the_description():
+    run = described_run(lines=[])
+    assert "description sources" not in research_checks.reminders(run)  # no other page was opened
+    run.opened[GUIDE] = web_reader.Page(url=GUIDE, text=VISITS)
+    run.draft.evidence = [item for item in run.draft.evidence if item.line != "Bring your identity card."]
+    assert LINK in research_checks.reminders(run)["description sources"]
+    run.rejections = 1
+    assert "description sources" not in research_checks.reminders(run)
+
+
 def numbering_problems(*fields):
     """Numbers must start at 1 and rise in reading order across the fields, with one number for each address."""
     seen, problems = {}, []

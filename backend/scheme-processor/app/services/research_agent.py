@@ -170,7 +170,7 @@ def _task(scheme_name: str, scheme_url: str, scraped: dict, live: Optional[dict]
     parts = [f"Today is {today():%d %B %Y}.", f"Submitted name: {scheme_name}", f"Submitted link: {scheme_url}"]
     if live:
         values = {k: live.get(k) for k in LIVE_FIELDS}
-        values["description"] = live.get("llm_description") or live.get("description")
+        values["description"] = strip(live.get("llm_description") or live.get("description"))
         values |= {k: strip(live.get(k)) for k in ("eligibility", "how_to_apply")}
         parts.append(f"This is an update of a live listing:\n{json.dumps(values, ensure_ascii=False, default=str)}")
     if request_note:

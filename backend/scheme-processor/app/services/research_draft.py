@@ -11,8 +11,11 @@ from app.services.extraction import extract_contacts
 from app.services.fact_check import (
     CHECKED_ON,
     Evidence,
+    amount_sentences,
     find_quote,
+    line_key,
     plain,
+    sentences,
     statement,
     today,
 )
@@ -98,7 +101,8 @@ class SchemeDraft(BaseModel):
     eligibility: str
     how_to_apply: str
     evidence: List[Evidence] = Field(
-        description="Proof for every line of eligibility and how_to_apply, and every sentence of description with an amount"
+        description="Proof for every line of eligibility and how_to_apply, and for every sentence of description with an amount "
+        "or with a fact from a page other than link"
     )
     concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
@@ -264,6 +268,18 @@ def dated(text: str) -> str:
     if text.split()[0] in OPENERS:  # any other first word may be a name
         text = text[0].lower() + text[1:]
     return f"As of {today():%B %Y}, {text}"
+
+
+def quoted_elsewhere(draft: SchemeDraft) -> List[str]:
+    """Sentences of the description with proof from a page other than the listing's own. Each gets a citation, so each is checked.
+    Only an entry for this very sentence counts: a borrowed one could put a number behind words that nobody compared."""
+    lines = {line_key(undated(statement(item.line))) for item in draft.evidence if not same_page(item.url, draft.link)}
+    return [each for each in sentences(draft.description) if line_key(undated(statement(each))) in lines]
+
+
+def checked_sentences(draft: SchemeDraft) -> List[str]:
+    """Sentences of the description that need proof, as every line of eligibility and how_to_apply does."""
+    return list(dict.fromkeys([*amount_sentences(draft.description), *quoted_elsewhere(draft)]))
 
 
 def stale(draft: SchemeDraft, will_be_dated: bool = False) -> List[str]:

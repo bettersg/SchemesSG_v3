@@ -1,4 +1,4 @@
-"""Numbered links to the source of each rule and step quoted from any page but the listing's own.
+"""Numbered links to the source of each rule, step and described fact quoted from any page but the listing's own.
 
     - No more than 32 weeks pregnant [1](https://charity.sg/facts.pdf#page=2 "Fact sheet for partners (2022), page 2")
 
@@ -13,21 +13,24 @@ from urllib.parse import quote, unquote, urlsplit
 from app.services import web_reader
 from app.services.fact_check import (
     PROVEN_FIELDS,
+    SENTENCE_BREAK,
     about_scheme,
     claims,
     evidence_for,
     find_part,
+    line_key,
     numbers_in,
     plain,
     quote_parts,
     statement,
 )
-from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, same_page
+from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, quoted_elsewhere, same_page, undated
 
 
 # With or without the address: the model sometimes writes a bare [1]
 CITATION = re.compile(r'\s*\[\d{1,2}\](?:\(https?://[^\s)]+(?:\s+"[^"]*")?\)|(?!\())')
 MOST_PER_LINE = 3
+CITED_FIELDS = ("description", *PROVEN_FIELDS)  # in the order of the scheme page, which the numbers follow
 
 
 @dataclass(frozen=True)
@@ -80,29 +83,45 @@ def _sources(line: str, evidence: list, run: Research, link: str) -> List[Source
 
 
 def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, str], List[Source], List[Source]]:
-    """Eligibility and how_to_apply with citations, the sources in order, and those that didn't fit in the Slack form."""
+    """The CITED_FIELDS with citations, the sources in order, and those that didn't fit in the Slack form. A rule or step has them
+    at the end of its line. The description has them after a sentence, or after the last of several from the same sources."""
     evidence = about_scheme(run.draft.evidence, run.pages, [run.draft.scheme, run.name], link)
     order: List[Source] = []
     no_room: List[Source] = []
     cited = {}
-    for name in PROVEN_FIELDS:
+
+    def key(sentence: str) -> str:
+        return line_key(undated(statement(sentence)))  # a pause gets its month after the draft was checked
+
+    described = set(map(key, quoted_elsewhere(run.draft)))
+    for name in CITED_FIELDS:
         text = fields[name]
         room = FORM_CHARS - len(text)
         linked = {address_key(url) for _, url in LINK.findall(text)}  # a named link to the source is enough
         lines = []
         for line in text.splitlines():
-            for source in _sources(statement(line), evidence, run, link) if claims(line) else []:
-                if address_key(source.url) in linked:
+            parts = SENTENCE_BREAK.split(line) if name == "description" else [line]
+            found = [
+                _sources(statement(part), evidence, run, link)
+                if claims(part) and (name != "description" or key(part) in described)
+                else []
+                for part in parts
+            ]
+            for at, sources in enumerate(found):
+                if sources == (found[at + 1] if at + 1 < len(found) else []):
                     continue
-                number = order.index(source) + 1 if source in order else len(order) + 1
-                mark = f' [{number}]({source.url} "{source.name}")'
-                if len(mark) > room:
-                    no_room.append(source)
-                    continue
-                room -= len(mark)
-                line += mark
-                if source not in order:
-                    order.append(source)
-            lines.append(line)
+                for source in sources:
+                    if address_key(source.url) in linked:
+                        continue
+                    number = order.index(source) + 1 if source in order else len(order) + 1
+                    mark = f' [{number}]({source.url} "{source.name}")'
+                    if len(mark) > room:
+                        no_room.append(source)
+                        continue
+                    room -= len(mark)
+                    parts[at] += mark
+                    if source not in order:
+                        order.append(source)
+            lines.append(" ".join(parts))
         cited[name] = "\n".join(lines)
     return cited, order, no_room
