@@ -1687,7 +1687,7 @@ msgstr "女皇镇"
 #. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Rating not saved. Try again."
-msgstr "评分未保存，请重试。"
+msgstr "评价未保存，请再按一次。"
 
 #. Chat status step detail; url is the page address
 #: src/lib/status-step-copy.ts
@@ -2364,7 +2364,7 @@ msgstr "职业培训"
 #. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Was this answer helpful?"
-msgstr "回答有帮助吗？"
+msgstr "此回答有用吗？"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx

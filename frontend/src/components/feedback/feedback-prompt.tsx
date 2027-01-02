@@ -129,7 +129,7 @@ function RatingActions({
       role="group"
       aria-label={ask ? question : t`Response actions`}
       className={cn(
-        "flex w-fit scroll-mb-12 flex-wrap items-center gap-x-1.5 gap-y-1",
+        "flex w-fit scroll-mb-16 flex-wrap items-center gap-x-1.5 gap-y-1",
         className,
       )}
     >

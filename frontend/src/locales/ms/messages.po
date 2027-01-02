@@ -1687,7 +1687,7 @@ msgstr "Queenstown"
 #. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Rating not saved. Try again."
-msgstr "Penilaian tidak disimpan. Cuba lagi."
+msgstr "Maklum balas gagal disimpan. Cuba lagi."
 
 #. Chat status step detail; url is the page address
 #: src/lib/status-step-copy.ts
