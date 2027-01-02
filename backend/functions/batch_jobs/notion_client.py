@@ -8,7 +8,7 @@ the column names in a job's schema are a contract with its Notion database.
 
 import re
 import time
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Collection, Dict, Iterable, List, Optional
 from urllib.parse import urlsplit
 
 import requests
@@ -214,10 +214,8 @@ def decode_property(prop: dict) -> Any:
     """Notion property value -> plain Python value."""
     kind = prop.get("type")
     value = prop.get(kind)
-    if kind == "title":
+    if kind in ("title", "rich_text"):
         return "".join(part.get("plain_text", "") for part in value or [])
-    if kind == "rich_text":
-        return to_markdown(value)
     if kind == "select":
         return value["name"] if value else None
     if kind == "multi_select":
@@ -234,17 +232,22 @@ def decode_property(prop: dict) -> Any:
     return value
 
 
-def decode_row(page: dict) -> Dict[str, Any]:
-    return {name: decode_property(prop) for name, prop in page.get("properties", {}).items()}
+def decode_row(page: dict, linked: Collection[str] = ()) -> Dict[str, Any]:
+    """A row's plain values. The text columns in ``linked`` keep their links and bold, as Markdown. In any other column those
+    come along when someone pastes from a website, and would be saved as part of a phone number or a name."""
+    return {
+        name: to_markdown(prop["rich_text"]) if name in linked and prop.get("type") == "rich_text" else decode_property(prop)
+        for name, prop in page.get("properties", {}).items()
+    }
 
 
-def encode_properties(values: Dict[str, Any], types: Dict[str, str]) -> dict:
-    """Plain values -> Notion property payload."""
+def encode_properties(values: Dict[str, Any], types: Dict[str, str], linked: Collection[str] = ()) -> dict:
+    """Plain values -> Notion property payload. Markdown in the ``linked`` columns becomes real links and bold."""
     encoded = {}
     for name, value in values.items():
         kind = types[name]
         if kind in ("title", "rich_text"):
-            encoded[name] = {kind: rich_text(value) if kind == "title" else linked_text(value)}
+            encoded[name] = {kind: linked_text(value) if name in linked else rich_text(value)}
         elif kind == "select":
             encoded[name] = {"select": {"name": value} if value else None}
         elif kind == "multi_select":

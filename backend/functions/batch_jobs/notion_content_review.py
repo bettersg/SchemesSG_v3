@@ -43,7 +43,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from itertools import groupby
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
 from fb_manager.firebaseManager import get_firestore_client
@@ -177,6 +177,7 @@ SEE_CENTRES = "See Centres"
 AREA_SECONDS = 20  # for OneMap; nobody is waiting for this job, as they are for the Slack form
 # Their source numbers, such as [2](https://...), count on from one to the next, in the order of the scheme page
 CITED_FIELDS = ("llm_description", "eligibility", "how_to_apply")
+LINKED_COLUMNS = {FIELD_TO_COLUMN[field] for field in (*CITED_FIELDS, "link")}  # the others hold plain text
 LIST_FIELDS = tuple(ALLOWED_OPTIONS)
 NOTION_HOSTS = ("notion.so", "notion.com", "notion.site", "notionusercontent.com")
 
@@ -248,12 +249,14 @@ def centre_text(centres: List[Centre]) -> str:
     return "\n".join(filter(None, lines))
 
 
-def typed_centres(text: str) -> List[Centre]:
-    """The centres in the Centres column. Raises ValueError for a line that can't be read."""
+def typed_centres(text: str, older_areas: Collection[str] = ()) -> List[Centre]:
+    """The centres in the Centres column. Raises ValueError for a line that can't be read. ``older_areas``: those that the
+    row itself shows, such as "South West District", which are no planning areas today."""
+    areas = {area.upper(): area for area in (*older_areas, *PLANNING_AREAS) if area}
     centres = []
     for line in text.splitlines():
         rest, _, last = line.rpartition("|")
-        area = last.strip().upper() if rest and last.strip().upper() in PLANNING_AREAS else ""
+        area = areas.get(last.strip().upper(), "") if rest else ""
         for each in parse_lines(rest if area else line):
             if (each.email and "@" not in each.email) or (each.phone and not re.search(r"\d", each.phone)):
                 raise ValueError(
@@ -330,7 +333,7 @@ def _stored_form(field: str, value: Any) -> Any:
     if field == "planning_area":
         return area_option(value)
     text = _as_text(value).strip()
-    return to_markdown(linked_text(text)) if COLUMN_TYPES[FIELD_TO_COLUMN[field]] == "rich_text" else text
+    return to_markdown(linked_text(text)) if FIELD_TO_COLUMN[field] in LINKED_COLUMNS else text
 
 
 def _row_form(field: str, value: Any) -> Any:
@@ -723,7 +726,7 @@ def push_flagged(
                     link = f"https://app.notion.com/p/{other['page_id'].replace('-', '')}"
                     notes.append(f"Another row is about this scheme too. Read both before you approve one: {link}")
             values = row_properties(scheme_id, record_id, scheme, changes, kind=kind)
-            props = encode_properties(values, COLUMN_TYPES)
+            props = encode_properties(values, COLUMN_TYPES, LINKED_COLUMNS)
             blocks = review_blocks(scheme, changes, record.get("contact_check") or [], notes, kind=kind)
             if row and row["status"] in (STATUS_APPROVED, STATUS_REJECTED):
                 # The hourly sweep is about to apply the verdict; the next monthly check catches anything newer.
@@ -793,7 +796,7 @@ def approved_centres(
     or the areas we have."""
     live = scheme_centres(scheme)
     try:
-        centres = typed_centres(text)
+        centres = typed_centres(text, {each.area for each in (*live, *suggested)})
     except ValueError as e:
         raise SendBack(f"{e} Fix that line in Centres. It can end with a planning area, such as BEDOK.") from e
     if not centres:
@@ -872,7 +875,7 @@ def approved_update(
             raise SendBack("The scheme link has to be one web address that starts with https://.")
         if field == "planning_area":
             new = area_option(new) or NO_AREA
-        if COLUMN_TYPES[column] == "rich_text":
+        if field in CITED_FIELDS:
             new = with_source_names(new, [*(scheme.get(each) for each in CITED_FIELDS), *base.values(), *drafts])
         update[field] = new
     if update.get("address") and update.get("planning_area") in (None, *(each.area for each in suggested)):
@@ -885,7 +888,7 @@ def approved_update(
         was_empty = not (base.get("centres") or len(suggested) > 1)
         update.update(approved_centres(update.pop("centres"), scheme, suggested, was_empty))
     if any(field in update for field in CITED_FIELDS):
-        texts = [update.get(field, scheme.get(field)) for field in CITED_FIELDS]
+        texts = [_as_text(update.get(field, scheme.get(field))) for field in CITED_FIELDS]  # older ones can be lists
         for field, old, new in zip(CITED_FIELDS, texts, renumber_citations(*texts)):
             if new != old:
                 update[field] = new
@@ -1074,7 +1077,7 @@ def sweep_decided(
         logger.error(f"Notion gave no reviewer emails: {e}")
         emails = {}
     for page in pages:
-        values = decode_row(page)
+        values = decode_row(page, LINKED_COLUMNS)
         reviewer = reviewer_of(page, emails)
         try:
             outcome, detail = apply_row(db, values, reviewer, now)

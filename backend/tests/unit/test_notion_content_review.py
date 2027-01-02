@@ -109,7 +109,7 @@ class FakeNotion(NotionClient):
             self.pages[page_id]["properties"][name] = {"type": kind, kind: value}
 
     def row(self, page_id):
-        return decode_row(self.pages[page_id])
+        return decode_row(self.pages[page_id], review.LINKED_COLUMNS)
 
     def set_values(self, page_id, **values):
         """A volunteer editing the row in Notion."""
@@ -120,7 +120,7 @@ class FakeNotion(NotionClient):
             else:
                 from batch_jobs.notion_client import encode_properties
 
-                self._apply(page_id, encode_properties({name: value}, types))
+                self._apply(page_id, encode_properties({name: value}, types, review.LINKED_COLUMNS))
 
     def body_text(self, page_id):
         return "".join(
@@ -616,6 +616,51 @@ def test_planning_area_is_picked_from_the_fixed_list():
     assert len(options) == 57 and options[:2] == ["ANG MO KIO", "BEDOK"] and options[-2:] == ["No Location", "See Centres"]
     assert notion.row("page-1")[C["planning_area"]] == "TOA PAYOH"  # stored as Toa Payoh
     assert approve(db, notion, **{C["planning_area"]: "BISHAN"})[1]["planning_area"] == "BISHAN"
+
+
+def test_links_and_bold_that_are_pasted_into_a_plain_field_are_not_saved():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    bold = {"text": {"content": "Care Fund Plus"}, "annotations": {"bold": True}}
+    notion._apply(
+        "page-1",
+        {
+            C["phone"]: {"rich_text": [{"text": {"content": "6999 8888", "link": {"url": "tel:+6569998888"}}}]},
+            C["address"]: {"rich_text": [{"text": {"content": "9 New Road", "link": {"url": "https://maps.example.org/a"}}}]},
+            review.NAME_COLUMN: {"rich_text": [bold]},
+            review.TITLE_COLUMN: {"title": [bold]},
+        },
+    )
+    notion.set_values("page-1", Status="Approved")
+    assert sweep(db, notion)["approved"] == 1
+    saved = db.get_document("schemes", "s1")
+    assert (saved["phone"], saved["address"], saved["scheme"]) == ("6999 8888", "9 New Road", "Care Fund Plus")
+
+
+def test_a_live_rule_list_does_not_stop_an_approval():
+    db, notion = setup(eligibility=["Aged 60 and above", "Citizens"])
+    flag(db, suggestions=[{"field": "llm_description", "new_value": "Cash help. [1](https://example.org/a)"}])
+    push(db, notion)
+    notion.set_values("page-1", Status="Approved")
+    assert sweep(db, notion)["approved"] == 1
+    assert db.get_document("schemes", "s1")["eligibility"] == ["Aged 60 and above", "Citizens"]
+
+
+def test_centres_with_an_older_area_can_be_approved_as_the_row_shows_them():
+    db, notion = setup(
+        address=["1 A Road, Singapore 111111", "2 B Road, Singapore 222222"],
+        phone=["6111 1111", "6222 2222"],
+        email=["", ""],
+        planning_area=["BEDOK", "South West District"],
+    )
+    flag(db)
+    push(db, notion)
+    notion.set_values("page-1", **{C["centres"]: notion.row("page-1")[C["centres"]].replace("6111 1111", "6111 9999")})
+    notion.set_values("page-1", Status="Approved")
+    assert sweep(db, notion)["approved"] == 1
+    saved = db.get_document("schemes", "s1")
+    assert (saved["phone"], saved["planning_area"]) == (["6111 9999", "6222 2222"], ["BEDOK", "South West District"])
 
 
 @pytest.mark.parametrize("old", ["South West District", "Toa Payoh", "Bedok, Geylang Serai", "", None])
