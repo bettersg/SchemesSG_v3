@@ -240,6 +240,7 @@ def _search_schemes_sync(
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (
         "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
+        "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
         + (
             f'Those marked "in {town}" come first. If none of them fits, say that you found none there.'
             if town
