@@ -24,6 +24,20 @@ NEW_SNAPSHOT = {
 _SENTINEL = object()
 
 
+def as_notion_returns(piece):
+    """Seen on the real API: an address without a path gets a slash."""
+    url = (piece["text"].get("link") or {}).get("url")
+    url = url + "/" if url and url.count("/") == 2 else url
+    return {"plain_text": piece["text"]["content"], "href": url, "annotations": piece.get("annotations", {})}
+
+
+def block_cells(block):
+    """A block's rich texts: one for a box, one per cell for a table."""
+    if block["type"] == "table":
+        return [cell for line in block["table"]["children"] for cell in line["table_row"]["cells"]]
+    return [block[block["type"]]["rich_text"]]
+
+
 class FakeNotion(NotionClient):
     """In-memory Notion behind the real client's request seam (page size 2 to exercise pagination)."""
 
@@ -85,7 +99,7 @@ class FakeNotion(NotionClient):
             kind = next(iter(payload))
             value = payload[kind]
             if kind in ("title", "rich_text"):
-                value = [{"plain_text": piece["text"]["content"]} for piece in value]
+                value = [as_notion_returns(piece) for piece in value]
             self.pages[page_id]["properties"][name] = {"type": kind, kind: value}
 
     def row(self, page_id):
@@ -106,8 +120,15 @@ class FakeNotion(NotionClient):
         return "".join(
             piece.get("text", {}).get("content", "")
             for block in self.children[page_id]
-            for piece in block["callout"]["rich_text"]
+            for cell in block_cells(block)
+            for piece in cell
         )
+
+    def compared(self, page_id):
+        """The table in the row's body: {column: (live, suggested)}, and the first cell's full text under it."""
+        table = next(block for block in self.children[page_id] if block["type"] == "table")
+        rows = [["".join(p["text"]["content"] for p in cell) for cell in line["table_row"]["cells"]] for line in table["table"]["children"][1:]]
+        return {name.split("\n")[0]: (old, new, name) for name, old, new in rows}
 
 
 def scheme(**overrides):
@@ -197,13 +218,10 @@ def test_push_creates_row_with_new_value_prefilled_and_new_and_old_in_box():
     assert row["Changed by AI"] == ["Eligibility"]
     assert (row["Status"], row["Scheme ID"], row["Check ID"]) == ("Pending", "s1", "check-1")
     assert row[review.DIFF_COLUMN] == ""
-    body = notion.body_text("page-1")
-    assert body.startswith("Fields marked ✏️")  # how-to note first, right under the fields
-    assert "🎯 Eligibility: changed by AI" in body and LINK in body
-    assert (
-        "🆕 New: Citizens and PRs aged 60 and above.\n\n↩️ Old: Citizens aged 65 and above.\n\n"
-        '💬 Quote: "open to Citizens and PRs aged 60 and above"\n\n🔗 Source: '
-    ) in body
+    assert notion.body_text("page-1").startswith("The fields above already have")  # how-to note first, under the fields
+    old, new, name = notion.compared("page-1").pop("🎯 Eligibility")
+    assert (old, new) == ("Citizens aged 65 and above.", "Citizens and PRs aged 60 and above.")
+    assert name.endswith('Open the source page\n"open to Citizens and PRs aged 60 and above"')
     record = db.get_document("contentChecks", "check-1")
     assert (record["notion_page_id"], record["pushed_at"]) == ("page-1", NOW)
 
@@ -214,14 +232,14 @@ def test_push_shows_what_the_agent_could_not_confirm():
     push(db, notion)
     body = notion.body_text("page-1")
     assert "- This scheme seems to have ended\n- how to apply could not be confirmed" in body
-    assert body.index("This scheme seems to have ended") < body.index("changed by AI")
+    assert body.index("This scheme seems to have ended") < body.index("On schemes.sg now")
 
 
 def test_push_has_no_notes_box_without_notes():
     db, notion = setup()
     flag(db)  # also a record saved before review_notes existed
     push(db, notion)
-    assert len(notion.children["page-1"]) == 2  # how-to note and the one changed field
+    assert len(notion.children["page-1"]) == 2  # how-to note and the table
 
 
 def test_push_populates_text_diff_column_when_present():
@@ -308,7 +326,7 @@ def test_push_refreshes_pending_row_and_deletes_replaced_check():
         "check-2",
     )
     assert row["Changed by AI"] == ["Summary"]
-    assert "💡 Summary: changed by AI" in notion.body_text("page-1")
+    assert list(notion.compared("page-1")) == ["💡 Summary"]
     assert "🎯 Eligibility: changed by AI" not in notion.body_text("page-1")  # old box replaced
     assert db.get_document("contentChecks", "check-1") is None  # replaced check deleted
     assert db.get_document("contentChecks", "check-2")["notion_page_id"] == "page-1"
@@ -847,9 +865,9 @@ def test_agents_centres_are_saved_as_lists_with_their_areas(no_lookup):
     db, notion = setup()
     flag(db, suggestions=[{"field": "centres", "new_value": CENTRES, "quote": "Two centres", "page_url": LINK}])
     push(db, notion)
-    row, body = notion.row("page-1"), notion.body_text("page-1")
+    row = notion.row("page-1")
     assert row[C["centres"]] == CENTRE_LINES and row["Changed by AI"] == ["Centres"]
-    assert f"🆕 New: {CENTRE_LINES}" in body and "↩️ Old: 1 Sample Street | 6123 4567 | help@example.org" in body
+    assert notion.compared("page-1")[C["centres"]][:2] == ("1 Sample Street | 6123 4567 | help@example.org", CENTRE_LINES)
     _, saved = approve(db, notion)
     assert saved_centres(saved) == CENTRES
     assert no_lookup == []  # the agent already found the areas
@@ -1055,6 +1073,150 @@ def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
     result, saved, notion = approve_logo(OLD_LOGO, *links)
     assert result["failed"] == 1 and saved == OLD_LOGO
     assert notion.row("page-1")["Status"] == "Pending" and reason in notion.body_text("page-1")[:250]
+
+
+@pytest.mark.parametrize("host", ["app.notion.com", "www.notion.so", "file.notion.so", "prod-files.notionusercontent.com"])
+def test_logo_link_that_only_works_in_notion_goes_back(host):
+    result, saved, notion = approve_logo(OLD_LOGO, f"https://{host}/image/https%3A%2F%2Fexample.org%2Fnew.png")
+    assert result["failed"] == 1 and saved == OLD_LOGO and "only works in Notion" in notion.body_text("page-1")
+
+
+#### Links, bold and sources
+
+
+FORM, SHEET = "https://example.org/form.pdf", "https://example.org/sheet_(2026).pdf#page=2"
+SOURCED = f'**Who:** aged 60 and above [1]({SHEET} "Fact sheet, page 2") [2](https://Example.org "Home page")\n- Use [the form]({FORM}).'
+
+
+def pieces(notion, field):
+    return notion.pages["page-1"]["properties"][C[field]]["rich_text"]
+
+
+def approve_typed(db, notion, field, value):
+    """Approve after a reviewer typed in a field: `value` is what Notion then returns."""
+    notion.pages["page-1"]["properties"][C[field]] = {"type": "rich_text", "rich_text": value}
+    return approve(db, notion)[1]
+
+
+def test_reviewer_sees_links_instead_of_markdown_and_approving_saves_it_as_it_was():
+    db, notion = setup()
+    flag(db, suggestions=[{"field": "eligibility", "new_value": SOURCED}])
+    push(db, notion)
+    shown = "Who: aged 60 and above [1] [2]\n- Use the form."
+    assert "".join(piece["plain_text"] for piece in pieces(notion, "eligibility")) == shown
+    assert {p["plain_text"]: p["href"] for p in pieces(notion, "eligibility") if p["href"]} == {
+        "[1]": SHEET, "[2]": "https://Example.org/", "the form": FORM,
+    }
+    _, new, name = notion.compared("page-1")[C["eligibility"]]
+    assert new == shown and "[1] Fact sheet, page 2\n[2] Home page" in name  # what each number is
+    saved = approve(db, notion)[1]
+    assert saved["eligibility"] == SOURCED and "reviewer_edits" not in saved
+
+
+def test_live_text_with_sources_is_not_a_change():
+    db, notion = setup(eligibility=SOURCED)
+    flag(db, suggestions=[{"field": "summary", "new_value": "Up to $400 a month."}])
+    push(db, notion)
+    db.collection("schemes").document("s1").update({"eligibility": "Changed elsewhere."})
+    assert approve(db, notion)[1]["eligibility"] == "Changed elsewhere."
+
+
+def test_reviewer_can_change_and_add_a_source():
+    db, notion = setup(eligibility=SOURCED)
+    flag(db)
+    push(db, notion)
+    other = "https://example.org/other"
+    saved = approve_typed(db, notion, "eligibility", [
+        {"plain_text": "Aged 60 and above "}, {"plain_text": "[1]", "href": SHEET}, {"plain_text": " "},
+        {"plain_text": "[2]", "href": other}, {"plain_text": "\nAsk "}, {"plain_text": "a@b.sg", "href": "mailto:a@b.sg"},
+        {"plain_text": " or "}, {"plain_text": "www.b.sg", "href": "http://www.b.sg/"}, {"plain_text": " or "},
+        {"plain_text": "our page", "href": "/2f1b"}, {"plain_text": "\nBring ID ", "annotations": {"bold": True}},
+        {"plain_text": "3", "href": FORM},
+    ])
+    assert saved["eligibility"] == (
+        f'Aged 60 and above [1]({SHEET} "Fact sheet, page 2") [2]({other})\n'
+        f"Ask a@b.sg or www.b.sg or our page\n**Bring ID** [3]({FORM})"
+    )
+
+
+def test_text_with_more_links_than_notion_takes_is_kept_whole():
+    text = "\n".join(f'- Rule {n} [{n}](https://example.org/{n} "Page {n}")' for n in range(1, 90))
+    db, notion = setup()
+    flag(db, suggestions=[{"field": "eligibility", "new_value": text}])
+    push(db, notion)
+    assert len(pieces(notion, "eligibility")) <= 100
+    assert all(len(cell) <= 100 for block in notion.children["page-1"] for cell in block_cells(block))
+    assert approve(db, notion)[1]["eligibility"] == text
+
+
+def test_lines_that_stay_the_same_are_gray():
+    db, notion = setup(eligibility="- Aged 65\n- Citizens")
+    flag(db, suggestions=[{"field": "eligibility", "new_value": "- Aged 60\n- Citizens"}])
+    push(db, notion)
+    cells = notion.children["page-1"][-1]["table"]["children"][1]["table_row"]["cells"]
+    gray = [[p["text"]["content"] for p in cell if p.get("annotations", {}).get("color") == "gray"] for cell in cells]
+    assert gray == [[], ["- Citizens"], ["- Citizens"]]
+
+
+#### What a reviewer typed stays
+
+
+LATER = NOW + timedelta(days=30)
+
+
+def next_month(db, notion, suggestions):
+    flag(db, "check-2", suggestions=suggestions)
+    push(db, notion, ["check-2"], now=LATER)
+    return notion.row("page-2")
+
+
+def test_ai_does_not_replace_what_a_reviewer_typed():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["eligibility"]: "Aged 62 and above.", C["phone"]: "6999 9999"})
+    assert saved["reviewer_edits"] == dict.fromkeys(["eligibility", "phone"], NOW + timedelta(days=3))
+
+    row = next_month(db, notion, [
+        {"field": "eligibility", "new_value": "Aged 60 and above."}, {"field": "summary", "new_value": "Up to $400."},
+    ])
+    assert (row[C["eligibility"]], row[C["summary"]]) == ("Aged 62 and above.", "Up to $400.")
+    assert row["Changed by AI"] == ["Summary"]
+    old, new, name = notion.compared("page-2")[C["eligibility"]]
+    assert (old, new) == ("Aged 62 and above.", "Aged 60 and above.")
+    assert "Not filled in: a reviewer wrote the current text on 4 Nov 2026." in name
+
+    notion.set_values("page-2", Status="Approved")
+    sweep(db, notion, now=LATER)
+    saved = db.get_document("schemes", "s1")
+    assert (saved["eligibility"], saved["summary"]) == ("Aged 62 and above.", "Up to $400.")
+    assert saved["reviewer_edits"]["eligibility"] == NOW + timedelta(days=3)
+
+
+def test_taking_the_ais_value_ends_that():
+    db, notion = setup(reviewer_edits={"eligibility": NOW, "phone": NOW})
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["eligibility"]: "Citizens and PRs aged 60 and above."})
+    assert saved["reviewer_edits"] == {"phone": NOW}
+
+
+def test_old_value_that_a_reviewer_put_back_is_theirs_too():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["eligibility"]: "Citizens aged 65 and above."})
+    assert saved["eligibility"] == "Citizens aged 65 and above." and list(saved["reviewer_edits"]) == ["eligibility"]
+
+
+def test_list_of_centres_does_not_replace_an_address_that_a_reviewer_typed(no_lookup):
+    db, notion = setup(reviewer_edits={"address": NOW})
+    flag(db, suggestions=[{"field": "centres", "new_value": CENTRES}])
+    push(db, notion)
+    row = notion.row("page-1")
+    assert (row[C["centres"]], row[C["address"]]) == ("", "1 Sample Street")
+    _, saved = approve(db, notion, **{C["centres"]: CENTRE_LINES})
+    assert saved_centres(saved) == CENTRES and "address" not in saved["reviewer_edits"]
 
 
 #### The planning area follows the address

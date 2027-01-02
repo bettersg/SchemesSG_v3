@@ -36,7 +36,9 @@ Every entry point is a no-op unless NOTION_API_TOKEN and NOTION_CONTENT_CHECK_DA
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from itertools import groupby
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import urlsplit
 
 from fb_manager.firebaseManager import get_firestore_client
 from firebase_functions import options, scheduler_fn
@@ -57,7 +59,17 @@ from new_scheme.taxonomy import translate_legacy
 from utils.catalog_filtering import as_datetime
 from utils.runtime_secrets import RUNTIME_SECRETS
 
-from batch_jobs.notion_client import NotionClient, decode_row, encode_properties, rich_text
+from batch_jobs.notion_client import (
+    MARKDOWN,
+    MAX_PIECES,
+    NotionClient,
+    decode_row,
+    encode_properties,
+    link_key,
+    linked_text,
+    rich_text,
+    to_markdown,
+)
 
 
 SCHEMES = "schemes"
@@ -141,6 +153,7 @@ SEE_CENTRES = "See Centres"
 AREA_SECONDS = 20  # for OneMap; nobody is waiting for this job, as they are for the Slack form
 CITED_FIELDS = ("eligibility", "how_to_apply")  # their source numbers, such as [2](https://...), count on across both
 LIST_FIELDS = tuple(ALLOWED_OPTIONS)
+NOTION_HOSTS = ("notion.so", "notion.com", "notion.site", "notionusercontent.com")
 
 
 class SendBack(ValueError):
@@ -211,6 +224,10 @@ def picked_logo(links: List[str], old: str) -> str:
         raise SendBack("There is more than one new logo. Keep one.")
     if new and not new[0].startswith("https://"):
         raise SendBack("The link of the new logo has to start with https://.")
+    if new and (urlsplit(new[0]).hostname or "").endswith(NOTION_HOSTS):  # "Copy image address" on a picture in Notion
+        raise SendBack(
+            "The link of the new logo only works in Notion. Copy the picture's link from the website instead."
+        )
     return new[0] if new else old if links else ""
 
 
@@ -235,15 +252,77 @@ def field_snapshot(scheme: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def in_current_tags(scheme: Dict[str, Any]) -> Dict[str, Any]:
+    """Old-vocabulary tags in today's terms (some move field). Approving saves them that way."""
+    return {**scheme, **translate_legacy({field: _as_list(scheme.get(field)) for field in LIST_FIELDS})}
+
+
 def _stored_form(field: str, value: Any) -> Any:
-    """A Firestore value in the form a row shows it, so it can be compared with the row: tags as a
-    list, everything else as trimmed text (lists joined with ", ")."""
-    return _as_list(value) if field in LIST_FIELDS else _as_text(value).strip()
+    """A value in the form a row gives it back, so that the two can be compared: tags as a list, everything else as
+    trimmed text (lists joined with ", "), without the names of its sources."""
+    if field in LIST_FIELDS:
+        return _as_list(value)
+    text = _as_text(value).strip()
+    return to_markdown(linked_text(text)) if COLUMN_TYPES[FIELD_TO_COLUMN[field]] == "rich_text" else text
 
 
 def _row_form(field: str, value: Any) -> Any:
     """A row value in the form an approval saves it: allowed tags only, text trimmed."""
     return allowed_tags(field, value) if field in LIST_FIELDS else _as_text(value).strip()
+
+
+def with_source_names(text: str, known: Sequence[Any]) -> str:
+    """The text with its links as the ``known`` texts have them. A row can't hold the name of a source, and Notion
+    rewrites some addresses."""
+    links = {
+        link_key(link["url"]): link for each in known for link in MARKDOWN.finditer(_as_text(each)) if link["url"]
+    }
+
+    def restore(link: re.Match) -> str:
+        old = link["url"] and links.get(link_key(link["url"]))
+        if not old:
+            return link[0]
+        title = link["title"] or old["title"]
+        name = f' "{title}"' if title and link["label"].isdigit() else ""
+        return f"[{link['label']}]({old['url']}{name})"
+
+    return MARKDOWN.sub(restore, text)
+
+
+#### What a reviewer typed stays
+
+
+def kept_since(scheme: Dict[str, Any], field: str) -> Any:
+    """When a reviewer typed the live value, or None. The AI's value for such a field is shown, never filled in. A list of
+    centres would also replace the one address, phone and email."""
+    edits = scheme.get("reviewer_edits") or {}
+    return next((edits[each] for each in (field, *CENTRE_FIELDS * (field == "centres")) if each in edits), None)
+
+
+def reviewer_edits(
+    values: Dict[str, Any], scheme: Dict[str, Any], record: Dict[str, Any], now: datetime
+) -> Dict[str, Any]:
+    """{field: when} for the scheme's values that a reviewer typed, after this approval. A field is added when the row no
+    longer has what the push filled in, and removed when the reviewer took the AI's value."""
+    edits = dict(scheme.get("reviewer_edits") or {})
+    if record.get("pushed_values") is None:
+        return edits
+    pushed = in_current_tags(record["pushed_values"])
+    changes = suggested_changes(pushed, record)
+    for column, field in FIELD_COLUMNS.items():
+        if column not in values or values[column] == SEE_CENTRES:
+            continue
+        live = pushed.get(field)
+        row = picked_logo(values[column], _as_text(live)) if field == "image" else values[column]
+        row, live = (_stored_form(field, _row_form(field, each)) for each in (row, live))
+        suggested = _stored_form(field, _row_form(field, changes[field]["new_value"])) if field in changes else live
+        filled_in = live if kept_since(scheme, field) else suggested
+        if row != filled_in and row == suggested:
+            for each in (field, *CENTRE_FIELDS * (field == "centres")):
+                edits.pop(each, None)
+        elif row != filled_in:
+            edits[field] = now
+    return edits
 
 
 #### Contact check -> phone/email suggestions
@@ -314,6 +393,7 @@ def row_properties(
     "Last updated" is when the listing was last saved (the website's "Last updated"), so the
     review board can sort the stalest listings first."""
     listed = as_datetime(scheme.get("last_scraped_update"))
+    changes = {field: change for field, change in changes.items() if not kept_since(scheme, field)}
     values: Dict[str, Any] = {}
     for column, field in FIELD_COLUMNS.items():
         value = changes[field]["new_value"] if field in changes else stored_value(scheme, field)
@@ -346,29 +426,62 @@ def _box(emoji: str, color: str, text: List[dict]) -> dict:
     return {"type": "callout", "callout": {"icon": icon, "color": f"{color}_background", "rich_text": text}}
 
 
+def _compared(text: str, other: str) -> List[dict]:
+    """A cell's text, with the lines that the other version has too in gray, so that the rest stands out."""
+    other_lines = {to_markdown(linked_text(line.strip())) for line in other.splitlines()}
+    pieces: List[dict] = []
+    for same, lines in groupby(
+        text.splitlines(keepends=True), lambda line: to_markdown(linked_text(line.strip())) in other_lines
+    ):
+        for piece in linked_text("".join(lines)):
+            look = {**piece.get("annotations", {}), "color": "gray"} if same else piece.get("annotations", {})
+            pieces.append({**piece, "annotations": look})
+    return pieces if len(pieces) <= MAX_PIECES else linked_text(text)
+
+
+def _shown(field: str, value: Any) -> str:
+    """A value as the table shows it: one tag per line, so that a new one is easy to see."""
+    return "\n".join(allowed_tags(field, value)) if field in LIST_FIELDS else _as_text(value).strip()
+
+
+def _sources(new: str, change: Dict[str, Any], scheme: Dict[str, Any]) -> List[dict]:
+    """Where the suggested value comes from: its numbered sources by name, or else the page, and the AI's quote."""
+    numbered = {link["url"]: link for link in MARKDOWN.finditer(new) if link["url"] and link["label"].isdigit()}
+    links = [(f"[{link['label']}] {link['title'] or urlsplit(url).netloc}", url) for url, link in numbered.items()]
+    page = change.get("page_url") or scheme.get("link")
+    if not links and page and re.match(r"https?://", page):
+        links = [("Open the source page", page)]
+    pieces = [
+        {"type": "text", "text": {"content": f"\n{name[:200]}", "link": {"url": url[:2000]}}}
+        for name, url in links[:30]
+    ]
+    quote = (change.get("quote") or "").strip()
+    return [*pieces, *({**piece, "annotations": {"color": "gray"}} for piece in rich_text(quote and f'\n"{quote}"'))]
+
+
+def _table(rows: List[List[List[dict]]]) -> dict:
+    lines = [{"type": "table_row", "table_row": {"cells": cells}} for cells in rows]
+    return {
+        "type": "table",
+        "table": {"table_width": len(rows[0]), "has_column_header": True, "has_row_header": True, "children": lines},
+    }
+
+
 def review_blocks(
     scheme: Dict[str, Any],
     changes: Dict[str, Dict[str, Any]],
     contact_check: List[Dict[str, Any]],
     review_notes: List[str],
 ) -> List[dict]:
-    """Row body: a how-to note, what to check before approving, a note for contacts gone from the site
-    that are not in the phone/email fields, then one ✏️ box per changed field (new value, old value, the AI's quote
-    when it gave one, source)."""
+    """Row body: a how-to note, what to check before approving, a note for contacts gone from the site that are not in the
+    phone/email fields, then a table with the live and the suggested value of each field side by side."""
     blocks = [
         _box(
             "ℹ️",
             "gray",
             rich_text(
-                "Fields marked ✏️ already show the AI's new value. Compare each with its box below: to keep "
-                "the old value, copy it back into the field. Fix any other field you notice. New in the box "
-                "is what the AI suggested; if you edit the field, the field is what gets saved. Then set "
-                "Status to Approved (saves the fields that changed) or Rejected (SchemesSG stays as it "
-                "was). Text in this section is not saved. Only edit the values: don't rename, add or "
-                "delete columns. If Centres is filled in, write each centre on its own line as "
-                "address | phone | email, and delete the line of a centre that closed. To add a second "
-                "centre to a scheme that has one, list both there. To change the logo, add the link of "
-                "another image to Logo."
+                "The fields above already have the suggested text, and only the fields are saved. Compare them with the "
+                "table below, fix anything that is wrong, then set Status to Approved. Rejected leaves schemes.sg as it is."
             ),
         )
     ]
@@ -382,36 +495,24 @@ def review_blocks(
         where = (f"New on the same pages: {', '.join(new)}. " if new else "") + "Fix the right line in Centres."
     if unlisted:
         blocks.append(_box("📞", "yellow", rich_text(f"No longer on the website: {', '.join(unlisted)}. {where}")))
+
+    rows = []
     for field in FIELD_COLUMNS.values():
         if field not in changes:
             continue
-        new = changes[field]["new_value"]
-        new = _as_text(allowed_tags(field, new) if field in LIST_FIELDS else new) or "(empty)"
-        old = centre_text(scheme_centres(scheme)) if field == "centres" else _as_text(stored_value(scheme, field))
-        old = old or "(empty)"
-        quote = (changes[field].get("quote") or "").strip()
-        source = changes[field].get("page_url") or scheme.get("link") or ""
-        blocks.append(
-            _box(
-                "✏️",
-                "yellow",
-                [
-                    {
-                        "type": "text",
-                        "text": {"content": f"{FIELD_TO_COLUMN[field]}: changed by AI\n\n"},
-                        "annotations": {"bold": True},
-                    },
-                    *_paragraph_text("🆕 New: ", new + "\n\n"),
-                    *_paragraph_text("↩️ Old: ", old + "\n\n"),
-                    *(_paragraph_text("💬 Quote: ", f'"{quote}"\n\n') if quote else []),
-                    {"type": "text", "text": {"content": "🔗 Source: "}, "annotations": {"bold": True}},
-                    {
-                        "type": "text",
-                        "text": {"content": source[:2000], "link": {"url": source} if source else None},
-                    },
-                ],
-            )
-        )
+        new = _shown(field, changes[field]["new_value"])
+        old = centre_text(scheme_centres(scheme)) if field == "centres" else _shown(field, stored_value(scheme, field))
+        name = [{"type": "text", "text": {"content": FIELD_TO_COLUMN[field]}, "annotations": {"bold": True}}]
+        if since := kept_since(scheme, field):
+            typed = as_datetime(since)
+            when = f" on {typed.day} {typed:%b %Y}" if typed else ""
+            kept = f"\nNot filled in: a reviewer wrote the current text{when}. Copy the suggestion if it is right."
+            name += [{**piece, "annotations": {"color": "orange"}} for piece in rich_text(kept)]
+        name += _sources(new, changes[field], scheme)
+        rows.append([name, _compared(old, new) or rich_text("(empty)"), _compared(new, old) or rich_text("(empty)")])
+    if rows:
+        header = [rich_text(title) for title in ("Field", "On schemes.sg now", "Suggested")]
+        blocks.append(_table([header, *rows]))
     return blocks
 
 
@@ -473,8 +574,7 @@ def push_flagged(
             scheme = db.collection(SCHEMES).document(scheme_id).get().to_dict() or {}
             # Taken before translation, so translated or dropped tags count as changed on approval.
             pushed_values = field_snapshot(scheme)
-            # Old-vocabulary tags shown in today's terms (some move field); approving saves them that way.
-            scheme.update(translate_legacy({field: _as_list(scheme.get(field)) for field in LIST_FIELDS}))
+            scheme = in_current_tags(scheme)
             changes = suggested_changes(scheme, record)
             diff = record.get("diff") if record.get("diff") is not None else record.get("text_diff")
             props = encode_properties(
@@ -551,6 +651,7 @@ def approved_update(
     scheme: Dict[str, Any],
     pushed_values: Optional[Dict[str, Any]] = None,
     suggested: Sequence[Centre] = (),
+    drafts: Sequence[Any] = (),
 ) -> Dict[str, Any]:
     """Firestore fields from an Approved row: only those that differ from ``pushed_values`` (the
     scheme at push time), i.e. changed by the AI or the volunteer. Without ``pushed_values`` (records
@@ -565,6 +666,7 @@ def approved_update(
       centres and the ``suggested`` ones; only a new address is looked up.
     - Description goes to both llm_description and description.
     - Source numbers are counted again across eligibility and how to apply, as a Slack approval does.
+    - Sources get their names back from the live texts and the AI's ``drafts``.
     - Scheme name and link are never blanked."""
     scheme_id = values.get("Scheme ID")
     current = field_snapshot(scheme)
@@ -581,7 +683,7 @@ def approved_update(
             new = picked_logo(values[column], _as_text(base.get(field)))
         else:
             new = _row_form(field, values[column])
-        if new == _stored_form(field, base.get(field)):
+        if _stored_form(field, new) == _stored_form(field, base.get(field)):
             continue  # nobody changed it in Notion; keep whatever Firestore has now
         if several and field in CENTRE_FIELDS:
             if new:
@@ -593,6 +695,8 @@ def approved_update(
             field, pushed_values.get(field)
         ):
             logger.warning(f"Notion review {scheme_id}: {field} changed in Firestore since the push; row value saved")
+        if COLUMN_TYPES[column] == "rich_text":
+            new = with_source_names(new, [*(scheme.get(each) for each in CITED_FIELDS), *base.values(), *drafts])
         update[field] = new
     if update.get("address") and update.get("planning_area") in (None, *(each.area for each in suggested)):
         # Nobody typed an area, so it follows the address. Otherwise the scheme stays listed in its old town.
@@ -667,7 +771,13 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
         "last_scraped_update": now,
     }
     if outcome == "approved":
-        scheme_update.update(approved_update(values, scheme, record.get("pushed_values"), suggested_centres(record)))
+        drafts = [s.get("new_value") for s in record.get("suggestions") or []]
+        scheme_update.update(
+            approved_update(values, scheme, record.get("pushed_values"), suggested_centres(record), drafts)
+        )
+        edits = reviewer_edits(values, scheme, record, now)
+        if edits != (scheme.get("reviewer_edits") or {}):
+            scheme_update["reviewer_edits"] = edits
     batch = db.batch()
     batch.update(scheme_ref, scheme_update)
     batch.update(check_ref, decision)
