@@ -226,7 +226,7 @@
  * `:lang(zh)` matches the `zh-Hans` that LanguageProvider writes to <html>, and
  * matches by subtag, so future regional variants are covered. The rule tests
  * the element's own language, so content marked `lang="en"` (scheme data such
- * as category pills) keeps its English size. Malay is written in Latin script
+ * as agency names) keeps its English size. Malay is written in Latin script
  * and needs nothing.
  *
  * The arbitrary sizes are listed individually because CSS cannot clamp a

@@ -21,6 +21,16 @@ afterEach(() => {
   searchParams.current = null;
 });
 
+function LanguageButtons() {
+  const { setLocale } = useLanguage();
+  return (
+    <>
+      <button onClick={() => setLocale("zh")}>zh</button>
+      <button onClick={() => setLocale("en")}>en</button>
+    </>
+  );
+}
+
 describe("catalog provider flow", () => {
   it("shows catalog results after public API loading", async () => {
     render(
@@ -128,16 +138,51 @@ describe("catalog provider flow", () => {
     );
   });
 
-  it("names the selected category in the visitor's language", async () => {
-    function LanguageButtons() {
-      const { setLocale } = useLanguage();
-      return (
-        <>
-          <button onClick={() => setLocale("zh")}>zh</button>
-          <button onClick={() => setLocale("en")}>en</button>
-        </>
+  it("names a linked audience in the visitor's language, and asks the API for the English word", async () => {
+    searchParams.current = new URLSearchParams("audience=Low income families");
+    const requested: URL[] = [];
+    server.use(
+      http.get(`${TEST_API_URL}/catalog`, ({ request }) => {
+        requested.push(new URL(request.url));
+        return HttpResponse.json({
+          data: [catalogScheme],
+          total_count: 1,
+          has_more: false,
+        });
+      }),
+    );
+    render(
+      <AppProviders>
+        <LanguageButtons />
+        <CatalogPageClient
+          initialCategory="All"
+          initialData={{ schemes: [], nextCursor: "", total: 0 }}
+        />
+      </AppProviders>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "zh" }));
+    try {
+      const heading = await screen.findByRole(
+        "heading",
+        { level: 1, name: /^低收入家庭\s*\(1\)$/ },
+        { timeout: 5000 },
       );
+      expect(heading.querySelector("[lang]")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "移除筛选条件：低收入家庭" }),
+      ).toHaveAttribute("href", "/catalog");
+      for (const url of requested) {
+        expect(url.searchParams.getAll("audience")).toEqual(["Low income families"]);
+      }
+      expect(requested).not.toHaveLength(0);
+    } finally {
+      // The saved locale is module state; leave English for other tests.
+      fireEvent.click(screen.getByRole("button", { name: "en" }));
     }
+  });
+
+  it("names the selected category in the visitor's language", async () => {
     render(
       <AppProviders>
         <LanguageButtons />

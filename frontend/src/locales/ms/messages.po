@@ -148,10 +148,30 @@ msgstr "Seorang sukarelawan menyemak dan meluluskan penyenaraian ini"
 msgid "About"
 msgstr "Tentang kami"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Active Ageing and Social Activities"
+msgstr "Penuaan aktif dan kegiatan sosial"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Addictions Rehabilitation"
+msgstr "Pemulihan ketagihan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Addictions treatment and rehabilitation"
+msgstr "Rawatan dan pemulihan ketagihan"
+
 #. Row label on a scheme page: street address, opens a map
 #: src/components/schemes/scheme-detail.tsx
 msgid "Address"
 msgstr "Alamat"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Adults"
+msgstr "Orang dewasa"
 
 #. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
@@ -220,14 +240,39 @@ msgstr "Tanya soalan susulan…"
 msgid "Ask in this chat:"
 msgstr "Tanya dalam sembang ini:"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Assistive technology"
+msgstr "Teknologi bantuan"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
 msgstr "Tersedia di seluruh Singapura melalui Pejabat Khidmat Sosial."
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Babysitting/Childcare services"
+msgstr "Khidmat mengasuh/menjaga kanak-kanak"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Bedok"
 msgstr "Bedok"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Befriending services"
+msgstr "Perkhidmatan pendamping"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Benefits and perks for PWDs (transport, discounts, facilities)"
+msgstr "Manfaat untuk orang kurang upaya (pengangkutan, diskaun, kemudahan)"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Bereavement support"
+msgstr "Sokongan bagi yang kehilangan orang tersayang"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -283,6 +328,11 @@ msgstr "Bukit Panjang"
 msgid "Bukit Timah"
 msgstr "Bukit Timah"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Burial and emergency assistance"
+msgstr "Bantuan pengebumian dan kecemasan"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Can I access Schemes.sg data through an API?"
 msgstr "Bolehkah saya mengakses data Schemes.sg melalui API?"
@@ -290,6 +340,21 @@ msgstr "Bolehkah saya mengakses data Schemes.sg melalui API?"
 #: src/components/chat/new-chat-modal.tsx
 msgid "Cancel"
 msgstr "Batal"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Caregiver Support"
+msgstr "Sokongan untuk penjaga"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Caregivers"
+msgstr "Penjaga"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Casework"
+msgstr "Bantuan berterusan daripada pekerja sosial"
 
 #. Breadcrumb: link to the main catalog page
 #. Navbar tab: browse every scheme by category
@@ -346,10 +411,35 @@ msgstr "Lihat laman web agensi untuk {list}."
 msgid "Checking what's out there for you"
 msgstr "Menyemak apa yang tersedia untuk anda"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Child and youth emotional support"
+msgstr "Sokongan emosi kanak-kanak dan belia"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Childcare services"
+msgstr "Khidmat jagaan kanak-kanak"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Children"
+msgstr "Kanak-kanak"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Chinese community"
+msgstr "Masyarakat Cina"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Choa Chu Kang"
 msgstr "Choa Chu Kang"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Chronic or Terminal Illness Support"
+msgstr "Sokongan untuk penyakit kronik atau penyakit tahap akhir"
 
 #. Button: clear the active filter selections
 #: src/components/schemes/schemes-filter.tsx
@@ -392,6 +482,11 @@ msgstr "Akan datang"
 #: src/components/landing/sections/faq-section.tsx
 msgid "Common questions"
 msgstr "Soalan lazim"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Community Funding"
+msgstr "Dana untuk projek masyarakat"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Community Health Assist Scheme (CHAS)"
@@ -481,6 +576,26 @@ msgstr "Salin jawapan"
 msgid "Couldn’t read \"{url}\"."
 msgstr "Tidak dapat membaca \"{url}\"."
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Counselling"
+msgstr "Kaunseling"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Debt assistance"
+msgstr "Bantuan menangani hutang"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Dental Healthcare"
+msgstr "Penjagaan pergigian"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Dental services"
+msgstr "Perkhidmatan pergigian"
+
 #. Label above the demo search input in the features tutorial
 #. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
@@ -521,6 +636,11 @@ msgstr "Pembangun"
 msgid "Disability & Transport"
 msgstr "Ketidakupayaan & Pengangkutan"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Disability Support"
+msgstr "Sokongan untuk orang kurang upaya"
+
 #: src/components/landing/sections/agencies-section.tsx
 msgid "Discover schemes from <0/>200+ agencies"
 msgstr "Terokai skim daripada <0/>200+ agensi"
@@ -552,11 +672,26 @@ msgstr "cth., https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "Pendidikan"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Education Support"
+msgstr "Sokongan pendidikan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Educational programmes"
+msgstr "Program pendidikan"
+
 #. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
 #: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "E-mel"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Emotional care"
+msgstr "Sokongan emosi"
 
 #. Category chip label
 #. Scheme category
@@ -566,6 +701,31 @@ msgstr "E-mel"
 #: src/lib/design-system/category-labels.ts
 msgid "Employment & Training"
 msgstr "Pekerjaan & Latihan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Employment assistance"
+msgstr "Bantuan pekerjaan"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Employment Support"
+msgstr "Sokongan pekerjaan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "End-of-life care"
+msgstr "Penjagaan akhir hayat"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "End-of-Life/Palliative Care"
+msgstr "Penjagaan akhir hayat/paliatif"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Enrichment programmes"
+msgstr "Program pengayaan"
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Enter the full link, including http:// or https://"
@@ -587,10 +747,40 @@ msgstr "Masukkan e-mel anda"
 msgid "Enter your name"
 msgstr "Masukkan nama anda"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Ex-offender Support"
+msgstr "Sokongan untuk bekas pesalah"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Ex-offenders"
+msgstr "Bekas pesalah"
+
 #: src/components/chat/chat-input-bar.tsx
 #: src/components/chat/chat-landing-input.tsx
 msgid "Expand search box"
 msgstr "Besarkan kotak carian"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Facing end of life"
+msgstr "Orang yang berada di penghujung hayat"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Facing financial hardship"
+msgstr "Orang yang menghadapi kesukaran kewangan"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Families"
+msgstr "Keluarga"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Families of inmates or ex-offenders"
+msgstr "Keluarga banduan atau bekas pesalah"
 
 #. Category chip label
 #. Scheme category
@@ -601,6 +791,11 @@ msgstr "Besarkan kotak carian"
 #: src/lib/design-system/category-labels.ts
 msgid "Family & Children"
 msgstr "Keluarga & Kanak-kanak"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Family and Parenting Support"
+msgstr "Sokongan keluarga dan keibubapaan"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -657,12 +852,59 @@ msgstr "Menapis skim"
 #. Category chip label
 #. Scheme category
 #. Scheme type shown in the scrolling list beside the home page search
+#. Short label on a scheme card
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/landing/sections/features-section.tsx
 #: src/components/landing/sections/hero-section.tsx
 #: src/lib/design-system/category-labels.ts
+#: src/lib/design-system/term-labels.ts
 msgid "Financial Assistance"
 msgstr "Bantuan Kewangan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance (general)"
+msgstr "Bantuan kewangan (umum)"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for assistive technology and medical equipment"
+msgstr "Bantuan kewangan untuk teknologi bantuan dan peralatan perubatan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for chronic or terminal illnesses"
+msgstr "Bantuan kewangan untuk penyakit kronik atau penyakit tahap akhir"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for daily living expenses"
+msgstr "Bantuan kewangan untuk perbelanjaan harian"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for education"
+msgstr "Bantuan kewangan untuk pendidikan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for healthcare"
+msgstr "Bantuan kewangan untuk penjagaan kesihatan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for housing"
+msgstr "Bantuan kewangan untuk perumahan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for kindergarten/student care"
+msgstr "Bantuan kewangan untuk prasekolah/jagaan pelajar"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Financial Planning and Retirement Support"
+msgstr "Sokongan perancangan kewangan dan persaraan"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Financial support for households facing temporary difficulty with essential expenses."
@@ -719,6 +961,21 @@ msgstr "Mencari skim yang paling sepadan dengan \"{query}\""
 msgid "Fixed"
 msgstr "Dibaiki"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Food support"
+msgstr "Bantuan makanan"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Foreign domestic workers/maids"
+msgstr "Pembantu rumah asing"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Fostering and alternative care"
+msgstr "Keluarga angkat dan penjagaan alternatif untuk kanak-kanak"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "Percuma. Tidak perlu mendaftar."
@@ -726,6 +983,21 @@ msgstr "Percuma. Tidak perlu mendaftar."
 #: src/components/landing/sections/features-section.tsx
 msgid "From your first question to how to apply, in one place."
 msgstr "Daripada soalan pertama hingga cara memohon, semuanya di satu tempat."
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Funding for community projects"
+msgstr "Dana untuk projek masyarakat"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "General Healthcare Subsidies"
+msgstr "Subsidi penjagaan kesihatan am"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "General public"
+msgstr "Orang awam"
 
 #. Footer link to better.sg
 #: src/components/layout/footer.tsx
@@ -760,6 +1032,16 @@ msgstr "Memberikan pertimbangan yang sewajarnya"
 msgid "Health & Wellbeing"
 msgstr "Kesihatan & Kesejahteraan"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Healthcare"
+msgstr "Penjagaan kesihatan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Healthcare (general/basic services)"
+msgstr "Penjagaan kesihatan (perkhidmatan am/asas)"
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
@@ -770,10 +1052,25 @@ msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
 msgid "Helpful"
 msgstr "Membantu"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Helpline services"
+msgstr "Khidmat talian bantuan"
+
 #. What's new page: hide one week's list of new schemes
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Hide schemes"
 msgstr "Sembunyikan skim"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Home retrofitting"
+msgstr "Pengubahsuaian dan pembaikan rumah"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Homeless"
+msgstr "Orang yang tiada tempat tinggal"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -792,6 +1089,11 @@ msgstr "Isi rumah yang memerlukan bantuan untuk perbelanjaan asas"
 #: src/lib/design-system/category-labels.ts
 msgid "Housing & Food"
 msgstr "Perumahan & Makanan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Housing/Shelter"
+msgstr "Perumahan/Tempat perlindungan"
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "How does the AI matching work?"
@@ -896,6 +1198,36 @@ msgstr "Ditambah baik"
 msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
 msgstr "Jika anda dalam bahaya sekarang, hubungi <0>999</0> untuk polis atau <1>995</1> untuk ambulans atau kebakaran."
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Indian community"
+msgstr "Masyarakat India"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Individuals struggling with loss"
+msgstr "Orang yang bersedih kerana kehilangan orang tersayang"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Individuals with gambling addiction"
+msgstr "Orang yang ketagihan berjudi"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Infants and toddlers (0-3)"
+msgstr "Bayi dan anak kecil (0-3 tahun)"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Information and referral services"
+msgstr "Perkhidmatan maklumat dan rujukan"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Inmates"
+msgstr "Banduan"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "Adakah maklumat peribadi saya selamat?"
@@ -950,6 +1282,11 @@ msgstr "Kemas kini terakhir"
 msgid "Last updated {updatedDate}"
 msgstr "Kemas kini terakhir {updatedDate}"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Learning intervention"
+msgstr "Bantuan untuk kesulitan pembelajaran"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Legal"
@@ -963,6 +1300,11 @@ msgstr "Undang-undang"
 #: src/lib/design-system/category-labels.ts
 msgid "Legal & Safety"
 msgstr "Undang-undang & Keselamatan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Legal aid and services"
+msgstr "Bantuan dan perkhidmatan guaman"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -989,6 +1331,21 @@ msgstr "Lokasi"
 msgid "Looking for the right fit for you"
 msgstr "Mencari pilihan yang paling sesuai untuk anda"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income"
+msgstr "Orang berpendapatan rendah"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income families"
+msgstr "Keluarga berpendapatan rendah"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income seniors"
+msgstr "Warga emas berpendapatan rendah"
+
 #. Footer location text
 #: src/components/layout/footer.tsx
 msgid "Made with care in Singapore"
@@ -1002,6 +1359,11 @@ msgstr "Memudahkan semua orang mendapatkan bantuan sosial."
 #: src/components/chat/thinking-phrases.ts
 msgid "Making sure I've understood you"
 msgstr "Memastikan saya telah memahami maksud anda"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Malay/Muslim community"
+msgstr "Masyarakat Melayu/Islam"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1023,6 +1385,26 @@ msgstr "Marina Selatan"
 msgid "Marine Parade"
 msgstr "Marine Parade"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Medical transport assistance"
+msgstr "Bantuan pengangkutan untuk rawatan perubatan"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Mental Health"
+msgstr "Kesihatan mental"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Mental health assessment and treatment"
+msgstr "Penilaian dan rawatan kesihatan mental"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Migrant workers/Foreign workers"
+msgstr "Pekerja hijrahan/Pekerja asing"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Ministry of Health"
 msgstr "Kementerian Kesihatan"
@@ -1035,6 +1417,21 @@ msgstr "Kementerian Pembangunan Sosial dan Keluarga"
 #: src/components/feedback/feedback-prompt.tsx
 msgid "More actions"
 msgstr "Tindakan lain"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Mortgage assistance"
+msgstr "Bantuan membayar pinjaman perumahan"
+
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "Most of these details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "Kebanyakan butiran ini dalam bahasa Inggeris. Anda boleh <0>bertanya dalam sembang</0> menggunakan bahasa anda."
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Multi-stressed families"
+msgstr "Keluarga yang menghadapi pelbagai kesukaran"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1187,6 +1584,36 @@ msgstr "Pasir Ris"
 msgid "Paya Lebar"
 msgstr "Paya Lebar"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons on autism spectrum"
+msgstr "Orang dalam spektrum autisme"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with chronic or terminal illnesses"
+msgstr "Orang yang menghidap penyakit kronik atau penyakit tahap akhir"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with disabilities (PWDs)"
+msgstr "Orang kurang upaya"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with mental health conditions"
+msgstr "Orang yang mengalami masalah kesihatan mental"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with special needs"
+msgstr "Orang berkeperluan khas"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with substance and behavioural addictions"
+msgstr "Orang yang mengalami ketagihan dadah, alkohol atau ketagihan lain"
+
 #. Row label on a scheme page: phone numbers
 #: src/components/schemes/scheme-detail.tsx
 msgid "Phone"
@@ -1214,6 +1641,21 @@ msgstr "Kawasan perancangan"
 msgid "Please enter a valid email address"
 msgstr "Sila masukkan alamat e-mel yang sah"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Pregnant individuals in distress"
+msgstr "Wanita hamil yang menghadapi kesukaran"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Preschool children (4-6)"
+msgstr "Kanak-kanak prasekolah (4-6 tahun)"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Primary school children (7-12)"
+msgstr "Kanak-kanak sekolah rendah (7-12 tahun)"
+
 #. Footer link
 #: src/components/layout/footer.tsx
 msgid "Privacy Policy"
@@ -1223,6 +1665,16 @@ msgstr "Dasar Privasi"
 #: src/components/layout/footer.tsx
 msgid "Product"
 msgstr "Produk"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Protection from Violence"
+msgstr "Perlindungan daripada keganasan dan penderaan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Psychological support/Psychotherapy"
+msgstr "Sokongan psikologi/Psikoterapi"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1261,19 +1713,44 @@ msgstr "Membaca halaman \"{url}\""
 msgid "Reading your question"
 msgstr "Membaca soalan anda"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Rehabilitation services (Physiotherapy/Occupational therapy)"
+msgstr "Perkhidmatan pemulihan (Fisioterapi/Terapi cara kerja)"
+
 #. Catalogue: link that removes one filter; value is an audience or agency name
 #: src/components/catalog/catalog-detail.tsx
 msgid "Remove filter: {value}"
 msgstr "Buang penapis: {value}"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Residential care/programmes"
+msgstr "Penjagaan/Program yang menyediakan penginapan"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
 msgstr "Sumber"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Respite care"
+msgstr "Penjagaan sementara untuk merehatkan penjaga"
+
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Response actions"
 msgstr "Tindakan jawapan"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Retirement and financial planning assistance"
+msgstr "Bantuan perancangan persaraan dan kewangan"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Retrenched"
+msgstr "Pekerja yang diberhentikan akibat pengurangan pekerja"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1429,6 +1906,16 @@ msgstr "Hantar soalan anda sekali lagi."
 msgid "Sengkang"
 msgstr "Sengkang"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Senior sitting and caregiving services"
+msgstr "Khidmat menemani dan menjaga warga emas"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Seniors"
+msgstr "Warga emas"
+
 #. Category chip label
 #. Scheme category
 #. Scheme type shown in the scrolling list beside the home page search
@@ -1437,6 +1924,11 @@ msgstr "Sengkang"
 #: src/lib/design-system/category-labels.ts
 msgid "Seniors & Caregiving"
 msgstr "Warga Emas & Penjagaan"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Seniors with dementia"
+msgstr "Warga emas yang menghidap demensia"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1523,6 +2015,11 @@ msgstr "Sungai Singapura"
 msgid "Single mother, Jurong West"
 msgstr "Ibu tunggal, Jurong West"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Single parents"
+msgstr "Ibu bapa tunggal"
+
 #. What's new page section heading: changes to the website
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Site updates"
@@ -1533,9 +2030,19 @@ msgstr "Kemas kini laman"
 msgid "Sitemap"
 msgstr "Peta laman"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Skills training and job matching"
+msgstr "Latihan kemahiran dan pemadanan pekerjaan"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Skip hours of searching across agency websites. Describe your situation, and we’ll find schemes that match."
 msgstr "Tidak perlu menghabiskan masa berjam-jam mencari di laman web pelbagai agensi. Ceritakan keadaan anda, dan kami akan mencari skim yang sesuai."
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Social and recreational activities"
+msgstr "Kegiatan sosial dan rekreasi"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
@@ -1580,6 +2087,21 @@ msgstr "Hentikan penjanaan"
 msgid "Straits View"
 msgstr "Pemandangan Selat"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Student care"
+msgstr "Jagaan pelajar"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Student Care Support"
+msgstr "Sokongan jagaan pelajar"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Students"
+msgstr "Pelajar"
+
 #: src/app/(main)/contribute/page.tsx
 msgid "Submit scheme"
 msgstr "Hantar skim"
@@ -1588,6 +2110,11 @@ msgstr "Hantar skim"
 #: src/app/(main)/feedback/page.tsx
 msgid "Submitting…"
 msgstr "Menghantar…"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Subsidies for Foreign Domestic Workers (FDWs)"
+msgstr "Subsidi untuk menggaji pembantu rumah asing"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Subsidies for medical and dental care at participating clinics."
@@ -1621,6 +2148,11 @@ msgstr "Cadangkan pembetulan skim"
 msgid "Sungei Kadut"
 msgstr "Sungai Kadut"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Support groups"
+msgstr "Kumpulan sokongan"
+
 #. Screen reader name for a table of schemes in a chat answer
 #: src/components/chat/chat-markdown.tsx
 msgid "Table"
@@ -1635,6 +2167,26 @@ msgstr "Tampines"
 #: src/lib/planning-area-labels.ts
 msgid "Tanglin"
 msgstr "Tanglin"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Technology assistance (internet/computers)"
+msgstr "Bantuan teknologi (internet/komputer)"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Technology Support"
+msgstr "Sokongan teknologi"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Teenagers (13-17)"
+msgstr "Remaja (13-17 tahun)"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Teenagers facing pregnancy"
+msgstr "Remaja yang hamil"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1671,11 +2223,6 @@ msgstr "Sambungan terputus sebelum jawapan selesai. Hantar semula apabila anda b
 #: src/app/(main)/contribute/page.tsx
 msgid "The official webpage where details about this scheme can be found"
 msgstr "Halaman web rasmi yang mengandungi maklumat tentang skim ini"
-
-#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
-#: src/components/schemes/scheme-detail.tsx
-msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
-msgstr "Butiran ini dalam bahasa Inggeris. Anda boleh <0>bertanya dalam sembang</0> menggunakan bahasa anda."
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"
@@ -1716,6 +2263,26 @@ msgstr "Toa Payoh"
 msgid "Tools that do the searching for you"
 msgstr "Alat yang membuat carian untuk anda"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Traditional Chinese Medicine (TCM)"
+msgstr "Perubatan tradisional Cina (TCM)"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Transnational families/Foreign spouses"
+msgstr "Keluarga rentas negara/Suami atau isteri warga asing"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Transport subsidies"
+msgstr "Subsidi pengangkutan"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Transport Support"
+msgstr "Sokongan pengangkutan"
+
 #: src/components/catalog/catalog-detail.tsx
 msgid "Try a different search or category"
 msgstr "Cuba carian atau kategori lain"
@@ -1742,6 +2309,11 @@ msgstr "Cuba nyatakan keperluan yang lebih umum, kurangkan syarat atau cari dala
 msgid "Tuas"
 msgstr "Tuas"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Tuition"
+msgstr "Tuisyen"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Turning this over"
 msgstr "Mempertimbangkan perkara ini"
@@ -1755,9 +2327,19 @@ msgstr "Jenis bantuan"
 msgid "Understanding what support may fit your situation"
 msgstr "Memahami sokongan yang mungkin sesuai dengan keadaan anda"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Unemployed"
+msgstr "Orang yang menganggur"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "Gunakan penapis untuk mengecilkan senarai skim mengikut agensi, kategori, syarat kelayakan dan jenis sokongan yang anda perlukan."
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Victims of abuse or harassment"
+msgstr "Mangsa penderaan atau gangguan"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -1765,6 +2347,11 @@ msgstr "Gunakan penapis untuk mengecilkan senarai skim mengikut agensi, kategori
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "Lawati laman web"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Vocational training"
+msgstr "Latihan vokasional"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx
@@ -1875,6 +2462,11 @@ msgstr "Untuk siapa"
 msgid "Who qualifies"
 msgstr "Siapa yang layak"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Women"
+msgstr "Wanita"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Woodlands"
@@ -1909,6 +2501,11 @@ msgstr "Ceritakan keadaan anda. Kami mencari padanan terdekat daripada {schemeCo
 msgid "You provide the scheme name and link"
 msgstr "Anda memberikan nama dan pautan skim"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Young adults"
+msgstr "Golongan dewasa muda"
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Your feedback"
 msgstr "Maklum balas anda"
@@ -1916,3 +2513,18 @@ msgstr "Maklum balas anda"
 #: src/components/landing/sections/faq-section.tsx
 msgid "Your privacy is protected by design. We don't require any login or account and we never ask for your name or NRIC, which means there's no way for us to know who you are. Your searches are encrypted in transit, we don't sell your information, and the measurements we use to improve the site never include what you typed."
 msgstr "Laman ini direka untuk melindungi privasi anda. Anda tidak perlu log masuk atau mempunyai akaun. Kami tidak pernah meminta nama atau nombor NRIC anda, jadi kami tidak dapat mengetahui siapa anda. Carian anda disulitkan semasa dihantar. Kami tidak menjual maklumat anda. Ukuran yang kami gunakan untuk menambah baik laman ini juga tidak pernah merangkumi perkara yang anda taip."
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Youth"
+msgstr "Belia"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Youth development"
+msgstr "Pembangunan belia"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Youth-at-risk"
+msgstr "Belia berisiko"

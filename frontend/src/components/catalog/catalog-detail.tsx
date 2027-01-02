@@ -15,6 +15,7 @@ import Link from "next/link";
 import SchemeCard from "@/components/schemes/scheme-card";
 import { type CatalogCategory } from "@/lib/design-system/categories";
 import CatalogCategorySelect from "@/components/catalog/catalog-category-select";
+import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
   type CatalogFilterState,
@@ -24,6 +25,7 @@ import {
   parseCatalogQuery,
 } from "@/lib/catalog-filters";
 import { planningAreaLabel } from "@/lib/planning-area-labels";
+import { termLabel } from "@/lib/design-system/term-labels";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import {
   productCard,
@@ -280,7 +282,7 @@ export default function CatalogPageClient({
       ...selectedCategories.map((category) =>
         i18n._(CATEGORY_LABELS[category]),
       ),
-      ...audiences,
+      ...audiences.map((audience) => termLabel(i18n, audience).text),
       ...agencies,
     ].join(", ") || t`All schemes`;
   // Set by links from scheme pages. There is no picker for them, so each shows
@@ -288,6 +290,7 @@ export default function CatalogPageClient({
   const linkedFilters = [
     ...audiences.map((value) => ({
       value,
+      ...termLabel(i18n, value),
       label: t({
         message: "Who it’s for",
         comment: "Row label on a scheme page and filter label in the catalogue: the groups a scheme helps",
@@ -296,6 +299,8 @@ export default function CatalogPageClient({
     })),
     ...agencies.map((value) => ({
       value,
+      text: value,
+      lang: "en" as const,
       label: t({
         message: "Agency",
         comment: "Filter label in the catalogue: the organisation that runs the schemes",
@@ -397,11 +402,12 @@ export default function CatalogPageClient({
                   </StatusTextShimmer>
                 ) : (
                   <>
-                    {/* Audience and agency names are scheme data, which is
+                    {/* Agency names, and audiences without a translation, are
                         English. The count after them is not. */}
                     <span
                       lang={
                         linkedFilters.length > 0 &&
+                        linkedFilters.every(({ lang }) => lang) &&
                         selectedCategories.length + selectedAreas.length === 0
                           ? "en"
                           : undefined
@@ -461,12 +467,12 @@ export default function CatalogPageClient({
             </div>
             {linkedFilters.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2">
-                {linkedFilters.map(({ value, label, without }) => (
+                {linkedFilters.map(({ value, text, lang, label, without }) => (
                   <li key={`${label}:${value}`}>
                     <Link
                       href={getCatalogFilterHref({ ...selection, ...without })}
                       aria-label={t({
-                        message: `Remove filter: ${value}`,
+                        message: `Remove filter: ${ph({ value: text })}`,
                         comment: "Catalogue: link that removes one filter; value is an audience or agency name",
                       })}
                       className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--schemes-blue-100) bg-(--schemes-blue-50) px-4 py-2 text-sm font-semibold text-(--schemes-blue-900) no-underline transition-colors hover:bg-(--schemes-blue-100) hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400)"
@@ -475,7 +481,7 @@ export default function CatalogPageClient({
                         <span className="font-normal text-(--schemes-muted)">
                           {label}:
                         </span>{" "}
-                        <span lang="en">{value}</span>
+                        <span lang={lang}>{text}</span>
                       </span>
                       <X size={16} strokeWidth={2} aria-hidden="true" />
                     </Link>

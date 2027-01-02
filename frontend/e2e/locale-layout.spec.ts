@@ -28,7 +28,13 @@ const PAGES = FULL
       "/schemes/family-care-fund",
       "/schemes/bright-start-support",
     ]
-  : ["/", "/catalog", "/feedback", "/schemes/bright-start-support"];
+  : [
+      "/",
+      "/catalog",
+      "/feedback",
+      "/schemes/family-care-fund",
+      "/schemes/bright-start-support",
+    ];
 
 // In the line under the home page search box.
 const NOT_GOVERNMENT = {

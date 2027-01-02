@@ -396,7 +396,7 @@ describe("SchemeDetail", () => {
   it("does not explain the language on an English page", () => {
     render(page());
 
-    expect(screen.queryByText(/These details are in English/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/details are in English/)).not.toBeInTheDocument();
   });
 
   it("shows no website warning for a listed scheme", () => {
@@ -405,7 +405,7 @@ describe("SchemeDetail", () => {
     expect(screen.queryByText("We couldn't reach this scheme's website")).not.toBeInTheDocument();
   });
 
-  it("translates its labels and leaves the scheme's own words in English", async () => {
+  it("translates its labels and tags, and leaves the scheme's own text in English", async () => {
     function LocaleButtons() {
       const { setLocale } = useLanguage();
       return (
@@ -419,7 +419,12 @@ describe("SchemeDetail", () => {
       <LanguageProvider>
         <AppProviders>
           <LocaleButtons />
-          <SchemeDetail scheme={kidneyFund} look={NO_LOOK} similar={similar} tags={tags} />
+          <SchemeDetail
+            scheme={{ ...kidneyFund, benefits: [...kidneyFund.benefits, "Animal welfare services"] }}
+            look={NO_LOOK}
+            similar={similar}
+            tags={tags}
+          />
         </AppProviders>
       </LanguageProvider>,
     );
@@ -430,7 +435,15 @@ describe("SchemeDetail", () => {
       expect(await screen.findByRole("heading", { name: "如何申请" }, { timeout: 5000 })).toBeVisible();
       expect(screen.getByRole("heading", { name: kidneyFund.schemeName })).toBeVisible();
       expect(screen.getAllByRole("link", { name: /^健康/ }).length).toBeGreaterThan(0);
-      expect(screen.getByText(/只有英文/)).toBeVisible();
+      expect(screen.getByText(/大多只有英文/)).toBeVisible();
+      // The link keeps the English word, which the catalogue filters by.
+      for (const tag of screen.getAllByRole("link", { name: /^低收入人士/ })) {
+        expect(tag).toHaveAttribute("href", "/catalog?audience=Low+income");
+      }
+      expect(screen.getByText("家庭")).not.toHaveAttribute("lang");
+      expect(screen.getByText("社工个案跟进")).not.toHaveAttribute("lang");
+      // Not on the list, so it stays English and is read out as English.
+      expect(screen.getByText("animal welfare services")).toHaveAttribute("lang", "en");
       expect(screen.getByRole("link", { name: /^官方网站/ })).toHaveAttribute("href", kidneyFund.link);
       expect(screen.getByRole("link", { name: /对话/ })).toHaveAttribute("href", "/#search=Kidney+Live+Donor+Support+Fund");
     } finally {

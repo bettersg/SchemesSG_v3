@@ -62,8 +62,16 @@ const e2eSchemes = [
     agency: "Care Partnership Office",
     // Shares an Audience with Bright Start Support, so that tag opens a list of two.
     scheme_type: ["Financial Assistance", "Family"],
-    who_is_it_for: ["Families with children"],
-    what_it_gives: ["Monthly essentials grant"],
+    // The rest are words from the backend's list, which the site translates.
+    who_is_it_for: [
+      "Families with children",
+      "Low income families",
+      "Transnational families/Foreign spouses",
+    ],
+    what_it_gives: [
+      "Monthly essentials grant",
+      "Financial assistance for daily living expenses",
+    ],
     summary: "Practical support for households with ongoing care needs.",
     link: "https://care-partnership.example.test/family-care",
     status: "active",
