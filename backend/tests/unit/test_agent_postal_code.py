@@ -25,12 +25,26 @@ def onemap():
         yield service
 
 
+SCHEMES = [
+    {
+        "scheme_id": "many",
+        "scheme": "Active Ageing Centres",
+        "agency": "Sunny Homes",
+        "link": "https://sunny.example.org",
+        "planning_area": ["YISHUN", "SENGKANG"],
+        "address": ["1 Yishun Ring Road", "2 Compassvale Link"],
+        "phone": ["6111 1111", "6222 2222"],
+    },
+    {"scheme_id": "web", "scheme": "Kopi Club", "link": "https://kopi.example.org", "planning_area": "BEDOK"},
+]
+
+
 @pytest.fixture
 def searched(onemap):
     """Run the search tool. Returns the town it searched with, and what the model reads."""
     with mock.patch.object(search, "FirebaseManager"), mock.patch.object(search, "QueryHandler") as handler:
         predict = handler.return_value.predict_for_agent
-        predict.side_effect = lambda _params: {"data": []}
+        predict.side_effect = lambda _params: {"data": [*SCHEMES]}
 
         def run(**args):
             result = search_schemes_tool.invoke({"queries": ["senior activities"], **args})
@@ -39,29 +53,56 @@ def searched(onemap):
         yield run
 
 
-def test_the_search_uses_onemaps_town_even_when_the_model_guessed_another(searched):
-    town, result = searched(postal_code="545078", town="SERANGOON")
+def _where(result):
+    return [(place["scheme"], place["where"]) for place in result["places"]]
+
+
+def test_the_search_uses_onemaps_town_and_gives_the_centre_that_is_there(searched):
+    town, result = searched(postal_code="545078")
 
     assert town == "SENGKANG"
     assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
-    assert "best three of these in SENGKANG" in result["if_they_asked_where_to_go"]
+    assert _where(result) == [("Active Ageing Centres", ["2 Compassvale Link 6222 2222"])]
 
 
-@pytest.mark.parametrize("code", ["999999", "629834"])  # not on OneMap, and an area where almost nobody lives
-def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code):
-    town, result = searched(postal_code=code, town="SERANGOON")
-
-    assert town is None
-    assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
-    assert "wherever they are" in result["if_they_asked_where_to_go"]
-
-
-def test_a_search_without_a_postal_code_keeps_its_town_and_asks_onemap_nothing(searched, onemap):
-    town, result = searched(town="BEDOK")
+def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):
+    town, result = searched(postal_code="545078", town="BEDOK")
 
     assert town == "BEDOK"
     assert "town_of_postal_code" not in result
     onemap.assert_not_called()
+
+
+@pytest.mark.parametrize("code", ["999999", "629834"])  # not on OneMap, and an area where almost nobody lives
+def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code):
+    town, result = searched(postal_code=code)
+
+    assert town is None
+    assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
+
+
+def test_without_a_location_chat_gets_places_anywhere_and_is_told_not_to_wait_for_the_town(searched):
+    _, result = searched()
+
+    assert _where(result) == [
+        ("Active Ageing Centres", ["1 Yishun Ring Road 6111 1111", "2 Compassvale Link 6222 2222"])
+    ]
+    assert "name them before you ask for their town" in result["if_they_asked_where_to_go"]
+
+
+def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
+    _, result = searched(town="BEDOK")
+
+    assert [(place["scheme"], place["website"]) for place in result["places"]] == [
+        ("Kopi Club", "https://kopi.example.org")
+    ]
+
+
+def test_when_nothing_is_in_their_town_chat_says_so_and_gets_places_elsewhere(searched):
+    _, result = searched(town="CLEMENTI")
+
+    assert result["if_they_asked_where_to_go"].startswith("None of the results is in CLEMENTI: say so.")
+    assert [place["scheme"] for place in result["places"]] == ["Active Ageing Centres"]
 
 
 @pytest.mark.parametrize(
