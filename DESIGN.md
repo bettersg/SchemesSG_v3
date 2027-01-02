@@ -314,7 +314,9 @@ The results pane carries per-dimension filter chips (location, agency) that refi
 
 ### Chat Message Action Row
 
-Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px, on 32px (≥mobile-target) hit areas, muted ink with a blue-tint hover. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
+Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px in muted ink with a blue-tint hover, on 44px hit areas on phones and 32px from `md` up. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
+
+The newest response also asks "Was this answer helpful?" in muted `text-xs` before the thumbs, which become outlined white buttons with 18px icons. "Thank you." or "Not saved. Try again." takes the question's place, so the thumbs stay where they are. The question sits above the buttons when they don't fit on one line. It is never asked in a chat where a response gives 999 or 995.
 
 ### Signature Component: BulletItem
 A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in the landing page's scheme preview. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.

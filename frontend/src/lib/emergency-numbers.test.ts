@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givesOneEmergencyNumber } from "./emergency-numbers";
+import { givesEmergencyNumber, givesOneEmergencyNumber } from "./emergency-numbers";
 
 describe("givesOneEmergencyNumber (#574)", () => {
   it.each([
@@ -73,5 +73,16 @@ describe("givesOneEmergencyNumber (#574)", () => {
     "[Apply](https://example.test/apply?id=999)",
   ])("is false for other numbers: %s", (answer) => {
     expect(givesOneEmergencyNumber(answer)).toBe(false);
+  });
+});
+
+describe("givesEmergencyNumber (#561)", () => {
+  it.each([
+    ["Jika anda dalam bahaya, hubungi 999.", true],
+    ["报警请拨打999，救护车或火警请拨打995。", true],
+    ["每月995元", false],
+    ["Here are two rental schemes that may help.", false],
+  ])("%s: %s", (answer, gives) => {
+    expect(givesEmergencyNumber(answer)).toBe(gives);
   });
 });

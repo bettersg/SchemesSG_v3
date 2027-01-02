@@ -248,6 +248,66 @@ describe("chat provider flow", () => {
   });
 });
 
+describe("rating an answer that can't be saved (#561)", () => {
+  it("says so, lets them try again, and keeps the chat working", async () => {
+    const ratings: unknown[] = [];
+    const questions: unknown[] = [];
+    const replies = [
+      () => HttpResponse.json({ success: false }, { status: 500 }),
+      () => HttpResponse.error(),
+      () => HttpResponse.json({ success: true }),
+    ];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+        questions.push(((await request.json()) as { message: string }).message);
+        return streamResponse([
+          {
+            type: "action_message",
+            data: { phase: "search", label: "Searching", message: "Checking schemes" },
+          },
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "text", data: { text: `Answer ${questions.length}` } },
+        ]);
+      }),
+      http.post(`${TEST_API_URL}/feedback`, async ({ request }) => {
+        ratings.push(((await request.json()) as { rating: unknown }).rating);
+        return replies[ratings.length - 1]();
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Help with school fees" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Answer 1");
+    const helpful = () => screen.getAllByRole("button", { name: "Helpful" })[0];
+
+    for (const attempt of [1, 2]) {
+      await user.click(helpful());
+      await waitFor(() => expect(ratings).toHaveLength(attempt));
+      expect(await screen.findByText("Not saved. Try again.")).toBeInTheDocument();
+      expect(helpful()).toHaveAttribute("aria-pressed", "false");
+    }
+
+    await user.type(screen.getAllByRole("textbox", { name: "" })[0], "And transport?{Enter}");
+    await screen.findAllByText("Answer 2");
+    expect(questions).toEqual(["Help with school fees", "And transport?"]);
+
+    await user.click(helpful());
+    await waitFor(() => expect(helpful()).toHaveAttribute("aria-disabled", "false"));
+    expect(helpful()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Not saved. Try again.")).toBeNull();
+    expect(ratings).toEqual(["up", "up", "up"]);
+  });
+});
+
 describe("phone numbers in an answer (#514)", () => {
   // A distinct question per test: chat-page de-duplicates first requests by their text.
   function renderAnswer(message: string, events: unknown[]) {

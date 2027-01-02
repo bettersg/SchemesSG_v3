@@ -765,7 +765,6 @@ msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
 
 #. Thumbs-up button tooltip and aria label
-#. Thumbs-up button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "有帮助"
@@ -1124,7 +1123,6 @@ msgid "North-Eastern Islands"
 msgstr "东北群岛"
 
 #. Thumbs-down button tooltip and aria label
-#. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not helpful"
 msgstr "没有帮助"
@@ -1138,6 +1136,11 @@ msgstr "暂无资料"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Not quite right for you?"
 msgstr "不太适合您？"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Not saved. Try again."
+msgstr "未保存，请重试。"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1646,6 +1649,11 @@ msgstr "登加"
 msgid "Terms of Service"
 msgstr "服务条款"
 
+#. Takes the place of 'Was this answer helpful?' once the thumbs rating is saved
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Thank you."
+msgstr "谢谢。"
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Thanks for your feedback."
 msgstr "感谢您的反馈。"
@@ -1765,6 +1773,11 @@ msgstr "使用筛选条件，按机构、分类、申请资格和所需支持类
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "访问网站"
+
+#. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Was this answer helpful?"
+msgstr "回答有帮助吗？"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx

@@ -149,33 +149,38 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     rollbackActiveRequest();
   };
 
-  // Toggle a thumbs rating on a bot message. Clicking the active rating clears
-  // it (undo). State persists in sessionStorage for instant UI; we also POST
-  // the rating to the backend (best-effort) so it's recorded server-side.
-  const handleMsgRate = (index: number, rating: "up" | "down") => {
-    const current = messages[index];
-    const nextRating =
-      current?.type === "bot" && current.rating === rating ? null : rating;
-
+  // Save a thumbs rating on a bot message, or null to remove it, and say
+  // whether it saved. The message keeps the rating only once it has.
+  const handleMsgRate = async (index: number, rating: "up" | "down" | null) => {
+    if (!sessionId) return false;
+    const rated = messages[index];
+    try {
+      const response = await fetchWithAuth(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/feedback`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            source: "chat",
+            sessionId,
+            messageIndex: index,
+            rating,
+          }),
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (!response.ok) return false;
+    } catch {
+      return false;
+    }
+    // By identity: a new chat may have replaced the messages while this saved.
     setMessages((prev) =>
-      prev.map((message, i) => {
-        if (i !== index || message.type !== "bot") return message;
-        return { ...message, rating: nextRating ?? undefined };
-      }),
+      prev.map((message) =>
+        message === rated && message.type === "bot"
+          ? { ...message, rating: rating ?? undefined }
+          : message,
+      ),
     );
-
-    if (!sessionId) return;
-    void fetchWithAuth(`${process.env.NEXT_PUBLIC_API_BASE_URL}/feedback`, {
-      method: "POST",
-      body: JSON.stringify({
-        source: "chat",
-        sessionId,
-        messageIndex: index,
-        rating: nextRating, // null = undo
-      }),
-    }).catch(() => {
-      // Best-effort: the rating already shows locally; ignore network failures.
-    });
+    return true;
   };
 
   const fetchResponse = async (

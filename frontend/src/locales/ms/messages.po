@@ -765,7 +765,6 @@ msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Bantu kami menambah baik Schemes.sg dengan pandangan anda yang berharga"
 
 #. Thumbs-up button tooltip and aria label
-#. Thumbs-up button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "Membantu"
@@ -1124,7 +1123,6 @@ msgid "North-Eastern Islands"
 msgstr "Kepulauan Timur Laut"
 
 #. Thumbs-down button tooltip and aria label
-#. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not helpful"
 msgstr "Tidak membantu"
@@ -1138,6 +1136,11 @@ msgstr "Belum disenaraikan"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Not quite right for you?"
 msgstr "Kurang sesuai untuk anda?"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Not saved. Try again."
+msgstr "Tidak disimpan. Cuba lagi."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1646,6 +1649,11 @@ msgstr "Tengah"
 msgid "Terms of Service"
 msgstr "Syarat Perkhidmatan"
 
+#. Takes the place of 'Was this answer helpful?' once the thumbs rating is saved
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Thank you."
+msgstr "Terima kasih."
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Thanks for your feedback."
 msgstr "Terima kasih atas maklum balas anda."
@@ -1765,6 +1773,11 @@ msgstr "Gunakan penapis untuk mengecilkan senarai skim mengikut agensi, kategori
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "Lawati laman web"
+
+#. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Was this answer helpful?"
+msgstr "Jawapan ini membantu?"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx

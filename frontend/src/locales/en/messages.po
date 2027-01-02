@@ -765,7 +765,6 @@ msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Help us improve Schemes.sg with your valuable input"
 
 #. Thumbs-up button tooltip and aria label
-#. Thumbs-up button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "Helpful"
@@ -1124,7 +1123,6 @@ msgid "North-Eastern Islands"
 msgstr "North-Eastern Islands"
 
 #. Thumbs-down button tooltip and aria label
-#. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not helpful"
 msgstr "Not helpful"
@@ -1138,6 +1136,11 @@ msgstr "Not listed yet"
 #: src/components/schemes/scheme-detail.tsx
 msgid "Not quite right for you?"
 msgstr "Not quite right for you?"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Not saved. Try again."
+msgstr "Not saved. Try again."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1646,6 +1649,11 @@ msgstr "Tengah"
 msgid "Terms of Service"
 msgstr "Terms of Service"
 
+#. Takes the place of 'Was this answer helpful?' once the thumbs rating is saved
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Thank you."
+msgstr "Thank you."
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Thanks for your feedback."
 msgstr "Thanks for your feedback."
@@ -1765,6 +1773,11 @@ msgstr "Use filters to narrow down schemes by agency, category, eligibility crit
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "Visit website"
+
+#. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Was this answer helpful?"
+msgstr "Was this answer helpful?"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx
