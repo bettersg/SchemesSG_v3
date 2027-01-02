@@ -98,7 +98,7 @@ components:
   card-scheme-hover:
     backgroundColor: "{colors.schemes-blue-50}"
   chip-category:
-    rounded: "{rounded.full}"
+    rounded: "1rem"
     padding: "0.125rem 0.5rem"
   input-search:
     backgroundColor: "{colors.schemes-surface}"
@@ -249,7 +249,7 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **State Independence:** Motion may attract attention but cannot be the sole carrier of loading, completion, or notification state.
 
 ### Chips: Category Tags
-- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem`).
+- **Style:** 16px corners (`rounded-2xl`), so one line looks like a pill, and tight padding (`0.125rem 0.5rem`). A long label wraps inside its card. In Tamil the chip starts under the logo, because long Tamil words don't fit beside it.
 - **Color:** Triplet tokens per category — `bg`, `border`, `text` from the `--schemes-category-{name}-*` family. Resolved via `getSchemeCategoryChipClassName()`.
 - **Typography:** `text-[10px]`, `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
 - **State:** Single-state. Categories don't toggle on the chip itself; selection lives in the filter UI.

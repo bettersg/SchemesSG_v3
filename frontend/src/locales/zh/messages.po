@@ -1669,7 +1669,7 @@ msgstr "产品"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Protection from Violence"
-msgstr "暴力防护与支援"
+msgstr "暴力与虐待受害者保护"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts

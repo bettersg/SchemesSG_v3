@@ -584,7 +584,7 @@ msgstr "ஆலோசனைச் சேவை"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Debt assistance"
-msgstr "கடன் நிர்வாக உதவி"
+msgstr "கடன் சுமையைச் சமாளிக்க உதவி"
 
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
@@ -1065,7 +1065,7 @@ msgstr "திட்டங்களை மறை"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Home retrofitting"
-msgstr "வீட்டு மாற்றங்கள் மற்றும் பழுதுபார்ப்பு"
+msgstr "வீட்டைத் தேவைக்கேற்ப மாற்றியமைத்தல் மற்றும் பழுதுபார்ப்பு"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1211,7 +1211,7 @@ msgstr "அன்புக்குரியோரை இழந்து வா�
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Individuals with gambling addiction"
-msgstr "சூதாட்டப் பழக்கத்தால் பாதிக்கப்பட்டோர்"
+msgstr "சூதாட்ட அடிமைப் பழக்கம் உள்ளோர்"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1612,7 +1612,7 @@ msgstr "சிறப்புத் தேவையுடையோர்"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Persons with substance and behavioural addictions"
-msgstr "போதைப்பொருள், மது அல்லது பிற பழக்கங்களால் பாதிக்கப்பட்டோர்"
+msgstr "போதைப்பொருள், மது அல்லது பிற அடிமைப் பழக்கங்கள் உள்ளோர்"
 
 #. Row label on a scheme page: phone numbers
 #: src/components/schemes/scheme-detail.tsx
@@ -1669,7 +1669,7 @@ msgstr "தயாரிப்பு"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Protection from Violence"
-msgstr "வன்முறைத் தடுப்பு மற்றும் பாதுகாப்பு"
+msgstr "வன்முறை, துன்புறுத்தலில் இருந்து பாதுகாப்பு"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts

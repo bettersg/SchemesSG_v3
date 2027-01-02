@@ -35,8 +35,8 @@ export const LANDING_SCHEMES: RawSchemeData[] = [
     scheme_id: "family-care-grant",
     scheme: "Family Care Grant",
     agency: "Family Assistance Board",
-    // The longest card label, so the layout spec covers it.
-    scheme_type: ["Chronic or Terminal Illness Support"],
+    // The longest card label in Tamil, so the layout spec covers it.
+    scheme_type: ["Fostering and alternative care"],
     summary: "Support for families managing everyday care costs.",
     link: "https://example.test/family-care",
   },

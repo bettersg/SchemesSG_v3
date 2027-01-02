@@ -257,13 +257,25 @@ for (const locale of LOCALES) {
           ...document.querySelectorAll<HTMLElement>('[role="status"]'),
         ].filter((el): el is HTMLElement => !!el && el.offsetParent !== null);
         if (rows.length === 0) return ["no chat toolbar or results header found"];
-        return rows
+        const offScreen = rows
           .flatMap((row) => [row, ...row.querySelectorAll<HTMLElement>("*")])
           .filter((el) => el.offsetParent !== null)
-          .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
-          .map((el) => (el.textContent ?? "").trim().slice(0, 40));
+          .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1);
+        // A card hides what runs past its edge, so a long label is measured
+        // against its own box.
+        const spilled = [
+          ...document.querySelectorAll<HTMLElement>('a[href^="/schemes/"] *'),
+        ].filter(
+          (el) =>
+            el.clientWidth > 0 &&
+            getComputedStyle(el).overflowX === "visible" &&
+            el.scrollWidth > el.clientWidth + 4,
+        );
+        return [...offScreen, ...spilled].map((el) =>
+          (el.textContent ?? "").trim().slice(0, 40),
+        );
       });
-      expect(overflowing, `chat at ${width}px runs off the screen`).toEqual([]);
+      expect(overflowing, `chat at ${width}px: text runs off the screen or out of its box`).toEqual([]);
     }
   });
 }
