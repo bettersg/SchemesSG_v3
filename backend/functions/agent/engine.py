@@ -9,6 +9,7 @@ from utils.latency import log_elapsed
 from . import telemetry
 from .event_type import AgentStreamEventType
 from .phone_numbers import needs_number_check
+from .postal_code import postal_code_note
 from .router import CRISIS_FILTER_REPLY, MODEL_NAME, RouterAgentGraph, _crisis_skill_loaded_this_turn
 from .scheme_page import scheme_page_messages
 
@@ -56,7 +57,7 @@ def process_streaming_chunk(chunk: dict) -> dict:
         if not isinstance(data, tuple) or not data:
             return {}
         metadata = data[1]
-        if metadata.get("langgraph_node") in ("tools", "postal_code"):
+        if metadata.get("langgraph_node") == "tools":
             return {}
         message = data[0]
         content = getattr(message, "content", "")
@@ -114,6 +115,7 @@ def stream_chat_events(input_text: str, session_id: str, scheme_id: str = "") ->
         log_elapsed(logger, session_id, "checkpoint_restore", started_at)
         demo_state["messages"] += scheme_page_messages(firebase_manager, scheme_id)
         demo_state["messages"].append(HumanMessage(content=input_text))
+        demo_state["messages"] += postal_code_note(input_text)
         answered = False
         for chunk in graph.stream(
             demo_state,

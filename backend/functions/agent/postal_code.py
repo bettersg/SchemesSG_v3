@@ -7,7 +7,8 @@ from langchain_core.messages import SystemMessage
 from new_scheme.onemap import PlanningAreaService
 
 
-POSTAL_CODE = re.compile(r"(?<![\d$])\d{6}(?!\d)")
+# Six digits on their own, but not an amount ($120000) or a map position (1.352083).
+POSTAL_CODE = re.compile(r"(?<!\d\.)(?<![\d$])\d{6}(?!\d)")
 LOOKUP_TIMEOUT_S = 5
 
 
@@ -19,7 +20,8 @@ def _town(code: str) -> str | None:
 def postal_code_note(text: str) -> list[SystemMessage]:
     """OneMap's town for each postal code in the message, to put after it. Later turns then know it too.
 
-    Empty when there is no postal code. When OneMap is slow or down the note says so, and the turn goes on.
+    Empty when there is no postal code. When OneMap has no town, is down or takes too long, the note says so: without it,
+    chat went back to guessing.
     """
     codes = list(dict.fromkeys(POSTAL_CODE.findall(text)))[:3]
     if not codes:
@@ -29,11 +31,10 @@ def postal_code_note(text: str) -> list[SystemMessage]:
     wait(lookups.values(), timeout=LOOKUP_TIMEOUT_S)
     pool.shutdown(wait=False)
     towns = {code: lookup.result() if lookup.done() else None for code, lookup in lookups.items()}
-    return [
-        SystemMessage(
-            " ".join(
-                f"OneMap lists postal code {code} in {town}." if town else f"OneMap gave no town for {code}."
-                for code, town in towns.items()
-            )
-        )
+    notes = [
+        f"If {code} is a postal code, it is in {town} (from OneMap)."
+        if town
+        else f"OneMap gave no town for {code}. If it is a postal code, do not guess its town: ask for it."
+        for code, town in towns.items()
     ]
+    return [SystemMessage(" ".join(notes))]

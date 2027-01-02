@@ -80,11 +80,13 @@ def test_router_prompt_gives_the_address_of_a_website_it_sends_people_to():
 
 
 def test_router_prompt_uses_onemaps_town_and_never_calls_a_place_the_nearest():
-    assert "a note after it gives the town OneMap lists it in" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "a note after it says which town that postal code is in" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "never call a place the nearest or closest" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "https://www.aic.sg/care-services/active-ageing-centres" in ROUTER_AGENT_SYSTEM_TEMPLATE
 
 
 def test_router_prompt_does_not_hold_help_back_when_no_location_is_given():
-    assert "no location, assume they can travel: name the best matches wherever they are" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert (
+        "no location, assume they can travel: name the best matches wherever they are" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    )
     assert "ask which town they live in" in ROUTER_AGENT_SYSTEM_TEMPLATE

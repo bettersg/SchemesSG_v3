@@ -13,6 +13,7 @@ from agent.handler import agent_chat_message
 from agent.tools import websearch
 
 
+NO_TOWN = "OneMap gave no town for {}. If it is a postal code, do not guess its town: ask for it."
 TOWNS = {"545078": "SENGKANG", "469662": "BEDOK"}
 
 
@@ -26,12 +27,15 @@ def onemap():
 @pytest.mark.parametrize(
     ("message", "note"),
     [
-        ("Where is my nearest AAC? I live at S(545078).", "OneMap lists postal code 545078 in SENGKANG."),
-        ("我72岁,邮编469662,乐龄中心在哪里?", "OneMap lists postal code 469662 in BEDOK."),
-        ("999999", "OneMap gave no town for 999999."),
+        (
+            "Where is my nearest AAC? I live at S(545078).",
+            "If 545078 is a postal code, it is in SENGKANG (from OneMap).",
+        ),
+        ("我72岁,邮编469662,乐龄中心在哪里?", "If 469662 is a postal code, it is in BEDOK (from OneMap)."),
         (
             "I live at 545078 and my mother at 469662",
-            "OneMap lists postal code 545078 in SENGKANG. OneMap lists postal code 469662 in BEDOK.",
+            "If 545078 is a postal code, it is in SENGKANG (from OneMap). "
+            "If 469662 is a postal code, it is in BEDOK (from OneMap).",
         ),
     ],
 )
@@ -39,20 +43,35 @@ def test_the_note_gives_the_town_of_each_postal_code(onemap, message, note):
     assert [m.content for m in postal_code.postal_code_note(message)] == [note]
 
 
-@pytest.mark.parametrize("message", ["I live in Sengkang", "Call me at 61234567", "We earn $120000 a year", ""])
+def test_a_number_without_a_town_tells_chat_not_to_guess(onemap):
+    [note] = postal_code.postal_code_note("We earn 120000 a year")
+
+    assert note.content == NO_TOWN.format("120000")
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["I live in Sengkang", "Call me at 61234567", "We earn $120000 a year", "I'm at 1.352083, 103.819836", ""],
+)
 def test_a_message_without_a_postal_code_is_not_looked_up(onemap, message):
     assert postal_code.postal_code_note(message) == []
     onemap.assert_not_called()
 
 
+def test_a_long_list_of_numbers_is_not_looked_up_in_full(onemap):
+    postal_code.postal_code_note("545078 469662 730900 310170 520123")
+
+    assert onemap.return_value.get_planning_area.call_count == 3
+
+
 def test_a_slow_onemap_does_not_hold_up_the_turn(onemap):
-    onemap.return_value.get_planning_area.side_effect = lambda _code: time.sleep(0.5)
+    onemap.side_effect = lambda: time.sleep(0.5)  # the login, which comes before the lookup
     started = time.perf_counter()
     with mock.patch.object(postal_code, "LOOKUP_TIMEOUT_S", 0.05):
         [note] = postal_code.postal_code_note("545078")
 
-    assert note.content == "OneMap gave no town for 545078."
     assert time.perf_counter() - started < 0.4
+    assert note.content == NO_TOWN.format("545078")
 
 
 def test_chat_can_log_in_to_onemap():
