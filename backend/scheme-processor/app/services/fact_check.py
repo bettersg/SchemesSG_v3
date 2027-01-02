@@ -8,7 +8,7 @@ page says about this scheme. Lines that fail are removed, never shown.
 import re
 from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlsplit
 
 from app.services.web_reader import visible_text
@@ -100,8 +100,8 @@ need its page for that."""
 
 class Evidence(BaseModel):
     line: str = Field(
-        description="One line of eligibility or how_to_apply, or one sentence of the description that has an amount, "
-        "as written there, without the bullet or number"
+        description="One line of eligibility or how_to_apply, or one sentence of the description that has an amount or a fact "
+        "from a page other than the listing's link, as written there, without the bullet or number"
     )
     quote: str = Field(
         description="The words on the page that say so, copied exactly. Between 3 and 60 words. Join words from "
@@ -347,10 +347,20 @@ def missing_proof(
     return failed
 
 
+SENTENCE_BREAK = re.compile(  # not after "St." in a name
+    r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bNo\.)\s+(?=[A-Z])"
+    r"(?<![ap]\.m\.\s(?=(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day))"  # nor in "until 5 p.m. Monday to Friday"
+)
+
+
+def sentences(text: str) -> List[str]:
+    """The sentences of the description. It has paragraphs, so a line can hold facts from several pages."""
+    return [part.strip() for line in text.splitlines() for part in SENTENCE_BREAK.split(_bare(line)) if part.strip()]
+
+
 def amount_sentences(text: str) -> List[str]:
     """Sentences of the description that give money or a percentage. They need the same proof as eligibility."""
-    sentences = [part.strip() for line in text.splitlines() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", _bare(line))]
-    return [sentence for sentence in sentences if re.search(r"\$\s?\d|\d\s?%", sentence)]
+    return [sentence for sentence in sentences(text) if re.search(r"\$\s?\d|\d\s?%", sentence)]
 
 
 def numbers_in(text: str) -> set:
@@ -496,3 +506,16 @@ def keep_proven(text: str, failed: Dict[str, str], placeholder: str) -> str:
     return "\n\n".join(part for part in (EMERGENCY if EMERGENCY in result else "", placeholder, *(
         line for line in result.splitlines() if line.lower().startswith("enquir")
     )) if part)
+
+
+def keep_live_rules(fields: Dict[str, Any], live: Dict[str, Any], mostly_removed: List[str] = ()) -> Dict[str, Any]:
+    """The agent's fields, without what must not replace text of the live listing: one with fewer rules that ends in "Contact X to
+    ask how to apply.", which the agent writes for what it didn't find, and one that lost half or more of its lines because their
+    proof failed."""
+
+    def worse(name: str, value: Any) -> bool:
+        if not (live.get(name) and isinstance(value, str)):
+            return False
+        return name in mostly_removed or bool(ASK.search(value)) and len(claims(value)) < max(1, len(claims(str(live[name]))))
+
+    return {name: value for name, value in fields.items() if not worse(name, value)}

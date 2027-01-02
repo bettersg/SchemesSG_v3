@@ -98,3 +98,20 @@ describe("SchemeCard analytics", () => {
     expect(trackMock).not.toHaveBeenCalled();
   });
 });
+
+describe("SchemeCard text", () => {
+  it("leaves source numbers out when it shows the description", () => {
+    const scheme = makeScheme({
+      summary: "",
+      description: 'Visits are on Saturdays. [1](https://a.sg/visits "Visits (2026)") Join us.',
+    });
+
+    render(
+      <I18nWrapper>
+        <SchemeCard scheme={scheme} />
+      </I18nWrapper>,
+    );
+
+    expect(screen.getByText("Visits are on Saturdays. Join us.")).toBeInTheDocument();
+  });
+});

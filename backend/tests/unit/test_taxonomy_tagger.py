@@ -132,3 +132,9 @@ def test_user_text_carries_source_text_and_the_prompt_never_says_elderly():
     long = tagger.build_user_text({"scheme": "S", "description": "x" * 20000})
     assert len(long) < 12100  # source text is capped like the extraction call
     assert "Elderly" not in tagger.build_system_prompt().split("WHO_IS_IT_FOR terms")[0]
+
+
+def test_source_links_in_any_text_stay_out_of_what_the_tagger_reads():
+    link = '[1](https://a.sg/facts.pdf "Fact sheet (2022)")'
+    text = tagger.build_user_text({"scheme": "S", "description": f"One. {link}", "llm_description": f"Two. {link} Three."})
+    assert "Description: One.\n" in text and "Detailed description: Two. Three." in text

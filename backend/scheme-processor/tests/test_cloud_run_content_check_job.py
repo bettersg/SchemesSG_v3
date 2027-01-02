@@ -91,7 +91,7 @@ def test_build_content_check_summary_message_with_failures():
     )
 
     assert "1 failed" in msg["text"]
-    assert any("Failures / Scrape errors: *1*" in str(b) for b in msg["blocks"])
+    assert any("Could not be checked: *1*" in str(b) for b in msg["blocks"])
     assert any("Failed Checks (1)" in str(b) for b in msg["blocks"])
     assert any("Scheme 3" in str(b) for b in msg["blocks"])
     assert any("Timeout 30s" in str(b) for b in msg["blocks"])
@@ -234,3 +234,23 @@ def test_run_job_core_posts_error_to_slack_on_failure(monkeypatch):
     call_kwargs = mock_slack.chat_postMessage.call_args[1]
     assert "Content Check Failed" in call_kwargs["text"]
 
+
+
+def test_a_scheme_without_a_draft_is_tried_again_at_the_end_of_the_run(monkeypatch):
+    """On 1 January 2027 a rate limit of half an hour left 15 schemes without research."""
+    calls = []
+    answers = {"limited": ["not_researched", "flagged"], "stuck": ["not_researched"] * 2, "fine": ["unchanged"]}
+
+    def check(doc_id, store, now):
+        calls.append(doc_id)
+        return {"scheme_name": doc_id, "outcome": answers[doc_id].pop(0), "detail": "no draft", "check_id": "chk"}
+
+    monkeypatch.setattr("app.run_content_check.check_single_scheme_in_job", check)
+    slack = MagicMock()
+    res = run_job_core(MagicMock(), MagicMock(), ["limited", "stuck", "fine"], 1, slack_client=slack, slack_channel="C1")
+
+    assert sorted(calls[:3]) == ["fine", "limited", "stuck"] and sorted(calls[3:]) == ["limited", "stuck"]
+    assert {k: v for k, v in res["outcomes"].items() if v} == {"unchanged": 1, "flagged": 1, "not_researched": 1}
+    assert [s["doc_id"] for s in res["flagged_schemes"]] == ["limited"]
+    assert [(s["doc_id"], s["outcome"]) for s in res["failed_schemes"]] == [("stuck", "not_researched")]
+    assert "1 failed" in slack.chat_postMessage.call_args[1]["text"]

@@ -1,5 +1,8 @@
 # Slack integration
 
+> Reviews moved to the Notion board (see "Review board" in `backend/README.md`). These functions stay for review cards that were
+> posted before that, and can go once none are waiting.
+
 This folder implements the Slack review workflow and exposes 3 Firebase HTTP functions:
 - `slack_trigger_message` — manual POST to post a scheme for review
 - `slack_scan_and_notify` — batch scanner to post new schemes needing review

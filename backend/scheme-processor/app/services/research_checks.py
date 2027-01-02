@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from app.clients.centres import Centre, left_out
 from app.clients.onemap import PlanningAreaService
 from app.services import web_reader
-from app.services.citations import strip
+from app.services.citations import MOST_PER_LINE, strip
 from app.services.extraction import is_generic_email
 from app.services.fact_check import (
     ASK,
@@ -19,7 +19,6 @@ from app.services.fact_check import (
     PROVEN_FIELDS,
     Evidence,
     about_scheme,
-    amount_sentences,
     check_lines,
     claims,
     evidence_for,
@@ -30,6 +29,7 @@ from app.services.fact_check import (
     plain,
     repair_quotes,
     replace_line,
+    sentences,
     statement,
     unknown_amounts,
     usable_correction,
@@ -47,13 +47,16 @@ from app.services.research_draft import (
     SchemeDraft,
     address_key,
     bad_links,
+    checked_sentences,
     is_address,
+    is_test_site,
     local_format,
     most_steps_words,
     on_page,
     other_emails,
     pause_kind,
     paused,
+    quoted_elsewhere,
     round_closed,
     same_page,
     same_site,
@@ -225,6 +228,8 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
 
     if draft.link and not any(same_page(draft.link, url) for url in run.pages):
         problems["link"] = "open this page first, to check that it works"
+    elif is_test_site(draft.link):
+        problems["link"] = "this is a test copy of the provider's site; give the closest page of the live site, and say so in notes"
     if draft.image and draft.image not in run.known_images and (reason := web_reader.image_problem(draft.image)):
         problems["image"] = f"can't be used: {reason}"
     run.planning_area = None
@@ -250,17 +255,18 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
 
 
 def _checked_lines(run: Research) -> tuple:
-    amounts = amount_sentences(run.draft.description)
-    return [line for name in PROVEN_FIELDS for line in claims(getattr(run.draft, name))] + amounts, amounts
+    described = checked_sentences(run.draft)
+    return [line for name in PROVEN_FIELDS for line in claims(getattr(run.draft, name))] + described, described
 
 
 def check_quotes(run: Research) -> None:
-    """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme."""
+    """Every line of eligibility and how_to_apply needs a real quote from a page about this exact scheme. So does a sentence of
+    the description with an amount, or with a citation."""
     draft = run.draft
     draft.evidence = repair_quotes(draft.evidence, run.pages)
-    lines, amounts = _checked_lines(run)
+    lines, described = _checked_lines(run)
     run.unproven = missing_proof(
-        lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, amounts
+        lines, draft.evidence, run.pages, run.proven, [draft.scheme, run.name], draft.link, described
     )
     run.unproven.update({line: "blames the provider; say who to ask instead" for line in lines if BLAME.search(line)})
 
@@ -438,6 +444,35 @@ def shared_steps(run: Research) -> str:
     return ", ".join(found[:3])
 
 
+def dropped_rules(run: Research) -> List[str]:
+    """Rules and steps of the live listing that nothing in the draft resembles."""
+
+    def words(line: str) -> set:
+        return set(re.findall(r"[a-z0-9]{3,}", LINK.sub(r"\1", line).lower()))
+
+    dropped = []
+    for name in PROVEN_FIELDS:
+        mine = [words(line) for line in claims(getattr(run.draft, name))]
+        for line in claims(strip(str(run.live.get(name) or ""))):
+            theirs = words(line)
+            if theirs and not any(len(theirs & each) >= 0.5 * min(len(theirs), len(each)) for each in mine if each):
+                dropped.append(line)
+    return dropped
+
+
+def _unused_proof(run: Research) -> List[str]:
+    """Lines in evidence from other pages that are no sentence, rule or step of the draft, such as two sentences in one."""
+    draft = run.draft
+    used = {line_key(statement(each)) for name in ("summary", "description") for each in sentences(getattr(draft, name))}
+    rules = [line for name in PROVEN_FIELDS for line in claims(getattr(draft, name))]
+    spare = [
+        item
+        for item in draft.evidence
+        if item.scope not in ("contact", "safety") and not same_page(item.url, draft.link) and line_key(statement(item.line)) not in used
+    ]
+    return [f'"{item.line[:200]}"' for item in spare if not any(item in evidence_for(line, [item]) for line in rules)]
+
+
 def reminders(run: Research) -> Dict[str, str]:
     """Things worth one more look. They are asked once (a form link twice), and never block a draft for good."""
     advice, runs = {}, not run.draft.paused_notice.strip()
@@ -480,7 +515,32 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"the live listing also has {'; '.join(each.address or each.area for each in missing)}. Add each one that still runs "
                 "this scheme to more_centres. For the others, say why in centres_left_out"
             )
+        if (dropped := dropped_rules(run)) and runs and not round_closed(run.draft):
+            listed = "; ".join(f'"{line[:200]}"' for line in dropped[:8])
+            advice["live rules"] = (
+                f"the live listing also says: {listed}. Someone approved these. Put back each one that a page still supports, with its "
+                "proof, and open the page it came from if you haven't. If one is wrong now, or the draft covers it in other words, "
+                "leave it out and say so in notes"
+            )
         advice["documents"] = _unopened_pdfs(run)
+        others, quoted = [url for url in run.opened if not same_page(url, run.draft.link)], quoted_elsewhere(run.draft)
+        crowded = [f'"{sentence}" ({len(urls)} pages)' for sentence, urls in quoted.items() if len(urls) > MOST_PER_LINE]
+        if crowded:
+            advice["description sources"] = (
+                f"these sentences join facts from many pages: {'; '.join(crowded)}. Give each fact its own bullet or sentence, with "
+                "its own entry in evidence, so that readers can see which source is for what"
+            )
+        if others and not quoted:
+            advice["description sources"] = (
+                f"no sentence of the description has an entry in evidence from a page other than {run.draft.link}. Add one for each "
+                "sentence with a fact from another page that you opened, such as a page of one service, a PDF or a news story, so that "
+                "readers can open its source. If every fact is on that page, change nothing"
+            )
+        if unused := _unused_proof(run):
+            advice["unused proof"] = (
+                f"these lines in evidence match no line of your text, so readers get no source for them: {'; '.join(unused[:6])}. Give "
+                "each sentence its own entry, with the line exactly as your text has it. If the text no longer says it, change nothing"
+            )
         if run.shared_steps:
             advice["shared steps"] = (
                 f"{run.shared_steps} has the same steps or form. Check that each step is for this scheme's age group and "

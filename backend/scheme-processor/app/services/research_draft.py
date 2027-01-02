@@ -11,8 +11,11 @@ from app.services.extraction import extract_contacts
 from app.services.fact_check import (
     CHECKED_ON,
     Evidence,
+    amount_sentences,
     find_quote,
+    line_key,
     plain,
+    sentences,
     statement,
     today,
 )
@@ -98,7 +101,8 @@ class SchemeDraft(BaseModel):
     eligibility: str
     how_to_apply: str
     evidence: List[Evidence] = Field(
-        description="Proof for every line of eligibility and how_to_apply, and every sentence of description with an amount"
+        description="Proof for every line of eligibility and how_to_apply, and for every sentence of description with an amount "
+        "or with a fact from a page other than link"
     )
     concern: Literal["none", "duplicate", "ended", "not_for_individuals", "not_a_scheme"] = "none"
     duplicate_of: str = Field(default="", description="Id of the listed scheme this duplicates")
@@ -157,6 +161,7 @@ class Research:
     areas: Dict[str, Optional[str]] = field(default_factory=dict)  # address -> planning area, so each is looked up once
     centres: List[Centre] = field(default_factory=list)  # the draft's more_centres that passed the check
     live_centres: List[Centre] = field(default_factory=list)
+    live: Dict[str, Any] = field(default_factory=dict)  # the listing that an update is for
     proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention
@@ -198,6 +203,11 @@ def is_address(url: str) -> bool:
         return bool(urlsplit(url).hostname)
     except ValueError:
         return False
+
+
+def is_test_site(url: str) -> bool:
+    """A provider's own test copy of its site, such as dev.charity.sg. It can prove a draft, but readers are never sent there."""
+    return bool(re.match(r"https?://(?:dev|staging|uat|test)\.", url, re.IGNORECASE))
 
 
 def same_site(a: str, b: str) -> bool:
@@ -264,6 +274,23 @@ def dated(text: str) -> str:
     if text.split()[0] in OPENERS:  # any other first word may be a name
         text = text[0].lower() + text[1:]
     return f"As of {today():%B %Y}, {text}"
+
+
+def quoted_elsewhere(draft: SchemeDraft) -> Dict[str, set]:
+    """Sentences of the description with proof from pages other than the listing's own, and those pages. Each gets a citation, so
+    each is checked. Only an entry for this very sentence counts: a borrowed one could put a number behind words that nobody
+    compared."""
+    pages: Dict[str, set] = {}
+    for item in draft.evidence:
+        if not same_page(item.url, draft.link):
+            pages.setdefault(line_key(undated(statement(item.line))), set()).add(address_key(item.url))
+    found = {each: pages.get(line_key(undated(statement(each)))) for each in sentences(draft.description)}
+    return {sentence: urls for sentence, urls in found.items() if urls}
+
+
+def checked_sentences(draft: SchemeDraft) -> List[str]:
+    """Sentences of the description that need proof, as every line of eligibility and how_to_apply does."""
+    return list(dict.fromkeys([*amount_sentences(draft.description), *quoted_elsewhere(draft)]))
 
 
 def stale(draft: SchemeDraft, will_be_dated: bool = False) -> List[str]:
@@ -342,7 +369,9 @@ def bad_links(text: str, run: Research) -> Dict[str, str]:
     known = {address_key(url) for url in [*run.links, *run.pages, *written]}
     bad = {}
     for _, url in LINK.findall(text):
-        if address_key(url) not in known:
+        if is_test_site(url):
+            bad[url] = "is on a test copy of the provider's site; link the live site"
+        elif address_key(url) not in known:
             bad[url] = "is not a link on any page you opened"
         elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
             bad[url] = "does not open, or is a form that is closed or can't be checked; open it with read_page to see"

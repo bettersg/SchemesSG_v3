@@ -1,22 +1,24 @@
 """Turns the last draft of a run into the values that the pipeline saves and the reviewer sees."""
 
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from app.clients.centres import Centre, left_out, same_place, to_fields
 from app.services import web_reader
-from app.services.citations import cite
+from app.services.citations import CITED_FIELDS, cite, strip
 from app.services.fact_check import (
     ASK,
     ASK_TEXT,
     PROVEN_FIELDS,
-    amount_sentences,
+    SENTENCE_BREAK,
     claims,
     find_quote,
     keep_proven,
     line_key,
     plain,
+    sentences,
 )
+from app.services.research_checks import dropped_rules
 from app.services.research_draft import (
     NOT_ON_ONEMAP,
     LINK,
@@ -25,17 +27,23 @@ from app.services.research_draft import (
     SENTENCE_END,
     Research,
     bad_links,
+    checked_sentences,
     dated,
+    is_test_site,
     local_format,
     most_steps_words,
     other_emails,
     paused,
+    round_closed,
     same_page,
     stale,
     steps_after_closing,
     unknown_contacts,
     unread_notices,
 )
+
+
+CLOSING_REMOVED = "a line that says applications closed or the scheme ended was removed"
 
 
 def _source(text: str, run: Research) -> Optional[str]:
@@ -66,6 +74,26 @@ def _relink(text: str, links: Dict[str, str]) -> str:
     return text
 
 
+def _without(text: str, failed: Collection[str]) -> Tuple[str, List[str]]:
+    """The description without the sentences that failed, and the sentences that went with them: "These examples show..." means
+    nothing without the one before it."""
+    kept, followed = [], []
+    for line in text.splitlines():
+        words = re.sub(r"^\s*(?:-|\d+\.)\s+", "", line).strip()
+        parts, gone = [], False
+        for part in SENTENCE_BREAK.split(words):
+            if part.strip() in failed:
+                gone = True
+            elif gone and re.match(r"(?:These|Such)\b", part):
+                followed.append(part.strip())
+            else:
+                parts.append(part)
+                gone = False
+        if parts or not words:
+            kept.append(line[: line.find(words)] + " ".join(parts) if words else line)
+    return "\n".join(kept), followed
+
+
 def result(run: Research) -> Optional[Dict[str, Any]]:
     """The last draft as pipeline values. A contact, link, logo or address that failed its check is left out."""
     draft = run.draft
@@ -81,8 +109,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     pause = paused(run) if run.pause_agrees is not False else None  # False: the notice is about something else
     if pause:
         pause["confirmed"] = bool(run.pause_agrees)
-    for sentence in {*amount_sentences(value["description"])} & {*run.unproven}:  # whole sentences only
-        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
+    value["description"], followed = _without(value["description"], {*checked_sentences(draft)} & {*run.unproven})
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     for name in PROVEN_FIELDS:
         # An unknown contact can sit on the enquiries line, which has no quote of its own
@@ -110,20 +137,29 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     shown = {name: value[name] for name in ("summary", "description", *PROVEN_FIELDS)}
     if pause:
         shown |= {name: dated(shown[name]) for name in ("summary", "description", "how_to_apply")}
-    cited, order, no_room = cite({name: shown[name] for name in PROVEN_FIELDS}, run, value["link"])
+    cited, order, no_room = cite({name: shown[name] for name in CITED_FIELDS}, run, value["link"])
     notes = [value["notes"]] if value["notes"] else []
     if no_room:
         notes.append(f"No room to cite: {'; '.join(dict.fromkeys(source.name for source in no_room))}.")
     hidden = (
         *PROVEN_FIELDS, "documents", "form link", "left out", "shared steps", "dates", "contacts", "centres", "running", "stale", "closed round",
+        "description sources", "live rules", "unused proof",
     )  # fmt: skip
     notes += [f"Check {name}: {problem}." for name, problem in run.problems.items() if name not in hidden]
     if (words := len(LINK.sub(r"\1", value["how_to_apply"]).split())) > most_steps_words(value["how_to_apply"]) + 10:  # a few come from our own edits
         notes.append(f"How to apply is long ({words} words); shorten it.")
-    notes += [f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in value["description"]]
-    kept = [line for name in PROVEN_FIELDS for line in claims(value[name])] + amount_sentences(value["description"])
+    described = sentences(value["description"])
+    removed = {line: f'Removed "{line}": {reason.rstrip(".")}.' for line, reason in run.unproven.items() if line not in described}
+    notes += [*removed.values(), *(f'Removed "{line}": it is about a sentence that was removed.' for line in followed)]
+    kept = [line for name in PROVEN_FIELDS for line in claims(value[name])]
+    kept += [sentence for sentence in checked_sentences(draft) if sentence in described]
     kept = [line for line in kept if line_key(line) in run.disagree]
-    notes += [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
+    disagree = [f'Pages disagree on "{line}": {run.disagree[line_key(line)].rstrip(".")}.' for line in kept]
+    notes += disagree
+    # What a page may say now and the draft can't settle: it needs a person, even when the draft changes nothing (content_check)
+    live = [strip(str(run.live.get(name) or "")) for name in ("llm_description", *PROVEN_FIELDS)]
+    listed = {line_key(each) for text in live for each in (*claims(text), *sentences(text))}
+    unsettled = [*(note for line, note in removed.items() if line_key(line) not in listed), *disagree]
     if found := unread_notices(run):
         notes.append(f"The draft says that the scheme is running, but a page has a notice: {found}. Check that it is about something else.")
     if others := other_emails(run):
@@ -132,20 +168,24 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         notes.append(f"Also used by {run.shared_steps}: check that each step is for this scheme.")
     if run.left_out:
         notes.append(f"Pages also say: {'; '.join(item.rstrip('.') for item in run.left_out)}.")
+        unsettled.append(notes[-1])
     to_check = [
         f"{name.replace('_', ' ')} {'is only partly known' if claims(value[name]) else 'could not be confirmed'}"
         for name in PROVEN_FIELDS
         if ASK.search(value[name])
     ]
+    mostly_removed = []
     for name in PROVEN_FIELDS:  # what is left can mislead, such as only the step for a lost label
         lost = [line for line in claims(getattr(draft, name)) if line in run.unproven]
         if 0 < len(claims(value[name])) <= len(lost):
+            mostly_removed.append(name)
             to_check.append(f"half or more of {name.replace('_', ' ')} was removed because its proof failed; the notes list the lines")
     if notice and not pause:
         why = "the second check says otherwise" if run.pause_agrees is False else "no opened page has that notice"
         to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
-        to_check.append("a line that says applications closed or the scheme ended was removed")
+        to_check.append(CLOSING_REMOVED)
+        unsettled.append(CLOSING_REMOVED)
     final = draft.model_copy(update=shown)
     if phrases := stale(final):
         to_check.append(f'"{", ".join(phrases)}" will go out of date; give the dates, or say when it was checked')
@@ -153,6 +193,10 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append("the text says that applications are closed, but also gives steps to apply")
     if run.search_failed:
         to_check.append("web search was not available, so check that the scheme still runs")
+    if copies := sorted({item.url for item in run.draft.evidence if is_test_site(item.url)}):
+        to_check.append(f"some of the text comes from a test copy of the provider's site, so it may be old: {', '.join(copies)}")
+    if (rules := dropped_rules(run)) and not pause and not round_closed(draft):
+        to_check.append(f'the draft leaves out {len(rules)} of the lines that are live now, such as "{rules[0][:200]}"')
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
     main = Centre(value["address"], value["phone"], value["email"], (run.planning_area if value["address"] else None) or "")
@@ -170,6 +214,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         centres += kept
         names = "; ".join(each.address or each.area for each in kept)
         to_check.append(f"these centres come from the live listing and were not confirmed, so remove any that closed: {names}")
+        unsettled.append(to_check[-1])
     areas = [next((one.area for one in run.live_centres if same_place(each, one)), "") for each in centres]
     centres = [each._replace(area=each.area or area) for each, area in zip(centres, areas)]
     contact = to_fields(centres, complete=len(run.live_centres) > 1)
@@ -185,7 +230,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             "summary": shown["summary"] or None,
             **{k: cited[k] or None for k in PROVEN_FIELDS},
             **{k: value[k] or None for k in ("agency", "service_area", "search_booster")},
-            "llm_description": shown["description"] or None,
+            "llm_description": cited["description"] or None,
         },
         "link_text": next((text for url, text in run.pages.items() if same_page(url, value["link"])), ""),
         "research": {
@@ -195,6 +240,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
             "duplicate_name": (run.listed.get(value["duplicate_of"]) or {}).get("scheme"),
             "notes": " ".join(notes) or None,
             "to_check": to_check,
+            "unsettled": unsettled,
+            "mostly_removed": mostly_removed,
             "field_sources": sources,
             "citations": [{"number": number, "name": source.name, "url": source.url} for number, source in enumerate(order, 1)],
             "evidence": [item.model_dump() for item in draft.evidence],
