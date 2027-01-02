@@ -18,13 +18,13 @@ ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
    to Firestore, recorded on their ``contentChecks`` record, then moved to Notion's trash.
    - Approved: only fields that differ from ``pushed_values`` (changed by the AI or the volunteer) are
      written, so anything else that changed the scheme since the push is kept. If someone else also
-     changed such a field, the row goes back to Pending once, with the value that is live now. A column missing from
+     changed such a field, the row goes back to undecided once, with the value that is live now. A column missing from
      the row is skipped. Planning area stored as a list is saved back as a list. Records pushed
      before ``pushed_values`` existed compare against the scheme as it is now. Plus the new page hashes.
      A scheme with several centres has one line per centre in its Centres column, in the Slack form's
      format, and is saved as lists in the same order. Its Address, Phone, Email and Planning area
      columns only point there: one value can't stand for several centres. When saving could lose a
-     centre, or a line can't be read, the row goes back to Pending with the reason.
+     centre, or a line can't be read, the row goes back to undecided with the reason.
      Fields where the reviewer typed something else than the AI suggested are added to ``reviewer_edits``.
    - Rejected: only the new page hashes are saved, so the same change is not flagged again.
    - Both: last_scraped_update (the website's "Last updated") becomes the decision time, since a
@@ -98,7 +98,9 @@ RETIRED_STATUS = "retired"
 # Skipped records are kept this long (Firestore TTL on expires_at). Decided ones stay: the review leaderboard counts them.
 SKIPPED_RETENTION = timedelta(days=183)
 
-STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED = "Pending", "Approved", "Rejected"
+# The board's Status. The first one asks for a click, because people took "Pending" for something that changes by itself
+STATUS_WAITING, STATUS_APPROVED, STATUS_REJECTED = "👉 Click to decide", "Approved", "Rejected"
+PENDING = "pending"  # the same state on a record in Firestore
 
 # Firestore field -> plain label, which is the "Changed by AI" tag and, with its emoji, the column
 FIELD_LABELS = {
@@ -475,7 +477,7 @@ def row_properties(
         values.update({FIELD_TO_COLUMN[field]: SEE_CENTRES for field in CENTRE_FIELDS})
     values.update(
         {
-            "Status": STATUS_PENDING,
+            "Status": STATUS_WAITING,
             "Type": kind,
             "Changed by AI": [FIELD_LABELS[field] for field in FIELD_COLUMNS.values() if field in changes],
             "Last updated": listed.date().isoformat() if listed else None,
@@ -545,7 +547,7 @@ def _folded(title: str, block: dict) -> dict:
     return {"type": "toggle", "toggle": {"rich_text": rich_text(title), "children": [block]}}
 
 
-HOW = "Click a field to change it. When you are done, set Status at the top to Approved. Nothing is saved until you do"
+HOW = "Click a field to change it. When you are done, set Status to Approved. Nothing is saved until you do"
 INTRO = {  # the website's link goes between the two parts
     EDIT: ("Check the fields above against the ", f". {HOW} Rejected leaves schemes.sg as it is."),
     NEW: (
@@ -658,6 +660,8 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
         for field, tags in TAG_OPTIONS.items()
     }
     properties[NAME_COLUMN] = {"rich_text": {}}
+    statuses = (STATUS_WAITING, STATUS_APPROVED, STATUS_REJECTED)
+    properties["Status"] = {"select": {"options": [{"name": status} for status in statuses]}}
     properties["Type"] = {"select": {"options": [{"name": kind} for kind in (EDIT, NEW, RETIRE)]}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
     areas = [*sorted(PLANNING_AREAS), NO_AREA, SEE_CENTRES]
@@ -746,7 +750,7 @@ def push_flagged(
                 },
             )
             batch.commit()
-            rows.append({"page_id": page_id, "status": STATUS_PENDING, "check_id": record_id, "scheme_id": scheme_id})
+            rows.append({"page_id": page_id, "status": STATUS_WAITING, "check_id": record_id, "scheme_id": scheme_id})
         except Exception as e:
             logger.error(f"Notion review push failed for {collection}/{record_id}: {e}")
             counts["failed"] += 1
@@ -954,7 +958,7 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
         raise ValueError(f"{check_id} is not in {CHECKS} or {ENTRIES}")
     if not scheme_id:
         raise ValueError("row has no Scheme ID")
-    if record.get("status") != STATUS_PENDING.lower():
+    if record.get("status") != PENDING:
         return "already_applied", f"already {record.get('status')}"
     scheme_ref = db.collection(SCHEMES).document(scheme_id)
     scheme = scheme_ref.get().to_dict()
@@ -1079,7 +1083,7 @@ def sweep_decided(
             counts["failed"] += 1
             try:
                 # Status first: if it fails, the next run sends the row back again, without a second box
-                notion.update_page(page["id"], encode_properties({"Status": STATUS_PENDING}, COLUMN_TYPES))
+                notion.update_page(page["id"], encode_properties({"Status": STATUS_WAITING}, COLUMN_TYPES))
                 text = rich_text(f"Not saved. {e}{e.again}")
                 notion.add_first(page["id"], [_box("⛔", "red", text)])
                 if e.seen:
@@ -1112,7 +1116,7 @@ def push_pending(
         return [
             doc.id
             # Firestore matches case-sensitively, and both are saved as "pending" in lowercase.
-            for doc in db.collection(collection).where(field, "==", STATUS_PENDING.lower()).stream()
+            for doc in db.collection(collection).where(field, "==", PENDING).stream()
             if not (doc.to_dict() or {}).get("notion_page_id")
         ]
 

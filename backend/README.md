@@ -305,7 +305,7 @@ Every change to a scheme is a row on the "Scheme Content Review" board in Notion
 
 `scheduled_notion_content_review` runs every hour: it adds rows for what waits, then saves rows that are Approved or Rejected and
 removes them. The fields hold the agent's draft, with its sources; a folded table shows the live and the suggested text, and a box what the agent couldn't
-confirm. A row goes back to Pending, with the reason, when saving it could lose something: a centre it can't read, or a field that
+confirm. A row goes back to "👉 Click to decide", with the reason, when saving it could lose something: a centre it can't read, or a field that
 someone else changed since. Column names are a contract with the board: renaming one breaks the sync. Details are in
 `functions/batch_jobs/notion_content_review.py`, and what an approval saves in `functions/new_scheme/approval_handler.py`.
 
@@ -313,7 +313,7 @@ Set by hand on the board, because Notion's API can't make rules:
 
 - The formula field `🚦 Ready?` says what to do next: what to fix, or to set Status. It repeats the checks that send a row back, so people see them while they type.
 - The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
-  Status back to Pending when a row in the view "Needs fixing" is approved. Without them, the job still makes the same checks.
+  Status back to "👉 Click to decide" when a row in the view "Needs fixing" is approved. Without them, the job still makes the same checks.
 
 Cards that were posted to Slack before #637 can still be decided there.
 

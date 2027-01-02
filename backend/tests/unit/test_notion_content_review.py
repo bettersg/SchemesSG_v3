@@ -222,7 +222,7 @@ def test_push_creates_row_with_new_value_prefilled_and_new_and_old_in_box():
     assert row[C["llm_description"]] == "Monthly cash help for seniors."  # llm_description, not legacy
     assert row[C["who_is_it_for"]] == ["Seniors"]  # tag no longer on the allowed list is not shown
     assert row["Changed by AI"] == ["Eligibility"]
-    assert (row["Status"], row["Scheme ID"], row["Check ID"]) == ("Pending", "s1", "check-1")
+    assert (row["Status"], row["Scheme ID"], row["Check ID"]) == (review.STATUS_WAITING, "s1", "check-1")
     assert notion.body_text("page-1").startswith("Check the fields above against the scheme's website.")
     old, new, name = notion.compared("page-1").pop("🎯 Eligibility")
     assert (old, new) == ("Citizens aged 65 and above.", "Citizens and PRs aged 60 and above.")
@@ -344,7 +344,7 @@ def test_push_failure_for_one_check_does_not_stop_the_others():
 
 def test_push_pending_finds_a_record_saved_by_the_monthly_job():
     db, notion = setup()
-    # Every field check_scheme saves; its status is lowercase while Notion's is "Pending".
+    # Every field check_scheme saves; its status is lowercase while Notion's is review.STATUS_WAITING.
     flag(
         db,
         scheme="Care Fund",
@@ -361,7 +361,7 @@ def test_push_pending_finds_a_record_saved_by_the_monthly_job():
     result = review.push_pending(db=db, notion=notion, cfg=CFG, now=NOW)
 
     assert result["created"] == 1
-    assert notion.row("page-1")["Status"] == "Pending"
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING
     assert db.get_document("contentChecks", "check-1")["notion_page_id"] == "page-1"
 
 
@@ -545,7 +545,7 @@ def test_field_that_someone_else_changed_goes_back_to_the_volunteer_once():
 
     assert sweep(db, notion)["failed"] == 1
     assert db.get_document("schemes", "s1")["summary"] == "Console summary."
-    assert notion.row("page-1")["Status"] == "Pending" and "Summary: Console summary." in notion.body_text("page-1")
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and "Summary: Console summary." in notion.body_text("page-1")
 
     notion.set_values("page-1", Status="Approved")
     assert sweep(db, notion)["approved"] == 1
@@ -932,7 +932,7 @@ def test_line_that_cannot_be_read_goes_back_to_the_volunteer(no_lookup):
     push(db, notion)
     result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | a@example.org | Mondays"})
     assert result["failed"] == 1 and saved_centres(saved) == CENTRES
-    assert notion.row("page-1")["Status"] == "Pending" and notion.trashed == []
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and notion.trashed == []
     assert "too many parts" in notion.body_text("page-1")[:200]  # first thing in the row
     result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | a@example.org"})
     assert result["approved"] == 1 and saved["email"] == "a@example.org"
@@ -1054,7 +1054,7 @@ def test_new_centre_typed_in_an_empty_box_does_not_replace_the_others(no_lookup)
     result, saved = approve(db, notion, **{C["centres"]: new})
     assert result["failed"] == 1 and saved["address"] == "1 Sample Street"
     old = "1 Sample Street | 6123 4567 | help@example.org"
-    assert notion.row("page-1")["Status"] == "Pending" and old in notion.body_text("page-1")[:300]
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and old in notion.body_text("page-1")[:300]
     result, saved = approve(db, notion, **{C["centres"]: f"{old}\n{new}"})
     assert result["approved"] == 1 and saved["address"] == ["1 Sample Street", new]
 
@@ -1065,7 +1065,7 @@ def test_change_in_the_wrong_column_goes_back_instead_of_getting_lost(no_lookup)
     push(db, notion)
     result, saved = approve(db, notion, **{C["phone"]: "6999 9999"})
     assert result["failed"] == 1 and saved_centres(saved) == CENTRES
-    assert notion.row("page-1")["Status"] == "Pending" and notion.trashed == []
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and notion.trashed == []
     assert "Phone" in notion.body_text("page-1")[:200]
 
 
@@ -1078,7 +1078,7 @@ def test_known_areas_are_not_lost_when_onemap_has_no_answer(monkeypatch):
     lines = notion.row("page-1")[C["centres"]].replace("6111 1111", "6222 2222")
     result, saved = approve(db, notion, **{C["centres"]: lines})
     assert result["failed"] == 1 and saved["planning_area"] == ["BEDOK", "OUTRAM"]
-    assert notion.row("page-1")["Status"] == "Pending" and "5 Third Road" in notion.body_text("page-1")[:300]
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and "5 Third Road" in notion.body_text("page-1")[:300]
     assert waits[0] > 5  # nobody is waiting for this job, as they are for a Slack form
 
 
@@ -1182,7 +1182,7 @@ def test_approving_without_touching_the_logo_keeps_it(live):
 def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
     result, saved, notion = approve_logo(OLD_LOGO, *links)
     assert result["failed"] == 1 and saved == OLD_LOGO
-    assert notion.row("page-1")["Status"] == "Pending" and reason in notion.body_text("page-1")[:250]
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and reason in notion.body_text("page-1")[:250]
 
 
 @pytest.mark.parametrize("host", ["app.notion.com", "www.notion.so", "file.notion.so", "prod-files.notionusercontent.com"])
@@ -1228,7 +1228,7 @@ def test_link_that_is_not_an_address_goes_back():
     flag(db)
     push(db, notion)
     assert approve_typed(db, notion, "link", [{"plain_text": "the Care Fund page"}])["link"] == LINK
-    assert notion.row("page-1")["Status"] == "Pending" and "one web address" in notion.body_text("page-1")
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and "one web address" in notion.body_text("page-1")
 
 
 #### Links, bold and sources
@@ -1685,7 +1685,7 @@ def test_submission_about_a_scheme_that_is_gone_can_only_be_rejected(kind, live)
     db.seed("schemes", "s1", scheme(**live))
     notion.set_values("page-1", Status="Approved")
     assert sweep(db, notion)["failed"] == 1
-    assert notion.row("page-1")["Status"] == "Pending" and "Set Status to Rejected" in notion.body_text("page-1")
+    assert notion.row("page-1")["Status"] == review.STATUS_WAITING and "Set Status to Rejected" in notion.body_text("page-1")
     assert db.get_document("schemes", "s1") == scheme(**live)
 
 
