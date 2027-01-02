@@ -508,10 +508,13 @@ def keep_proven(text: str, failed: Dict[str, str], placeholder: str) -> str:
 
 
 def keep_live_rules(fields: Dict[str, Any], live: Dict[str, Any], mostly_removed: List[str] = ()) -> Dict[str, Any]:
-    """The agent's fields, without what must not replace text of the live listing: a "Contact X to ask how to apply.", which the
-    agent writes when it found no rule, and a field that lost half or more of its lines because their proof failed."""
-    return {
-        name: value
-        for name, value in fields.items()
-        if not (live.get(name) and isinstance(value, str) and (name in mostly_removed or ASK.search(value) and not claims(value)))
-    }
+    """The agent's fields, without what must not replace text of the live listing: one with fewer rules that ends in "Contact X to
+    ask how to apply.", which the agent writes for what it didn't find, and one that lost half or more of its lines because their
+    proof failed."""
+
+    def worse(name: str, value: Any) -> bool:
+        if not (live.get(name) and isinstance(value, str)):
+            return False
+        return name in mostly_removed or bool(ASK.search(value)) and len(claims(value)) < max(1, len(claims(str(live[name]))))
+
+    return {name: value for name, value in fields.items() if not worse(name, value)}

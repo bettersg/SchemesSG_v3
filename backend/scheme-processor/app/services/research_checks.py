@@ -440,6 +440,22 @@ def shared_steps(run: Research) -> str:
     return ", ".join(found[:3])
 
 
+def _dropped_rules(run: Research) -> List[str]:
+    """Rules and steps of the live listing that nothing in the draft resembles."""
+
+    def words(line: str) -> set:
+        return set(re.findall(r"[a-z0-9]{3,}", LINK.sub(r"\1", line).lower()))
+
+    dropped = []
+    for name in PROVEN_FIELDS:
+        mine = [words(line) for line in claims(getattr(run.draft, name))]
+        for line in claims(strip(str(run.live.get(name) or ""))):
+            theirs = words(line)
+            if theirs and not any(len(theirs & each) >= 0.5 * min(len(theirs), len(each)) for each in mine if each):
+                dropped.append(line)
+    return dropped
+
+
 def reminders(run: Research) -> Dict[str, str]:
     """Things worth one more look. They are asked once (a form link twice), and never block a draft for good."""
     advice, runs = {}, not run.draft.paused_notice.strip()
@@ -481,6 +497,13 @@ def reminders(run: Research) -> Dict[str, str]:
             advice["centres"] = (
                 f"the live listing also has {'; '.join(each.address or each.area for each in missing)}. Add each one that still runs "
                 "this scheme to more_centres. For the others, say why in centres_left_out"
+            )
+        if (dropped := _dropped_rules(run)) and runs and not round_closed(run.draft):
+            listed = "; ".join(f'"{line[:200]}"' for line in dropped[:8])
+            advice["live rules"] = (
+                f"the live listing also says: {listed}. Someone approved these. Put back each one that a page still supports, with its "
+                "proof, and open the page it came from if you haven't. If one is wrong now, or the draft covers it in other words, "
+                "leave it out and say so in notes"
             )
         advice["documents"] = _unopened_pdfs(run)
         others, quoted = [url for url in run.opened if not same_page(url, run.draft.link)], quoted_elsewhere(run.draft)

@@ -97,7 +97,8 @@ def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, st
     for name in CITED_FIELDS:
         text = fields[name]
         room = FORM_CHARS - len(text)
-        linked = {address_key(url) for _, url in LINK.findall(text)}  # a named link to the source is enough
+        # In a rule or step, a named link to the source is enough. In the description, the number takes its place
+        linked = {address_key(url) for _, url in LINK.findall(text)} if name != "description" else set()
         lines = []
         for line in text.splitlines():
             parts = SENTENCE_BREAK.split(line) if name == "description" else [line]
@@ -108,6 +109,9 @@ def cite(fields: Dict[str, str], run: Research, link: str) -> Tuple[Dict[str, st
                 for part in parts
             ]
             for at, sources in enumerate(found):
+                if name == "description":
+                    cited_pages = {address_key(source.url) for source in sources}
+                    parts[at] = LINK.sub(lambda link: link[1] if address_key(link[2]) in cited_pages else link[0], parts[at])
                 if sources == (found[at + 1] if at + 1 < len(found) else []):
                     continue
                 for source in sources:
