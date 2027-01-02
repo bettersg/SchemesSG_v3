@@ -103,7 +103,8 @@ async def process_scheme(
         if research:
             llm_fields = keep_live_rules(research["llm_fields"], live)
             planning_area = research["planning_area"] or "No Location"
-            logo_url = research["logo_url"] or logo_url
+            # The first good image on the page is a guess, so it never competes with a logo that we have
+            logo_url = research["logo_url"] or (None if live.get("image") else logo_url)
             new_url = research["scheme_url"] or scheme_url
             if new_url != scheme_url or not scraped_text:
                 scraped_text = research["link_text"] or scraped_text

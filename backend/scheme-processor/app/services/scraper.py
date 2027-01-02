@@ -261,7 +261,7 @@ def _process_crawl_results(results, url: str, content_check: bool = False) -> Di
                             "text": text,
                             "main_text": main,
                             "extraction_method": method,
-                            "status": result.status_code,
+                            "status": _final_status(result),
                         }
                     )
 
@@ -307,10 +307,15 @@ def _process_crawl_results(results, url: str, content_check: bool = False) -> Di
                 "text": scraped_text,
                 "main_text": main,
                 "extraction_method": method,
-                "status": results.status_code,
+                "status": _final_status(results),
             }
         ],
     }
+
+
+def _final_status(result) -> int | None:
+    """The HTTP status of the page that was read. status_code is the first one, such as 301 for a link that redirects to a 404."""
+    return getattr(result, "redirected_status_code", None) or getattr(result, "status_code", None)
 
 
 def _content_main(result) -> tuple[str, str]:

@@ -62,8 +62,9 @@ def leaderboard_token() -> Optional[str]:
     return token
 
 
-def review_events(db) -> List[Event]:
-    """Who decided what, by email or Slack ID. A review that Notion gave no email for is left out: it would get a row of its own."""
+def review_events(db) -> List[Tuple[str, str, Optional[datetime], bool]]:
+    """Who decided what, by email or Slack ID, and whether on the Notion board. A review that Notion gave no email for is left
+    out: it would get a row of its own."""
     events: List[Event] = []
     for status, action, by, at in (
         ("approved", "Approved", "approved_by", "approved_at"),
@@ -72,11 +73,11 @@ def review_events(db) -> List[Event]:
         for doc in db.collection(ENTRIES).where("Status", "==", status).stream():
             data = doc.to_dict() or {}
             if data.get(by) and not NOTION_ID.fullmatch(data[by]):
-                events.append((data[by], action, as_datetime(data.get(at))))
+                events.append((data[by], action, as_datetime(data.get(at)), bool(data.get("notion_page_id"))))
         for doc in db.collection(CHECKS).where("status", "==", status).stream():
             data = doc.to_dict() or {}
             if "@" in (data.get("decided_by") or ""):
-                events.append((data["decided_by"], action, as_datetime(data.get("decided_at"))))
+                events.append((data["decided_by"], action, as_datetime(data.get("decided_at")), True))
     return events
 
 
@@ -183,8 +184,12 @@ def sync_review_leaderboard(
     names: Dict[str, str] = {}
     emails: Dict[str, Optional[str]] = {}
     events: List[Event] = []
-    for raw, action, at in review_events(db):
+    for raw, action, at, on_notion in review_events(db):
         key, name, email = directory.resolve(raw)
+        if on_notion and key == raw:
+            # Another email than in Slack would give this person a second row, titled with the address
+            logger.warning("A review on the Notion board isn't counted: Slack doesn't know the reviewer's Notion email")
+            continue
         names[key] = name
         emails[key] = emails.get(key) or email
         events.append((key, action, at))

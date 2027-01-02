@@ -90,3 +90,19 @@ def test_an_update_keeps_a_live_rule_that_the_agent_could_not_find(monkeypatch):
     asyncio.run(pipeline.process_scheme("doc", "Befriending", "https://charity.sg/", {}, "update", "scheme-1"))
 
     assert saved["llm_fields"] == {"summary": "New"}
+
+
+@pytest.mark.parametrize("live_logo, saved_logo", [("https://a.sg/logo.png", None), (None, "https://a.sg/banner.jpg")])
+def test_the_first_image_of_the_page_only_fills_a_missing_logo(monkeypatch, live_logo, saved_logo):
+    saved, db = {}, MagicMock()
+    db.collection.return_value.document.return_value.get.return_value.to_dict.return_value = {"image": live_logo}
+    db.collection.return_value.document.return_value.update.side_effect = saved.update
+    page = {"content": "x", "logo_url": "https://a.sg/banner.jpg", "error": None}
+    monkeypatch.setattr(pipeline, "get_firestore_client", lambda: db)
+    monkeypatch.setattr(pipeline, "scrape_url", AsyncMock(return_value=page))
+    monkeypatch.setattr(pipeline, "research_scheme", AsyncMock(return_value=RESEARCH))
+    monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_args: {})
+
+    asyncio.run(pipeline.process_scheme("doc", "Befriending", "https://charity.sg/", {}, "update", "scheme-1"))
+
+    assert saved["logo_url"] == saved_logo

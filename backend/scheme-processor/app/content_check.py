@@ -50,6 +50,7 @@ from app.services.extraction import extract_contacts
 from app.services.fact_check import keep_live_rules
 from app.services.llm_extractor import tag_taxonomy
 from app.services.research_agent import PageAttack, is_prompt_attack, research_scheme
+from app.services.research_result import CLOSING_REMOVED
 from loguru import logger
 
 
@@ -357,8 +358,9 @@ def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]
 
 def shows_contact(listing: Dict[str, Any], contact: str) -> bool:
     """Whether a listing has this email or phone_key in any field, such as how to apply."""
-    text = " ".join(strip(str(listing.get(field) or "")) for field in CONTENT_FIELDS)  # an address can hold any number
-    return contact in text.lower() if "@" in contact else contact in re.sub(r"[\s()+-]", "", text)
+    shown = {**listing, "llm_description": listing.get("llm_description") or listing.get("description")}
+    text = " ".join(strip(str(shown.get(field) or "")) for field in CONTENT_FIELDS)  # an address can hold any number
+    return contact in text.lower() if "@" in contact else contact in re.sub(r"[\s().+-]", "", text)
 
 
 def page_entries(new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -381,13 +383,25 @@ def _phones(value: Any) -> set:
     return {phone_key(phone) for phone in re.split(r"[,;\n]", ", ".join(value) if isinstance(value, list) else value or "")}
 
 
+def _address(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", norm_url(url))
+
+
+def _named_links(value: Any) -> set:
+    """Where the links in a text go, such as a form. Not the numbered ones: those are sources."""
+    return set(map(_address, SOURCES.findall(strip(value)))) if isinstance(value, str) else set()
+
+
 def _same_value(field: str, live: Any, new: Any) -> bool:
     """Whether a listing already says this, however it is written."""
     if field == "link":
-        live, new = (re.sub(r"^https?://(www\.)?", "", norm_url(url)) for url in (live, new))
-        return live == new
+        return _address(live) == _address(new)
     if field == "address" and live and isinstance(live, str) and isinstance(new, str):
         return same_place(Centre(live), Centre(new))  # OneMap writes it in capitals, without the unit
+    if field == "image":
+        return live == new
+    if _named_links(new) - _named_links(live):  # the words can stay when a form moves
+        return False
     return _phones(live) == _phones(new) if field == "phone" else _same_words(live, new)
 
 
@@ -536,11 +550,15 @@ async def research_changes(
         values |= contact
         if contact["address"] and area not in (None, NO_AREA):
             values["planning_area"] = area
-    elif "address" in picked:
-        concerns.append(
-            "An address may have changed, but research gave no list of centres. This scheme has several centres, so check "
-            f'each one. New on the page: "{picked["address"].get("quote") or picked["address"].get("new_value")}"'
-        )
+
+    concerns += [note for note in research["to_check"] if note == CLOSING_REMOVED]
+    for field, s in picked.items():
+        # The page said something new, so "nothing to change" would hide it for good
+        if field in SIDE_FIELDS or values.get(field) or field == "address" and several:
+            continue
+        which = "; this scheme has several centres, so check each one" if field == "address" and len(live) > 1 else ""
+        label = field.replace("llm_", "").replace("_", " ")
+        concerns.append(f'The page has something new on {label}, but research could not confirm it{which}: "{s.get("quote") or s.get("new_value")}"')
 
     sources = research.get("field_sources") or {}
     suggestions = [
@@ -553,7 +571,7 @@ async def research_changes(
         for field, value in values.items()
         if value
     ]
-    notes = [*research["to_check"], *filter(None, [research["notes"]])]
+    notes = [*(note for note in research["to_check"] if note not in concerns), *filter(None, [research["notes"]])]
     missing = [f for f in ("eligibility", "how_to_apply", *contact) if len(live) < 2 and scheme.get(f) and not values.get(f)]
     if missing and not contacts_gone:
         names = ", ".join(missing).replace("_", " ")

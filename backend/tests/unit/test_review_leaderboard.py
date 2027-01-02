@@ -198,6 +198,17 @@ def test_reviews_on_the_notion_board_count_for_the_same_person(prod_env):
     assert (row["Reviewer key"], row["Approved"], row["Rejected"]) == ("U-ann", 1, 2)
 
 
+def test_reviewer_whose_notion_email_slack_does_not_know_gets_no_second_row(prod_env):
+    db = FakeFirestore()
+    db.seed("schemeEntries", "e1", {"Status": "approved", "approved_by": "ann@example.org", "approved_at": NOW})
+    private = {"approved_by": "ann.private@example.net", "approved_at": NOW, "notion_page_id": "p1"}
+    db.seed("schemeEntries", "e2", {"Status": "approved", **private})
+    db.seed("contentChecks", "c1", {"status": "approved", "decided_by": "ann.private@example.net", "decided_at": NOW})
+    notion = FakeNotion()
+    lb.sync_review_leaderboard(db=db, notion=notion, slack=FakeSlack(), now=NOW)
+    assert [decode_row(page)["Reviewer"] for page in notion.pages.values()] == ["Ann"]
+
+
 class SlackThatFindsCy(FakeSlack):
     USERS = {
         **FakeSlack.USERS,

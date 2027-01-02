@@ -38,6 +38,9 @@ from app.services.research_draft import (
 )
 
 
+CLOSING_REMOVED = "a line that says applications closed or the scheme ended was removed"
+
+
 def _source(text: str, run: Research) -> Optional[str]:
     """The page that most lines of a field are quoted from, so the reviewer can check it with one click. For a PDF, the
     link opens at the right page."""
@@ -147,7 +150,7 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         why = "the second check says otherwise" if run.pause_agrees is False else "no opened page has that notice"
         to_check.append(f'the text says that this scheme is paused ("{notice}"), but {why}')
     if run.closing_removed and not SAYS_CLOSED.search(f"{value['description']}\n{value['how_to_apply']}"):
-        to_check.append("a line that says applications closed or the scheme ended was removed")
+        to_check.append(CLOSING_REMOVED)
     final = draft.model_copy(update=shown)
     if phrases := stale(final):
         to_check.append(f'"{", ".join(phrases)}" will go out of date; give the dates, or say when it was checked')

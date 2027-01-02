@@ -1645,7 +1645,68 @@ def test_entry_notes_say_what_the_slack_card_said():
             "paused": {"notice": "No intake", "url": LINK, "confirmed": False},
         },
     }
-    notes = "\n".join(entry_review.entry_notes(entry))
+    notes = "\n".join(entry_review.entry_notes(entry, {"phone": "6123 4567"}))
     for part in ("Looks like a duplicate of Help Fund (s8)", "may be paused", "No intake", "Other Aid (s9)", "research didn't finish"):
         assert part in notes
     assert "MANUAL_REVIEW" not in notes
+    assert "the live text stays. Check that it is still right: phone" in notes  # the draft has none
+
+
+#### What the review of #637 found
+
+
+def test_a_row_that_only_renumbered_a_field_never_brings_its_old_text_back():
+    """Two rows, two fields. The sources are counted across both, so the first row's approval touched the second's field."""
+    sheet, form = "https://example.org/sheet.pdf", "https://example.org/form.pdf"
+    db, notion = setup(how_to_apply=f"Old steps. [1]({form})")
+    flag(db, suggestions=[{"field": "eligibility", "new_value": f"Aged 60 and above. [1]({sheet})"}])
+    push(db, notion)
+    db.seed("schemes", "s1", scheme(how_to_apply=f"New steps. [1]({form})"))  # approved on another row
+    notion.set_values("page-1", Status="Approved")
+
+    assert sweep(db, notion)["approved"] == 1
+    saved = db.get_document("schemes", "s1")
+    assert saved["eligibility"] == f"Aged 60 and above. [1]({sheet})"
+    assert saved["how_to_apply"] == f"New steps. [2]({form})"
+
+
+@pytest.mark.parametrize("broken", ["update_page", "add_first"])
+def test_a_change_counts_as_seen_only_once_the_volunteer_was_told(broken, monkeypatch):
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    db.seed("schemes", "s1", scheme(eligibility="Approved on another row."))
+    notion.set_values("page-1", Status="Approved")
+    with monkeypatch.context() as patch:
+        patch.setattr(notion, broken, lambda *a: (_ for _ in ()).throw(RuntimeError("Notion down")))
+        sweep(db, notion)
+
+    notion.set_values("page-1", Status="Approved")
+    assert sweep(db, notion)["approved"] == 0
+    assert db.get_document("schemes", "s1")["eligibility"] == "Approved on another row."
+    assert "Eligibility: Approved on another row." in notion.body_text("page-1")
+
+
+def test_approvals_are_saved_when_notion_gives_no_emails(monkeypatch):
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    notion.set_values("page-1", Status="Approved", Reviewer="Ann")
+    monkeypatch.setattr(notion, "list_users", lambda: (_ for _ in ()).throw(RuntimeError("403: no user information")))
+    assert sweep(db, notion)["approved"] == 1
+    assert db.get_document("contentChecks", "check-1")["decided_by"] == "u1"
+
+
+def test_monthly_check_never_takes_over_the_row_of_a_submission():
+    db, notion = setup()
+    update_entry(db, llm_fields={"eligibility": "Citizens aged 55 and above."})
+    push_waiting(db, notion)
+    flag(db)
+    assert push_waiting(db, notion)["created"] == 1
+    assert [notion.row(page)["Check ID"] for page in ("page-1", "page-2")] == ["entry-1", "check-1"]
+
+
+def test_a_guessed_logo_never_competes_with_the_one_we_have():
+    live = {"image": "https://a.sg/logo.png"}
+    entry = {"typeOfRequest": "update", "Scheme": "A", "Link": LINK, "llm_fields": {}, "logo_url": "https://a.sg/banner.jpg"}
+    assert "image" not in [s["field"] for s in entry_review.draft_changes(entry, live)]

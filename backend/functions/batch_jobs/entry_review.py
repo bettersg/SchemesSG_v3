@@ -81,7 +81,9 @@ def draft_changes(entry: Dict[str, Any], live: Dict[str, Any]) -> List[Dict[str,
     ]
 
 
-def entry_notes(entry: Dict[str, Any], merge_target: Optional[Dict[str, Any]] = None) -> List[str]:
+def entry_notes(
+    entry: Dict[str, Any], live: Dict[str, Any], merge_target: Optional[Dict[str, Any]] = None
+) -> List[str]:
     """What the reviewer should know: why it was sent, and what the research could not settle."""
     if entry_kind(entry) == RETIRE:
         other = merge_target or {}
@@ -104,6 +106,10 @@ def entry_notes(entry: Dict[str, Any], merge_target: Optional[Dict[str, Any]] = 
     problem = str(entry.get("pipeline_error") or "").removeprefix("MANUAL_REVIEW_NEEDED: ")
     notes += research.get("to_check") or ([problem] if problem else [])
     notes += filter(None, [research.get("notes")])
+    draft = draft_scheme(entry, live)
+    if kept := [field for field in ("eligibility", "how_to_apply", "phone", "email") if live.get(field) and not draft[field]]:
+        names = ", ".join(kept).replace("_", " ")
+        notes.append(f"The draft has nothing for these, so the live text stays. Check that it is still right: {names}")
     for label, field, now in (("name", "submitted_name", "Scheme"), ("link", "submitted_link", "Link")):
         if research.get(field) and research[field] != entry.get(now):
             notes.append(f"The {label} that was sent in: {research[field]}")

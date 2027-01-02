@@ -44,7 +44,7 @@ def test_update_to_another_schemes_link_is_still_reviewed_with_a_warning(process
     processor.assert_called_once()
     assert (stored["pipeline_status"], stored["review_status"]) == ("completed", "pending")
     assert fake_slack_client.posted_messages == []
-    [warning] = [note for note in entry_notes(stored) if "has this link too" in note]
+    [warning] = [note for note in entry_notes(stored, {}) if "has this link too" in note]
     assert "Youth Outreach (owner)" in warning
     # Two programmes can share a page, so the note must say when to approve, not only when to reject.
     assert "Different programmes on one page: approve" in warning and "The same programme: reject this" in warning

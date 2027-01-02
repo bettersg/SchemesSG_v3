@@ -420,6 +420,7 @@ def test_digits_in_the_address_of_a_source_are_not_a_contact_on_the_listing():
     source = '[1](https://example.org/2026/61234567.pdf "Form")'
     assert not content_check.shows_contact({"llm_description": f"Visits. {source}"}, "61234567")
     assert content_check.shows_contact({"llm_description": f"Call 6123 4567. {source}"}, "61234567")
+    assert content_check.shows_contact({"description": "Call 6123.4567"}, "61234567")  # an older listing
 
 
 #### Helpers
@@ -799,6 +800,20 @@ def test_live_text_stays_when_the_agent_found_nothing(monkeypatch, value):
     assert result["notes"] == ["Research found nothing for these, so the live text stays: eligibility, phone"]
 
 
+def test_a_change_that_research_could_not_confirm_still_reaches_a_volunteer(monkeypatch):
+    """Otherwise the new page would be the next starting point, and the change would never be found again."""
+    outcome = found(eligibility=None, to_check=[content_check.CLOSING_REMOVED, "the fee is not confirmed"])
+    result, _ = run_research_changes(monkeypatch, outcome, STALE, {**STALE, "field": "search_booster"})
+    assert result["concerns"] == [
+        content_check.CLOSING_REMOVED,
+        f'The page has something new on eligibility, but research could not confirm it: "{STALE["quote"]}"',
+    ]
+    assert result["notes"] == [
+        "the fee is not confirmed",
+        "Research found nothing for these, so the live text stays: eligibility",
+    ]
+
+
 def test_contact_that_the_agent_found_elsewhere_is_not_gone(monkeypatch):
     for phone, left in (("6123 4567", []), ("6999 8888", ["61234567"]), (None, ["61234567"])):
         result, _ = run_research_changes(monkeypatch, found(phone=phone), gone=["61234567"], phone="6123 4567")
@@ -895,6 +910,9 @@ def test_same_tags_in_another_order_are_not_a_change():
         ("address", "238B Thomson Road, #08-00, Singapore 307685", "238B Thomson Road, #09-01, Singapore 307685", False),
         ("address", "238B Thomson Road, Singapore 307685", "1 Bedok Road, Singapore 460001", False),
         ("address", None, "1 Bedok Road, Singapore 460001", False),
+        ("image", None, "https://example.org/logo.png", False),
+        ("how_to_apply", "Use the [form](https://a.sg/2025).", "Use the [form](https://a.sg/2026).", False),
+        ("how_to_apply", "Use the [form](https://a.sg/f).", 'Use the [form](https://www.a.sg/f/). [1](https://b.sg "B")', True),
     ],
 )
 def test_when_a_listing_already_says_it(field, live, draft, same):
@@ -925,7 +943,7 @@ AREAS = ["BEDOK", "OUTRAM"]
     ids=["one centre until now", "one centre moved", "older listing with only areas"],
 )
 def test_centres_are_suggested_together(monkeypatch, live):
-    result, _ = run_research_changes(monkeypatch, found(area=AREAS, **TWO), STALE, NEW_ADDRESS, **live)
+    result, _ = run_research_changes(monkeypatch, found(area=AREAS, **TWO), NEW_ADDRESS, **live)
     assert suggested(result)["centres"] == {**TWO, "planning_area": AREAS} and result["concerns"] == []
     assert not {"address", "phone", "email", "planning_area"} & suggested(result).keys()
 

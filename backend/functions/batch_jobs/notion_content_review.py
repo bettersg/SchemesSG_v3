@@ -14,7 +14,7 @@ ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
    pre-filled with the AI's: that one is only in the table. A new monthly check of a
    scheme refreshes the row of the last one, unless a volunteer has already set it to Approved or
    Rejected. A submission always has a row of its own. The scheme's field values at push time are saved on the record as ``pushed_values``.
-2. Hourly sweep (same scheduled function, after the push): rows set to Approved or Rejected are applied
+2. Hourly sweep (same scheduled function, before the push): rows set to Approved or Rejected are applied
    to Firestore, recorded on their ``contentChecks`` record, then moved to Notion's trash.
    - Approved: only fields that differ from ``pushed_values`` (changed by the AI or the volunteer) are
      written, so anything else that changed the scheme since the push is kept. If someone else also
@@ -43,7 +43,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from itertools import groupby
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
 from fb_manager.firebaseManager import get_firestore_client
@@ -178,6 +178,7 @@ class SendBack(ValueError):
     """An Approved row that the volunteer has to fix first. The message says how."""
 
     again = " Then set Status to Approved again."
+    seen: Optional[Callable[[], Any]] = None  # to run once the volunteer has the message
 
 
 class CannotSave(SendBack):
@@ -721,7 +722,7 @@ def entry_record(db, entry: Dict[str, Any], scheme: Dict[str, Any]) -> Dict[str,
     merge_target = db.collection(SCHEMES).document(other).get().to_dict() if other else None
     return {
         "suggestions": draft_changes(entry, scheme) if kind == EDIT else [],
-        "review_notes": entry_notes(entry, merge_target),
+        "review_notes": entry_notes(entry, scheme, merge_target),
     }
 
 
@@ -841,19 +842,28 @@ def checked_update(
     if not pushed:
         return update
     live = field_snapshot(scheme)
+
+    def edited(field: str) -> bool:
+        """Whether the row itself has another value. An area or a source number can change only because another field did."""
+        row = values.get(FIELD_TO_COLUMN[field])
+        return row != SEE_CENTRES and _stored_form(field, _row_form(field, row)) != _stored_form(field, pushed.get(field))
+
+    several = edited("centres")
     unseen = [
         field
         for field in FIELD_COLUMNS.values()
         if field in update
+        and (edited(field) or several and field in CENTRE_FIELDS)
         and _stored_form(field, live[field]) != _stored_form(field, pushed.get(field))
         and _stored_form(field, live[field]) != _stored_form(field, update[field])
     ]
     if unseen:
-        ref.update({"pushed_values": {**pushed, **{field: live[field] for field in unseen}}})
         now = "\n".join(f"- {FIELD_LABELS[field]}: {_as_text(live[field])[:1500] or '(empty)'}" for field in unseen)
-        raise SendBack(
+        back = SendBack(
             f"Someone changed this scheme after this row was made. It now says:\n{now}\nFix the row if you need to."
         )
+        back.seen = lambda: ref.update({"pushed_values": {**pushed, **{field: live[field] for field in unseen}}})
+        raise back
     return update
 
 
@@ -983,7 +993,11 @@ def sweep_decided(
 
     decided = {"or": [{"property": "Status", "select": {"equals": s}} for s in (STATUS_APPROVED, STATUS_REJECTED)]}
     pages = notion.query_all(cfg["data_source"], filter=decided)
-    emails = notion.emails_by_user() if pages else {}
+    try:
+        emails = notion.emails_by_user() if pages else {}
+    except Exception as e:  # the leaderboard misses these reviews, but they are saved
+        logger.error(f"Notion gave no reviewer emails: {e}")
+        emails = {}
     for page in pages:
         values = decode_row(page)
         reviewer = reviewer_of(page, emails)
@@ -1000,6 +1014,8 @@ def sweep_decided(
                 notion.update_page(page["id"], encode_properties({"Status": STATUS_PENDING}, COLUMN_TYPES))
                 text = rich_text(f"Not saved. {e}{e.again}")
                 notion.add_first(page["id"], [_box("⛔", "red", text)])
+                if e.seen:
+                    e.seen()
             except Exception as error:
                 logger.error(f"Notion review could not send back row {page.get('id')}: {error}")
         except Exception as e:
@@ -1060,5 +1076,5 @@ def push_pending(
 def scheduled_notion_content_review(event: scheduler_fn.ScheduledEvent) -> None:
     """Put what waits for a review on the Notion board, then apply volunteer verdicts from the Notion review queue."""
     logger.info(f"Notion content review sweep triggered at {event.schedule_time}")
+    sweep_decided()  # first, so that a long push can't keep approvals waiting
     push_pending()
-    sweep_decided()
