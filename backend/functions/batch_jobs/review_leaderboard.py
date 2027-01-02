@@ -3,16 +3,17 @@ Review Leaderboard: daily count of scheme reviews per volunteer, written to the 
 "Review Leaderboard" database (on the Schemes-SG "New Member Onboarding" page).
 
 Firestore stays the source of truth. Each run recomputes all-time totals from ``schemeEntries``
-(Status approved or rejected, so retirements and updates count too), so a missed or repeated run is
-harmless. One Notion row per reviewer, keyed on "Reviewer key" (their Slack user ID): approvals
-store the reviewer's email and rejections their Slack ID, so both are resolved through Slack and
-merged. A keyed row the run didn't write is stale and goes to the Notion trash. Levels, progress bars and views are Notion formulas; this job writes the counts, rank,
+(Status approved or rejected, so retirements and updates count too) and from the monthly content
+check's ``contentChecks``, so a missed or repeated run is harmless. One Notion row per reviewer, keyed
+on "Reviewer key" (their Slack user ID): reviews on the Notion board store the reviewer's email, and
+older ones in Slack an email or Slack ID, so all are resolved through Slack and merged. A keyed row the run didn't write is stale and goes to the Notion trash. Levels, progress bars and views are Notion formulas; this job writes the counts, rank,
 medal icon and, when a workspace member has the same email, the Notion "Person".
 
 Prod only: the Better.sg workspace has no dev copy, and dev's NOTION_LEADERBOARD_TOKEN is a placeholder.
 """
 
 import os
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -28,6 +29,8 @@ from batch_jobs.notion_client import NotionClient, decode_row, encode_properties
 
 
 ENTRIES = "schemeEntries"
+CHECKS = "contentChecks"
+NOTION_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 PROD_PROJECT_ID = "schemessg"
 # "Review Leaderboard" data source in the Better.sg workspace.
 DATA_SOURCE_ID = "47fea1bd-3359-4dce-9325-620776f0a176"
@@ -60,7 +63,7 @@ def leaderboard_token() -> Optional[str]:
 
 
 def review_events(db) -> List[Event]:
-    """approved_by is usually an email (Slack ID when the lookup failed); rejected_by is a Slack ID."""
+    """Who decided what, by email or Slack ID. A review that Notion gave no email for is left out: it would get a row of its own."""
     events: List[Event] = []
     for status, action, by, at in (
         ("approved", "Approved", "approved_by", "approved_at"),
@@ -68,8 +71,12 @@ def review_events(db) -> List[Event]:
     ):
         for doc in db.collection(ENTRIES).where("Status", "==", status).stream():
             data = doc.to_dict() or {}
-            if data.get(by):
+            if data.get(by) and not NOTION_ID.fullmatch(data[by]):
                 events.append((data[by], action, as_datetime(data.get(at))))
+        for doc in db.collection(CHECKS).where("status", "==", status).stream():
+            data = doc.to_dict() or {}
+            if "@" in (data.get("decided_by") or ""):
+                events.append((data["decided_by"], action, as_datetime(data.get("decided_at"))))
     return events
 
 

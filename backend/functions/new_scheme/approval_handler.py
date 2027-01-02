@@ -1,17 +1,15 @@
 """
-Approval Handler for New Scheme Submissions.
+Saves the decision on a submission (schemeEntries): a new scheme, an update or a retirement.
 
-Handles Slack modal submissions to approve/reject new schemes:
-- Extracts form data from modal state
-- Creates new document in schemes collection (on approval)
-- Updates schemeEntries document with status
-- Posts confirmation message to Slack
+``approve_entry``, ``retire_entry`` and ``reject_entry`` write to Firestore, each in one batch. The Notion review board calls
+them (batch_jobs/notion_content_review.py). The ``handle_*`` functions call them for review cards that were posted to Slack
+before reviews moved to Notion (#637), and answer in Slack.
 """
 
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Collection, Dict, Optional
 
 from fb_manager.firebaseManager import get_firestore_client
 from firebase_admin import firestore
@@ -30,6 +28,208 @@ from new_scheme.new_scheme_blocks import (
     build_scheme_update_approved_message,
     build_scheme_update_rejected_message,
 )
+
+
+# Fields that an approval saves under the same name in the form, the entry and the scheme
+SAME_NAME = (
+    "summary", "eligibility", "how_to_apply", "agency", "address", "phone", "email", "service_area", "search_booster", "planning_area",
+)  # fmt: skip
+TAGS = ("who_is_it_for", "what_it_gives", "scheme_type")
+
+
+def approve_entry(
+    db,
+    entry_id: str,
+    entry: Dict[str, Any],
+    approved: Dict[str, Any],
+    reviewer: str,
+    changed: Optional[Collection[str]] = None,
+    reviewer_edits: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Save an approved new scheme or update, and mark its entry. Returns the scheme's ID.
+
+    Args:
+        approved: every reviewed value, named as in the review form (scheme_name, scheme_url, image_url, ...)
+        reviewer: an email when we have one, else a Slack or Notion user ID
+        changed: for an update, the scheme fields to write. None writes all of them
+        reviewer_edits: {field: when} for values that a reviewer typed, which the AI must not replace. None leaves it as it is
+    """
+    is_update = (entry.get("typeOfRequest") or "").lower() == "update" and bool(entry.get("targetSchemeId"))
+    description = approved.get("llm_description", "")
+    fields = {
+        "scheme": approved.get("scheme_name"),
+        "link": approved.get("scheme_url"),
+        "image": approved.get("image_url"),
+        "description": description,
+        "llm_description": description,
+        **{name: approved.get(name, []) for name in TAGS},
+        **{name: approved.get(name) for name in SAME_NAME},
+    }
+    decided = {"approved_by": reviewer, "approved_at": SERVER_TIMESTAMP}
+    saved = {
+        **decided,
+        "status": "active",
+        "source_entry_id": entry_id,
+        "scraped_text": entry.get("scraped_text", ""),
+        "last_scraped_update": SERVER_TIMESTAMP,
+        "last_llm_processed_update": SERVER_TIMESTAMP,
+    }
+    if reviewer_edits is not None:
+        saved["reviewer_edits"] = reviewer_edits
+    batch = db.batch()
+    if is_update:
+        scheme_ref = db.collection("schemes").document(entry["targetSchemeId"])
+        batch.update(
+            scheme_ref,
+            {
+                **{name: value for name, value in fields.items() if changed is None or name in changed},
+                **saved,
+                "link_check_status_code": 200,
+                "last_link_check": SERVER_TIMESTAMP,
+                # The approved link starts with a clean slate: without this the old
+                # fail streak survives and one more hard-dead check delists it again.
+                "link_check_fail_streak": firestore.DELETE_FIELD,
+                "link_check_fail_class": firestore.DELETE_FIELD,
+                "link_check_error": firestore.DELETE_FIELD,
+                "link_suspect": firestore.DELETE_FIELD,
+                "status_reason": firestore.DELETE_FIELD,
+            },
+        )
+    else:
+        scheme_ref = db.collection("schemes").document()
+        batch.set(scheme_ref, {**fields, **saved, "created_at": SERVER_TIMESTAMP})
+    batch.update(
+        db.collection("schemeEntries").document(entry_id),
+        {
+            **decided,
+            "Status": "approved",
+            "review_status": firestore.DELETE_FIELD,
+            "approved_scheme_id": scheme_ref.id,
+            # Store the reviewed/edited data
+            "reviewed_data": approved,
+            "Scheme": approved.get("scheme_name"),
+            "Link": approved.get("scheme_url"),
+            "llm_fields": {
+                name: fields[name] for name in (*TAGS, "llm_description", *SAME_NAME) if name != "planning_area"
+            },
+            "planning_area": approved.get("planning_area"),
+            "logo_url": approved.get("image_url"),
+        },
+    )
+    batch.commit()
+    logger.info(f"Entry {entry_id} approved: scheme {scheme_ref.id} {'updated' if is_update else 'created'}")
+    return scheme_ref.id
+
+
+def retire_entry(db, entry_id: str, reviewer: str) -> Optional[Dict[str, Any]]:
+    """Retire the scheme that an entry asks for, and remove its search embedding, in one batch. Returns the scheme as it was,
+    or None when this entry was already approved. Raises ValueError when it can't be retired."""
+    entry_ref = db.collection("schemeEntries").document(entry_id)
+    entry_snap = entry_ref.get()
+    if not entry_snap.exists:
+        raise ValueError(f"Retirement entry {entry_id!r} does not exist")
+
+    entry_data = entry_snap.to_dict() or {}
+    if entry_data.get("Status") == "approved":
+        logger.info(f"Retirement entry {entry_id} is already approved")
+        return None
+    if (entry_data.get("typeOfRequest") or "").lower() != "retire":
+        raise ValueError(f"Entry {entry_id!r} is not a retirement request")
+
+    target_scheme_id = entry_data.get("targetSchemeId")
+    reason = entry_data.get("retiredReason")
+    merged_into = entry_data.get("mergedInto")
+    if not target_scheme_id or not reason:
+        raise ValueError("Retirement entry is missing targetSchemeId or retiredReason")
+    target_ref = db.collection("schemes").document(target_scheme_id)
+    target_snap = target_ref.get()
+    if not target_snap.exists:
+        raise ValueError(f"Target scheme {target_scheme_id!r} does not exist")
+    target_data = target_snap.to_dict() or {}
+
+    if target_data.get("status") == RETIRED_STATUS:
+        if target_data.get("retirement_entry_id") == entry_id:
+            logger.info(f"Scheme {target_scheme_id} is already retired by this entry")
+            return None
+        raise ValueError(f"Target scheme {target_scheme_id!r} is already retired")
+
+    validation_error = retirement_validation_error(target_scheme_id, merged_into)
+    if validation_error:
+        raise ValueError(validation_error)
+
+    merge_target_exists = True
+    merge_data = None
+    if merged_into:
+        merge_snap = db.collection("schemes").document(merged_into).get()
+        merge_data = merge_snap.to_dict() if merge_snap.exists else {}
+        merge_target_exists = merge_snap.exists
+
+    validation_error = retirement_validation_error(
+        target_scheme_id,
+        merged_into,
+        merge_target_exists=merge_target_exists,
+        merge_target_data=merge_data,
+    )
+    if validation_error:
+        raise ValueError(validation_error)
+
+    batch = db.batch()
+    batch.update(
+        target_ref,
+        {
+            "status": RETIRED_STATUS,
+            "retired_reason": reason,
+            "merged_into": merged_into or firestore.DELETE_FIELD,
+            "retired_at": SERVER_TIMESTAMP,
+            "retired_by": reviewer,
+            "retirement_entry_id": entry_id,
+            "status_updated_at": SERVER_TIMESTAMP,
+        },
+    )
+    batch.update(
+        entry_ref,
+        {
+            "Status": "approved",
+            "review_status": firestore.DELETE_FIELD,
+            "pipeline_status": "approved",
+            "approved_by": reviewer,
+            "approved_at": SERVER_TIMESTAMP,
+            "approved_scheme_id": target_scheme_id,
+            "reviewed_data": {
+                "targetSchemeId": target_scheme_id,
+                "retiredReason": reason,
+                "mergedInto": merged_into,
+            },
+        },
+    )
+    embedding_ref = db.collection("schemes_embeddings").document(target_scheme_id)
+    batch.delete(embedding_ref)
+    batch.commit()
+    return {**target_data, "scheme_id": target_scheme_id, "merged_into": merged_into}
+
+
+def reject_entry(db, entry_id: str, reviewer: str, reason: Optional[str] = None) -> None:
+    db.collection("schemeEntries").document(entry_id).update(
+        {
+            "Status": "rejected",
+            "pipeline_status": "rejected",
+            "review_status": firestore.DELETE_FIELD,
+            "rejected_by": reviewer,
+            "rejected_at": SERVER_TIMESTAMP,
+            "rejection_reason": reason,
+        }
+    )
+
+
+def reviewer_email(slack_client: WebClient, reviewer_id: str) -> str:
+    """The Slack user's email, or their Slack ID when Slack doesn't give it."""
+    try:
+        user_info = slack_client.users_info(user=reviewer_id)
+        if user_info.get("ok"):
+            return user_info.get("user", {}).get("profile", {}).get("email") or reviewer_id
+    except Exception as e:
+        logger.warning(f"Could not get reviewer email from Slack: {e}")
+    return reviewer_id
 
 
 def handle_new_scheme_approval(
@@ -92,149 +292,12 @@ def handle_new_scheme_approval(
     try:
         db = get_firestore_client()
 
-        # Get reviewer email from Slack
-        reviewer_email = None
-        try:
-            user_info = slack_client.users_info(user=reviewer_id)
-            if user_info.get("ok"):
-                reviewer_email = user_info.get("user", {}).get("profile", {}).get("email")
-        except Exception as e:
-            logger.warning(f"Could not get reviewer email from Slack: {e}")
-
-        # Read entry to decide new-vs-update branch
         entry_snap = db.collection("schemeEntries").document(entry_doc_id).get()
-        entry_data = entry_snap.to_dict() if entry_snap.exists else {}
-        type_of_request = (entry_data.get("typeOfRequest") or "").lower()
-        target_scheme_id = entry_data.get("targetSchemeId")
-
-        is_update = type_of_request == "update" and bool(target_scheme_id)
-
-        if is_update:
-            # UPDATE-in-place: PATCH the existing schemes/<target_scheme_id>
-            target_ref = db.collection("schemes").document(target_scheme_id)
-
-            # Warn if target is not currently inactive — update-in-place is
-            # expected to run against dead-link schemes (status=inactive).
-            try:
-                target_snap = target_ref.get()
-                current_status = (
-                    (target_snap.to_dict() or {}).get("status")
-                    if target_snap.exists
-                    else None
-                )
-                if current_status and current_status != "inactive":
-                    logger.warning(
-                        f"Approving update for scheme {target_scheme_id} "
-                        f"whose current status is {current_status!r} "
-                        f"(expected 'inactive'); entry={entry_doc_id}"
-                    )
-            except Exception as status_err:
-                logger.warning(
-                    f"Could not read target status for {target_scheme_id}: {status_err}"
-                )
-
-            patch = {
-                "link": approved_data.get("scheme_url"),
-                "scheme": approved_data.get("scheme_name"),
-                "description": approved_data.get("llm_description", ""),
-                "llm_description": approved_data.get("llm_description", ""),
-                "scraped_text": original_data.get("scraped_text", ""),
-                "who_is_it_for": approved_data.get("who_is_it_for", []),
-                "what_it_gives": approved_data.get("what_it_gives", []),
-                "scheme_type": approved_data.get("scheme_type", []),
-                "summary": approved_data.get("summary"),
-                "eligibility": approved_data.get("eligibility"),
-                "how_to_apply": approved_data.get("how_to_apply"),
-                "agency": approved_data.get("agency"),
-                "address": approved_data.get("address"),
-                "phone": approved_data.get("phone"),
-                "email": approved_data.get("email"),
-                "service_area": approved_data.get("service_area"),
-                "search_booster": approved_data.get("search_booster"),
-                "planning_area": approved_data.get("planning_area"),
-                "image": approved_data.get("image_url"),
-                "status": "active",
-                "link_check_status_code": 200,
-                "last_link_check": SERVER_TIMESTAMP,
-                "last_scraped_update": SERVER_TIMESTAMP,
-                "last_llm_processed_update": SERVER_TIMESTAMP,
-                "approved_by": reviewer_email or reviewer_id,
-                "approved_at": SERVER_TIMESTAMP,
-                "source_entry_id": entry_doc_id,
-                # The approved link starts with a clean slate: without this the old
-                # fail streak survives and one more hard-dead check delists it again.
-                "link_check_fail_streak": firestore.DELETE_FIELD,
-                "link_check_fail_class": firestore.DELETE_FIELD,
-                "link_check_error": firestore.DELETE_FIELD,
-                "link_suspect": firestore.DELETE_FIELD,
-                "status_reason": firestore.DELETE_FIELD,
-            }
-            target_ref.update(patch)
-            resulting_scheme_id = target_scheme_id
-            logger.info(f"Patched existing scheme {resulting_scheme_id} via entry {entry_doc_id}")
-        else:
-            # NEW: create new document in schemes collection
-            schemes_ref = db.collection("schemes").document()
-            scheme_data = {
-                **approved_data,
-                "approved_by": reviewer_email or reviewer_id,
-                "approved_at": SERVER_TIMESTAMP,
-                "source_entry_id": entry_doc_id,
-                "created_at": SERVER_TIMESTAMP,
-                "status": "active",
-                "scraped_text": original_data.get("scraped_text", ""),
-                "last_llm_processed_update": SERVER_TIMESTAMP,
-                "last_scraped_update": SERVER_TIMESTAMP,
-            }
-
-            # Rename some fields to match schemes collection schema
-            if "scheme_name" in scheme_data:
-                scheme_data["scheme"] = scheme_data.pop("scheme_name")
-            if "scheme_url" in scheme_data:
-                scheme_data["link"] = scheme_data.pop("scheme_url")
-            if "llm_description" in scheme_data:
-                scheme_data["description"] = scheme_data.get("llm_description", "")
-            if "image_url" in scheme_data:
-                scheme_data["image"] = scheme_data.pop("image_url")
-
-            schemes_ref.set(scheme_data)
-            resulting_scheme_id = schemes_ref.id
-
-            logger.info(f"Created new scheme document: {resulting_scheme_id}")
-
-        # Update schemeEntries document with approved data
-        entries_ref = db.collection("schemeEntries").document(entry_doc_id)
-        entries_ref.update(
-            {
-                "Status": "approved",
-                "approved_by": reviewer_email or reviewer_id,
-                "approved_at": SERVER_TIMESTAMP,
-                "approved_scheme_id": resulting_scheme_id,
-                # Store the reviewed/edited data
-                "reviewed_data": approved_data,
-                "Scheme": approved_data.get("scheme_name"),
-                "Link": approved_data.get("scheme_url"),
-                "llm_fields": {
-                    "who_is_it_for": approved_data.get("who_is_it_for", []),
-                    "what_it_gives": approved_data.get("what_it_gives", []),
-                    "scheme_type": approved_data.get("scheme_type", []),
-                    "llm_description": approved_data.get("llm_description"),
-                    "summary": approved_data.get("summary"),
-                    "eligibility": approved_data.get("eligibility"),
-                    "how_to_apply": approved_data.get("how_to_apply"),
-                    "agency": approved_data.get("agency"),
-                    "address": approved_data.get("address"),
-                    "phone": approved_data.get("phone"),
-                    "email": approved_data.get("email"),
-                    "service_area": approved_data.get("service_area"),
-                    "search_booster": approved_data.get("search_booster"),
-                },
-                "planning_area": approved_data.get("planning_area"),
-                "logo_url": approved_data.get("image_url"),
-            }
+        entry_data = (entry_snap.to_dict() if entry_snap.exists else None) or {}
+        is_update = (entry_data.get("typeOfRequest") or "").lower() == "update" and bool(entry_data.get("targetSchemeId"))
+        resulting_scheme_id = approve_entry(
+            db, entry_doc_id, entry_data, approved_data, reviewer_email(slack_client, reviewer_id)
         )
-
-        logger.info(f"Updated schemeEntries {entry_doc_id} with approval status")
 
         # Update original Slack message
         if channel_id and message_ts:
@@ -304,98 +367,12 @@ def handle_scheme_retirement_approval(
     """Approve a terminal retirement and remove its search embedding atomically."""
     logger.info(f"Processing retirement approval for entry {entry_doc_id}")
 
-    db = get_firestore_client()
-    entry_ref = db.collection("schemeEntries").document(entry_doc_id)
-    entry_snap = entry_ref.get()
-    if not entry_snap.exists:
-        raise ValueError(f"Retirement entry {entry_doc_id!r} does not exist")
-
-    entry_data = entry_snap.to_dict() or {}
-    if entry_data.get("Status") == "approved":
-        logger.info(f"Retirement entry {entry_doc_id} is already approved")
+    retired = retire_entry(get_firestore_client(), entry_doc_id, reviewer_email(slack_client, reviewer_id))
+    if retired is None:
         return
-    if (entry_data.get("typeOfRequest") or "").lower() != "retire":
-        raise ValueError(f"Entry {entry_doc_id!r} is not a retirement request")
 
-    target_scheme_id = entry_data.get("targetSchemeId")
-    reason = entry_data.get("retiredReason")
-    merged_into = entry_data.get("mergedInto")
-    if not target_scheme_id or not reason:
-        raise ValueError("Retirement entry is missing targetSchemeId or retiredReason")
-    target_ref = db.collection("schemes").document(target_scheme_id)
-    target_snap = target_ref.get()
-    if not target_snap.exists:
-        raise ValueError(f"Target scheme {target_scheme_id!r} does not exist")
-    target_data = target_snap.to_dict() or {}
-
-    if target_data.get("status") == RETIRED_STATUS:
-        if target_data.get("retirement_entry_id") == entry_doc_id:
-            logger.info(f"Scheme {target_scheme_id} is already retired by this entry")
-            return
-        raise ValueError(f"Target scheme {target_scheme_id!r} is already retired")
-
-    validation_error = retirement_validation_error(target_scheme_id, merged_into)
-    if validation_error:
-        raise ValueError(validation_error)
-
-    merge_target_exists = True
-    merge_data = None
-    if merged_into:
-        merge_snap = db.collection("schemes").document(merged_into).get()
-        merge_data = merge_snap.to_dict() if merge_snap.exists else {}
-        merge_target_exists = merge_snap.exists
-
-    validation_error = retirement_validation_error(
-        target_scheme_id,
-        merged_into,
-        merge_target_exists=merge_target_exists,
-        merge_target_data=merge_data,
-    )
-    if validation_error:
-        raise ValueError(validation_error)
-
-    reviewer_email = None
-    try:
-        user_info = slack_client.users_info(user=reviewer_id)
-        if user_info.get("ok"):
-            reviewer_email = user_info.get("user", {}).get("profile", {}).get("email")
-    except Exception as e:
-        logger.warning(f"Could not get reviewer email from Slack: {e}")
-
-    reviewer = reviewer_email or reviewer_id
-    batch = db.batch()
-    batch.update(
-        target_ref,
-        {
-            "status": RETIRED_STATUS,
-            "retired_reason": reason,
-            "merged_into": merged_into or firestore.DELETE_FIELD,
-            "retired_at": SERVER_TIMESTAMP,
-            "retired_by": reviewer,
-            "retirement_entry_id": entry_doc_id,
-            "status_updated_at": SERVER_TIMESTAMP,
-        },
-    )
-    batch.update(
-        entry_ref,
-        {
-            "Status": "approved",
-            "pipeline_status": "approved",
-            "approved_by": reviewer,
-            "approved_at": SERVER_TIMESTAMP,
-            "approved_scheme_id": target_scheme_id,
-            "reviewed_data": {
-                "targetSchemeId": target_scheme_id,
-                "retiredReason": reason,
-                "mergedInto": merged_into,
-            },
-        },
-    )
-    embedding_ref = db.collection("schemes_embeddings").document(target_scheme_id)
-    batch.delete(embedding_ref)
-    batch.commit()
-
-    scheme_name = target_data.get("scheme", entry_data.get("Scheme", "Unknown"))
+    scheme_name = retired.get("scheme", "Unknown")
+    target_scheme_id, merged_into = retired["scheme_id"], retired["merged_into"]
     reviewed_at = datetime.now(timezone.utc).isoformat()
     if channel_id and message_ts:
         message = build_scheme_retirement_approved_message(
@@ -449,16 +426,7 @@ def handle_new_scheme_rejection(
             entry_data = entry_doc.to_dict() or {}
             scheme_name = entry_data.get("Scheme", entry_data.get("scheme_name", "Unknown"))
 
-            # Update schemeEntries document
-            entry_ref.update(
-                {
-                    "Status": "rejected",
-                    "pipeline_status": "rejected",
-                    "rejected_by": reviewer_id,
-                    "rejected_at": SERVER_TIMESTAMP,
-                    "rejection_reason": reason,
-                }
-            )
+            reject_entry(db, entry_doc_id, reviewer_id, reason)
 
         type_of_request = (entry_data.get("typeOfRequest") or "").lower()
         target_scheme_id = entry_data.get("targetSchemeId")

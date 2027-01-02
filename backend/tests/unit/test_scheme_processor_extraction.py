@@ -123,21 +123,21 @@ def pipeline(llm, monkeypatch):
     for name, attrs in {
         "app.clients.firestore": ("get_firestore_client", "save_draft", "update_scheme_entry"),
         "app.clients.onemap": ("PlanningAreaService",),
-        "app.clients.slack_poster": ("post_to_slack_for_review",),
         "app.services.research_agent": ("research_scheme", "PageAttack"),
         "app.services.scraper": ("scrape_url",),
+        "app.services.fact_check": ("keep_live_rules",),
     }.items():
         stub = types.ModuleType(name)
         for attr in attrs:
             setattr(stub, attr, type(attr, (Exception,), {}) if attr == "PageAttack" else lambda *a, **k: None)
         monkeypatch.setitem(sys.modules, name, stub)
     sys.modules["app.clients.onemap"].PLANNING_AREAS = {"BEDOK", "TAMPINES"}
+    sys.modules["app.services.fact_check"].keep_live_rules = lambda fields, _live: fields
     return importlib.import_module("app.pipeline")
 
 
 def run_pipeline(pipeline, monkeypatch, llm_fields, research=None):
     updates = []
-    posted = []
 
     async def scrape(_url):
         return {"content": "Call us at hello@fycs.org.sg or 6123 4567. " + PAGE * 3, "logo_url": None, "error": None}
@@ -156,23 +156,22 @@ def run_pipeline(pipeline, monkeypatch, llm_fields, research=None):
     monkeypatch.setattr(pipeline, "get_firestore_client", lambda: object())
     for save in ("save_draft", "update_scheme_entry"):
         monkeypatch.setattr(pipeline, save, lambda _db, _id, data: updates.append(data))
-    monkeypatch.setattr(pipeline, "post_to_slack_for_review", lambda _id, data, _db: posted.append(data))
 
     result = asyncio.run(pipeline.process_scheme("doc1", "Fei Yue AAC", "https://fycs.org/x", {}))
-    return result, updates[-1], posted[0]
+    return result, updates[-1]
 
 
 def test_empty_llm_stage_is_flagged_for_review_not_completed(pipeline, monkeypatch):
-    result, final_update, slack_data = run_pipeline(pipeline, monkeypatch, {})
+    result, final_update = run_pipeline(pipeline, monkeypatch, {})
 
     assert result["status"] == "needs_review"
     assert final_update["pipeline_status"] == "needs_review"
     assert "LLM extraction returned no fields" in final_update["pipeline_error"]
-    assert slack_data["processing_status"] == "needs_review"
+    assert final_update["review_status"] == "pending"
 
 
 def test_fields_from_the_fallback_are_flagged_as_unchecked(pipeline, monkeypatch):
-    result, final_update, _ = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
+    result, final_update = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
 
     assert result["status"] == "needs_review"
     assert "check eligibility, how to apply and contacts" in final_update["pipeline_error"]
@@ -189,15 +188,15 @@ RESEARCHED = {
 }
 
 
-def test_researched_fields_fill_the_entry_and_the_card(pipeline, monkeypatch):
+def test_researched_fields_fill_the_entry(pipeline, monkeypatch):
     monkeypatch.setattr(pipeline, "tag_taxonomy", lambda *_: {"who_is_it_for": ["Seniors"], "what_it_gives": None})
 
-    result, entry, card = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=RESEARCHED)
+    result, entry = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=RESEARCHED)
 
     assert result["status"] == "completed"
-    # The form reads the entry, so the reviewer opens it with the researched name, link and area.
+    # The review row reads the entry, so it shows the researched name, link and area.
     assert (entry["Scheme"], entry["Link"]) == ("Fei Yue Active Ageing Centres", "https://fycs.org/active-ageing")
-    assert entry["planning_area"] == card["planning_area"] == "BUKIT BATOK"
+    assert entry["planning_area"] == "BUKIT BATOK"
     assert entry["scraped_text"] == "Active ageing page text"
     # The regex would have added hello@fycs.org.sg and 6123 4567 from the page.
     assert entry["llm_fields"]["phone"] == "6569 0381"
@@ -209,16 +208,16 @@ def test_researched_fields_fill_the_entry_and_the_card(pipeline, monkeypatch):
 
 
 def test_without_research_the_entry_keeps_the_submitted_name_and_link(pipeline, monkeypatch):
-    _, entry, _ = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
+    _, entry = run_pipeline(pipeline, monkeypatch, {"summary": "ok", "llm_description": "ok"})
 
     assert "Scheme" not in entry and "Link" not in entry
     assert "hello@fycs.org.sg" in entry["llm_fields"]["email"]
 
 
 def test_a_page_that_attacks_the_model_goes_to_manual_review_without_its_contacts(pipeline, monkeypatch):
-    result, entry, card = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=pipeline.PageAttack("x"))
+    result, entry = run_pipeline(pipeline, monkeypatch, {"summary": "unused"}, research=pipeline.PageAttack("x"))
 
-    assert result["status"] == entry["pipeline_status"] == card["processing_status"] == "needs_review"
+    assert result["status"] == entry["pipeline_status"] == "needs_review"
     assert "tries to control AI tools" in entry["pipeline_error"]
     assert entry["llm_fields"] == {}
 
@@ -228,7 +227,7 @@ def test_a_missing_planning_area_is_flagged(pipeline, monkeypatch):
     problem = "no confirmed address, so no planning area"
     research = {**RESEARCHED, "planning_area": None, "research": {**RESEARCHED["research"], "to_check": [problem]}}
 
-    result, entry, _ = run_pipeline(pipeline, monkeypatch, {}, research=research)
+    result, entry = run_pipeline(pipeline, monkeypatch, {}, research=research)
 
     assert result["status"] == "needs_review"
     assert problem in entry["pipeline_error"]

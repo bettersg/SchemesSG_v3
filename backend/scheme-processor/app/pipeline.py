@@ -1,7 +1,7 @@
 """
 Scheme Processing Pipeline.
 
-Orchestrates scraping, research (or LLM extraction as the fallback), and Slack posting.
+Orchestrates scraping and research (or LLM extraction as the fallback), and puts the draft up for review.
 """
 
 import asyncio
@@ -12,8 +12,8 @@ from typing import Any, Dict, Optional
 from app.clients.centres import read_centres, to_fields, with_live
 from app.clients.firestore import get_firestore_client, save_draft, update_scheme_entry
 from app.clients.onemap import PlanningAreaService
-from app.clients.slack_poster import post_to_slack_for_review
 from app.services.extraction import extract_contacts
+from app.services.fact_check import keep_live_rules
 from app.services.llm_extractor import extract_with_llm, tag_taxonomy
 from app.services.research_agent import PageAttack, research_scheme
 from app.services.scraper import scrape_url
@@ -21,7 +21,7 @@ from loguru import logger
 
 
 # Cloud Run ends the request at 300 s. Research gets what is left after the scrape, minus time for tagging
-# and Slack, or for the fallback extraction. Below the minimum it is not worth starting.
+# and saving, or for the fallback extraction. Below the minimum it is not worth starting.
 REQUEST_SECONDS = 300
 RESERVED_SECONDS = 90
 RESEARCH_SECONDS = (45, 200)
@@ -44,16 +44,16 @@ async def process_scheme(
        (fallback: extract fields from the scraped page with one LLM call)
     3. Extract contacts with regex
     4. Get planning area from address
-    5. Update Firestore
-    6. Post to Slack
+    5. Update Firestore. ``review_status: pending`` is what the hourly Cloud Function looks for: it gives the entry a row
+       on the Notion review board
 
     Returns:
-        Dict with success, doc_id, status, slack_ts, error
+        Dict with success, doc_id, status, error
     """
     logger.info(f"Starting pipeline for: {doc_id}")
     started = time.monotonic()
 
-    result = {"success": False, "doc_id": doc_id, "status": "processing", "slack_ts": None, "error": None}
+    result = {"success": False, "doc_id": doc_id, "status": "processing", "error": None}
 
     # Get Firestore client
     db = get_firestore_client()
@@ -97,8 +97,11 @@ async def process_scheme(
                 )
             except PageAttack:
                 attacked = True
+        live = {}
+        if db and target_scheme_id:
+            live = db.collection("schemes").document(target_scheme_id).get().to_dict() or {}
         if research:
-            llm_fields = research["llm_fields"]
+            llm_fields = keep_live_rules(research["llm_fields"], live)
             planning_area = research["planning_area"] or "No Location"
             logo_url = research["logo_url"] or logo_url
             new_url = research["scheme_url"] or scheme_url
@@ -139,8 +142,7 @@ async def process_scheme(
                 logger.warning(f"Planning area extraction failed: {e}")
 
         # An update keeps the live centres. The research agent does this itself, and says which it left out.
-        if db and target_scheme_id and not research:
-            live = db.collection("schemes").document(target_scheme_id).get().to_dict() or {}
+        if live and not research:
             centres = with_live(read_centres(llm_fields, planning_area), read_centres(live, live.get("planning_area")))
             if len(centres) > 1:
                 contact = to_fields(centres)
@@ -177,22 +179,6 @@ async def process_scheme(
             )
             processing_status = "needs_review"
 
-        processed_data = {
-            "doc_id": doc_id,
-            "scheme_name": scheme_name,
-            "scheme_url": scheme_url,
-            "scraped_text": scraped_text,
-            "llm_fields": llm_fields,
-            "planning_area": planning_area,
-            "logo_url": logo_url,
-            "research": entry_changes.get("research"),
-            "original_data": original_data,
-            "processing_status": processing_status,
-            "error": error_msg,
-            "type_of_request": type_of_request,
-            "target_scheme_id": target_scheme_id,
-        }
-
         # Step 5: Update Firestore
         logger.info(f"Step 5: Updating Firestore for {doc_id}")
         save_draft(
@@ -206,17 +192,13 @@ async def process_scheme(
                 "planning_area": planning_area,
                 "logo_url": logo_url,
                 "pipeline_error": error_msg,
+                "review_status": "pending",
                 **entry_changes,
             },
         )
 
-        # Step 6: Post to Slack
-        logger.info(f"Step 6: Posting to Slack for {doc_id}")
-        slack_result = post_to_slack_for_review(doc_id, processed_data, db)
-
         result["success"] = True
         result["status"] = processing_status
-        result["slack_ts"] = slack_result.get("ts") if slack_result else None
 
         logger.info(f"Pipeline completed for {doc_id}")
         return result

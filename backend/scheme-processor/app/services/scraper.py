@@ -35,7 +35,7 @@ async def scrape_url(url: str, content_check: bool = False) -> Dict[str, Any]:
             (fewer half-loaded menus) and add each page's main text (crawl4ai pruning filter)
 
     Returns:
-        Dict with: content, images, logo_url, error, and pages ([{url, text, main_text}], one per
+        Dict with: content, images, logo_url, error, and pages ([{url, text, main_text, status}], one per
         crawled page; only on success; HTML main_text only with content_check).
         The content checker normalizes main_text before hashing and storing snapshots.
     """
@@ -256,7 +256,13 @@ def _process_crawl_results(results, url: str, content_check: bool = False) -> Di
                     all_text.append(text)
                     main, method = _content_main(result) if content_check else ("", "disabled")
                     all_pages.append(
-                        {"url": result.url or url, "text": text, "main_text": main, "extraction_method": method}
+                        {
+                            "url": result.url or url,
+                            "text": text,
+                            "main_text": main,
+                            "extraction_method": method,
+                            "status": result.status_code,
+                        }
                     )
 
                 if hasattr(result, "media") and result.media:
@@ -295,7 +301,15 @@ def _process_crawl_results(results, url: str, content_check: bool = False) -> Di
         "images": images,
         "logo_url": logo_url,
         "error": None,
-        "pages": [{"url": results.url or url, "text": scraped_text, "main_text": main, "extraction_method": method}],
+        "pages": [
+            {
+                "url": results.url or url,
+                "text": scraped_text,
+                "main_text": main,
+                "extraction_method": method,
+                "status": results.status_code,
+            }
+        ],
     }
 
 

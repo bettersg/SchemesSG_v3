@@ -1,6 +1,7 @@
 """Contracts for how the scheme-entry trigger treats a link another scheme already has."""
 
 import pytest
+from batch_jobs.entry_review import entry_notes
 from new_scheme import trigger_new_scheme_pipeline as trigger
 from new_scheme import url_utils
 
@@ -18,12 +19,12 @@ def processor(mocker, fake_firestore, fake_slack_client):
     mocker.patch.object(trigger, "get_slack_channel", return_value="C-review")
 
     def process(url, json, **_):
-        # The scheme-processor scrapes, posts the review card and records where it went.
+        # The scheme-processor scrapes, and puts the draft up for review.
         fake_firestore.collection("schemeEntries").document(json["doc_id"]).update(
-            {"pipeline_status": "completed", "slack_channel": "C-review", "slack_message_ts": "card-1"}
+            {"pipeline_status": "completed", "review_status": "pending"}
         )
         response = mocker.Mock()
-        response.json.return_value = {"success": True, "slack_ts": "card-1"}
+        response.json.return_value = {"success": True}
         return response
 
     return mocker.patch.object(trigger.requests, "post", side_effect=process)
@@ -35,19 +36,18 @@ def _submit(fake_firestore, entry_id, **entry):
     return fake_firestore.get_document("schemeEntries", entry_id)
 
 
-def test_update_to_another_schemes_link_still_gets_a_review_card_with_a_warning(
-    processor, fake_firestore, fake_slack_client
-):
+def test_update_to_another_schemes_link_is_still_reviewed_with_a_warning(processor, fake_firestore, fake_slack_client):
     stored = _submit(
         fake_firestore, "entry-update", typeOfRequest="update", targetSchemeId="target", Scheme="Online", Link=SHARED
     )
 
     processor.assert_called_once()
-    assert stored["pipeline_status"] == "completed"
-    [warning] = fake_slack_client.posted_messages
-    assert (warning["channel"], warning["thread_ts"], warning["reply_broadcast"]) == ("C-review", "card-1", True)
-    assert "*Youth Outreach* (`owner`)" in warning["text"]
-    assert "retire `target` with Merged into `owner`" in warning["text"]
+    assert (stored["pipeline_status"], stored["review_status"]) == ("completed", "pending")
+    assert fake_slack_client.posted_messages == []
+    [warning] = [note for note in entry_notes(stored) if "has this link too" in note]
+    assert "Youth Outreach (owner)" in warning
+    # Two programmes can share a page, so the note must say when to approve, not only when to reject.
+    assert "Different programmes on one page: approve" in warning and "The same programme: reject this" in warning
 
 
 def test_new_scheme_with_an_existing_link_is_still_blocked(processor, fake_firestore, fake_slack_client):

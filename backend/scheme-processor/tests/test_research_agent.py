@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from app.clients import onemap
 from app.clients.onemap import PLANNING_AREAS
-from app.clients.slack_blocks import build_scheme_review_message
 from app.services import (
     citations,
     fact_check,
@@ -1245,8 +1244,6 @@ def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeyp
     address, phone, _, area = contact(result)
     assert address == LIVE_LIST["address"] and phone == ["6294 2350", "6333 3333"] and area == ["ROCHOR", "BEDOK"]
     assert "remove any that closed: 3 Bedok Road" in str(result["research"]["to_check"])
-    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, **result}), ensure_ascii=False)
-    assert "*2 centres:*" in card and "• 3 Bedok Road, Singapore 460003 | 6333 3333 | BEDOK" in card
 
 
 def test_a_paused_scheme_with_several_centres_keeps_them_and_its_date(monkeypatch):
@@ -1353,31 +1350,6 @@ def test_planning_area_search_is_signed_in_and_uses_the_postal_code(monkeypatch)
     search = get.call_args_list[0].kwargs
     assert search["params"]["searchVal"] == "209408"
     assert search["headers"] == {"Authorization": "token"}
-
-
-def test_the_card_shows_the_concern_and_what_was_submitted():
-    data = {
-        "scheme_name": "Careers & Skills Advisory",
-        "scheme_url": "https://www.swda.gov.sg/advisory",
-        "scraped_text": "raw page text",
-        "processing_status": "completed",
-        "research": {
-            "concern": "duplicate",
-            "duplicate_of": "abc123",
-            "duplicate_name": "Connect by SWDA",
-            "notes": "WSG joined SWDA.",
-            "field_sources": {"eligibility": "https://www.swda.gov.sg/who", "how_to_apply": None},
-            "submitted_name": "Career Matching Services",
-            "submitted_link": "https://www.wsg.gov.sg/career",
-        },
-    }
-
-    card = json.dumps(build_scheme_review_message("doc", data))
-
-    for text in ("Looks like a duplicate", "Connect by SWDA", "abc123", "WSG joined SWDA.", "Career Matching Services", "wsg.gov.sg", "<https://www.swda.gov.sg/who|who can apply>"):
-        assert text in card
-    assert "raw page text" not in card  # the notes replace the raw preview
-    assert "raw page text" in json.dumps(build_scheme_review_message("doc", {**data, "research": None}))
 
 
 # --- The skill and the hooks
@@ -1714,32 +1686,21 @@ def test_a_notice_is_asked_about_once_and_the_reviewer_sees_it_if_the_draft_says
     assert not {"running", "how_to_apply", "dates", "form link"} & research_checks.reminders(run).keys()
 
 
-def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
+def test_a_pause_says_whether_it_was_double_checked():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED))
     run.pages[LINK] = PAUSED_PAGE
     unchecked = research_result.result(run)["research"]  # the second reader failed
-    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
-    assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
+    assert unchecked["paused"]["confirmed"] is False
 
     run.pause_agrees = True
     result = research_result.result(run)
 
     assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
-    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": result["research"]})
-    assert "*This scheme is paused.*" in card["blocks"][1]["text"]["text"] and LINK in card["blocks"][1]["text"]["text"]
-    assert card["text"].startswith("PAUSED: ")
 
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
     run.pause_agrees = False
     rejected = research_result.result(run)["research"]
     assert rejected["paused"] is None and "the second check says otherwise" in str(rejected["to_check"])
-
-    odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
-    text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]
-    assert "<https://a.sg/?a=1&amp;b=2|The provider says>" in text and "<b>" not in text
-
-    running = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"paused": None}})
-    assert "paused" not in json.dumps(running).lower()
 
 
 def test_the_kind_of_pause_is_compared_not_what_it_is_about():
@@ -2080,10 +2041,3 @@ def test_citations_that_the_model_or_the_live_listing_has_are_taken_out_first(mo
 
     assert result["llm_fields"]["eligibility"] == GOOD["eligibility"]
     assert "made-up.sg" not in str(model.seen[0])
-
-
-def test_the_card_lists_the_sources_that_are_not_on_the_scheme_page():
-    sources = [{"number": 1, "name": "Q&A <2026>", "url": "https://charity.sg/qa?a=1&b=2"}]
-    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"citations": sources}}))
-
-    assert "Sources not on the scheme page" in card and "<https://charity.sg/qa?a=1&amp;b=2|[1] Q&amp;A  2026 >" in card

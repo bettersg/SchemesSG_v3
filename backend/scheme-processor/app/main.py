@@ -7,7 +7,7 @@ Full pipeline for processing new scheme submissions:
 3. Extract contacts with regex (fallback only)
 4. Get planning area from OneMap API
 5. Update Firestore with results
-6. Post to Slack for human review
+   (the hourly Cloud Function then adds a row to the Notion review board)
 """
 
 import os
@@ -70,8 +70,7 @@ async def process(request: ProcessRequest):
     2. Extract fields with LLM
     3. Extract contacts with regex
     4. Get planning area
-    5. Update Firestore
-    6. Post to Slack
+    5. Update Firestore, ready for review
     """
     logger.info(f"Processing scheme: {request.doc_id} - {request.scheme_name}")
 

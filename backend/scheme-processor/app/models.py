@@ -22,5 +22,4 @@ class ProcessResponse(BaseModel):
     success: bool
     doc_id: str
     status: str
-    slack_ts: Optional[str] = None
     error: Optional[str] = None

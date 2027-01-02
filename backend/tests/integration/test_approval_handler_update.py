@@ -85,6 +85,8 @@ def _wire_db(mocker, entry_data: dict, target_status: Optional[str] = "inactive"
         return col
 
     db.collection.side_effect = collection
+    db.batch.return_value.update.side_effect = lambda ref, patch: ref.update(patch)
+    db.batch.return_value.set.side_effect = lambda ref, data: ref.set(data)
     mocker.patch(
         "new_scheme.approval_handler.get_firestore_client", return_value=db
     )
@@ -386,36 +388,6 @@ def test_new_rejection_uses_new_flavored_message(mocker):
 
     new_reject_builder.assert_called_once()
     update_reject_builder.assert_not_called()
-
-
-def test_update_approval_warns_when_target_status_active(mocker, caplog):
-    """Approving update-in-place against an active target should log a warning."""
-    import logging
-
-    from new_scheme import approval_handler as mod
-
-    entry_data = _entry_dict()
-    _wire_db(mocker, entry_data, target_status="active")
-    mocker.patch.object(
-        mod,
-        "get_processed_data_from_entry",
-        return_value={"original_data": {"scraped_text": ""}, "llm_fields": {}},
-    )
-    slack = _mock_slack(mocker)
-
-    warnings: list[str] = []
-
-    def _capture_warning(msg, *args, **kwargs):
-        warnings.append(str(msg))
-
-    mocker.patch.object(mod.logger, "warning", side_effect=_capture_warning)
-
-    with caplog.at_level(logging.WARNING):
-        mod.handle_new_scheme_approval(slack, _approval_event(), "entry-1")
-
-    assert any(
-        "scheme-abc" in w and "'active'" in w for w in warnings
-    ), f"expected active-status warning; got: {warnings}"
 
 
 def test_update_approval_no_warning_when_target_inactive(mocker):
