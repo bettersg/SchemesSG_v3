@@ -2089,6 +2089,7 @@ def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():
 
     assert run.unproven == {} and run.draft.eligibility == "- Aged 60 or above\n- Living in Rochor"
     assert research_result.result(run)["llm_fields"]["eligibility"].count("[1](") == 1
+    assert citations.strip("Open daily.¹ A room of 20 m² is free. ²³") == "Open daily. A room of 20 m² is free."
     assert citations.strip("See the [1](https://charity.sg/a b) or [form](https://charity.sg/f)").count("(") == 2  # links stay
 
 
