@@ -3,6 +3,7 @@
 from time import perf_counter
 from typing import Annotated, Literal
 
+from agent.crisis_lines import LINES_TO_TALK
 from agent.postal_code import POSTAL_CODE, town_of
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
@@ -294,6 +295,11 @@ def _search_schemes_sync(
     if town:
         # Not that they expect it to be in their town: then chat named one there that wasn't right.
         results["about_where"] = f"When `where` says that an address is not in {town}, say so in your answer."
+    if contact == CALL_TO_TALK:
+        # Most listed lines close at night, and chat didn't say so (#405).
+        results["if_they_want_to_talk_about_stress_or_feelings"] = (
+            f"Also name one of these, which answer day and night, with its number:\n{LINES_TO_TALK}"
+        )
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (
         "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "

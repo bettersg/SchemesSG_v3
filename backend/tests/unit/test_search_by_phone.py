@@ -119,6 +119,8 @@ def test_the_agents_request_to_call_reaches_the_search(model, mocker, asked, exp
     results = search_schemes_tool.invoke({"queries": ["telephone helplines"], **asked})
 
     assert [scheme["scheme_id"] for scheme in results["data"]] == expected
+    # Most listed lines close at night.
+    assert ("1767" in str(results) and "1771" in str(results)) == (asked.get("contact") == CALL_TO_TALK)
 
 
 @pytest.mark.parametrize(
