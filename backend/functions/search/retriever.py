@@ -325,7 +325,7 @@ class SearchModel:
             places = pd.Series(
                 [place_for(town, scheme) for scheme in ranked.to_dict(orient="records")], index=ranked.index
             )
-            if places.isin(["in", "serves"]).any():
+            if (places == "in").any():  # otherwise a normal search, which also finds help for all of Singapore
                 return pd.concat([ranked[places == "in"], ranked[places == "serves"]]).head(cap)
 
         relevant = ranked[ranked["combined_scores"] >= threshold]

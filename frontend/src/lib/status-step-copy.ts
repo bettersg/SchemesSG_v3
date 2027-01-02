@@ -45,7 +45,7 @@ const STEP_COPY: Record<string, StepCopy> = {
     message: (p) => {
       const postalCode = text(p, "postal_code");
       const town = text(p, "town");
-      return msg({ message: `OneMap: ${postalCode} is in ${town}. Schemes there come first.`, comment: "Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang" });
+      return msg({ message: `OneMap: ${postalCode} is in ${town}.`, comment: "Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang" });
     },
   },
   "postal.fail": {

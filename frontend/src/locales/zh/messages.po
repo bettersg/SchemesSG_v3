@@ -1339,7 +1339,7 @@ msgstr "正在查询邮政编码"
 #. Chat status step detail; OneMap is the Singapore Land Authority's map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "Looking up postal code {postalCode} on OneMap, the government’s map service: first its location, then the town it is in"
-msgstr "正在政府地图服务 OneMap 上查询邮政编码 {postalCode}：先找到它的位置，再确定所在的市镇"
+msgstr "正在通过政府地图服务 OneMap 查询邮政编码 {postalCode}：先找到位置，再确定所属市镇"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1554,12 +1554,12 @@ msgstr "诺维娜"
 #. Chat status step detail; OneMap is a map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "OneMap did not give a town for {postalCode}."
-msgstr "OneMap 没有提供 {postalCode} 所在的市镇。"
+msgstr "未能从 OneMap 查到邮政编码 {postalCode} 所属的市镇。"
 
 #. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
 #: src/lib/status-step-copy.ts
-msgid "OneMap: {postalCode} is in {town}. Schemes there come first."
-msgstr "OneMap：{postalCode} 位于{town}。该市镇的援助计划会排在前面。"
+msgid "OneMap: {postalCode} is in {town}."
+msgstr "根据 OneMap，邮政编码 {postalCode} 位于{town}。"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"

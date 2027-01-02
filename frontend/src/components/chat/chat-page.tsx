@@ -404,7 +404,7 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     if (streamingBlocksRef.current.some(Boolean)) return;
 
     const steps = statusStepsRef.current;
-    if (steps.at(-1)?.label === label) return;
+    if (steps.at(-1)?.label === label && steps.at(-1)?.message === message) return;
     // Numbered and kept here, because several steps can arrive before the next render.
     statusStepsRef.current = [
       ...steps,

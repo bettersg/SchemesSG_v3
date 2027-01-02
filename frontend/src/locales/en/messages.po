@@ -1558,8 +1558,8 @@ msgstr "OneMap did not give a town for {postalCode}."
 
 #. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
 #: src/lib/status-step-copy.ts
-msgid "OneMap: {postalCode} is in {town}. Schemes there come first."
-msgstr "OneMap: {postalCode} is in {town}. Schemes there come first."
+msgid "OneMap: {postalCode} is in {town}."
+msgstr "OneMap: {postalCode} is in {town}."
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"

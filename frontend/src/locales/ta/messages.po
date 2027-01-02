@@ -1339,7 +1339,7 @@ msgstr "அஞ்சல் குறியீட்டைத் தேடுக�
 #. Chat status step detail; OneMap is the Singapore Land Authority's map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "Looking up postal code {postalCode} on OneMap, the government’s map service: first its location, then the town it is in"
-msgstr "அரசாங்க வரைபடச் சேவையான OneMap-இல் அஞ்சல் குறியீடு {postalCode}-ஐத் தேடுகிறது: முதலில் அதன் இருப்பிடம், பிறகு அது அமைந்துள்ள நகரம்"
+msgstr "அரசாங்க வரைபடச் சேவையான OneMap-இல் {postalCode} என்ற அஞ்சல் குறியீட்டின் இருப்பிடத்தை முதலில் கண்டறிந்து, பிறகு அது அமைந்துள்ள நகரத்தைத் தேடுகிறது"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1554,12 +1554,12 @@ msgstr "நொவீனா"
 #. Chat status step detail; OneMap is a map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "OneMap did not give a town for {postalCode}."
-msgstr "{postalCode}-க்கான நகரத்தை OneMap வழங்கவில்லை."
+msgstr "{postalCode} எந்த நகரத்தில் உள்ளது என்பதை OneMap-இல் கண்டறிய முடியவில்லை."
 
 #. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
 #: src/lib/status-step-copy.ts
-msgid "OneMap: {postalCode} is in {town}. Schemes there come first."
-msgstr "OneMap: {postalCode} அமைந்துள்ள இடம்: {town}. அங்குள்ள திட்டங்கள் முதலில் காட்டப்படும்."
+msgid "OneMap: {postalCode} is in {town}."
+msgstr "OneMap தகவலின்படி, {postalCode} அமைந்துள்ள நகரம் {town}."
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"

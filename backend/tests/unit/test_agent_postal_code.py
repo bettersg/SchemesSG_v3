@@ -36,8 +36,20 @@ SCHEMES = [
         "phone": ["6111 1111", "6222 2222"],
     },
     {"scheme_id": "web", "scheme": "Kopi Club", "link": "https://kopi.example.org", "planning_area": "BEDOK"},
-    {"scheme_id": "serves", "scheme": "Youth @ Yishun", "planning_area": "YISHUN", "service_area": "Yishun, Sengkang"},
+    {
+        "scheme_id": "serves",
+        "scheme": "Youth @ Yishun",
+        "planning_area": "YISHUN",
+        "service_area": "Yishun, Sengkang, Tengah",
+    },
     {"scheme_id": "no-town", "scheme": "Gym Club", "address": "3 Sengkang Square, Singapore 545079"},
+    {
+        "scheme_id": "one-area-for-two",
+        "planning_area": ["HOUGANG"],
+        "address": ["1 Lorong Ah Soo, Singapore 536731", "2 Kitchener Road, Singapore 200002"],
+    },
+    {"scheme_id": "far", "planning_area": "No Location", "address": "1 Kitchener Road, Singapore 200001"},
+    {"scheme_id": "far-too", "planning_area": "None", "address": "2 Kitchener Road, Singapore 200002"},
     {
         "scheme_id": "money",
         "scheme": "Bill Fund",
@@ -79,6 +91,11 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
         "web": {"in BEDOK": True},
         "serves": {"in YISHUN": True, "serves SENGKANG": True},
         "no-town": {"where": ["3 Sengkang Square, Singapore 545079"], "in SENGKANG": True},
+        "one-area-for-two": {
+            "where": ["1 Lorong Ah Soo, Singapore 536731", "2 Kitchener Road, Singapore 200002"],
+        },
+        "far": {"where": ["1 Kitchener Road, Singapore 200001"]},
+        "far-too": {"where": ["2 Kitchener Road, Singapore 200002"]},
         "money": {},  # its head office is no reason to go to Geylang
     }
 
@@ -91,12 +108,18 @@ def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):
     onemap.assert_not_called()
 
 
-@pytest.mark.parametrize("code", ["999999", "629834"])  # not on OneMap, and an area where almost nobody lives
-def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code):
+@pytest.mark.parametrize(
+    ("code", "told"),
+    [
+        ("999999", "OneMap gave none. Do not guess it: ask for it."),
+        ("629834", "OneMap gave PIONEER, where almost nobody lives. Ask which town they live in."),
+    ],
+)
+def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code, told):
     town, result = searched(postal_code=code)
 
     assert town is None
-    assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
+    assert result["town_of_postal_code"] == told
 
 
 def test_without_a_location_chat_reads_where_places_are_and_does_not_wait_for_the_town(searched):
@@ -115,10 +138,11 @@ def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
 @pytest.mark.parametrize(
     ("given", "asked", "found"),
     [
-        ({"town": "BEDOK"}, ["help in Bedok"], True),
-        ({"postal_code": "545078"}, ["help in Sengkang"], True),
-        ({"town": "TENGAH"}, ["help in Tengah"], False),  # we list nothing there, so chat may not say that we do
-        ({"postal_code": "999999"}, ["help in Singapore"], False),
+        ({"town": "BEDOK"}, ["help in Bedok"], "The schemes in BEDOK"),
+        ({"postal_code": "545078"}, ["help in Sengkang"], "The schemes in SENGKANG"),
+        ({"town": "HOUGANG"}, ["help in Hougang"], "The schemes in HOUGANG"),  # not known which of its two centres
+        ({"town": "TENGAH"}, ["help in Tengah"], "We list nothing in TENGAH. Say so first"),
+        ({"postal_code": "999999"}, ["help in Singapore"], ""),
     ],
 )
 def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searched, given, asked, found):
@@ -127,7 +151,7 @@ def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searche
 
     assert params.call_args.kwargs["queries"] == asked
     assert params.call_args.kwargs["whole_town"] is True
-    assert ("about_these_results" in result) == found
+    assert result.get("about_these_results", "")[: len(found) or None] == found
 
 
 @pytest.mark.parametrize(
@@ -144,6 +168,14 @@ def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searche
         (
             {"postal_code": "999999"},
             [("postal.start", {"postal_code": "999999"}), "lookup", ("postal.fail", {"postal_code": "999999"})],
+        ),
+        (
+            {"postal_code": "629834"},
+            [
+                ("postal.start", {"postal_code": "629834"}),
+                "lookup",
+                ("postal.end", {"postal_code": "629834", "town": "PIONEER"}),
+            ],
         ),
         ({"postal_code": "545078", "town": "BEDOK"}, []),
     ],

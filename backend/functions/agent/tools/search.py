@@ -32,7 +32,7 @@ LOOKUP_ON_START = (
     "Looking up postal code {postal_code} on OneMap, the government's map service: first its location, then the town "
     "it is in"
 )
-LOOKUP_ON_END = "OneMap: {postal_code} is in {town}. Schemes there come first."
+LOOKUP_ON_END = "OneMap: {postal_code} is in {town}."
 LOOKUP_ON_FAIL = "OneMap did not give a town for {postal_code}."
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
 CALL_TO_TALK = "call about feelings, family, violence, health or addiction"
@@ -152,7 +152,7 @@ def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
         place = town and place_for(town, scheme)
         areas = {town} if there else set()
         if place in ("serves", "elsewhere"):
-            areas = {c.area.upper() for c in centres[:2]} - {"", NO_AREA.upper()}
+            areas = {c.area.upper() for c in centres[:2]} - {"", "NONE", NO_AREA.upper()}
         marks = {f"in {area}": True for area in sorted(areas)} | (
             {f"serves {town}": True} if place == "serves" else {}
         )
@@ -200,9 +200,9 @@ def _search_schemes_sync(
         )
         found = town_of(looked_up)
         town = found if found in TOWNS else None
-        if town:
-            message = LOOKUP_ON_END.format(postal_code=looked_up, town=town.title())
-            _show_step("postal.end", "Town found", message, postal_code=looked_up, town=town)
+        if found:
+            message = LOOKUP_ON_END.format(postal_code=looked_up, town=found.title())
+            _show_step("postal.end", "Town found", message, postal_code=looked_up, town=found)
         else:
             message = LOOKUP_ON_FAIL.format(postal_code=looked_up)
             _show_step("postal.fail", "Town not found", message, postal_code=looked_up)
@@ -263,19 +263,25 @@ def _search_schemes_sync(
     # The UI already received every relevant scheme via the schemes_update
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
+    found_there = town and any(place_for(town, scheme) == "in" for scheme in results.get("data", []))
     results["data"] = _with_places(results.get("data", [])[:LLM_RESULT_LIMIT], town)
     if looked_up:
         results["town_of_postal_code"] = (
             f"{town}, from OneMap. Say that you used it, so that they can correct it."
             if town
+            else f"OneMap gave {found}, where almost nobody lives. Ask which town they live in."
+            if found
             else "OneMap gave none. Do not guess it: ask for it."
         )
     elif postal_code:  # or chat said that the code is in the town they named
         results["town_of_postal_code"] = "Not looked up, because they named a town."
-    if whole_town and any(scheme.keys() & {f"in {town}", f"serves {town}"} for scheme in results["data"]):
+    if whole_town and town:
         results["about_these_results"] = (
             f"The schemes in {town}, then those elsewhere that serve it. Name three that help different people, each by "
             "its own name, and ask what they need."
+            if found_there
+            else f"We list nothing in {town}. Say so first. Then name help that serves it or that nobody has to travel to, "
+            "and ask what they need."
         )
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (

@@ -60,7 +60,7 @@ def test_a_town_does_not_bring_in_a_scheme_from_beyond_the_ceiling(model):
 
 
 WHOLE_TOWN = [
-    ("serves", 0.95, "BUKIT BATOK", "Bukit Batok, Sengkang"),
+    ("serves", 0.95, "BUKIT BATOK", "Bukit Batok, Sengkang, Tengah"),
     ("bedok", 0.90, "BEDOK", "Singapore"),
     ("anywhere", 0.85, "No Location", "Singapore"),
     ("there", 0.70, ["BEDOK", "SENGKANG"], None),
@@ -74,7 +74,7 @@ WHOLE_TOWN = [
         ({"town": "SENGKANG"}, ["there", "there-too", "serves"]),
         ({"town": "SENGKANG", "requested_target": 1}, ["there"]),
         ({"town": "SENGKANG", "exclude_scheme_id": "there"}, ["there-too", "serves"]),
-        ({"town": "TENGAH"}, ["anywhere", "serves", "bedok", "there"]),  # nothing there, so as for any other search
+        ({"town": "TENGAH"}, ["serves", "anywhere", "bedok", "there"]),  # nothing is there, so as for any other search
         ({}, ["serves", "bedok", "anywhere", "there"]),  # OneMap gave no town
     ],
 )
@@ -84,6 +84,16 @@ def test_someone_who_names_only_a_town_gets_what_is_there_and_then_what_serves_i
     results = model.aggregate_and_rank_results("help in Sengkang", whole_town=True, **asked)
 
     assert results["scheme_id"].tolist() == expected
+
+
+def test_the_agents_question_about_a_whole_town_reaches_the_search(model, mocker):
+    mocker.patch("agent.tools.search.FirebaseManager")
+    mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
+    model.search.return_value = pd.DataFrame(WHOLE_TOWN, columns=SCHEMES.columns)
+
+    results = search_schemes_tool.invoke({"queries": [""], "town": "SENGKANG", "whole_town": True})
+
+    assert [scheme["scheme_id"] for scheme in results["data"]] == ["there", "there-too", "serves"]
 
 
 def test_a_requested_count_is_taken_after_the_town_is_considered(model):

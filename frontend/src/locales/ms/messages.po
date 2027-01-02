@@ -1334,12 +1334,12 @@ msgstr "Mencari pilihan yang paling sesuai untuk anda"
 #. Chat status step: the assistant is finding out which town a postal code is in
 #: src/lib/status-step-copy.ts
 msgid "Looking up postal code"
-msgstr "Mencari poskod"
+msgstr "Menyemak poskod"
 
 #. Chat status step detail; OneMap is the Singapore Land Authority's map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "Looking up postal code {postalCode} on OneMap, the government’s map service: first its location, then the town it is in"
-msgstr "Mencari poskod {postalCode} di OneMap, perkhidmatan peta pemerintah: mula-mula lokasinya, kemudian bandar tempat ia berada"
+msgstr "Menyemak poskod {postalCode} di OneMap, perkhidmatan peta pemerintah: mula-mula lokasinya, kemudian kawasannya"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1554,12 +1554,12 @@ msgstr "Novena"
 #. Chat status step detail; OneMap is a map service, keep its name
 #: src/lib/status-step-copy.ts
 msgid "OneMap did not give a town for {postalCode}."
-msgstr "OneMap tidak memberikan bandar bagi {postalCode}."
+msgstr "OneMap tidak memberikan nama kawasan bagi poskod {postalCode}."
 
 #. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
 #: src/lib/status-step-copy.ts
-msgid "OneMap: {postalCode} is in {town}. Schemes there come first."
-msgstr "OneMap: {postalCode} terletak di {town}. Skim di sana disenaraikan dahulu."
+msgid "OneMap: {postalCode} is in {town}."
+msgstr "OneMap: poskod {postalCode} terletak di {town}."
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -2286,12 +2286,12 @@ msgstr "Alat yang membuat carian untuk anda"
 #. Chat status step: the town of a postal code was found
 #: src/lib/status-step-copy.ts
 msgid "Town found"
-msgstr "Bandar ditemui"
+msgstr "Kawasan ditemui"
 
 #. Chat status step: no town was found for a postal code
 #: src/lib/status-step-copy.ts
 msgid "Town not found"
-msgstr "Bandar tidak ditemui"
+msgstr "Kawasan tidak ditemui"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
