@@ -139,7 +139,7 @@ class SchemeSearchToolInput(BaseModel):
 def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
     """What the model reads of each scheme: also its address and phone number and, for someone in `town`, if it is there.
 
-    That another place isn't there stands right after its address, because chat left it out when it was a mark (#405).
+    What an address means for them stands right after it, because chat left it out when it was a mark (#405).
     """
     read = []
     for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
@@ -151,8 +151,10 @@ def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
         where = []
         for c in (there or centres)[:2]:
             area = "" if c.area.lower() in ("", "none", NO_AREA.lower()) else f"in {c.area.upper()}, "
-            away = f"({area}not in {town})" if place in ("serves", "elsewhere", "for others") else ""
-            where.append(" ".join(filter(None, (c.address, c.phone, away))))
+            note = f"({area}not in {town})" if place in ("serves", "elsewhere", "for others") else ""
+            if place == "anywhere" and c.address:
+                note = "(only an office: nobody has to go there)"
+            where.append(" ".join(filter(None, (c.address, c.phone, note))))
         where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
         marks = ({f"in {town}": True} if there else {}) | ({f"serves {town}": True} if place == "serves" else {})
         read.append(slim | ({"where": where} if where else {}) | marks)

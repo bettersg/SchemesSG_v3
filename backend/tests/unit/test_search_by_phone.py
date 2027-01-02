@@ -71,7 +71,7 @@ def test_a_phone_line_moves_up_wherever_its_office_is(model, office):
     results = model.aggregate_and_rank_results("telephone helplines", town="SENGKANG", by_phone=True)
 
     assert dict(zip(results["scheme_id"], results["combined_scores"])) == pytest.approx(
-        {"centre": 0.95, "line": 0.95, "whatsapp": 0.75}
+        {"centre": 0.95, "line": 0.95, "whatsapp": 0.7}
     )
 
 

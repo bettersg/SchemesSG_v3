@@ -55,6 +55,7 @@ SCHEMES = [
         "scheme": "Bill Fund",
         "planning_area": "GEYLANG",
         "what_it_gives": ["Financial assistance (general)"],
+        "address": "3 Paya Lebar Link",
     },
 ]
 
@@ -99,7 +100,7 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
         },
         "far": {"where": ["1 Kitchener Road, Singapore 200001 (not in SENGKANG)"]},
         "far-too": {"where": ["2 Kitchener Road, Singapore 200002 (not in SENGKANG)"]},
-        "money": {},  # its head office is no reason to go to Geylang
+        "money": {"where": ["3 Paya Lebar Link (only an office: nobody has to go there)"]},
     }
 
 

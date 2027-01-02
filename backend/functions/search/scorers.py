@@ -12,10 +12,10 @@ from utils.catalog_filtering import _as_list
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
 # How far a town moves a scheme's score, chosen with scripts/run_town_search_eval.py. A bigger boost brings up the wrong
-# kind of help. So does a bigger drop for other towns, where people can still go, but not for help that is only for
-# people who live elsewhere.
+# kind of help, and a smaller drop leaves more schemes that are too far away in the first five. Help that is only for
+# people who live elsewhere drops further.
 TOWN_BOOST = 0.1
-OTHER_TOWN_DROP = 0.15
+OTHER_TOWN_DROP = 0.2
 FOR_OTHERS_DROP = 0.4
 # Below this similarity, where the best match is 1, a scheme mostly shares words such as "child" with the search. Having no
 # address may not put it ahead of a good match in another town.

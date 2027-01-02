@@ -47,7 +47,7 @@ def test_a_town_reorders_the_same_schemes(model):
     results = model.aggregate_and_rank_results("activities for seniors", town="SENGKANG")
 
     assert results["scheme_id"].tolist() == SENGKANG_FIRST
-    assert results["combined_scores"].tolist() == pytest.approx([0.87, 0.85, 0.82, 0.75])
+    assert results["combined_scores"].tolist() == pytest.approx([0.87, 0.85, 0.82, 0.7])
 
 
 def test_a_town_does_not_bring_in_a_scheme_from_beyond_the_ceiling(model):
@@ -125,10 +125,10 @@ def test_a_town_with_nothing_relevant_is_still_an_empty_result(model):
         (None, "Various locations across Singapore (islandwide)", 0.8),
         (None, "Across Singapore; centres are located in Tampines and Jurong East.", 0.8),
         (None, "Primarily Pasir Ris and Tampines East; support available nationwide (Singapore)", 0.8),
-        ("BEDOK", "Singapore", 0.65),  # it takes them, but they would have to travel (#405)
-        ("BEDOK", None, 0.65),
-        (["BEDOK", "No Location"], "No Service Boundaries", 0.65),
-        ("GEYLANG", "Bedok, Geylang Serai, No Service Boundaries", 0.65),
+        ("BEDOK", "Singapore", 0.6),  # it takes them, but they would have to travel (#405)
+        ("BEDOK", None, 0.6),
+        (["BEDOK", "No Location"], "No Service Boundaries", 0.6),
+        ("GEYLANG", "Bedok, Geylang Serai, No Service Boundaries", 0.6),
         ("No Location", "Toa Payoh", 0.4),
         ("HOUGANG", "Northeastern Singapore", 0.4),
     ],
@@ -148,9 +148,9 @@ def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_ar
     [
         ("Blk 217C Compassvale Drive, Sengkang, Singapore 543217", 0.9),
         (["1 Kitchener Road, Singapore 200001", "2 Sengkang Square, Singapore 545078"], 0.9),
-        ("1 Kitchener Road, Singapore 200001", 0.65),
-        ("Blk 50 Commonwealth Drive, Singapore", 0.65),
-        ("9 Sengkang Road, Singapore 200001", 0.65),  # a road can run through other towns
+        ("1 Kitchener Road, Singapore 200001", 0.6),
+        ("Blk 50 Commonwealth Drive, Singapore", 0.6),
+        ("9 Sengkang Road, Singapore 200001", 0.6),  # a road can run through other towns
         ("Online", 0.8),
         (None, 0.8),
     ],
@@ -172,10 +172,10 @@ def test_a_listing_without_a_town_goes_by_its_address(model, planning_area, addr
         (["Financial assistance (general)"], "Singapore", 0.8),
         (["Transport subsidies"], "Singapore", 0.8),
         (["Legal aid and services"], None, 0.8),
-        (["Counselling", "Employment assistance"], "Singapore", 0.65),
-        (["Medical transport assistance"], None, 0.65),
+        (["Counselling", "Employment assistance"], "Singapore", 0.6),
+        (["Medical transport assistance"], None, 0.6),
         (["Financial assistance (general)"], "South West District", 0.4),
-        (["Counselling"], "No Service Boundaries", 0.65),
+        (["Counselling"], "No Service Boundaries", 0.6),
     ],
 )
 def test_help_without_a_trip_stays_put_unless_it_is_only_for_another_area(
@@ -189,7 +189,7 @@ def test_help_without_a_trip_stays_put_unless_it_is_only_for_another_area(
     assert results["combined_scores"].tolist() == pytest.approx([expected])
 
 
-@pytest.mark.parametrize(("how_to_apply", "expected"), [("Call the hotline", 0.8), ("Visit the centre", 0.65)])
+@pytest.mark.parametrize(("how_to_apply", "expected"), [("Call the hotline", 0.8), ("Visit the centre", 0.6)])
 def test_a_phone_line_stays_put_wherever_its_office_is(model, how_to_apply, expected):
     scheme = {"scheme_id": "s", "combined_scores": 0.8, "planning_area": "GEYLANG", "service_area": "Singapore"}
     scheme |= {"what_it_gives": ["Emotional care", "Helpline services"], "how_to_apply": how_to_apply}
@@ -206,8 +206,8 @@ def test_a_phone_line_stays_put_wherever_its_office_is(model, how_to_apply, expe
         ("Home-delivered meals for people who can't cook.", "Singapore", 0.8),
         ("It delivers groceries to homes.", "No Service Boundaries", 0.8),
         ("Nurses give home care after a stroke.", "Singapore", 0.8),
-        ("A nursing home for seniors.", "Singapore", 0.65),
-        ("Workshops delivered by volunteers.", "Singapore", 0.65),
+        ("A nursing home for seniors.", "Singapore", 0.6),
+        ("Workshops delivered by volunteers.", "Singapore", 0.6),
         ("Home-delivered meals in Bedok.", "Bedok", 0.4),  # for people who live elsewhere
     ],
 )
