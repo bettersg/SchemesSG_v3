@@ -77,3 +77,14 @@ def test_router_prompt_gives_the_address_of_a_website_it_sends_people_to():
     assert "says they can apply online, include the web address" in ROUTER_AGENT_SYSTEM_TEMPLATE
     # Without this, chat read more web pages to find one, and took a wrong helpline number from them.
     assert "The link in the scheme's record is enough for this" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_uses_onemaps_town_and_never_calls_a_place_the_nearest():
+    assert "pass it to search_schemes as postal_code: the search looks up the town" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "never call a place the nearest or closest" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "https://www.aic.sg/care-services/active-ageing-centres" in ROUTER_AGENT_SYSTEM_TEMPLATE
+
+
+def test_router_prompt_does_not_hold_help_back_when_no_location_is_given():
+    assert "assume they can travel, name the best matches wherever they are" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "then ask which town they live in" in ROUTER_AGENT_SYSTEM_TEMPLATE

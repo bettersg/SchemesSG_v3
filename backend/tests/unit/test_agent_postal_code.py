@@ -1,0 +1,147 @@
+"""Unit tests for what chat does with a postal code (#405).
+
+Behaviour under test: the search looks the town up on OneMap instead of using one the model guessed, chat hears which
+town was used, a slow OneMap doesn't hold up the turn, and a postal code never reaches the web search, which also finds
+places in China. OneMap, the scheme search and the web are replaced.
+"""
+
+import time
+from unittest import mock
+
+import pytest
+from agent import postal_code
+from agent.handler import agent_chat_message
+from agent.tools import search, websearch
+from agent.tools.search import SchemeSearchToolInput, search_schemes_tool
+
+
+TOWNS = {"545078": "SENGKANG", "469662": "BEDOK", "629834": "PIONEER"}
+
+
+@pytest.fixture
+def onemap():
+    with mock.patch.object(postal_code, "PlanningAreaService") as service:
+        service.return_value.get_planning_area.side_effect = TOWNS.get
+        yield service
+
+
+SCHEMES = [
+    {
+        "scheme_id": "many",
+        "scheme": "Active Ageing Centres",
+        "agency": "Sunny Homes",
+        "link": "https://sunny.example.org",
+        "planning_area": ["YISHUN", "SENGKANG"],
+        "address": ["1 Yishun Ring Road", "2 Compassvale Link"],
+        "phone": ["6111 1111", "6222 2222"],
+    },
+    {"scheme_id": "web", "scheme": "Kopi Club", "link": "https://kopi.example.org", "planning_area": "BEDOK"},
+]
+
+
+@pytest.fixture
+def searched(onemap):
+    """Run the search tool. Returns the town it searched with, and what the model reads."""
+    with mock.patch.object(search, "FirebaseManager"), mock.patch.object(search, "QueryHandler") as handler:
+        predict = handler.return_value.predict_for_agent
+        predict.side_effect = lambda _params: {"data": [*SCHEMES]}
+
+        def run(**args):
+            result = search_schemes_tool.invoke({"queries": ["senior activities"], **args})
+            return predict.call_args.args[0].town, result
+
+        yield run
+
+
+def _read(result):
+    """What chat reads of each scheme apart from its name and summary."""
+    return {
+        s["scheme_id"]: {k: v for k, v in s.items() if k == "where" or k.startswith("in ")} for s in result["data"]
+    }
+
+
+def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searched):
+    town, result = searched(postal_code="545078")
+
+    assert town == "SENGKANG"
+    assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
+    assert _read(result) == {"many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True}, "web": {}}
+
+
+def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):
+    town, result = searched(postal_code="545078", town="BEDOK")
+
+    assert town == "BEDOK"
+    assert result["town_of_postal_code"] == "Not looked up, because they named a town."
+    onemap.assert_not_called()
+
+
+@pytest.mark.parametrize("code", ["999999", "629834"])  # not on OneMap, and an area where almost nobody lives
+def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code):
+    town, result = searched(postal_code=code)
+
+    assert town is None
+    assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
+
+
+def test_without_a_location_chat_reads_where_places_are_and_does_not_wait_for_the_town(searched):
+    _, result = searched()
+
+    assert _read(result)["many"] == {"where": ["1 Yishun Ring Road 6111 1111", "2 Compassvale Link 6222 2222"]}
+    assert "name them before you ask for their town" in result["if_they_asked_where_to_go"]
+
+
+def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
+    _, result = searched(town="BEDOK")
+
+    assert _read(result)["web"] == {"where": ["https://kopi.example.org"], "in BEDOK": True}
+
+
+def test_the_person_sees_that_chat_is_searching_before_the_lookup(searched):
+    steps = []
+    with mock.patch.object(search, "get_stream_writer", return_value=lambda event: steps.append(event["type"])):
+        with mock.patch.object(search, "town_of", side_effect=lambda _code: steps.append("lookup")):
+            searched(postal_code="545078")
+
+    assert steps[:2] == ["action_message", "lookup"]
+
+
+@pytest.mark.parametrize(
+    ("given", "kept"),
+    [
+        ("545078", "545078"),
+        ("S(545078)", "545078"),
+        ("$120000", None),
+        ("1.352083", None),
+        ("61234567", None),
+        ("", None),
+    ],
+)
+def test_only_six_digits_on_their_own_count_as_a_postal_code(given, kept):
+    assert SchemeSearchToolInput(queries=["food"], postal_code=given).postal_code == kept
+
+
+def test_a_slow_onemap_does_not_hold_up_the_turn(onemap):
+    onemap.side_effect = lambda: time.sleep(0.5)  # the login, which comes before the lookup
+    started = time.perf_counter()
+    with mock.patch.object(postal_code, "LOOKUP_TIMEOUT_S", 0.05):
+        assert postal_code.town_of("545078") is None
+
+    assert time.perf_counter() - started < 0.4
+
+
+def test_chat_can_log_in_to_onemap():
+    secrets = agent_chat_message.__firebase_endpoint__.secretEnvironmentVariables
+    assert "ONEMAP_EMAIL_PASSWORD" in {secret["key"] for secret in secrets}
+
+
+def test_a_web_search_and_its_log_get_no_postal_code():
+    with (
+        mock.patch.object(websearch, "DuckDuckGoSearchResults") as web,
+        mock.patch.object(websearch, "logger") as logger,
+    ):
+        web.return_value.invoke.return_value = []
+        result = websearch._duckduckgo_web_search_sync("active ageing centre 545078 Sengkang phone 61234567")
+
+    web.return_value.invoke.assert_called_once_with("active ageing centre Sengkang phone 61234567")
+    assert "545078" not in str(logger.mock_calls) + str(result)
