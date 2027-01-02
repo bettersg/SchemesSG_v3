@@ -8,7 +8,7 @@ entry stays the record of the decision, so nothing is copied to ``contentChecks`
 import re
 from typing import Any, Dict, List, Optional
 
-from new_scheme.centres import NO_AREA, is_complete, read_centres, to_fields, with_live
+from new_scheme.centres import NO_AREA, Centre, is_complete, read_centres, same_place, to_fields, with_live
 
 
 ENTRIES = "schemeEntries"
@@ -68,8 +68,11 @@ def draft_changes(entry: Dict[str, Any], live: Dict[str, Any]) -> List[Dict[str,
         contact = {field: draft.pop(field) for field in CONTACT_FIELDS}
         if sorted(each[:3] for each in new) != sorted(each[:3] for each in old):
             draft["centres"] = contact
-    elif draft["planning_area"] == NO_AREA:
-        draft.pop("planning_area")
+    else:
+        if draft["planning_area"] == NO_AREA:
+            draft.pop("planning_area")
+        if new and old and old[0].address and same_place(new[0], Centre(old[0].address)):
+            draft.pop("address")  # the same place, written in another way
     shown = {**live, "llm_description": live.get("llm_description") or live.get("description")}
     return [
         {"field": field, "new_value": value, "quote": None, "page_url": sources.get(field) or entry.get("Link")}

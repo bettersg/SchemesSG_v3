@@ -1406,6 +1406,14 @@ def test_update_shows_what_changes_and_saves_only_that(no_lookup):
     assert entry["approved_scheme_id"] == "s1" and entry["reviewed_data"]["agency"] == "Renamed FSC"
 
 
+def test_update_does_not_rewrite_an_address_that_is_the_same_place(no_lookup):
+    for live, changed in (("1 Bedok Road, #02-03, Singapore 460001", []), ("9 Old Road, Singapore 460009", ["Address"])):
+        db, notion = setup(address=live, planning_area="BEDOK")
+        update_entry(db, llm_fields={"address": "BLK 1, 1 BEDOK ROAD, SINGAPORE 460001"}, logo_url=None)
+        push_waiting(db, notion)
+        assert notion.row("page-1")["Changed by AI"] == changed
+
+
 def test_update_keeps_the_live_centres_that_the_draft_leaves_out(no_lookup):
     live = {"address": ["1 Bedok Road, Singapore 460001", "2 Tampines Road, Singapore 520002"], "phone": ["6111 1111", "6222 2222"],
             "email": "", "planning_area": ["BEDOK", "TAMPINES"]}  # fmt: skip

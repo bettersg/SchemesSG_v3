@@ -885,6 +885,10 @@ def test_same_tags_in_another_order_are_not_a_change():
         ("phone", "6123 4567", "6999 8888", False),
         ("phone", None, "6999 8888", False),
         ("llm_description", "Cash for seniors.", "Cash for seniors", True),
+        ("address", "238B Thomson Road, #08-00, Singapore 307685", "NOVENA SQUARE, 238B THOMSON ROAD, SINGAPORE 307685", True),
+        ("address", "238B Thomson Road, #08-00, Singapore 307685", "238B Thomson Road, #09-01, Singapore 307685", False),
+        ("address", "238B Thomson Road, Singapore 307685", "1 Bedok Road, Singapore 460001", False),
+        ("address", None, "1 Bedok Road, Singapore 460001", False),
     ],
 )
 def test_when_a_listing_already_says_it(field, live, draft, same):

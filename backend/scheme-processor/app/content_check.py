@@ -386,6 +386,8 @@ def _same_value(field: str, live: Any, new: Any) -> bool:
     if field == "link":
         live, new = (re.sub(r"^https?://(www\.)?", "", norm_url(url)) for url in (live, new))
         return live == new
+    if field == "address" and live and isinstance(live, str) and isinstance(new, str):
+        return same_place(Centre(live), Centre(new))  # OneMap writes it in capitals, without the unit
     return _phones(live) == _phones(new) if field == "phone" else _same_words(live, new)
 
 
@@ -472,11 +474,12 @@ def _concerns(research: Dict[str, Any]) -> List[str]:
 
 def _new_centres(values: Dict[str, Any], area: Any, live: List[Centre]) -> Optional[Dict[str, Any]]:
     """Every centre in one value, as in the review row, when there are several now or before: one address must never
-    replace the list. None when nothing changed. A centre keeps a phone or email that the agent didn't find."""
+    replace the list. None when nothing changed. A centre keeps its address as we write it, and a phone or email that the
+    agent didn't find."""
     new = read_centres(values, area)
     for at, each in enumerate(new):
         old = next((one for one in live if same_place(each, one)), Centre())
-        new[at] = each._replace(phone=each.phone or old.phone, email=each.email or old.email)
+        new[at] = Centre(old.address or each.address, each.phone or old.phone, each.email or old.email, each.area)
     return None if sorted(each[:3] for each in new) == sorted(each[:3] for each in live) else to_fields(new)
 
 
