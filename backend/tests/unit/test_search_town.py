@@ -175,6 +175,7 @@ def test_a_listing_without_a_town_goes_by_its_address(model, planning_area, addr
         (["Counselling", "Employment assistance"], "Singapore", 0.6),
         (["Medical transport assistance"], None, 0.6),
         (["Financial assistance (general)"], "South West District", 0.4),
+        (["Financial assistance (general)"], None, 0.8),
         (["Counselling"], "No Service Boundaries", 0.6),
     ],
 )
@@ -234,6 +235,17 @@ def test_a_weak_match_without_an_address_does_not_pass_a_good_one_in_another_tow
     results = model.aggregate_and_rank_results("my child speaks late", town="SENGKANG")
 
     assert results["scheme_id"].tolist() == ["early help", "speech", "bereavement"]
+
+
+@pytest.mark.parametrize(("planning_area", "expected"), [("HOUGANG, PUNGGOL", 0.4), ("HOUGANG, SENGKANG", 0.9)])
+def test_money_only_for_people_in_other_areas_moves_down(model, planning_area, expected):
+    # Someone in Clementi got milk powder first that is only for residents of Hougang, Sengkang and Punggol (#405).
+    scheme = {"scheme_id": "s", "combined_scores": 0.8, "planning_area": planning_area, "service_area": None}
+    model.search.return_value = pd.DataFrame([scheme | {"what_it_gives": ["Financial assistance (general)"]}])
+
+    results = model.aggregate_and_rank_results("milk powder", town="SENGKANG")
+
+    assert results["combined_scores"].tolist() == pytest.approx([expected])
 
 
 def test_the_model_is_given_the_towns_to_choose_from():

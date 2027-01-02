@@ -150,10 +150,12 @@ def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
         place = town and place_for(town, scheme)
         where = []
         for c in (there or centres)[:2]:
-            area = "" if c.area.lower() in ("", "none", NO_AREA.lower()) else f"in {c.area.upper()}, "
-            note = f"({area}not in {town})" if place in ("serves", "elsewhere", "for others") else ""
+            note = ""
             if place == "anywhere" and c.address:
-                note = "(only an office: nobody has to go there)"
+                note = "(they can call or apply before going there)"
+            elif place in ("serves", "elsewhere", "for others") and not there:
+                known = c.area.lower() not in ("", "none", NO_AREA.lower())
+                note = f"(in {c.area.upper()}, not in {town})" if known else f"(not known if it is in {town})"
             where.append(" ".join(filter(None, (c.address, c.phone, note))))
         where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
         marks = ({f"in {town}": True} if there else {}) | ({f"serves {town}": True} if place == "serves" else {})
@@ -265,7 +267,12 @@ def _search_schemes_sync(
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
     found_there = town and any(place_for(town, scheme) == "in" for scheme in results.get("data", []))
-    results["data"] = _with_places(results.get("data", [])[:LLM_RESULT_LIMIT], town)
+    read = results.get("data", [])[:LLM_RESULT_LIMIT]
+    if town and not whole_town:
+        # The best matches for the need first. In the order of the cards, chat gave day care in another town the address of
+        # an activity centre in theirs (#405).
+        read.sort(key=lambda scheme: -scheme.get("vec_similarity_score", 0))
+    results["data"] = _with_places(read, town)
     if looked_up:
         results["town_of_postal_code"] = (
             f"{town}, from OneMap. Say that you used it, so that they can correct it."
@@ -285,17 +292,15 @@ def _search_schemes_sync(
             "and ask what they need."
         )
     if town:
-        results["if_your_answer_gives_an_address"] = (
-            f"They expect it to be in {town}. When `where` says that it is not, your answer must say so too. An address is "
-            "only for the scheme it stands with, not for another one of the same organisation."
-        )
+        # Not that they expect it to be in their town: then chat named one there that wasn't right.
+        results["about_where"] = f"When `where` says that an address is not in {town}, say so in your answer."
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (
         "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
         "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
         + (
-            f'Only those marked "in {town}" are there, and they come first. If none of them gives what they need, say first '
-            f"that you found none in {town}. Then name others."
+            f'Only those marked "in {town}" are there. If none of them gives what they need, say first that you found none in '
+            f"{town}. Then name others."
             if town
             else "People can travel, so name them before you ask for their town."
         )

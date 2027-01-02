@@ -87,6 +87,7 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
 
     assert town == "SENGKANG"
     assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
+    assert result["about_where"] == "When `where` says that an address is not in SENGKANG, say so in your answer."
     assert _read(result) == {
         "many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True},
         "web": {"where": ["(in BEDOK, not in SENGKANG)"]},
@@ -94,14 +95,45 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
         "no-town": {"where": ["3 Sengkang Square, Singapore 545079"], "in SENGKANG": True},
         "one-area-for-two": {
             "where": [
-                "1 Lorong Ah Soo, Singapore 536731 (not in SENGKANG)",
-                "2 Kitchener Road, Singapore 200002 (not in SENGKANG)",
+                "1 Lorong Ah Soo, Singapore 536731 (not known if it is in SENGKANG)",
+                "2 Kitchener Road, Singapore 200002 (not known if it is in SENGKANG)",
             ]
         },
-        "far": {"where": ["1 Kitchener Road, Singapore 200001 (not in SENGKANG)"]},
-        "far-too": {"where": ["2 Kitchener Road, Singapore 200002 (not in SENGKANG)"]},
-        "money": {"where": ["3 Paya Lebar Link (only an office: nobody has to go there)"]},
+        "far": {"where": ["1 Kitchener Road, Singapore 200001 (not known if it is in SENGKANG)"]},
+        "far-too": {"where": ["2 Kitchener Road, Singapore 200002 (not known if it is in SENGKANG)"]},
+        "money": {"where": ["3 Paya Lebar Link (they can call or apply before going there)"]},
     }
+
+
+@pytest.mark.parametrize(
+    ("asked", "read"),
+    [
+        ({"town": "TAMPINES"}, ["day care", "activities"]),
+        ({"town": "TAMPINES", "whole_town": True}, ["activities", "day care"]),
+        ({}, ["activities", "day care"]),
+    ],
+)
+def test_chat_reads_the_best_match_first_and_the_cards_stay_in_the_order_of_places(onemap, asked, read):
+    found = [
+        {"scheme_id": "activities", "planning_area": "TAMPINES", "vec_similarity_score": 0.7},
+        {"scheme_id": "day care", "planning_area": "GEYLANG", "vec_similarity_score": 1.0},
+    ]
+    cards = []
+
+    def write(event):
+        if event["type"] == "schemes_update":
+            cards.extend(scheme["scheme_id"] for scheme in event["data"]["schemes"])
+
+    with (
+        mock.patch.object(search, "FirebaseManager"),
+        mock.patch.object(search, "QueryHandler") as handler,
+        mock.patch.object(search, "get_stream_writer", return_value=write),
+    ):
+        handler.return_value.predict_for_agent.return_value = {"data": found}
+        result = search_schemes_tool.invoke({"queries": ["day care"], **asked})
+
+    assert [scheme["scheme_id"] for scheme in result["data"]] == read
+    assert cards == ["activities", "day care"]
 
 
 def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):

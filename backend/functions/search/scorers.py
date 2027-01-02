@@ -40,7 +40,7 @@ PHONE_LINE = re.compile(r"(?<!whatsapp )(?<!text )\b(helpline|hotline)", re.IGNO
 
 # They say nothing about what someone needs, so a scheme that shares only these with a search doesn't match it.
 FILLER = frozenset(
-    "a an and any are as at be by for from get has have help i in is it me my need needs of on or our that the their they "
+    "a an and any are as at be by for from get has have help i in is me my need needs of on or our that the their they "
     "this to was we who with you your".split()
 )
 
@@ -63,9 +63,12 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
     retriever = BM25Retriever.from_documents(docs, preprocess_func=_words)
     retriever.k = len(docs)
 
-    bm25_results = [
-        (doc.metadata["id"], 1.0 - (i / retriever.k)) for i, doc in enumerate(retriever.invoke(query_text))
-    ]
+    if retriever.vectorizer.get_scores(_words(query_text)).any():
+        bm25_results = [
+            (doc.metadata["id"], 1.0 - (i / retriever.k)) for i, doc in enumerate(retriever.invoke(query_text))
+        ]
+    else:  # no word matches, as for "help me" or a search in Chinese, so the order of the words would be random
+        bm25_results = list(zip(results["scheme_id"], results["vec_similarity_score"]))
     bm25_df = pd.DataFrame(bm25_results, columns=["scheme_id", "bm25_score"])
 
     results = pd.merge(results, bm25_df, on="scheme_id", how="left")
@@ -89,6 +92,8 @@ def place_for(town: str, scheme: dict[str, Any]) -> str:
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
         for value in (scheme.get("planning_area"), scheme.get("service_area"))
     )
+    # Several areas in one text, such as "Hougang, Sengkang", are where it helps people and not where an office is.
+    served = served or [area for area in located if "," in area]
     located = located or [address for address in _as_list(scheme.get("address")) if re.search(r"\d", address)]
     # "Serangoon Road" is a road that runs through other towns.
     names_town = re.compile(rf"\b{re.escape(town)}\b(?!\s+r(oa)?d\b)", re.IGNORECASE).search
