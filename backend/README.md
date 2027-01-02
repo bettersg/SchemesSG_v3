@@ -304,7 +304,7 @@ Every change to a scheme is a row on the "Scheme Content Review" board in Notion
 | Retire | a retirement request (`schemeEntries`) | takes the scheme off the site and out of search | the entry is marked as rejected |
 
 `scheduled_notion_content_review` runs every hour: it adds rows for what waits, then saves rows that are Approved or Rejected and
-removes them. The fields hold the agent's draft, with its sources; a table in the row shows the live and the suggested text, and a box what the agent couldn't
+removes them. The fields hold the agent's draft, with its sources; a folded table shows the live and the suggested text, and a box what the agent couldn't
 confirm. A row goes back to Pending, with the reason, when saving it could lose something: a centre it can't read, or a field that
 someone else changed since. Column names are a contract with the board: renaming one breaks the sync. Details are in
 `functions/batch_jobs/notion_content_review.py`, and what an approval saves in `functions/new_scheme/approval_handler.py`.

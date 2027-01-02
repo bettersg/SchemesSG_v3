@@ -152,7 +152,6 @@ COLUMN_TYPES = {
     FIELD_TO_COLUMN["who_is_it_for"]: "multi_select",
     FIELD_TO_COLUMN["what_it_gives"]: "multi_select",
     FIELD_TO_COLUMN["scheme_type"]: "multi_select",
-    FIELD_TO_COLUMN["link"]: "url",
     FIELD_TO_COLUMN["image"]: "files",  # shows the picture, not just its address
     "Status": "select",
     "Type": "select",
@@ -241,21 +240,21 @@ def suggested_centres(record: Dict[str, Any]) -> List[Centre]:
 
 
 def picked_logo(links: List[str], old: str) -> str:
-    """The logo to save: a new one if the volunteer added it, whether or not they removed the old one."""
-    new = [link for link in links if link != old]
-    if "" in links:
+    """The logo to save: the last one that was added, so nobody has to remove the live one or the AI's first."""
+    new = next((link for link in reversed(links) if not link or link != old), None)  # "" is an upload
+    if new is None:
+        return old if links else ""
+    if not new:
         raise SendBack(
             "The new logo is an upload, and links to uploads stop working. Add the link of an image instead."
         )
-    if len(new) > 1:
-        raise SendBack("There is more than one new logo. Keep one.")
-    if new and not new[0].startswith("https://"):
+    if not new.startswith("https://"):
         raise SendBack("The link of the new logo has to start with https://.")
-    if new and (urlsplit(new[0]).hostname or "").endswith(NOTION_HOSTS):  # "Copy image address" on a picture in Notion
+    if (urlsplit(new).hostname or "").endswith(NOTION_HOSTS):  # "Copy image address" on a picture in Notion
         raise SendBack(
             "The link of the new logo only works in Notion. Copy the picture's link from the website instead."
         )
-    return new[0] if new else old if links else ""
+    return new
 
 
 def stored_value(scheme: Dict[str, Any], field: str) -> Any:
@@ -295,7 +294,11 @@ def _stored_form(field: str, value: Any) -> Any:
 
 def _row_form(field: str, value: Any) -> Any:
     """A row value in the form an approval saves it: allowed tags only, text trimmed."""
-    return allowed_tags(field, value) if field in LIST_FIELDS else _as_text(value).strip()
+    if field in LIST_FIELDS:
+        return allowed_tags(field, value)
+    text = _as_text(value).strip()
+    titled = MARKDOWN.fullmatch(text) if field == "link" else None  # Notion can show a pasted link by its page's title
+    return titled["url"] if titled and titled["url"] else text
 
 
 def with_source_names(text: str, known: Sequence[Any]) -> str:
@@ -500,15 +503,16 @@ def _table(rows: List[List[List[dict]]]) -> dict:
     }
 
 
-FIX = "Fix anything that is wrong in the fields, then set Status to Approved"
-INTRO = {
-    EDIT: (
-        "The fields above already have the suggested text, and only the fields are saved. Compare them with the table "
-        f"below. {FIX}. Rejected leaves schemes.sg as it is."
-    ),
+def _folded(title: str, block: dict) -> dict:
+    return {"type": "toggle", "toggle": {"rich_text": rich_text(title), "children": [block]}}
+
+
+HOW = "Click a field to change it. When everything is right, set Status to Approved."
+INTRO = {  # the website's link goes between the two parts
+    EDIT: ("Check the fields above against the ", f". {HOW} Rejected leaves schemes.sg as it is."),
     NEW: (
-        "This scheme is not on schemes.sg yet. The fields above hold the AI's draft. Check them against the link and the "
-        f"sources below. {FIX} to add the scheme, or to Rejected to leave it out."
+        "This scheme is not on schemes.sg yet. Check the fields above against the ",
+        f". {HOW} Rejected leaves it out.",
     ),
     RETIRE: (
         "Someone asked to retire this scheme. Set Status to Approved to take it off SchemesSG and out of search "
@@ -524,17 +528,22 @@ def review_blocks(
     review_notes: List[str],
     kind: str = EDIT,
 ) -> List[dict]:
-    """Row body: a how-to note, what to check before approving, a note for contacts gone from the site that are not in the
-    phone/email fields, then a table with the live and the suggested value of each field side by side."""
-    blocks = [
-        _box(
-            "ℹ️",
-            "gray",
-            rich_text(INTRO[kind]),
-        )
-        if kind != RETIRE
-        else _box("🛑", "red", rich_text(INTRO[RETIRE]))
-    ]
+    """Row body: what to do, what to check before approving, and a note for contacts gone from the site that are not in the
+    phone/email fields. Folded away, because people edit the fields and nothing here: a table with the live and the suggested
+    value of each field, or the sources of a new scheme."""
+    if kind == RETIRE:
+        blocks = [_box("🛑", "red", rich_text(INTRO[RETIRE]))]
+    else:
+        before, after = INTRO[kind]
+        link = (changes.get("link") or {}).get("new_value") or scheme.get("link") or ""
+        website = linked_text(f"[scheme's website]({link})") if re.match(r"https?://", link) else rich_text("website")
+        blocks = [_box("👆", "gray", [*rich_text(before), *website, *rich_text(after)])]
+    for field in filter(lambda each: each in changes and kept_since(scheme, each), FIELD_COLUMNS.values()):
+        review_notes = [
+            *review_notes,
+            f"{FIELD_LABELS[field]}: the AI suggests another text, but a reviewer wrote the current one, so it stays unless "
+            "you change it. The suggestion is in the comparison below",
+        ]
     if review_notes:
         listed = "\n".join(f"- {note}" for note in review_notes)
         blocks.append(_box("🔎", "orange", _paragraph_text("Check before you approve\n", listed)))
@@ -546,10 +555,10 @@ def review_blocks(
     if unlisted:
         blocks.append(_box("📞", "yellow", rich_text(f"No longer on the website: {', '.join(unlisted)}. {where}")))
 
-    if kind == NEW:
-        cited = "\n".join(_as_text(scheme.get(field)) for field in CITED_FIELDS)
-        label = {"type": "text", "text": {"content": "Sources"}, "annotations": {"bold": True}}
-        blocks.append(_box("📎", "blue", [label, *_sources(cited, {}, scheme)]))
+    cited = "\n".join(_as_text(scheme.get(field)) for field in CITED_FIELDS)
+    if kind == NEW and (sources := _sources(cited, {}, {})[1:]):
+        paragraph = {"type": "paragraph", "paragraph": {"rich_text": sources}}
+        blocks.append(_folded("Names of the numbered sources", paragraph))
 
     rows = []
     for field in FIELD_COLUMNS.values():
@@ -561,13 +570,17 @@ def review_blocks(
         if since := kept_since(scheme, field):
             typed = as_datetime(since)
             when = f" on {typed.day} {typed:%b %Y}" if typed else ""
-            kept = f"\nNot filled in: a reviewer wrote the current text{when}. Copy the suggestion if it is right."
+            kept = f"\nNot filled in: a reviewer wrote the current text{when}"
             name += [{**piece, "annotations": {"color": "orange"}} for piece in rich_text(kept)]
         name += _sources(new, changes[field], scheme)
         rows.append([name, _compared(old, new) or rich_text("(empty)"), _compared(new, old) or rich_text("(empty)")])
     if rows:
         header = [rich_text(title) for title in ("Field", "On schemes.sg now", "Suggested")]
-        blocks.append(_table([header, *rows]))
+        blocks.append(
+            _folded(
+                "Compare with what is on schemes.sg now (only to read: edit the fields above)", _table([header, *rows])
+            )
+        )
     return blocks
 
 
@@ -610,6 +623,9 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
     properties["Type"] = {"select": {"options": [{"name": kind} for kind in (EDIT, NEW, RETIRE)]}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
     properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
+    properties[FIELD_TO_COLUMN["link"]] = {
+        "rich_text": {}
+    }  # a click on a URL column opens the page instead of editing it
     notion.update_data_source(data_source, properties)
 
 
@@ -784,6 +800,8 @@ def approved_update(
                     f"{column} was changed, but this scheme has several centres. Make that change in Centres."
                 )
             continue
+        if field == "link" and new and not re.fullmatch(r"https?://\S+", new):
+            raise SendBack("The scheme link has to be one web address that starts with https://.")
         if COLUMN_TYPES[column] == "rich_text":
             new = with_source_names(new, [*(scheme.get(each) for each in CITED_FIELDS), *base.values(), *drafts])
         update[field] = new
