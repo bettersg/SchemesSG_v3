@@ -1870,6 +1870,12 @@ def test_a_rule_from_another_page_is_cited_at_the_end_of_its_line_and_the_own_pa
     ]
 
 
+def test_a_step_is_cited_when_its_proof_has_the_step_number_too():
+    run = cited_run()
+    run.draft.evidence[1].line = "2. Bring your identity card."
+    assert "identity card. [1](" in research_result.result(run)["llm_fields"]["how_to_apply"]
+
+
 def test_a_rule_quoted_from_another_page_is_cited_even_when_the_own_page_has_the_same_words():
     run = cited_run()
     run.pages[LINK] += " Day care: Members must be 60 years old and above."
