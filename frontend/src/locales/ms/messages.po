@@ -243,7 +243,7 @@ msgstr "Tanya dalam sembang ini:"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Assistive technology"
-msgstr "Teknologi bantuan"
+msgstr "Alat bantu seperti kerusi roda"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
@@ -869,7 +869,7 @@ msgstr "Bantuan kewangan (umum)"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Financial assistance for assistive technology and medical equipment"
-msgstr "Bantuan kewangan untuk teknologi bantuan dan peralatan perubatan"
+msgstr "Bantuan kewangan untuk alat bantu dan peralatan perubatan"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -974,7 +974,7 @@ msgstr "Pembantu rumah asing"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Fostering and alternative care"
-msgstr "Keluarga angkat dan penjagaan alternatif untuk kanak-kanak"
+msgstr "Keluarga titipan dan penjagaan alternatif untuk kanak-kanak"
 
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
@@ -1093,7 +1093,7 @@ msgstr "Perumahan & Makanan"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Housing/Shelter"
-msgstr "Perumahan/Tempat perlindungan"
+msgstr "Perumahan/tempat tinggal sementara"
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "How does the AI matching work?"
@@ -1285,7 +1285,7 @@ msgstr "Kemas kini terakhir {updatedDate}"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Learning intervention"
-msgstr "Bantuan untuk kesulitan pembelajaran"
+msgstr "Bantuan untuk kesukaran pembelajaran"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
@@ -1403,7 +1403,7 @@ msgstr "Penilaian dan rawatan kesihatan mental"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Migrant workers/Foreign workers"
-msgstr "Pekerja hijrahan/Pekerja asing"
+msgstr "Pekerja hijrahan/pekerja asing"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Ministry of Health"
@@ -1426,7 +1426,7 @@ msgstr "Bantuan membayar pinjaman perumahan"
 #. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "Most of these details are in English. You can <0>ask our chat</0> about them in your language."
-msgstr "Kebanyakan butiran ini dalam bahasa Inggeris. Anda boleh <0>bertanya dalam sembang</0> menggunakan bahasa anda."
+msgstr "Kebanyakan butiran ini dalam bahasa Inggeris. Anda boleh <0>bertanya tentangnya dalam sembang</0> menggunakan bahasa Melayu."
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1612,7 +1612,7 @@ msgstr "Orang berkeperluan khas"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Persons with substance and behavioural addictions"
-msgstr "Orang yang mengalami ketagihan dadah, alkohol atau ketagihan lain"
+msgstr "Orang yang mengalami ketagihan dadah/alkohol atau ketagihan lain"
 
 #. Row label on a scheme page: phone numbers
 #: src/components/schemes/scheme-detail.tsx
@@ -1674,7 +1674,7 @@ msgstr "Perlindungan daripada keganasan dan penderaan"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Psychological support/Psychotherapy"
-msgstr "Sokongan psikologi/Psikoterapi"
+msgstr "Sokongan psikologi/psikoterapi"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1716,7 +1716,7 @@ msgstr "Membaca soalan anda"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Rehabilitation services (Physiotherapy/Occupational therapy)"
-msgstr "Perkhidmatan pemulihan (Fisioterapi/Terapi cara kerja)"
+msgstr "Perkhidmatan pemulihan (fisioterapi/terapi cara kerja)"
 
 #. Catalogue: link that removes one filter; value is an audience or agency name
 #: src/components/catalog/catalog-detail.tsx
@@ -1726,7 +1726,7 @@ msgstr "Buang penapis: {value}"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Residential care/programmes"
-msgstr "Penjagaan/Program yang menyediakan penginapan"
+msgstr "Penjagaan/program yang menyediakan penginapan"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
@@ -1736,7 +1736,7 @@ msgstr "Sumber"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Respite care"
-msgstr "Penjagaan sementara untuk merehatkan penjaga"
+msgstr "Penjagaan sementara supaya penjaga dapat berehat"
 
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Response actions"
@@ -1750,7 +1750,7 @@ msgstr "Bantuan perancangan persaraan dan kewangan"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Retrenched"
-msgstr "Pekerja yang diberhentikan akibat pengurangan pekerja"
+msgstr "Orang yang diberhentikan kerja"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -2271,7 +2271,7 @@ msgstr "Perubatan tradisional Cina (TCM)"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Transnational families/Foreign spouses"
-msgstr "Keluarga rentas negara/Suami atau isteri warga asing"
+msgstr "Suami atau isteri warga asing dan keluarga mereka"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts

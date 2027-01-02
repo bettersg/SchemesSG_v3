@@ -243,7 +243,7 @@ msgstr "在此对话中提问："
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Assistive technology"
-msgstr "辅助科技"
+msgstr "辅助器材"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
@@ -354,7 +354,7 @@ msgstr "看护者"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Casework"
-msgstr "社工个案跟进"
+msgstr "社工跟进服务"
 
 #. Breadcrumb: link to the main catalog page
 #. Navbar tab: browse every scheme by category
@@ -750,12 +750,12 @@ msgstr "输入您的姓名"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Ex-offender Support"
-msgstr "前科人士支援"
+msgstr "曾服刑人士支援"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Ex-offenders"
-msgstr "前科人士"
+msgstr "曾服刑人士"
 
 #: src/components/chat/chat-input-bar.tsx
 #: src/components/chat/chat-landing-input.tsx
@@ -765,7 +765,7 @@ msgstr "展开搜索框"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Facing end of life"
-msgstr "生命末期人士"
+msgstr "生命末期患者与家属"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -780,7 +780,7 @@ msgstr "家庭"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Families of inmates or ex-offenders"
-msgstr "服刑人士或前科人士的家庭"
+msgstr "服刑或曾服刑人士的家庭"
 
 #. Category chip label
 #. Scheme category
@@ -869,7 +869,7 @@ msgstr "经济援助（一般）"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Financial assistance for assistive technology and medical equipment"
-msgstr "辅助科技与医疗器材经济援助"
+msgstr "辅助与医疗器材经济援助"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -974,7 +974,7 @@ msgstr "外籍女佣"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Fostering and alternative care"
-msgstr "儿童寄养与替代照顾"
+msgstr "儿童寄养与其他照顾安排"
 
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
@@ -1363,7 +1363,7 @@ msgstr "正在确认我已充分理解您的意思"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Malay/Muslim community"
-msgstr "马来/回教社群"
+msgstr "马来回教社群"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1426,7 +1426,7 @@ msgstr "房贷还款援助"
 #. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "Most of these details are in English. You can <0>ask our chat</0> about them in your language."
-msgstr "以下详情大多只有英文。您可以用自己的语言<0>在对话中询问</0>。"
+msgstr "以下详情大多只有英文。您可以<0>在对话中用中文提问</0>。"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -2186,7 +2186,7 @@ msgstr "青少年（13-17岁）"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Teenagers facing pregnancy"
-msgstr "怀孕的青少年"
+msgstr "怀孕少女"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -2339,7 +2339,7 @@ msgstr "使用筛选条件，按机构、分类、申请资格和所需支持类
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Victims of abuse or harassment"
-msgstr "虐待或骚扰受害者"
+msgstr "家暴、虐待或骚扰受害者"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -2517,7 +2517,7 @@ msgstr "您的隐私从设计上就得到保护。我们不需要登录或注册
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Youth"
-msgstr "青年"
+msgstr "青少年"
 
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
@@ -2527,4 +2527,4 @@ msgstr "青少年发展"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Youth-at-risk"
-msgstr "边缘青年"
+msgstr "需要引导的青少年"

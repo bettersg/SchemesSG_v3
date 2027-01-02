@@ -441,7 +441,7 @@ describe("SchemeDetail", () => {
         expect(tag).toHaveAttribute("href", "/catalog?audience=Low+income");
       }
       expect(screen.getByText("家庭")).not.toHaveAttribute("lang");
-      expect(screen.getByText("社工个案跟进")).not.toHaveAttribute("lang");
+      expect(screen.getByText("社工跟进服务")).not.toHaveAttribute("lang");
       // Not on the list, so it stays English and is read out as English.
       expect(screen.getByText("animal welfare services")).toHaveAttribute("lang", "en");
       expect(screen.getByRole("link", { name: /^官方网站/ })).toHaveAttribute("href", kidneyFund.link);

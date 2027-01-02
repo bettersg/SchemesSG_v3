@@ -171,7 +171,7 @@ msgstr "முகவரி"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Adults"
-msgstr "வயது வந்தோர்"
+msgstr "வயதுவந்தோர்"
 
 #. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
@@ -243,7 +243,7 @@ msgstr "இந்த உரையாடலில் கேட்கவும்:
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Assistive technology"
-msgstr "துணைபுரியும் தொழில்நுட்பம்"
+msgstr "உதவிச் சாதனங்கள்"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
@@ -414,7 +414,7 @@ msgstr "உங்களுக்கான திட்டங்களைச் �
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Child and youth emotional support"
-msgstr "பிள்ளைகள், இளையர் மனவுணர்வு ஆதரவு"
+msgstr "பிள்ளைகள் மற்றும் இளையர்களுக்கான மனவுணர்வு ஆதரவு"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -725,7 +725,7 @@ msgstr "அந்திமகாலப் பராமரிப்பு/நோ�
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Enrichment programmes"
-msgstr "கலை, விளையாட்டு மற்றும் திறன் வளர்ப்பு வகுப்புகள்"
+msgstr "கலை/விளையாட்டு/திறன் வளர்ப்பு வகுப்புகள்"
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Enter the full link, including http:// or https://"
@@ -750,12 +750,12 @@ msgstr "உங்கள் பெயரை உள்ளிடவும்"
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Ex-offender Support"
-msgstr "முன்னாள் குற்றவாளி ஆதரவு"
+msgstr "முன்னாள் கைதிகளுக்கு ஆதரவு"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Ex-offenders"
-msgstr "முன்னாள் குற்றவாளிகள்"
+msgstr "முன்னாள் கைதிகள்"
 
 #: src/components/chat/chat-input-bar.tsx
 #: src/components/chat/chat-landing-input.tsx
@@ -780,7 +780,7 @@ msgstr "குடும்பங்கள்"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Families of inmates or ex-offenders"
-msgstr "சிறைக்கைதிகளின் அல்லது முன்னாள் குற்றவாளிகளின் குடும்பங்கள்"
+msgstr "சிறைக்கைதிகளின் அல்லது முன்னாள் கைதிகளின் குடும்பங்கள்"
 
 #. Category chip label
 #. Scheme category
@@ -869,7 +869,7 @@ msgstr "நிதி உதவி (பொது)"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Financial assistance for assistive technology and medical equipment"
-msgstr "துணைபுரியும் தொழில்நுட்பம் மற்றும் மருத்துவச் சாதனங்களுக்கான நிதி உதவி"
+msgstr "உதவிச் சாதனங்கள் மற்றும் மருத்துவச் சாதனங்களுக்கான நிதி உதவி"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -974,7 +974,7 @@ msgstr "வெளிநாட்டுப் பணிப்பெண்கள�
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Fostering and alternative care"
-msgstr "வளர்ப்புப் பெற்றோர் மற்றும் மாற்றுப் பிள்ளைப் பராமரிப்பு"
+msgstr "வளர்ப்புப் பெற்றோர்/பிள்ளைகளுக்கான மாற்றுப் பராமரிப்பு"
 
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
@@ -992,7 +992,7 @@ msgstr "சமூகத் திட்டங்களுக்கான நி�
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "General Healthcare Subsidies"
-msgstr "பொதுவான மருத்துவச் செலவுகளுக்கான மானியங்கள்"
+msgstr "மருத்துவச் செலவுகளுக்கான மானியங்கள்"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1055,7 +1055,7 @@ msgstr "பயனுள்ளது"
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Helpline services"
-msgstr "உதவித் தொலைபேசிச் சேவைகள்"
+msgstr "தொலைபேசி உதவி எண்கள்"
 
 #. What's new page: hide one week's list of new schemes
 #: src/components/landing/whats-new-page-content.tsx
@@ -1186,7 +1186,7 @@ msgstr "எனக்கு மூத்தோர் அல்லது பரா
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
-msgstr "நான் தனிப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
+msgstr "நான் ஒற்றைப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
 
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
@@ -1216,7 +1216,7 @@ msgstr "சூதாட்ட அடிமைப் பழக்கம் உள
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Infants and toddlers (0-3)"
-msgstr "கைக்குழந்தைகள் மற்றும் குழந்தைகள் (0-3 வயது)"
+msgstr "குழந்தைகள் (0-3 வயது)"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -1426,7 +1426,7 @@ msgstr "வீட்டுக் கடனைச் செலுத்த உத
 #. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
 #: src/components/schemes/scheme-detail.tsx
 msgid "Most of these details are in English. You can <0>ask our chat</0> about them in your language."
-msgstr "இந்த விவரங்களில் பெரும்பாலானவை ஆங்கிலத்தில் உள்ளன. இவை பற்றி உங்கள் மொழியில் <0>உரையாடலில் கேட்கலாம்</0>."
+msgstr "இந்த விவரங்களில் பெரும்பாலானவை ஆங்கிலத்தில் உள்ளன. இவற்றைப் பற்றித் தமிழில் <0>எங்கள் உரையாடலில் கேட்கலாம்</0>."
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1587,7 +1587,7 @@ msgstr "பாய லேபார்"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Persons on autism spectrum"
-msgstr "தொடர்புத்திறன் குறைபாடு (ஆட்டிசம்) உள்ளோர்"
+msgstr "ஆட்டிசம் உள்ளோர்"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
@@ -1612,7 +1612,7 @@ msgstr "சிறப்புத் தேவையுடையோர்"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Persons with substance and behavioural addictions"
-msgstr "போதைப்பொருள், மது அல்லது பிற அடிமைப் பழக்கங்கள் உள்ளோர்"
+msgstr "போதைப்பொருள்/மது/பிற அடிமைப் பழக்கம் உள்ளோர்"
 
 #. Row label on a scheme page: phone numbers
 #: src/components/schemes/scheme-detail.tsx
@@ -1716,7 +1716,7 @@ msgstr "உங்கள் கேள்வியைப் படிக்கி�
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
 msgid "Rehabilitation services (Physiotherapy/Occupational therapy)"
-msgstr "உடல்நல மறுவாழ்வுச் சேவைகள் (இயன்முறைச் சிகிச்சை/செயல்வழிச் சிகிச்சை)"
+msgstr "உடல்நல மறுவாழ்வுச் சேவைகள் (பிசியோதெரபி/தொழில்வழிச் சிகிச்சை)"
 
 #. Catalogue: link that removes one filter; value is an audience or agency name
 #: src/components/catalog/catalog-detail.tsx
@@ -2018,7 +2018,7 @@ msgstr "தனித்தாய், ஜூரோங் வெஸ்ட்"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Single parents"
-msgstr "தனிப் பெற்றோர்"
+msgstr "ஒற்றைப் பெற்றோர்"
 
 #. What's new page section heading: changes to the website
 #: src/components/landing/whats-new-page-content.tsx
@@ -2271,7 +2271,7 @@ msgstr "பாரம்பரியச் சீன மருத்துவம�
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Transnational families/Foreign spouses"
-msgstr "வெவ்வேறு நாட்டவரைக் கொண்ட குடும்பங்கள்/வெளிநாட்டு வாழ்க்கைத்துணைகள்"
+msgstr "வெளிநாட்டு வாழ்க்கைத்துணைகள் மற்றும் அவர்களின் குடும்பங்கள்"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -2339,7 +2339,7 @@ msgstr "அமைப்பு, பிரிவு, தகுதி நிபந�
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Victims of abuse or harassment"
-msgstr "துன்புறுத்தல் அல்லது தொல்லையால் பாதிக்கப்பட்டோர்"
+msgstr "வன்முறை அல்லது துன்புறுத்தலால் பாதிக்கப்பட்டோர்"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -2504,7 +2504,7 @@ msgstr "திட்டத்தின் பெயரையும் இணை�
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Young adults"
-msgstr "இளம் வயது வந்தோர்"
+msgstr "இளம் வயதுவந்தோர்"
 
 #: src/app/(main)/feedback/page.tsx
 msgid "Your feedback"
@@ -2527,4 +2527,4 @@ msgstr "இளையர் மேம்பாடு"
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Youth-at-risk"
-msgstr "ஆபத்துக்கு ஆளாகக்கூடிய இளையர்கள்"
+msgstr "பிரச்சினைகளில் சிக்கும் அபாயமுள்ள இளையர்கள்"
