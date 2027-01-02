@@ -45,7 +45,6 @@ from app.services.extraction import extract_contacts
 from app.services.fact_check import keep_live_rules
 from app.services.llm_extractor import tag_taxonomy
 from app.services.research_agent import PageAttack, research_scheme
-from app.services.research_result import CLOSING_REMOVED
 from app.services.web_reader import MIN_TEXT_CHARS, exa_page_text
 from loguru import logger
 
@@ -101,11 +100,13 @@ SOURCES = re.compile(r"\]\((https?://[^\s)]+)")
 LAST_SPACE = re.compile(r"\s(?=\S*$)")  # last whitespace in a searched span
 # What a website shows in place of the scheme, as normalized words. Each one was found in a stored page (#637).
 ERROR_PAGE = re.compile(
-    r"\b(?:page not found|404 not found|page you (?:requested|(?:are|were|re) looking for)|website firewall"
+    r"\b(?:page not found|404 not found|page (?:that )?you (?:requested|(?:are|were|re) looking for)|website firewall"
     r"|access denied|request could not be satisfied|might be a robot|website is under maintenance)\b"
 )
 ERROR_PAGE_CHARS = 1200  # a longer page has the scheme on it too
 REFUSED = ("website firewall", "access denied", "request could not be satisfied", "might be a robot")
+# A scrape error that says the page or the site is gone. Exa may still have an old copy of it
+GONE = re.compile(r"\b(?:404|410)\b|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_REFUSED", re.IGNORECASE)
 EXA = "exa"
 CONTACT_JUNK = re.compile(r"sentry|wixpress|example\.", re.I)  # tracking-code "emails", placeholders
 
@@ -170,16 +171,18 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
             raise MainContentExtractionError(f"HTTP {status}: {url}")
         if is_pdf:
             main = text
-        if not _words(main):
+        if says := error_page(_words(main)) or error_page(_words(text)):
+            kind = SiteRefused if says in REFUSED else MainContentExtractionError
+            raise kind(f'The website shows "{says}" in place of the scheme: {url}')
+        if len(_words(main)) <= MIN_TEXT_CHARS:
             # Keep content elsewhere on the page when semantic/pruned extraction fails.
             # clean_text converts HTML (including the Pydoll path) to readable text.
             main = text
-            logger.warning(f"Missing main content for {url}; hashing normalized full-page text")
-        if says := error_page(_words(main)):
-            kind = SiteRefused if says in REFUSED else MainContentExtractionError
-            raise kind(f'The website shows "{says}" in place of the scheme: {url}')
-        # A tiny semantic extraction compared with the full page may be a widget.
-        # Log the anomaly, but do not reject legitimate short scheme pages.
+            logger.warning(f"Little or no main content for {url}; hashing normalized full-page text")
+        words = _words(main)
+        if len(words) < (ERROR_PAGE_CHARS if status in (401, 403, 429) else MIN_TEXT_CHARS):
+            raise SiteRefused(f'The website shows only "{words[:100]}" in place of the scheme: {url}')
+        # A tiny semantic extraction compared with the full page may be a widget. Only log it.
         ratio = len(main) / max(len(text), 1)
         logger.info(
             f"Content extraction {url}: method={page.get('extraction_method', 'unknown')} "
@@ -318,15 +321,18 @@ def contacts(text: str) -> List[str]:
     return sorted(page_contacts(text))
 
 
-def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+def contact_check(
+    old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]], other_reader: bool = False
+) -> List[Dict[str, Any]]:
     """Flag an email/phone that was on a page crawled both times and is gone from the whole new
     scrape. Added contacts don't flag (extra crawled pages add many), but contacts new on the same
-    page are offered as replacements, as the page writes them. Not between our browser and Exa, which leaves out footers."""
+    page are offered as replacements, as the page writes them. Exa leaves out footers, so a contact that is gone between our
+    browser and Exa proves little: those are found only with ``other_reader``."""
     new_contacts = {k: page_contacts(p["text"]) for k, p in new.items()}
     everywhere = set().union(*new_contacts.values())
     found: Dict[str, Dict[str, Any]] = {}
     for key in sorted(old.keys() & new.keys()):
-        if old[key].get("reader") != new[key].get("reader"):
+        if (old[key].get("reader") != new[key].get("reader")) != other_reader:
             continue
         before = set(old[key].get("contacts") or [])
         for contact in before - everywhere:
@@ -469,10 +475,14 @@ async def research_changes(
         if contact["address"] and area not in (None, NO_AREA):
             values["planning_area"] = area
 
-    concerns += [note for note in research["to_check"] if note == CLOSING_REMOVED]
-    if unconfirmed := [field for field, value in found["llm_fields"].items() if value and field not in {**values, **contact}]:
-        names = ", ".join(unconfirmed).replace("_", " ")
-        concerns.append(f"The page changed, but research could not confirm this, so the live text stays. Check it against the page: {names}")
+    unsettled = research.get("unsettled") or []
+    concerns += unsettled
+    unconfirmed = [field for field, value in found["llm_fields"].items() if value and field not in {**values, **contact}]
+    for field in unconfirmed:
+        concerns.append(
+            f"The page changed, but research could not confirm all of {field.replace('_', ' ')}, so the live text stays. "
+            f"Check it against the page. The draft says: “{strip(str(found['llm_fields'][field]))[:1000]}”"
+        )
 
     sources = research.get("field_sources") or {}
     suggestions = [
@@ -485,7 +495,10 @@ async def research_changes(
         for field, value in values.items()
         if value
     ]
-    notes = [*(note for note in research["to_check"] if note not in concerns), *filter(None, [research["notes"]])]
+    others = research["notes"] or ""
+    for each in unsettled:
+        others = others.replace(each, "")
+    notes = [*(note for note in research["to_check"] if note not in concerns), *filter(None, [" ".join(others.split())])]
     asked = [f for f in ("eligibility", "how_to_apply", *contact) if f not in unconfirmed]
     missing = [f for f in asked if len(live) < 2 and scheme.get(f) and not values.get(f)]
     if len(live) > 1 and not several:
@@ -497,7 +510,7 @@ async def research_changes(
         "suggestions": suggestions,
         # The agent found it on another page, so it still works
         "contacts_gone": [each for each in contacts_gone if not shows_contact({**values, **contact}, each["contact"])],
-        "concerns": concerns,
+        "concerns": [MARKDOWN_LINK.sub(r"\1", each) for each in concerns],
         "notes": [MARKDOWN_LINK.sub(r"\1", each) for each in notes],
     }
 
@@ -723,7 +736,8 @@ async def check_scheme(
         try:
             scrape_result = await scrape(scheme["link"])
             if scrape_result.get("error"):
-                raise SiteRefused(str(scrape_result["error"]))
+                error = str(scrape_result["error"])
+                raise (MainContentExtractionError if GONE.search(error) else SiteRefused)(error)
             new = scraped_pages(scrape_result)
         except SiteRefused as refused:
             logger.warning(f"{scheme['link']} refused our browser, trying Exa: {refused}")
@@ -757,7 +771,7 @@ async def check_scheme(
         if previous is None or any(c["change"] == "changed" and norm_url(c["url"]) not in previous for c in changed):
             store.save_pages(scheme_id, page_entries(new), new, now)
             return done("baseline", "normalized text snapshot initialized")
-        if any(map(error_page, previous.values())):
+        if any(len(text) < MIN_TEXT_CHARS or error_page(text) for text in previous.values()):
             store.save_pages(scheme_id, page_entries(new), new, now)
             return done("baseline", "the page saved last time was an error page")
     contacts_gone = [each for each in contact_check(old, new) if shows_contact(scheme, each["contact"])]
@@ -777,6 +791,11 @@ async def check_scheme(
             return done("not_researched", "the research agent gave no draft")
         suggestions = changes_to_review(scheme, found["suggestions"])
         contacts_gone, concerns, notes = found["contacts_gone"], found["concerns"], found["notes"]
+        drafted = {s["field"]: str(s.get("new_value") or "") for s in found["suggestions"]}
+        drafted["phone"] = f"{drafted.get('phone', '')} {drafted.get('centres', '')}"
+        unseen = [each["contact"] for each in contact_check(old, new, other_reader=True)]
+        if unseen := [each for each in unseen if shows_contact(scheme, each) and not shows_contact(drafted, each)]:
+            concerns.append(f"The site refused our browser, and these were not found on it any more: {', '.join(unseen)}")
     except PageAttack:
         # Nothing from these pages can be trusted, a new phone number included
         suggestions, contacts_gone, researched, concerns = [], [], False, [PAGE_ATTACK]

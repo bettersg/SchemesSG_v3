@@ -9,6 +9,11 @@ from scripts.dry_run_content_check import DryRunStore, pick_sample, run
 
 
 LINK = "https://example.org/aid"
+
+
+@pytest.fixture(autouse=True)
+def short_pages(monkeypatch):
+    monkeypatch.setattr("app.content_check.MIN_TEXT_CHARS", 0)  # the pages here are one line long
 READS = {"get_scheme", "get_texts"}
 
 

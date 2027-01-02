@@ -29,6 +29,7 @@ from app.services.fact_check import (
     plain,
     repair_quotes,
     replace_line,
+    sentences,
     statement,
     unknown_amounts,
     usable_correction,
@@ -443,7 +444,7 @@ def shared_steps(run: Research) -> str:
     return ", ".join(found[:3])
 
 
-def _dropped_rules(run: Research) -> List[str]:
+def dropped_rules(run: Research) -> List[str]:
     """Rules and steps of the live listing that nothing in the draft resembles."""
 
     def words(line: str) -> set:
@@ -457,6 +458,19 @@ def _dropped_rules(run: Research) -> List[str]:
             if theirs and not any(len(theirs & each) >= 0.5 * min(len(theirs), len(each)) for each in mine if each):
                 dropped.append(line)
     return dropped
+
+
+def _unused_proof(run: Research) -> List[str]:
+    """Lines in evidence from other pages that are no sentence, rule or step of the draft, such as two sentences in one."""
+    draft = run.draft
+    used = {line_key(statement(each)) for name in ("summary", "description") for each in sentences(getattr(draft, name))}
+    rules = [line for name in PROVEN_FIELDS for line in claims(getattr(draft, name))]
+    spare = [
+        item
+        for item in draft.evidence
+        if item.scope not in ("contact", "safety") and not same_page(item.url, draft.link) and line_key(statement(item.line)) not in used
+    ]
+    return [f'"{item.line[:200]}"' for item in spare if not any(item in evidence_for(line, [item]) for line in rules)]
 
 
 def reminders(run: Research) -> Dict[str, str]:
@@ -501,7 +515,7 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"the live listing also has {'; '.join(each.address or each.area for each in missing)}. Add each one that still runs "
                 "this scheme to more_centres. For the others, say why in centres_left_out"
             )
-        if (dropped := _dropped_rules(run)) and runs and not round_closed(run.draft):
+        if (dropped := dropped_rules(run)) and runs and not round_closed(run.draft):
             listed = "; ".join(f'"{line[:200]}"' for line in dropped[:8])
             advice["live rules"] = (
                 f"the live listing also says: {listed}. Someone approved these. Put back each one that a page still supports, with its "
@@ -521,6 +535,11 @@ def reminders(run: Research) -> Dict[str, str]:
                 f"no sentence of the description has an entry in evidence from a page other than {run.draft.link}. Add one for each "
                 "sentence with a fact from another page that you opened, such as a page of one service, a PDF or a news story, so that "
                 "readers can open its source. If every fact is on that page, change nothing"
+            )
+        if unused := _unused_proof(run):
+            advice["unused proof"] = (
+                f"these lines in evidence match no line of your text, so readers get no source for them: {'; '.join(unused[:6])}. Give "
+                "each sentence its own entry, with the line exactly as your text has it. If the text no longer says it, change nothing"
             )
         if run.shared_steps:
             advice["shared steps"] = (

@@ -349,6 +349,7 @@ def missing_proof(
 
 SENTENCE_BREAK = re.compile(  # not after "St." in a name
     r"(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bNo\.)\s+(?=[A-Z])"
+    r"(?<![ap]\.m\.\s(?=(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day))"  # nor in "until 5 p.m. Monday to Friday"
 )
 
 

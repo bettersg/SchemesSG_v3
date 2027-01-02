@@ -1247,6 +1247,7 @@ def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeyp
     address, phone, _, area = contact(result)
     assert address == LIVE_LIST["address"] and phone == ["6294 2350", "6333 3333"] and area == ["ROCHOR", "BEDOK"]
     assert "remove any that closed: 3 Bedok Road" in str(result["research"]["to_check"])
+    assert "remove any that closed: 3 Bedok Road" in str(result["research"]["unsettled"])  # so the monthly check makes a row
 
 
 def test_a_paused_scheme_with_several_centres_keeps_them_and_its_date(monkeypatch):
@@ -1947,6 +1948,59 @@ def test_a_named_link_to_the_source_becomes_a_number_in_the_description():
     run.draft.evidence += [Evidence(line="Visits, every Saturday for one hour.", quote="Volunteers visit every Saturday", url=GUIDE, scope="scheme", source_name="Visits")]
     text = research_result.result(run)["llm_fields"]["llm_description"]
     assert f'- Visits, every Saturday for one hour. [1]({GUIDE} "Visits")' in text and f"[form]({form})" in text
+
+
+@pytest.mark.parametrize(
+    "description, failed, left",
+    [
+        ("- Day care\n- Day care for people with dementia", "Day care", "- Day care for people with dementia"),
+        ("It helps. Grants go up to $900. These cover rides at $2.50 a trip. Call them.", "Grants go up to $900.", "It helps. Call them."),
+        ("Rides cost $9. These are on the [visits page](https://charity.sg/rochor). Call them.", "Rides cost $9.", "Call them."),
+        ("It gave $2 million. Those aged 65 and above eat free.", "It gave $2 million.", "Those aged 65 and above eat free."),
+        ("It helps.\n\n- A ride costs $5. Volunteers go along.\n- Visits", "A ride costs $5.", "It helps.\n\n- Volunteers go along.\n- Visits"),
+        ("It helps.\n\n1. Meals for $5", "Meals for $5", "It helps."),
+    ],
+)
+def test_only_whole_sentences_that_failed_are_taken_out(description, failed, left):
+    run = described_run(description, lines=[])
+    if "$" not in failed:  # a sentence without an amount is checked when its proof is from another page
+        run.draft.evidence.append(Evidence(line=failed, quote=failed, url=GUIDE, scope="scheme", source_name="Visits"))
+    run.unproven = {failed: "not on the page"}
+    found = research_result.result(run)
+    assert found["llm_fields"]["llm_description"] == left
+    gone = {part for part in fact_check.sentences(description) if part not in fact_check.sentences(left)}
+    assert all(f'Removed "{part}"' in found["research"]["notes"] for part in gone)
+
+
+def test_opening_hours_are_one_sentence():
+    assert fact_check.sentences("Open until 5 p.m. Monday to Friday. It closes at 5 p.m. Call them.") == [
+        "Open until 5 p.m. Monday to Friday.", "It closes at 5 p.m.", "Call them."
+    ]  # fmt: skip
+
+
+def test_what_the_draft_cannot_settle_is_kept_apart_for_a_person():
+    """The monthly check makes a row for these, also when the draft changes nothing. Otherwise they are never seen again."""
+    run = run_with_page(draft=SchemeDraft(**GOOD))
+    assert research_result.result(run)["research"]["unsettled"] == []
+
+    run.live = {"eligibility": "- Lives alone"}
+    run.unproven = {"Singapore citizens only": "no quote", "Lives alone": "no quote"}
+    run.left_out = ["Only citizens can apply"]
+    run.disagree = {fact_check.line_key(fact_check.claims(GOOD["eligibility"])[0]): "one page says 65"}
+    new, other, left_out = research_result.result(run)["research"]["unsettled"]
+    assert "Singapore citizens only" in new and "65" in other and "Only citizens can apply" in left_out
+
+
+def test_a_later_try_that_drops_live_rules_is_noted():
+    run = run_with_page(draft=SchemeDraft(**GOOD))
+    run.rejections, run.live = 1, {"eligibility": "- Referred by a social worker at a hospital\n- Lives alone with no caregiver"}
+    assert any("leaves out 2 of the lines" in note and "social worker" in note for note in research_result.result(run)["research"]["to_check"])
+
+
+def test_proof_that_matches_no_line_is_asked_about():
+    run = described_run("Volunteers visit every Saturday. Each visit lasts one hour.", lines=["Volunteers visit every Saturday. Each visit lasts one hour."])
+    assert "Each visit lasts one hour" in research_checks.reminders(run)["unused proof"]
+    assert "unused proof" not in research_checks.reminders(described_run())
 
 
 def test_an_update_is_asked_once_about_live_rules_that_it_drops():

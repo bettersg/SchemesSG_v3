@@ -73,6 +73,17 @@ class FakeStore:
         return "check-1"
 
 
+@pytest.fixture(autouse=True)
+def short_pages(monkeypatch):
+    """Pages in these tests are one line long. Tests of the limit itself use real_limit."""
+    monkeypatch.setattr(content_check, "MIN_TEXT_CHARS", 0)
+
+
+@pytest.fixture
+def real_limit(short_pages, monkeypatch):
+    monkeypatch.setattr(content_check, "MIN_TEXT_CHARS", 200)
+
+
 def baseline(pages):
     """content_pages as a baseline run would have stored them for {url: text}."""
     return page_entries(scraped_pages({"pages": [{"url": u, "text": t} for u, t in pages.items()]}))
@@ -246,25 +257,73 @@ def test_exa_reads_the_page_when_the_site_refuses_our_browser(refusal):
 
 
 @pytest.mark.parametrize("exa", ["", "Too short", ERROR_PAGES["firewall"] * 2], ids=["nothing", "too short", "refused too"])
-def test_it_is_a_failed_check_when_exa_cannot_read_it_either(exa):
-    store = FakeStore(scheme({LINK: "Age 60 and above"}))
+def test_it_is_a_failed_check_when_exa_cannot_read_it_either(exa, real_limit):
+    store = FakeStore(scheme({LINK: REAL_PAGE}))
     before = list(store.scheme["content_pages"])
     assert check(store, scraper({LINK: ERROR_PAGES["firewall"]}), lambda url: exa)["outcome"] == "scrape_failed"
     assert store.fail_streak == 1 and store.scheme["content_pages"] == before
 
 
-@pytest.mark.parametrize("page", ["missing", "no results", "maintenance"])
-def test_exa_never_hides_a_page_that_is_gone(page):
+@pytest.mark.parametrize(
+    "gone",
+    [
+        *(scraper({LINK: ERROR_PAGES[page]}) for page in ("missing", "no results", "maintenance")),
+        scraper(error="PDF Processing Error: 404 Client Error: Not Found for url"),
+        scraper(error="Crawl Error: net::ERR_NAME_NOT_RESOLVED"),
+    ],
+)
+def test_exa_never_hides_a_page_that_is_gone(gone):
     def never(url):
         raise AssertionError("asked Exa")
 
-    assert check(FakeStore(scheme()), scraper({LINK: ERROR_PAGES[page]}), never)["outcome"] == "scrape_failed"
+    assert check(FakeStore(scheme()), gone, never)["outcome"] == "scrape_failed"
+
+
+def page_scraper(text, status=None, main=None):
+    async def scrape(url):
+        return {"error": None, "pages": [{"url": url, "text": text, "main_text": main or text, "status": status}]}
+
+    return scrape
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        page_scraper("Page cannot be displayed. You do not have permission to access this page."),
+        page_scraper("403 Forbidden. Access to this resource on the server is denied!"),
+        page_scraper("Our security service has stopped this request. Please contact the owner of the site. " * 4, status=403),
+    ],
+    ids=["no permission", "forbidden", "a longer 403"],
+)
+def test_a_short_page_is_a_refusal_whatever_it_says(refusal, real_limit):
+    store = FakeStore(scheme({LINK: REAL_PAGE}))
+    assert check(store, refusal, lambda url: REAL_PAGE)["outcome"] == "unchanged"
+    assert store.scheme["content_pages"][0]["reader"] == "exa"
+
+
+def test_a_scheme_whose_saved_page_was_too_short_starts_again(monkeypatch):
+    store, research = FakeStore(scheme({LINK: "Failed to verify your browser. Code 11"})), researcher(NEW_RULE)
+    monkeypatch.setattr(content_check, "MIN_TEXT_CHARS", 200)
+    assert check(store, scraper({LINK: REAL_PAGE}), None, research)["outcome"] == "baseline"
+    assert research.calls == []
+
+
+def test_the_whole_page_counts_when_its_main_part_is_only_a_widget(real_limit):
+    store = FakeStore(scheme())
+    assert check(store, page_scraper(REAL_PAGE, main="May I help you?"), None)["outcome"] == "baseline"
+    assert store.scheme["content_pages"] == baseline({LINK: REAL_PAGE})
+
+
+def test_a_listed_contact_that_goes_while_the_site_refuses_us_is_shown_to_a_person():
+    store = FakeStore(scheme({LINK: REAL_PAGE + "Call 6123 4567"}, phone="6123 4567"))
+    assert check(store, scraper({LINK: ERROR_PAGES["firewall"]}), lambda url: REAL_PAGE)["outcome"] == "flagged"
+    assert "61234567" in store.records[0]["review_notes"][0]
 
 
 def test_a_contact_that_only_our_browser_sees_is_not_gone():
-    """Exa leaves out footers."""
-    store = FakeStore(scheme({LINK: REAL_PAGE + "Call 6123 4567"}, phone="6123 4567"))
-    assert check(store, scraper({LINK: ERROR_PAGES["robot"]}), lambda url: REAL_PAGE)["outcome"] == "unchanged"
+    """Exa leaves out footers, and the agent found the number on another page."""
+    store, research = FakeStore(scheme({LINK: REAL_PAGE + "Call 6123 4567"}, phone="6123 4567")), researcher({"phone": "6123 4567"})
+    assert check(store, scraper({LINK: ERROR_PAGES["robot"]}), lambda url: REAL_PAGE, research)["outcome"] == "unchanged"
     assert store.records == [] and store.scheme["content_pages"][0]["reader"] == "exa"
 
 
@@ -277,7 +336,7 @@ def test_scheme_page_that_mentions_an_error_is_still_read():
 @pytest.mark.parametrize("status, outcome", [(404, "scrape_failed"), (503, "scrape_failed"), (403, "baseline"), (None, "baseline")])
 def test_http_status_of_the_page(status, outcome):
     async def scrape(url):
-        return {"error": None, "pages": [{"url": url, "text": "Oops, nothing here", "status": status}]}
+        return {"error": None, "pages": [{"url": url, "text": "Seniors can get help with their bills. " * 40, "status": status}]}
 
     assert run(FakeStore(scheme()), scrape)["outcome"] == outcome
 
@@ -790,12 +849,15 @@ def test_a_change_that_research_could_not_confirm_still_reaches_a_volunteer(monk
     fails, the agent's text only says who to ask."""
     outcome = found(
         eligibility="Contact Example Org to check if you can apply.",
-        to_check=[content_check.CLOSING_REMOVED, "the fee is not confirmed"],
+        to_check=["a centre may have closed", "the fee is not confirmed"],
+        notes='Removed "Citizens only": no proof. The fee is new.',
     )
+    outcome["research"]["unsettled"] = ["a centre may have closed", 'Removed "Citizens only": no proof.']
     result, _ = run_research_changes(monkeypatch, outcome)
-    assert "eligibility" not in suggested(result) and result["notes"] == ["the fee is not confirmed"]
-    assert result["concerns"][0] == content_check.CLOSING_REMOVED
-    assert "could not confirm this, so the live text stays" in result["concerns"][1] and result["concerns"][1].endswith(": eligibility")
+    assert "eligibility" not in suggested(result) and result["notes"] == ["the fee is not confirmed", "The fee is new."]
+    assert result["concerns"][:2] == outcome["research"]["unsettled"]
+    assert "could not confirm all of eligibility, so the live text stays" in result["concerns"][2]
+    assert "Contact Example Org to check if you can apply." in result["concerns"][2]  # what it did find is not thrown away
 
 
 def test_a_field_that_lost_most_of_its_rules_never_replaces_the_live_one(monkeypatch):
