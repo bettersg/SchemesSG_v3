@@ -320,8 +320,8 @@ Cards that were posted to Slack before #637 can still be decided there.
 
 ### Monthly content check
 A Cloud Run job (`scheme-processor/app/run_content_check.py`, 1st of the month) reads each scheme's page and compares it with the
-one it saved last time. A quick model says whether a field is out of date; only then does the research agent draft the whole
-listing, and every field that differs from it goes on the row. These never make a row:
+one it saved last time, by hash. When the page is different in any way, the research agent drafts the whole listing, and every
+field that differs from the live one goes on the row. Nothing decides first whether the change matters. These never make a row:
 
 - a link that changed since the last check: its page is saved as the new starting point
 - a "page not found" or maintenance page: it counts as a failed check, and is never saved

@@ -12,7 +12,6 @@ Full pipeline for processing new scheme submissions:
 
 import os
 
-from app.content_check import REVIEW_MODEL
 from app.models import ProcessRequest, ProcessResponse
 from app.pipeline import process_scheme
 from fastapi import FastAPI, HTTPException
@@ -39,24 +38,24 @@ async def health():
 
 @app.get("/health/model", response_model=HealthResponse)
 def model_health():
-    """Ask the service's model and the content check's model for a few tokens. deploy.sh calls this on a new
-    revision before it takes traffic, so a retired deployment name fails the deploy instead of every research run."""
+    """Ask the model for a few tokens. deploy.sh calls this on a new revision before it takes traffic, so a retired
+    deployment name fails the deploy instead of every research run."""
     from openai import AzureOpenAI
 
-    for deployment in sorted({os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-6-luna"), REVIEW_MODEL}):
-        try:
-            with AzureOpenAI(
-                api_key=os.getenv("AZURE_OPENAI_API_KEY_SEA", ""),
-                azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT_SEA", ""),
-                api_version=os.getenv("OPENAI_API_VERSION", "2025-01-01-preview"),
-                timeout=60,
-            ) as client:
-                client.chat.completions.create(
-                    model=deployment, messages=[{"role": "user", "content": "Say OK."}], max_completion_tokens=16
-                )
-        except Exception as e:
-            logger.error(f"Model check failed for {deployment}: {e}")
-            raise HTTPException(status_code=503, detail=f"{deployment}: {type(e).__name__}")
+    deployment = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-6-luna")
+    try:
+        with AzureOpenAI(
+            api_key=os.getenv("AZURE_OPENAI_API_KEY_SEA", ""),
+            azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT_SEA", ""),
+            api_version=os.getenv("OPENAI_API_VERSION", "2025-01-01-preview"),
+            timeout=60,
+        ) as client:
+            client.chat.completions.create(
+                model=deployment, messages=[{"role": "user", "content": "Say OK."}], max_completion_tokens=16
+            )
+    except Exception as e:
+        logger.error(f"Model check failed for {deployment}: {e}")
+        raise HTTPException(status_code=503, detail=f"{deployment}: {type(e).__name__}")
     return HealthResponse(status="healthy")
 
 
