@@ -475,7 +475,7 @@ export default function CatalogPageClient({
                         message: `Remove filter: ${ph({ value: text })}`,
                         comment: "Catalogue: link that removes one filter; value is an audience or agency name",
                       })}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--schemes-blue-100) bg-(--schemes-blue-50) px-4 py-2 text-sm font-semibold text-(--schemes-blue-900) no-underline transition-colors hover:bg-(--schemes-blue-100) hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400)"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-3xl border border-(--schemes-blue-100) bg-(--schemes-blue-50) px-4 py-2 text-sm font-semibold text-(--schemes-blue-900) no-underline transition-colors hover:bg-(--schemes-blue-100) hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400)"
                     >
                       <span>
                         <span className="font-normal text-(--schemes-muted)">
@@ -483,7 +483,7 @@ export default function CatalogPageClient({
                         </span>{" "}
                         <span lang={lang}>{text}</span>
                       </span>
-                      <X size={16} strokeWidth={2} aria-hidden="true" />
+                      <X size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                     </Link>
                   </li>
                 ))}
