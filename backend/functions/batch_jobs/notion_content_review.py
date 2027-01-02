@@ -8,8 +8,10 @@ ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
 1. Hourly push (``push_pending``, run by ``scheduled_notion_content_review``): each record the
    monthly Cloud Run job flagged gets one row in the Notion review database. Fields the AI (or the
    contact check) says are out of date are pre-filled with the new value and tagged in "Changed by
-   AI"; a ✏️ box per change in the row body shows the previous value and the source page, and a 🔎 box
-   says what the research agent couldn't confirm (the record's ``review_notes``). A new monthly check of a
+   AI"; a table in the row body shows the live and the suggested value side by side, with the sources, and a 🔎 box
+   says what the research agent couldn't confirm (the record's ``review_notes``). Links and bold are real ones in
+   Notion, and Markdown again when saved. A value that a reviewer typed (``reviewer_edits`` on the scheme) is never
+   pre-filled with the AI's: that one is only in the table. A new monthly check of a
    scheme refreshes the row of the last one, unless a volunteer has already set it to Approved or
    Rejected. A submission always has a row of its own. The scheme's field values at push time are saved on the record as ``pushed_values``.
 2. Hourly sweep (same scheduled function, after the push): rows set to Approved or Rejected are applied
@@ -23,6 +25,7 @@ ID of that record. Two jobs, both plain Notion API calls (no Notion AI):
      format, and is saved as lists in the same order. Its Address, Phone, Email and Planning area
      columns only point there: one value can't stand for several centres. When saving could lose a
      centre, or a line can't be read, the row goes back to Pending with the reason.
+     Fields where the reviewer typed something else than the AI suggested are added to ``reviewer_edits``.
    - Rejected: only the new page hashes are saved, so the same change is not flagged again.
    - Both: last_scraped_update (the website's "Last updated") becomes the decision time, since a
      volunteer has confirmed the listing.
@@ -96,8 +99,7 @@ SKIPPED_RETENTION = timedelta(days=183)
 
 STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED = "Pending", "Approved", "Rejected"
 
-# Firestore field -> plain label. The label is the "Changed by AI" tag (the ✏️ formula columns match
-# on it) and the ✏️ box heading.
+# Firestore field -> plain label, which is the "Changed by AI" tag and, with its emoji, the column
 FIELD_LABELS = {
     "scheme": "Scheme name",
     "llm_description": "Description",
@@ -466,8 +468,11 @@ def _compared(text: str, other: str) -> List[dict]:
 
 
 def _shown(field: str, value: Any) -> str:
-    """A value as the table shows it: one tag per line, so that a new one is easy to see."""
-    return "\n".join(allowed_tags(field, value)) if field in LIST_FIELDS else _as_text(value).strip()
+    """A value as the table shows it: one tag per line, so that a new one is easy to see, and links that open."""
+    if field in LIST_FIELDS:
+        return "\n".join(allowed_tags(field, value))
+    text = _as_text(value).strip()
+    return f"[{text}]({text})" if field in ("link", "image") and text else text
 
 
 def _sources(new: str, change: Dict[str, Any], scheme: Dict[str, Any]) -> List[dict]:
@@ -478,8 +483,9 @@ def _sources(new: str, change: Dict[str, Any], scheme: Dict[str, Any]) -> List[d
     if not links and page and re.match(r"https?://", page):
         links = [("Open the source page", page)]
     pieces = [
-        {"type": "text", "text": {"content": f"\n{name[:200]}", "link": {"url": url[:2000]}}}
+        piece
         for name, url in links[:30]
+        for piece in (*rich_text("\n"), {"type": "text", "text": {"content": name[:200], "link": {"url": url[:2000]}}})
     ]
     quote = (change.get("quote") or "").strip()
     return [*pieces, *({**piece, "annotations": {"color": "gray"}} for piece in rich_text(quote and f'\n"{quote}"'))]
