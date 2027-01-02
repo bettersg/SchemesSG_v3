@@ -3,12 +3,14 @@
 from time import perf_counter
 from typing import Annotated, Literal
 
+from agent.postal_code import POSTAL_CODE, town_of
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
 from langgraph.config import get_stream_writer
 
 # Import ToolRuntime from langgraph.prebuilt
 from langgraph.prebuilt import ToolRuntime
+from new_scheme.centres import read_centres
 from new_scheme.onemap import PLANNING_AREAS
 from pydantic import BaseModel, Field, field_validator
 from search import LLM_RESULT_LIMIT, PredictParams, QueryHandler, slim_for_llm
@@ -81,6 +83,14 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
+    postal_code: str | None = Field(
+        default=None,
+        description=(
+            "The six-digit postal code of where the person this search is for lives or wants help, when the "
+            "user gave one. The search looks up its town, so leave town UNSET unless they also name it. Keep places out of the queries. A case, reference or application "
+            "number or an amount of money is not a postal code."
+        ),
+    )
     # Every case has its own answer here, because with a yes or no the model also said yes to a hotline about rent.
     contact: Literal[
         "not said", "text or chat", "call a named organisation", "call about practical help", CALL_TO_TALK
@@ -106,12 +116,31 @@ class SchemeSearchToolInput(BaseModel):
             return "ANG MO KIO"
         return town if town in TOWNS else None
 
+    @field_validator("postal_code")
+    @classmethod
+    def ignore_what_is_not_a_postal_code(cls, postal_code: str | None) -> str | None:
+        found = POSTAL_CODE.search(postal_code or "")
+        return found.group() if found else None
+
+
+def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
+    """What the model reads of each scheme, with its address and phone number, and whether it is in `town`."""
+    read = []
+    for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
+        centres = read_centres(scheme, scheme.get("planning_area"))
+        there = [c for c in centres if town and c.area.upper() == town]
+        where = [" ".join(filter(None, (c.address, c.phone))) for c in (there or centres)[:2]]
+        where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
+        read.append(slim | ({"where": where} if where else {}) | ({f"in {town}": True} if there else {}))
+    return read
+
 
 def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
     contact: str = "not said",
+    postal_code: str | None = None,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -159,6 +188,10 @@ def _search_schemes_sync(
     except Exception as e:
         logger.debug(f"Failed to emit search input to stream: {e}")
 
+    looked_up = postal_code if not town else None  # a town they name comes first
+    if looked_up:
+        found = town_of(looked_up)
+        town = params.town = found if found in TOWNS else None
     started_at = perf_counter()
     model = QueryHandler(FirebaseManager())
     log_elapsed(logger, session_id, "search_setup", started_at)
@@ -195,7 +228,25 @@ def _search_schemes_sync(
     # The UI already received every relevant scheme via the schemes_update
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
-    results["data"] = slim_for_llm(results.get("data", []), LLM_RESULT_LIMIT)
+    results["data"] = _with_places(results.get("data", [])[:LLM_RESULT_LIMIT], town)
+    if looked_up:
+        results["town_of_postal_code"] = (
+            f"{town}, from OneMap. Say that you used it, so that they can correct it."
+            if town
+            else "OneMap gave none. Do not guess it: ask for it."
+        )
+    elif postal_code:  # or chat said that the code is in the town they named
+        results["town_of_postal_code"] = "Not looked up, because they named a town."
+    # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
+    results["if_they_asked_where_to_go"] = (
+        "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
+        "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
+        + (
+            f'Those marked "in {town}" come first. If none of them fits, say that you found none there.'
+            if town
+            else "People can travel, so name them before you ask for their town."
+        )
+    )
 
     return results
 
