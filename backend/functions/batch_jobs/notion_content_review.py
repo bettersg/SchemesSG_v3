@@ -547,7 +547,7 @@ def _folded(title: str, block: dict) -> dict:
     return {"type": "toggle", "toggle": {"rich_text": rich_text(title), "children": [block]}}
 
 
-HOW = "Click a field to change it. When you are done, set Status to Approved. Nothing is saved until you do"
+HOW = "Click a field to change it. When you are done, set Status to Approved. Nothing is saved until you do."
 INTRO = {  # the website's link goes between the two parts
     EDIT: ("Check the fields above against the ", f". {HOW} Rejected leaves schemes.sg as it is."),
     NEW: (

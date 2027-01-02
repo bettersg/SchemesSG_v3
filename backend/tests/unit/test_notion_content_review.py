@@ -224,6 +224,7 @@ def test_push_creates_row_with_new_value_prefilled_and_new_and_old_in_box():
     assert row["Changed by AI"] == ["Eligibility"]
     assert (row["Status"], row["Scheme ID"], row["Check ID"]) == (review.STATUS_WAITING, "s1", "check-1")
     assert notion.body_text("page-1").startswith("Check the fields above against the scheme's website.")
+    assert "Nothing is saved until you do. Rejected leaves schemes.sg as it is." in notion.body_text("page-1")
     old, new, name = notion.compared("page-1").pop("🎯 Eligibility")
     assert (old, new) == ("Citizens aged 65 and above.", "Citizens and PRs aged 60 and above.")
     assert name.endswith('Open the source page\n"open to Citizens and PRs aged 60 and above"')
