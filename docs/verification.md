@@ -19,7 +19,7 @@ Install from lockfiles before validating a clean checkout: `npm ci` in
 | Frontend static/build | Lint, types, and validation build | `cd frontend && npm run lint && npm run typecheck && npm run build` |
 | Frontend public build | Anonymous static generation of catalog and scheme routes against a local fixture API | `cd frontend && npm run test:build-fixture && npm run build:public` |
 | PR browser | Deterministic desktop and mobile Chromium journeys | `cd frontend && npm run test:e2e -- --project=chromium --project=mobile-narrow-chromium` |
-| Broader browser | Nightly Chromium, Firefox, and WebKit journeys | `cd frontend && npm run test:e2e:nightly` |
+| Broader browser | Chromium, Firefox, and WebKit journeys, nightly and on pull requests into `main` | `cd frontend && npm run test:e2e:nightly` |
 | Deployed staging | Read-only development-host smoke | `cd frontend && npm run test:e2e:staging` |
 | Development search smoke | Credentialed frontend, Functions, processor, and vector-search wiring | `./scripts/smoke-dev-search.sh` |
 
