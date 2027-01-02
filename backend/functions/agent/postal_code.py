@@ -32,9 +32,11 @@ def postal_code_note(text: str) -> list[SystemMessage]:
     pool.shutdown(wait=False)
     towns = {code: lookup.result() if lookup.done() else None for code, lookup in lookups.items()}
     notes = [
-        f"If {code} is a postal code, it is in {town} (from OneMap)."
+        f"If {code} is the postal code of an address they gave, it is in {town} (from OneMap). If it is a case number, "
+        "a reference or an amount, it says nothing about where they are: do not use or mention its town."
         if town
-        else f"OneMap gave no town for {code}. If it is a postal code, do not guess its town: ask for it."
+        else f"OneMap gave no town for {code}. If it is the postal code of an address they gave, do not guess its "
+        "town: ask for it."
         for code, town in towns.items()
     ]
     return [SystemMessage(" ".join(notes))]

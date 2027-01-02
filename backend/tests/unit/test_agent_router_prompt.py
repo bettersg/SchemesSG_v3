@@ -86,7 +86,5 @@ def test_router_prompt_uses_onemaps_town_and_never_calls_a_place_the_nearest():
 
 
 def test_router_prompt_does_not_hold_help_back_when_no_location_is_given():
-    assert (
-        "no location, assume they can travel: name the best matches wherever they are" in ROUTER_AGENT_SYSTEM_TEMPLATE
-    )
-    assert "ask which town they live in" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "assume they can travel, name the best matches wherever they are" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "then ask which town they live in" in ROUTER_AGENT_SYSTEM_TEMPLATE

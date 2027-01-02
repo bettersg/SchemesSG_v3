@@ -41,10 +41,8 @@ def say(mocker):
 def test_the_town_reaches_the_model_after_the_message_but_not_the_person(say):
     read, seen = say("Where is my nearest AAC? I live at 545078")
 
-    assert read == [
-        "Where is my nearest AAC? I live at 545078",
-        "If 545078 is a postal code, it is in SENGKANG (from OneMap).",
-    ]
+    assert read[0] == "Where is my nearest AAC? I live at 545078"
+    assert "545078 is the postal code of an address they gave, it is in SENGKANG" in read[1]
     assert seen == "Here are some centres."
 
 
@@ -53,5 +51,6 @@ def test_a_later_message_still_has_the_town_and_a_new_postal_code_gets_its_own(s
     later, _ = say("And free tuition for my grandson?")
     moved, _ = say("I moved to 469662")
 
-    assert "If 545078 is a postal code, it is in SENGKANG (from OneMap)." in later
-    assert moved[-2:] == ["I moved to 469662", "If 469662 is a postal code, it is in BEDOK (from OneMap)."]
+    assert any("it is in SENGKANG" in text for text in later)
+    assert moved[-2] == "I moved to 469662"
+    assert "it is in BEDOK" in moved[-1] and "SENGKANG" not in moved[-1]

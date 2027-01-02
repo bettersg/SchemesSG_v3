@@ -13,7 +13,13 @@ from agent.handler import agent_chat_message
 from agent.tools import websearch
 
 
-NO_TOWN = "OneMap gave no town for {}. If it is a postal code, do not guess its town: ask for it."
+TOWN = (
+    "If {} is the postal code of an address they gave, it is in {} (from OneMap). If it is a case number, a reference or "
+    "an amount, it says nothing about where they are: do not use or mention its town."
+)
+NO_TOWN = (
+    "OneMap gave no town for {}. If it is the postal code of an address they gave, do not guess its town: ask for it."
+)
 TOWNS = {"545078": "SENGKANG", "469662": "BEDOK"}
 
 
@@ -29,13 +35,12 @@ def onemap():
     [
         (
             "Where is my nearest AAC? I live at S(545078).",
-            "If 545078 is a postal code, it is in SENGKANG (from OneMap).",
+            TOWN.format("545078", "SENGKANG"),
         ),
-        ("我72岁,邮编469662,乐龄中心在哪里?", "If 469662 is a postal code, it is in BEDOK (from OneMap)."),
+        ("我72岁,邮编469662,乐龄中心在哪里?", TOWN.format("469662", "BEDOK")),
         (
             "I live at 545078 and my mother at 469662",
-            "If 545078 is a postal code, it is in SENGKANG (from OneMap). "
-            "If 469662 is a postal code, it is in BEDOK (from OneMap).",
+            TOWN.format("545078", "SENGKANG") + " " + TOWN.format("469662", "BEDOK"),
         ),
     ],
 )

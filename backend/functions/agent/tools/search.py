@@ -196,6 +196,12 @@ def _search_schemes_sync(
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
     results["data"] = slim_for_llm(results.get("data", []), LLM_RESULT_LIMIT)
+    if not town:
+        # In the main instructions alone this lost: chat held places back until it knew the town (#405).
+        results["no_town_set"] = (
+            "If they asked where to go, name up to three of these by name now, wherever they are, with an address or "
+            "phone number from retrieve_schemes_by_ids, and then ask for their town. People can travel."
+        )
 
     return results
 
