@@ -86,8 +86,8 @@ class SchemeSearchToolInput(BaseModel):
     postal_code: str | None = Field(
         default=None,
         description=(
-            "The six-digit Singapore postal code of where the person this search is for lives or wants help, when the "
-            "user gave one. The search looks up its town, so leave town UNSET unless they also name it. A case, reference or application "
+            "The six-digit postal code of where the person this search is for lives or wants help, when the "
+            "user gave one. The search looks up its town, so leave town UNSET unless they also name it. Keep places out of the queries. A case, reference or application "
             "number or an amount of money is not a postal code."
         ),
     )
@@ -123,22 +123,16 @@ class SchemeSearchToolInput(BaseModel):
         return found.group() if found else None
 
 
-def _places(schemes: list[dict], town: str | None) -> list[dict]:
-    """Where to go or call for the best three results, in `town` if given: the model can't see where a result is."""
-    places = []
-    for scheme in schemes:
+def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
+    """What the model reads of each scheme, with its address and phone number, and whether it is in `town`."""
+    read = []
+    for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
         centres = read_centres(scheme, scheme.get("planning_area"))
-        centres = [c for c in centres if (c.area.upper() == town if town else c.address or c.phone)]
-        if centres:
-            places.append(
-                {
-                    "scheme": scheme.get("scheme"),
-                    "agency": scheme.get("agency"),
-                    "website": scheme.get("link"),
-                    "where": [" ".join(filter(None, (c.address, c.phone))) for c in centres[:2]],
-                }
-            )
-    return places[:3]
+        there = [c for c in centres if town and c.area.upper() == town]
+        where = [" ".join(filter(None, (c.address, c.phone))) for c in (there or centres)[:2]]
+        where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
+        read.append(slim | ({"where": where} if where else {}) | ({f"in {town}": True} if there else {}))
+    return read
 
 
 def _search_schemes_sync(
@@ -234,21 +228,23 @@ def _search_schemes_sync(
     # The UI already received every relevant scheme via the schemes_update
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
-    top = results.get("data", [])[:LLM_RESULT_LIMIT]
-    places = _places(top, town)
-    results["data"] = slim_for_llm(top, LLM_RESULT_LIMIT)
+    results["data"] = _with_places(results.get("data", [])[:LLM_RESULT_LIMIT], town)
     if looked_up:
         results["town_of_postal_code"] = (
             f"{town}, from OneMap. Say that you used it, so that they can correct it."
             if town
             else "OneMap gave none. Do not guess it: ask for it."
         )
+    elif postal_code:  # or chat said that the code is in the town they named
+        results["town_of_postal_code"] = "Not looked up, because they named a town."
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
-    results["places"] = places or _places(top, None)
     results["if_they_asked_where_to_go"] = (
-        (f"None of the results is in {town}: say so. These places are elsewhere. " if town and not places else "")
-        + "Name the places that fit, with their address, phone number or website. A map alone is not an answer."
-        + ("" if town else " People can travel, so name them before you ask for their town.")
+        "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
+        + (
+            f'Those marked "in {town}" come first. If none of them fits, say that you found none there.'
+            if town
+            else "People can travel, so name them before you ask for their town."
+        )
     )
 
     return results

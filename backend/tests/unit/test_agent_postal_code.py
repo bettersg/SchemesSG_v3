@@ -53,23 +53,26 @@ def searched(onemap):
         yield run
 
 
-def _where(result):
-    return [(place["scheme"], place["where"]) for place in result["places"]]
+def _read(result):
+    """What chat reads of each scheme apart from its name and summary."""
+    return {
+        s["scheme_id"]: {k: v for k, v in s.items() if k == "where" or k.startswith("in ")} for s in result["data"]
+    }
 
 
-def test_the_search_uses_onemaps_town_and_gives_the_centre_that_is_there(searched):
+def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searched):
     town, result = searched(postal_code="545078")
 
     assert town == "SENGKANG"
     assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
-    assert _where(result) == [("Active Ageing Centres", ["2 Compassvale Link 6222 2222"])]
+    assert _read(result) == {"many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True}, "web": {}}
 
 
 def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):
     town, result = searched(postal_code="545078", town="BEDOK")
 
     assert town == "BEDOK"
-    assert "town_of_postal_code" not in result
+    assert result["town_of_postal_code"] == "Not looked up, because they named a town."
     onemap.assert_not_called()
 
 
@@ -81,28 +84,26 @@ def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code
     assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
 
 
-def test_without_a_location_chat_gets_places_anywhere_and_is_told_not_to_wait_for_the_town(searched):
+def test_without_a_location_chat_reads_where_places_are_and_does_not_wait_for_the_town(searched):
     _, result = searched()
 
-    assert _where(result) == [
-        ("Active Ageing Centres", ["1 Yishun Ring Road 6111 1111", "2 Compassvale Link 6222 2222"])
-    ]
+    assert _read(result)["many"] == {"where": ["1 Yishun Ring Road 6111 1111", "2 Compassvale Link 6222 2222"]}
     assert "name them before you ask for their town" in result["if_they_asked_where_to_go"]
 
 
 def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
     _, result = searched(town="BEDOK")
 
-    assert [(place["scheme"], place["website"]) for place in result["places"]] == [
-        ("Kopi Club", "https://kopi.example.org")
-    ]
+    assert _read(result)["web"] == {"where": ["https://kopi.example.org"], "in BEDOK": True}
 
 
-def test_when_nothing_is_in_their_town_chat_says_so_and_gets_places_elsewhere(searched):
-    _, result = searched(town="CLEMENTI")
+def test_the_person_sees_that_chat_is_searching_before_the_lookup(searched):
+    steps = []
+    with mock.patch.object(search, "get_stream_writer", return_value=lambda event: steps.append(event["type"])):
+        with mock.patch.object(search, "town_of", side_effect=lambda _code: steps.append("lookup")):
+            searched(postal_code="545078")
 
-    assert result["if_they_asked_where_to_go"].startswith("None of the results is in CLEMENTI: say so.")
-    assert [place["scheme"] for place in result["places"]] == ["Active Ageing Centres"]
+    assert steps[:2] == ["action_message", "lookup"]
 
 
 @pytest.mark.parametrize(
