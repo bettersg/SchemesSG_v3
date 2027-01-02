@@ -414,7 +414,7 @@ msgstr "உங்களுக்கான திட்டங்களைச் �
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Child and youth emotional support"
-msgstr "பிள்ளைகள் மற்றும் இளையர்களுக்கான மனவுணர்வு ஆதரவு"
+msgstr "பிள்ளைகள் மற்றும் இளையருக்கான மனவுணர்வு ஆதரவு"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
@@ -974,7 +974,7 @@ msgstr "வெளிநாட்டுப் பணிப்பெண்கள�
 #. Short label on a scheme card
 #: src/lib/design-system/term-labels.ts
 msgid "Fostering and alternative care"
-msgstr "வளர்ப்புப் பெற்றோர்/பிள்ளைகளுக்கான மாற்றுப் பராமரிப்பு"
+msgstr "வளர்ப்புப் பெற்றோர் மற்றும் மாற்றுப் பராமரிப்பு"
 
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
@@ -1186,7 +1186,7 @@ msgstr "எனக்கு மூத்தோர் அல்லது பரா
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/landing/sections/features-section.tsx
 msgid "I'm a single parent looking for financial assistance…"
-msgstr "நான் ஒற்றைப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
+msgstr "நான் தனிப் பெற்றோர். நிதி உதவியைத் தேடுகிறேன்…"
 
 #. What's new page: label on an improvement
 #: src/components/landing/whats-new-page-content.tsx
