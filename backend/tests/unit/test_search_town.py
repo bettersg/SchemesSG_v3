@@ -202,6 +202,26 @@ def test_a_phone_line_stays_put_wherever_its_office_is(model, how_to_apply, expe
 
 
 @pytest.mark.parametrize(
+    ("what_it_gives", "how_to_apply", "expected"),
+    [
+        ("Employment assistance", "Apply online for job help or for a course.", 0.8),
+        ("Employment assistance", "Contact us to ask about job help. Visits are by appointment only.", 0.6),
+        ("Employment assistance", "Apply at the centre. Opening hours are online.", 0.6),
+        ("Employment assistance", None, 0.6),
+        ("Day care", "Apply online.", 0.6),  # people still go there
+    ],
+)
+def test_job_help_stays_put_only_if_people_can_apply_online(model, what_it_gives, how_to_apply, expected):
+    scheme = {"scheme_id": "s", "combined_scores": 0.8, "planning_area": "GEYLANG", "service_area": "Singapore"}
+    scheme |= {"what_it_gives": [what_it_gives], "how_to_apply": how_to_apply}
+    model.search.return_value = pd.DataFrame([scheme])
+
+    results = model.aggregate_and_rank_results("find a job", town="SENGKANG")
+
+    assert results["combined_scores"].tolist() == pytest.approx([expected])
+
+
+@pytest.mark.parametrize(
     ("summary", "service_area", "expected"),
     [
         ("Home-delivered meals for people who can't cook.", "Singapore", 0.8),

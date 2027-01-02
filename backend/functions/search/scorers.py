@@ -22,6 +22,8 @@ FOR_OTHERS_DROP = 0.4
 WEAK_MATCH = 0.8
 # Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
 APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
+# Job help mostly means a visit, unless its `how_to_apply` starts with this.
+APPLY_ONLINE = re.compile(r"^\W*apply\b[^.]*\bonline\b", re.IGNORECASE)
 # The same for help that comes to people, as the scheme's name or summary words it.
 COMES_TO_YOU = re.compile(
     r"\bhome[- ](visit|deliver|care\b|nursing|medical|personal care|help)|\bhomecare\b"
@@ -106,7 +108,10 @@ def place_for(town: str, scheme: dict[str, Any]) -> str:
     )
     if not open_to_all:
         return "for others"
-    applied_for = any(item.lower().startswith(APPLIED_FOR) for item in _as_list(scheme.get("what_it_gives")))
+    gives = [item.lower() for item in _as_list(scheme.get("what_it_gives"))]
+    applied_for = any(item.startswith(APPLIED_FOR) for item in gives) or (
+        "employment assistance" in gives and any(map(APPLY_ONLINE.search, _as_list(scheme.get("how_to_apply"))))
+    )
     words = (text for field in ("scheme", "summary") for text in _as_list(scheme.get(field)))
     no_trip = not located or applied_for or takes_calls(scheme) or any(map(COMES_TO_YOU.search, words))
     return "anywhere" if no_trip else "elsewhere"
