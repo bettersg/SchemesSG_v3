@@ -403,23 +403,14 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     if (!label || !message) return;
     if (streamingBlocksRef.current.some(Boolean)) return;
 
-    const step: Omit<StatusStep, "id"> = {
-      label,
-      message,
-      phase,
-      code: copy?.code,
-      params: copy?.params,
-    };
-    setStatusSteps((prev) => {
-      if (prev.at(-1)?.label === step.label) {
-        statusStepsRef.current = prev;
-        return prev;
-      }
-      // By place and not by time, because two steps can arrive in the same millisecond.
-      const next = [...prev, { ...step, id: `${requestId}-${prev.length}` }];
-      statusStepsRef.current = next;
-      return next;
-    });
+    const steps = statusStepsRef.current;
+    if (steps.at(-1)?.label === label) return;
+    // Numbered and kept here, because several steps can arrive before the next render.
+    statusStepsRef.current = [
+      ...steps,
+      { id: `${requestId}-${steps.length}`, label, message, phase, code: copy?.code, params: copy?.params },
+    ];
+    setStatusSteps(statusStepsRef.current);
   };
 
   const appendStreamingChunk = (chunk: string, blockIndex?: number) => {

@@ -8,7 +8,12 @@ const buildScheme = {
   scheme: "Fixture Public Scheme",
   agency: "SchemesSG Test Agency",
   scheme_type: ["Community Support"],
-  who_is_it_for: ["Singapore residents"],
+  // A scheme page only tags an audience that another scheme shares, so two are shared with Family Care Fund.
+  who_is_it_for: [
+    "Singapore residents",
+    "Low income families",
+    "Transnational families/Foreign spouses",
+  ],
   description:
     "A stable record used to verify the deterministic public SSG build.",
   summary: "Deterministic public build fixture.",
@@ -62,8 +67,16 @@ const e2eSchemes = [
     agency: "Care Partnership Office",
     // Shares an Audience with Bright Start Support, so that tag opens a list of two.
     scheme_type: ["Financial Assistance", "Family"],
-    who_is_it_for: ["Families with children"],
-    what_it_gives: ["Monthly essentials grant"],
+    // The rest are words from the backend's list, which the site translates.
+    who_is_it_for: [
+      "Families with children",
+      "Low income families",
+      "Transnational families/Foreign spouses",
+    ],
+    what_it_gives: [
+      "Monthly essentials grant",
+      "Financial assistance for daily living expenses",
+    ],
     summary: "Practical support for households with ongoing care needs.",
     link: "https://care-partnership.example.test/family-care",
     status: "active",

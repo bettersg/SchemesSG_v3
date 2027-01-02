@@ -5,6 +5,7 @@ import { ArrowDown } from "lucide-react";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
+import { termLabel } from "@/lib/design-system/term-labels";
 import type { SchemeTag } from "@/lib/scheme-relations";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,24 @@ function TagText({ text, drawWords }: { text: string; drawWords?: boolean }) {
         </span>
       ),
     );
+}
+
+/**
+ * An audience in the visitor's language, or an agency's name, which stays
+ * English. The size sits here too, so English text does not get the larger
+ * Chinese and Tamil minimum.
+ */
+function TagName({ tag }: { tag: SchemeTag }) {
+  const { i18n } = useLingui();
+  const isAudience = tag.kind === "audience";
+  const { text, lang } = isAudience
+    ? termLabel(i18n, tag.value)
+    : { text: tag.value, lang: "en" };
+  return (
+    <span lang={lang} className="text-sm leading-snug">
+      <TagText text={text} drawWords={isAudience} />
+    </span>
+  );
 }
 
 /** Ways on from a scheme: down to similar ones, or into the catalogue. */
@@ -118,11 +137,7 @@ export default function SchemeTags({
                 <TagText text={i18n._(CATEGORY_LABELS[tag.value])} />
               </span>
             ) : (
-              // Scheme data, which is English. The size sits here too, so the
-              // larger Chinese and Tamil minimum does not reach it.
-              <span lang="en" className="text-sm leading-snug">
-                <TagText text={tag.value} drawWords={tag.kind === "audience"} />
-              </span>
+              <TagName tag={tag} />
             )}
             {tag.count !== undefined && (
               <span className="font-normal text-(--schemes-muted)">
