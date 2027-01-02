@@ -223,7 +223,6 @@ def test_push_creates_row_with_new_value_prefilled_and_new_and_old_in_box():
     assert row[C["who_is_it_for"]] == ["Seniors"]  # tag no longer on the allowed list is not shown
     assert row["Changed by AI"] == ["Eligibility"]
     assert (row["Status"], row["Scheme ID"], row["Check ID"]) == ("Pending", "s1", "check-1")
-    assert row[review.DIFF_COLUMN] == ""
     assert notion.body_text("page-1").startswith("Check the fields above against the scheme's website.")
     old, new, name = notion.compared("page-1").pop("🎯 Eligibility")
     assert (old, new) == ("Citizens aged 65 and above.", "Citizens and PRs aged 60 and above.")
@@ -246,29 +245,6 @@ def test_push_has_no_notes_box_without_notes():
     flag(db)  # also a record saved before review_notes existed
     push(db, notion)
     assert len(notion.children["page-1"]) == 2  # how-to note and the table
-
-
-def test_push_populates_text_diff_column_when_present():
-    db, notion = setup()
-    diff_text = (
-        "Page: https://example.org/carefund\n+ Citizens and PRs aged 60 and above.\n- Citizens aged 65 and above."
-    )
-    flag(db, diff=diff_text)
-    push(db, notion)
-
-    row = notion.row("page-1")
-    assert row[review.DIFF_COLUMN] == diff_text
-    assert notion.schema[review.DIFF_COLUMN] == {"rich_text": {}}
-
-
-def test_push_populates_text_diff_column_from_text_diff_key():
-    db, notion = setup()
-    diff_text = "Page: https://example.org/carefund\n+ New text line"
-    flag(db, text_diff=diff_text)
-    push(db, notion)
-
-    row = notion.row("page-1")
-    assert row[review.DIFF_COLUMN] == diff_text
 
 
 def test_push_shows_old_vocabulary_tags_translated():
@@ -606,7 +582,7 @@ def test_untouched_list_planning_area_stays_a_list():
     db, notion = setup(planning_area=["BEDOK", "TAMPINES"])
     flag(db)
     push(db, notion)
-    lines = "1 Sample Street | 6123 4567 | help@example.org\nTAMPINES | 6123 4567 | help@example.org"
+    lines = "1 Sample Street | 6123 4567 | help@example.org | BEDOK\nTAMPINES | 6123 4567 | help@example.org"
     assert notion.row("page-1")[C["centres"]] == lines  # one phone and email for both
     notion.set_values("page-1", Status="Approved")
     sweep(db, notion)
@@ -631,7 +607,7 @@ def test_edited_text_planning_area_stays_text():
     notion.set_values("page-1", Status="Approved", **{C["planning_area"]: "Toa Payoh, Bishan"})
 
     sweep(db, notion)
-    assert db.get_document("schemes", "s1")["planning_area"] == "Toa Payoh, Bishan"
+    assert db.get_document("schemes", "s1")["planning_area"] == "TOA PAYOH, BISHAN"  # as the filter has them
 
 
 def test_approve_saves_translated_tags_even_when_untouched():
@@ -817,7 +793,7 @@ CENTRES = {
     "email": ["", "b@example.org"],
     "planning_area": ["BEDOK", "OUTRAM"],
 }
-CENTRE_LINES = f"{BEDOK} | 6111 1111\n{OUTRAM} |  | b@example.org"
+CENTRE_LINES = f"{BEDOK} | 6111 1111 | BEDOK\n{OUTRAM} |  | b@example.org | OUTRAM"
 SEEN_IN_CENTRES = [C[field] for field in ("address", "phone", "email", "planning_area")]
 
 
@@ -852,9 +828,9 @@ def test_listing_with_one_centre_keeps_its_own_columns():
     "live, lines",
     [
         (CENTRES, CENTRE_LINES),
-        ({**CENTRES, "phone": "6111 1111", "email": None}, f"{BEDOK} | 6111 1111\n{OUTRAM} | 6111 1111"),
+        ({**CENTRES, "phone": "6111 1111", "email": None}, f"{BEDOK} | 6111 1111 | BEDOK\n{OUTRAM} | 6111 1111 | OUTRAM"),
         ({"address": None, "phone": None, "email": None, "planning_area": ["BEDOK", "OUTRAM"]}, "BEDOK\nOUTRAM"),
-        ({**CENTRES, "planning_area": "BEDOK"}, CENTRE_LINES),
+        ({**CENTRES, "planning_area": "BEDOK"}, f"{BEDOK} | 6111 1111\n{OUTRAM} |  | b@example.org"),
     ],
     ids=["lists", "one phone for every centre", "only areas", "several addresses with one area"],
 )
@@ -892,7 +868,7 @@ def test_agents_centres_are_saved_as_lists_with_their_areas(no_lookup):
     push(db, notion)
     row = notion.row("page-1")
     assert row[C["centres"]] == CENTRE_LINES and row["Changed by AI"] == ["Centres"]
-    assert notion.compared("page-1")[C["centres"]][:2] == ("1 Sample Street | 6123 4567 | help@example.org", CENTRE_LINES)
+    assert notion.compared("page-1")[C["centres"]][:2] == ("1 Sample Street | 6123 4567 | help@example.org | Toa Payoh", CENTRE_LINES)
     _, saved = approve(db, notion)
     assert saved_centres(saved) == CENTRES
     assert no_lookup == []  # the agent already found the areas
@@ -945,6 +921,59 @@ def test_line_that_cannot_be_read_goes_back_to_the_volunteer(no_lookup):
     assert "too many parts" in notion.body_text("page-1")[:200]  # first thing in the row
     result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | a@example.org"})
     assert result["approved"] == 1 and saved["email"] == "a@example.org"
+
+
+@pytest.mark.parametrize(
+    "line, area",
+    [
+        (f"{BEDOK} | 6111 1111 | tampines", "TAMPINES"),  # typed by a person, who knows better
+        (f"{BEDOK} | 6111 1111", "BEDOK"),
+        ("3 Tampines Road, Singapore 520003 | 6111 1111 | BEDOK", "TAMPINES"),  # only the address was changed
+        ("9 Nowhere Road | 6111 1111 | BEDOK", "BEDOK"),  # not found, so the area that was typed
+    ],
+    ids=["other area", "area removed", "area of the old address", "address not found"],
+)
+def test_area_at_the_end_of_a_centres_line(monkeypatch, line, area):
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: {each: "TAMPINES" for each in addresses if "Tampines" in each})
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    _, saved = approve(db, notion, **{C["centres"]: f"{line}\n{CENTRE_LINES.splitlines()[1]}"})
+    assert saved["planning_area"] == [area, "OUTRAM"] and saved["phone"] == ["6111 1111", ""]
+
+
+def test_misspelt_area_does_not_become_an_email(no_lookup):
+    db, notion = setup(**CENTRES)
+    flag(db)
+    push(db, notion)
+    result, saved = approve(db, notion, **{C["centres"]: f"{BEDOK} | 6111 1111 | BEDOKK\n{OUTRAM}"})
+    assert result["failed"] == 1 and saved_centres(saved) == CENTRES
+    assert "no phone, email or planning area" in notion.body_text("page-1")[:200]
+
+
+#### The name, in two places
+
+
+@pytest.mark.parametrize(
+    "title, field",
+    [("Care Fund Plus", "Care Fund"), ("Care Fund", "Care Fund Plus"), ("Care Fund Plus", "Care Fund Plus"), ("", "Care Fund Plus")],
+    ids=["page name", "field", "both, as the board's rule does", "page name emptied"],
+)
+def test_name_can_be_changed_in_either_place(title, field):
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    assert notion.row("page-1")[review.NAME_COLUMN] == "Care Fund" and notion.schema[review.NAME_COLUMN] == {"rich_text": {}}
+    _, saved = approve(db, notion, **{"Scheme name": title, review.NAME_COLUMN: field})
+    assert saved["scheme"] == "Care Fund Plus" and list(saved["reviewer_edits"]) == ["scheme"]
+
+
+def test_two_different_new_names_go_back():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    result, saved = approve(db, notion, **{"Scheme name": "Care A", review.NAME_COLUMN: "Care B"})
+    assert result["failed"] == 1 and saved["scheme"] == "Care Fund" and "Make them the same" in notion.body_text("page-1")
 
 
 def test_hourly_job_can_look_up_areas():
@@ -1500,8 +1529,8 @@ def test_update_keeps_the_live_centres_that_the_draft_leaves_out(no_lookup):
     update_entry(db, llm_fields={"address": "1 Bedok Road, Singapore 460001", "phone": "6333 3333"}, planning_area="BEDOK")
     push_waiting(db, notion)
     assert notion.row("page-1")[C["centres"]].splitlines() == [
-        "1 Bedok Road, Singapore 460001 | 6333 3333",
-        "2 Tampines Road, Singapore 520002 | 6222 2222",
+        "1 Bedok Road, Singapore 460001 | 6333 3333 | BEDOK",
+        "2 Tampines Road, Singapore 520002 | 6222 2222 | TAMPINES",
     ]
     notion.set_values("page-1", Status="Approved")
     sweep(db, notion)
@@ -1613,12 +1642,12 @@ def test_submission_about_a_scheme_that_is_gone_can_only_be_rejected(kind, live)
     assert db.get_document("schemes", "s1") == scheme(**live)
 
 
-@pytest.mark.parametrize("column", ["Scheme name", C["link"]])
-def test_new_scheme_needs_a_name_and_a_link(column, no_lookup):
+@pytest.mark.parametrize("columns", [("Scheme name", review.NAME_COLUMN), (C["link"],)], ids=["name", "link"])
+def test_new_scheme_needs_a_name_and_a_link(columns, no_lookup):
     db, notion = FakeFirestore(), FakeNotion()
     submit(db, "new")
     push_waiting(db, notion)
-    notion.set_values("page-1", Status="Approved", **{column: ""})
+    notion.set_values("page-1", Status="Approved", **dict.fromkeys(columns, ""))
     assert sweep(db, notion)["failed"] == 1
     assert db.list_documents("schemes") == {} and "needs a name and a link" in notion.body_text("page-1")
 
@@ -1631,6 +1660,12 @@ def test_reviewer_is_the_last_editor_when_nobody_is_named():
     notion.pages["page-1"]["last_edited_by"] = {"object": "user", "id": "u1"}
     sweep(db, notion)
     assert db.get_document("contentChecks", "check-1")["decided_by"] == "ann@example.org"
+
+
+def test_reviewer_is_never_this_job():
+    """The board's rule puts whoever edits a row in Reviewer, and this job edits rows too."""
+    page = {"properties": {"Reviewer": {"people": [{"id": "bot", "type": "bot"}]}}, "last_edited_by": {"id": "u1"}}
+    assert review.reviewer_of(page, {"u1": "ann@example.org"}) == "ann@example.org"
 
 
 def test_entry_notes_say_what_the_slack_card_said():

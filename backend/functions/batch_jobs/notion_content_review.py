@@ -62,6 +62,7 @@ from new_scheme.centres import (
     to_lines,
 )
 from new_scheme.constants import SCHEME_TYPE, WHAT_IT_GIVES, WHO_IS_IT_FOR
+from new_scheme.onemap import PLANNING_AREAS
 from new_scheme.taxonomy import translate_legacy
 from utils.catalog_filtering import as_datetime
 from utils.runtime_secrets import RUNTIME_SECRETS
@@ -146,7 +147,10 @@ FIELD_COLUMNS = {
     for field, label in FIELD_LABELS.items()
 }
 FIELD_TO_COLUMN = {field: column for column, field in FIELD_COLUMNS.items()}
-DIFF_COLUMN = "Text Diff"
+TITLE_COLUMN = "Scheme name"  # the page's name
+NAME_COLUMN = (
+    "🔤 Scheme name"  # the same name among the fields. Rules on the board (⚡) copy an edit of one to the other
+)
 COLUMN_TYPES = {
     FIELD_TO_COLUMN["scheme"]: "title",
     FIELD_TO_COLUMN["who_is_it_for"]: "multi_select",
@@ -159,7 +163,7 @@ COLUMN_TYPES = {
     "Last updated": "date",
     "Scheme ID": "rich_text",
     "Check ID": "rich_text",
-    DIFF_COLUMN: "rich_text",
+    NAME_COLUMN: "rich_text",
 }
 COLUMN_TYPES.update({column: "rich_text" for column in FIELD_COLUMNS if column not in COLUMN_TYPES})
 # Tag fields only take these options; anything else a volunteer adds is dropped on write.
@@ -230,8 +234,30 @@ def scheme_centres(fields: Dict[str, Any]) -> List[Centre]:
 
 
 def centre_text(centres: List[Centre]) -> str:
-    """One line per centre: address | phone | email."""
-    return "\n".join(filter(None, (to_lines([centre])[0] for centre in centres)))
+    """One line per centre: address | phone | email | PLANNING AREA."""
+    lines = []
+    for centre in centres:
+        line = to_lines([centre])[0]
+        area = (
+            centre.area if centre.address and centre.area != NO_AREA else ""
+        )  # without an address, the line starts with it
+        lines.append(f"{line} | {area}" if area else line)
+    return "\n".join(filter(None, lines))
+
+
+def typed_centres(text: str) -> List[Centre]:
+    """The centres in the Centres column. Raises ValueError for a line that can't be read."""
+    centres = []
+    for line in text.splitlines():
+        rest, _, last = line.rpartition("|")
+        area = last.strip().upper() if rest and last.strip().upper() in PLANNING_AREAS else ""
+        for each in parse_lines(rest if area else line):
+            if (each.email and "@" not in each.email) or (each.phone and not re.search(r"\d", each.phone)):
+                raise ValueError(
+                    f'This line has something that is no phone, email or planning area: "{line.strip()[:80]}"'
+                )
+            centres.append(each._replace(area=area or each.area))
+    return centres
 
 
 def suggested_centres(record: Dict[str, Any]) -> List[Centre]:
@@ -418,7 +444,6 @@ def row_properties(
     check_id: str,
     scheme: Dict[str, Any],
     changes: Dict[str, Dict[str, Any]],
-    diff: Optional[str] = None,
     kind: str = EDIT,
 ) -> Dict[str, Any]:
     """Plain row values: every field pre-filled, changed fields holding the new value.
@@ -444,7 +469,7 @@ def row_properties(
             "Last updated": listed.date().isoformat() if listed else None,
             "Scheme ID": scheme_id,
             "Check ID": check_id,
-            DIFF_COLUMN: _as_text(diff),
+            NAME_COLUMN: values[TITLE_COLUMN],
         }
     )
     return values
@@ -620,7 +645,7 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
         FIELD_TO_COLUMN[field]: {"multi_select": {"options": [{"name": notion_option(tag)} for tag in tags]}}
         for field, tags in TAG_OPTIONS.items()
     }
-    properties[DIFF_COLUMN] = {"rich_text": {}}
+    properties[NAME_COLUMN] = {"rich_text": {}}
     properties["Type"] = {"select": {"options": [{"name": kind} for kind in (EDIT, NEW, RETIRE)]}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
     properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
@@ -670,17 +695,14 @@ def push_flagged(
                 scheme = draft_scheme(record, {})
             scheme = in_current_tags(scheme)
             changes = suggested_changes(scheme, record)
-            diff = record.get("diff") if record.get("diff") is not None else record.get("text_diff")
             notes = list(record.get("review_notes") or [])
             row = row_of(db, rows, scheme_id, record_id, is_entry)
             for other in rows:
                 if scheme_id and other["scheme_id"] == scheme_id and other is not row:
                     link = f"https://app.notion.com/p/{other['page_id'].replace('-', '')}"
                     notes.append(f"Another row is about this scheme too. Read both before you approve one: {link}")
-            props = encode_properties(
-                row_properties(scheme_id, record_id, scheme, changes, diff=diff, kind=kind),
-                COLUMN_TYPES,
-            )
+            values = row_properties(scheme_id, record_id, scheme, changes, kind=kind)
+            props = encode_properties(values, COLUMN_TYPES)
             blocks = review_blocks(scheme, changes, record.get("contact_check") or [], notes, kind=kind)
             if row and row["status"] in (STATUS_APPROVED, STATUS_REJECTED):
                 # The hourly sweep is about to apply the verdict; the next monthly check catches anything newer.
@@ -702,7 +724,12 @@ def push_flagged(
                 counts["created"] += 1
             batch.update(
                 db.collection(collection).document(record_id),
-                {"notion_page_id": page_id, "pushed_at": now, "pushed_values": pushed_values},
+                {
+                    "notion_page_id": page_id,
+                    "pushed_at": now,
+                    "pushed_values": pushed_values,
+                    "row_name": values[TITLE_COLUMN].strip(),
+                },
             )
             batch.commit()
             rows.append({"page_id": page_id, "status": STATUS_PENDING, "check_id": record_id, "scheme_id": scheme_id})
@@ -729,6 +756,15 @@ def entry_record(db, entry: Dict[str, Any], scheme: Dict[str, Any]) -> Dict[str,
 #### Hourly sweep
 
 
+def edited_name(values: Dict[str, Any], record: Dict[str, Any]) -> str:
+    """The scheme's name from the page's title or the field, whichever the volunteer edited. An emptied one doesn't count."""
+    names = [name.strip() for name in (values.get(TITLE_COLUMN), values.get(NAME_COLUMN)) if name and name.strip()]
+    edited = {name for name in names if name != record.get("row_name")}
+    if len(edited) > 1:
+        raise SendBack("The name of this page and the Scheme name field are different. Make them the same.")
+    return next(iter(edited), names[0] if names else "")
+
+
 def approved_centres(
     text: str, scheme: Dict[str, Any], suggested: Sequence[Centre], was_empty: bool
 ) -> Dict[str, Any]:
@@ -736,16 +772,26 @@ def approved_centres(
     or the areas we have."""
     live = scheme_centres(scheme)
     try:
-        centres = parse_lines(text)
+        centres = typed_centres(text)
     except ValueError as e:
-        raise SendBack(f"{e} Fix that line in Centres.") from e
+        raise SendBack(f"{e} Fix that line in Centres. It can end with a planning area, such as BEDOK.") from e
     if not centres:
         logger.warning(f"Notion review {scheme.get('scheme')}: Centres was emptied; the centres are kept")
         return {}
     missing = [one for one in live if one.address and not any(same_place(one, each) for each in centres)]
     if was_empty and missing:  # the volunteer never saw these as lines, so leaving them out was not a choice
         raise SendBack(f"Centres has to list every centre. Add this to it:\n{centre_text(missing)}\n")
-    centres = add_areas(centres, [*live, *suggested], AREA_SECONDS)
+    known = [*live, *suggested]
+    old_areas = {each.area for each in known}
+
+    def maybe_old(each: Centre) -> bool:
+        """The address was changed, and the area after it may still be that of the old one."""
+        return bool(each.address) and each.area in old_areas and not any(same_place(each, one) for one in known)
+
+    looked_up = add_areas(
+        [each._replace(area="") if maybe_old(each) else each for each in centres], known, AREA_SECONDS
+    )
+    centres = [new._replace(area=new.area or typed.area) for new, typed in zip(looked_up, centres)]
     unknown = "; ".join(each.address for each in centres if each.address and not each.area)
     # Areas that no centre has: an older listing has fewer areas than addresses, and saving would drop them
     loose = set(_as_list(scheme.get("planning_area"))) - {NO_AREA} - {each.area for each in (*live, *centres)}
@@ -803,6 +849,8 @@ def approved_update(
             continue
         if field == "link" and new and not re.fullmatch(r"https?://\S+", new):
             raise SendBack("The scheme link has to be one web address that starts with https://.")
+        if field == "planning_area":  # the website's filter only knows BEDOK, not Bedok
+            new = ", ".join(area.upper() if area.upper() in PLANNING_AREAS else area for area in _as_list(new))
         if COLUMN_TYPES[column] == "rich_text":
             new = with_source_names(new, [*(scheme.get(each) for each in CITED_FIELDS), *base.values(), *drafts])
         update[field] = new
@@ -846,7 +894,9 @@ def checked_update(
     def edited(field: str) -> bool:
         """Whether the row itself has another value. An area or a source number can change only because another field did."""
         row = values.get(FIELD_TO_COLUMN[field])
-        return row != SEE_CENTRES and _stored_form(field, _row_form(field, row)) != _stored_form(field, pushed.get(field))
+        return row != SEE_CENTRES and _stored_form(field, _row_form(field, row)) != _stored_form(
+            field, pushed.get(field)
+        )
 
     several = edited("centres")
     unseen = [
@@ -916,6 +966,7 @@ def apply_row(db, values: Dict[str, Any], reviewer: str, now: datetime) -> Tuple
         "last_scraped_update": now,
     }
     if outcome == "approved":
+        values = {**values, TITLE_COLUMN: edited_name(values, record)}
         scheme_update.update(checked_update(check_ref, record, values, scheme, suggested_centres(record)))
         edits = reviewer_edits(values, scheme, record, now)
         if edits != (scheme.get("reviewer_edits") or {}):
@@ -950,6 +1001,7 @@ def apply_entry(
     scheme = (db.collection(SCHEMES).document(scheme_id).get().to_dict() or {}) if scheme_id else {}
     if kind == EDIT and (not scheme or scheme.get("status") == RETIRED_STATUS):
         raise CannotSave("This scheme is no longer on SchemesSG.")
+    values = {**values, TITLE_COLUMN: edited_name(values, entry)}
     update = checked_update(ref, entry, values, scheme, scheme_centres(draft_scheme(entry, scheme)))
     empty = {field: [] if field in LIST_FIELDS else "" for field in field_snapshot({}) if field != "centres"}
     reviewed = {**empty, **{f: v for f, v in field_snapshot(scheme).items() if f in empty and v is not None}, **update}
@@ -970,7 +1022,9 @@ def apply_entry(
 def reviewer_of(page: dict, emails: Dict[str, str]) -> str:
     """Who decided a row, as the review leaderboard counts them: an email, or a Notion user ID when Notion gives none. The
     person in Reviewer, or else whoever edited the row last."""
-    people = (page.get("properties", {}).get("Reviewer") or {}).get("people") or [page.get("last_edited_by") or {}]
+    named = (page.get("properties", {}).get("Reviewer") or {}).get("people") or []
+    # The board's rule that fills in Reviewer also runs when this job edits a row
+    people = [person for person in named if person.get("type") != "bot"] or [page.get("last_edited_by") or {}]
     user_id = people[0].get("id", "")
     return emails.get(user_id, user_id)
 
