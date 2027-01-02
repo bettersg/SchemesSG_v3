@@ -156,6 +156,7 @@ COLUMN_TYPES = {
     FIELD_TO_COLUMN["who_is_it_for"]: "multi_select",
     FIELD_TO_COLUMN["what_it_gives"]: "multi_select",
     FIELD_TO_COLUMN["scheme_type"]: "multi_select",
+    FIELD_TO_COLUMN["planning_area"]: "select",
     FIELD_TO_COLUMN["image"]: "files",  # shows the picture, not just its address
     "Status": "select",
     "Type": "select",
@@ -312,11 +313,20 @@ def in_current_tags(scheme: Dict[str, Any]) -> Dict[str, Any]:
     return {**scheme, **translate_legacy({field: _as_list(scheme.get(field)) for field in LIST_FIELDS})}
 
 
+def area_option(value: Any) -> str:
+    """A planning area as the dropdown has it, or "" for one that it doesn't have, such as "South West District" in an older
+    listing."""
+    area = _as_text(value).strip()
+    return area.upper() if area.upper() in PLANNING_AREAS else area if area in (NO_AREA, SEE_CENTRES) else ""
+
+
 def _stored_form(field: str, value: Any) -> Any:
     """A value in the form a row gives it back, so that the two can be compared: tags as a list, everything else as
     trimmed text (lists joined with ", "), without the names of its sources."""
     if field in LIST_FIELDS:
         return _as_list(value)
+    if field == "planning_area":
+        return area_option(value)
     text = _as_text(value).strip()
     return to_markdown(linked_text(text)) if COLUMN_TYPES[FIELD_TO_COLUMN[field]] == "rich_text" else text
 
@@ -460,7 +470,7 @@ def row_properties(
         if field in LIST_FIELDS:
             values[column] = [notion_option(tag) for tag in allowed_tags(field, value)]
         else:
-            values[column] = _as_text(value)
+            values[column] = area_option(value) if field == "planning_area" else _as_text(value)
     if values[FIELD_TO_COLUMN["centres"]]:
         values.update({FIELD_TO_COLUMN[field]: SEE_CENTRES for field in CENTRE_FIELDS})
     values.update(
@@ -535,7 +545,7 @@ def _folded(title: str, block: dict) -> dict:
     return {"type": "toggle", "toggle": {"rich_text": rich_text(title), "children": [block]}}
 
 
-HOW = "Click a field to change it. When everything is right, set Status to Approved."
+HOW = "Click a field to change it. When you are done, set Status at the top to Approved. Nothing is saved until you do"
 INTRO = {  # the website's link goes between the two parts
     EDIT: ("Check the fields above against the ", f". {HOW} Rejected leaves schemes.sg as it is."),
     NEW: (
@@ -650,6 +660,8 @@ def sync_tag_options(notion: NotionClient, data_source: str) -> None:
     properties[NAME_COLUMN] = {"rich_text": {}}
     properties["Type"] = {"select": {"options": [{"name": kind} for kind in (EDIT, NEW, RETIRE)]}}
     properties[FIELD_TO_COLUMN["centres"]] = {"rich_text": {}}
+    areas = [*sorted(PLANNING_AREAS), NO_AREA, SEE_CENTRES]
+    properties[FIELD_TO_COLUMN["planning_area"]] = {"select": {"options": [{"name": area} for area in areas]}}
     properties[FIELD_TO_COLUMN["image"]] = {"files": {}}
     properties[FIELD_TO_COLUMN["link"]] = {
         "rich_text": {}
@@ -851,8 +863,8 @@ def approved_update(
             continue
         if field == "link" and new and not re.fullmatch(r"https?://\S+", new):
             raise SendBack("The scheme link has to be one web address that starts with https://.")
-        if field == "planning_area":  # the website's filter only knows BEDOK, not Bedok
-            new = ", ".join(area.upper() if area.upper() in PLANNING_AREAS else area for area in _as_list(new))
+        if field == "planning_area":
+            new = area_option(new) or NO_AREA
         if COLUMN_TYPES[column] == "rich_text":
             new = with_source_names(new, [*(scheme.get(each) for each in CITED_FIELDS), *base.values(), *drafts])
         update[field] = new

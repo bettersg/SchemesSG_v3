@@ -311,7 +311,7 @@ someone else changed since. Column names are a contract with the board: renaming
 
 Set by hand on the board, because Notion's API can't make rules:
 
-- The formula field `🚦 Ready?` says what to fix. It repeats the checks that send a row back, so people see them while they type.
+- The formula field `🚦 Ready?` says what to do next: what to fix, or to set Status. It repeats the checks that send a row back, so people see them while they type.
 - The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
   Status back to Pending when a row in the view "Needs fixing" is approved. Without them, the job still makes the same checks.
 

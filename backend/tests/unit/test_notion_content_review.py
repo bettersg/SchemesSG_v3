@@ -600,14 +600,29 @@ def test_edited_list_planning_area_is_saved_as_a_list():
     assert db.get_document("schemes", "s1")["planning_area"] == ["PASIR RIS"]
 
 
-def test_edited_text_planning_area_stays_text():
+def test_planning_area_is_picked_from_the_fixed_list():
     db, notion = setup()
     flag(db)
     push(db, notion)
-    notion.set_values("page-1", Status="Approved", **{C["planning_area"]: "Toa Payoh, Bishan"})
+    options = [option["name"] for option in notion.schema[C["planning_area"]]["select"]["options"]]
+    assert len(options) == 57 and options[:2] == ["ANG MO KIO", "BEDOK"] and options[-2:] == ["No Location", "See Centres"]
+    assert notion.row("page-1")[C["planning_area"]] == "TOA PAYOH"  # stored as Toa Payoh
+    assert approve(db, notion, **{C["planning_area"]: "BISHAN"})[1]["planning_area"] == "BISHAN"
 
-    sweep(db, notion)
-    assert db.get_document("schemes", "s1")["planning_area"] == "TOA PAYOH, BISHAN"  # as the filter has them
+
+@pytest.mark.parametrize("old", ["South West District", "Toa Payoh", "Bedok, Geylang Serai", "", None])
+def test_older_planning_area_stays_until_someone_picks_one(old):
+    db, notion = setup(planning_area=old)
+    flag(db)
+    push(db, notion)
+    assert approve(db, notion)[1]["planning_area"] == old
+
+
+def test_emptied_planning_area_is_saved_as_no_location():
+    db, notion = setup()
+    flag(db)
+    push(db, notion)
+    assert approve(db, notion, **{C["planning_area"]: None})[1]["planning_area"] == "No Location"
 
 
 def test_approve_saves_translated_tags_even_when_untouched():
