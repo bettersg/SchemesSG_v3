@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ChatMessageList from "./chat-message-list";
+import type { Message } from "@/providers";
 import { THINKING_PHRASES } from "./thinking-phrases";
 import { I18nWrapper } from "@/test/i18n-wrapper";
 import { i18n } from "@lingui/core";
@@ -271,6 +272,46 @@ describe("ChatMessageList", () => {
       renderAnswer(answer);
 
       expect(phoneLinks()).toEqual([]);
+    });
+  });
+
+  describe("asking whether an answer helped (#561)", () => {
+    const question = "Was this answer helpful?";
+    const bot = (text: string) => ({ type: "bot" as const, text });
+    const renderChat = (...messages: Message[]) =>
+      render(
+        <I18nWrapper>
+          <ChatMessageList messages={messages} streamingBlocks={[]} />
+        </I18nWrapper>,
+      );
+
+    it("asks only under the newest answer", () => {
+      renderChat(...userTurn, bot("First answer."), ...userTurn, bot("Newest answer."));
+
+      const rows = screen.getAllByRole("group").map((row) => row.getAttribute("aria-label"));
+      expect(rows).toEqual(["Response actions", question]);
+      expect(screen.getAllByText(question)).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Helpful" })).toHaveLength(2);
+    });
+
+    it.each([
+      ["the newest answer", [bot("If you are in danger, call **999**.")]],
+      ["an earlier answer", [bot("Call 999 or 995."), ...userTurn, bot("Here is help with rent.")]],
+      ["a grieving person's answer", [bot("I'm so sorry about your dad. You can call SOS at 1767.")]],
+    ])("never asks once %s gives an emergency or crisis number, but keeps the icons", (_, messages) => {
+      renderChat(...userTurn, ...messages);
+
+      expect(screen.queryByText(question)).toBeNull();
+      expect(screen.getAllByRole("button", { name: "Helpful" })).not.toHaveLength(0);
+    });
+
+    it.each([
+      ["999 is part of an amount", [...userTurn, bot("The grant pays $999 a month.")]],
+      ["only the person wrote it", [{ type: "user" as const, text: "Should I call 999?" }, bot("Here is help with rent.")]],
+    ])("still asks when %s", (_, messages) => {
+      renderChat(...messages);
+
+      expect(screen.getByText(question)).toBeInTheDocument();
     });
   });
 });

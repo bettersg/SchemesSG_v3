@@ -1047,7 +1047,6 @@ msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "உங்கள் மதிப்புமிக்க கருத்துகளால் Schemes.sg-ஐ மேம்படுத்த உதவவும்"
 
 #. Thumbs-up button tooltip and aria label
-#. Thumbs-up button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "பயனுள்ளது"
@@ -1521,7 +1520,6 @@ msgid "North-Eastern Islands"
 msgstr "வடகிழக்குத் தீவுகள்"
 
 #. Thumbs-down button tooltip and aria label
-#. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not helpful"
 msgstr "பயனுள்ளதாக இல்லை"
@@ -1685,6 +1683,11 @@ msgstr "பொங்கோல்"
 #: src/lib/planning-area-labels.ts
 msgid "Queenstown"
 msgstr "குவீன்ஸ்டவுன்"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Rating not saved. Try again."
+msgstr "பதிவாகவில்லை. மறுபடி முயலவும்."
 
 #. Chat status step detail; url is the page address
 #: src/lib/status-step-copy.ts
@@ -2198,6 +2201,11 @@ msgstr "தெங்கா"
 msgid "Terms of Service"
 msgstr "சேவை விதிமுறைகள்"
 
+#. Takes the place of 'Was this answer helpful?' once the thumbs rating is saved
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Thank you."
+msgstr "நன்றி."
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Thanks for your feedback."
 msgstr "உங்கள் கருத்துத் தெரிவிப்புக்கு நன்றி."
@@ -2352,6 +2360,11 @@ msgstr "தளத்தைப் பார்க்கவும்"
 #: src/lib/design-system/term-labels.ts
 msgid "Vocational training"
 msgstr "தொழிற்பயிற்சி"
+
+#. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Was this answer helpful?"
+msgstr "பதில் உதவியதா?"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx

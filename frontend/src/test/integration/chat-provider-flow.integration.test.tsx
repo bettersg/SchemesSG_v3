@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatPage from "@/components/chat/chat-page";
+import { CHAT_STORAGE_KEYS } from "@/lib/chat-storage";
 import { ChatProvider, useChat } from "@/providers";
 import { catalogScheme } from "@/test/fixtures/catalog";
 import {
@@ -58,6 +59,10 @@ beforeEach(() => {
   stubChatEnvironment();
   analyticsMocks.track.mockClear();
 });
+
+/** An answer's rating as the chat keeps it, which is only once it has saved. */
+const keptRating = (index: number) =>
+  JSON.parse(sessionStorage.getItem(CHAT_STORAGE_KEYS.messages) ?? "[]")[index]?.rating;
 
 describe("chat provider flow", () => {
   it("commits a streamed answer, schemes, follow-ups, and rating", async () => {
@@ -136,6 +141,14 @@ describe("chat provider flow", () => {
       messageIndex: 1,
       rating: "up",
     });
+
+    for (const [rating, pressed] of [["down", "true"], [null, "false"]] as const) {
+      const notHelpful = screen.getAllByRole("button", { name: "Not helpful" })[0];
+      await user.click(notHelpful);
+      await waitFor(() => expect(keptRating(1)).toBe(rating ?? undefined));
+      expect(feedbackRequests.at(-1)).toMatchObject({ messageIndex: 1, rating });
+      expect(notHelpful).toHaveAttribute("aria-pressed", pressed);
+    }
   });
 
   it("rolls a failed turn back into the composer for retry", async () => {
@@ -245,6 +258,121 @@ describe("chat provider flow", () => {
     expect((await screen.findAllByText("Here is help with rent.")).length).toBeGreaterThan(0);
     expect(questions).toEqual(["Help me pay rent this month", "Help me pay rent this month"]);
     expect(screen.queryByText("No answer came through")).toBeNull();
+  });
+});
+
+describe("rating an answer that can't be saved (#561)", () => {
+  it("says so, lets them try again, and keeps the chat working", async () => {
+    const ratings: unknown[] = [];
+    const questions: unknown[] = [];
+    const replies = [
+      () => HttpResponse.json({ success: false }, { status: 500 }),
+      () => HttpResponse.error(),
+      () => HttpResponse.json({ success: true }),
+    ];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, async ({ request }) => {
+        questions.push(((await request.json()) as { message: string }).message);
+        return streamResponse([
+          {
+            type: "action_message",
+            data: { phase: "search", label: "Searching", message: "Checking schemes" },
+          },
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "text", data: { text: `Answer ${questions.length}` } },
+        ]);
+      }),
+      http.post(`${TEST_API_URL}/feedback`, async ({ request }) => {
+        ratings.push(((await request.json()) as { rating: unknown }).rating);
+        return replies[ratings.length - 1]();
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Help with school fees" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Answer 1");
+    const helpful = () => screen.getAllByRole("button", { name: "Helpful" })[0];
+
+    for (const attempt of [1, 2]) {
+      await user.click(helpful());
+      await waitFor(() => expect(ratings).toHaveLength(attempt));
+      // Once in each layout.
+      expect(await screen.findAllByText("Rating not saved. Try again.")).toHaveLength(2);
+      expect(helpful()).toHaveAttribute("aria-pressed", "false");
+    }
+
+    await user.type(screen.getAllByRole("textbox", { name: "" })[0], "And transport?{Enter}");
+    await screen.findAllByText("Answer 2");
+    expect(questions).toEqual(["Help with school fees", "And transport?"]);
+
+    await user.click(helpful());
+    await waitFor(() => expect(keptRating(1)).toBe("up"));
+    expect(helpful()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Rating not saved. Try again.")).toBeNull();
+    expect(ratings).toEqual(["up", "up", "up"]);
+  });
+
+  it("keeps the last thumb they tapped when they leave the chat tab mid-save", async () => {
+    const ratings: unknown[] = [];
+    const finishSaving: (() => void)[] = [];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          {
+            type: "action_message",
+            data: { phase: "search", label: "Searching", message: "Checking schemes" },
+          },
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "text", data: { text: "Here is help with transport." } },
+        ]),
+      ),
+      http.post(`${TEST_API_URL}/feedback`, async ({ request }) => {
+        ratings.push(((await request.json()) as { rating: unknown }).rating);
+        await new Promise<void>((resolve) => finishSaving.push(resolve));
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Help with transport" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Here is help with transport.");
+    // The phone layout's row is the second one. Only its tab can be left.
+    const onPhone = (name: string) => screen.getAllByRole("button", { name })[1];
+
+    await user.click(onPhone("Helpful"));
+    await user.click(onPhone("Not helpful"));
+    await waitFor(() => expect(finishSaving).toHaveLength(1));
+    await user.click(screen.getByRole("tab", { name: "Schemes" }));
+    await user.click(screen.getByRole("tab", { name: "Chat" }));
+    expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
+    await user.click(onPhone("Helpful"));
+    await user.click(onPhone("Not helpful"));
+
+    finishSaving[0]();
+    await waitFor(() => expect(finishSaving).toHaveLength(2));
+    finishSaving[1]();
+    expect(await screen.findAllByText("Thank you.")).toHaveLength(2);
+    expect(ratings).toEqual(["up", "down"]);
+    expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
+    expect(onPhone("Helpful")).toHaveAttribute("aria-pressed", "false");
   });
 });
 

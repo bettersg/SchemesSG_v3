@@ -1047,7 +1047,6 @@ msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "Help us improve Schemes.sg with your valuable input"
 
 #. Thumbs-up button tooltip and aria label
-#. Thumbs-up button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Helpful"
 msgstr "Helpful"
@@ -1521,7 +1520,6 @@ msgid "North-Eastern Islands"
 msgstr "North-Eastern Islands"
 
 #. Thumbs-down button tooltip and aria label
-#. Thumbs-down button tooltip and aria label
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not helpful"
 msgstr "Not helpful"
@@ -1685,6 +1683,11 @@ msgstr "Punggol"
 #: src/lib/planning-area-labels.ts
 msgid "Queenstown"
 msgstr "Queenstown"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Rating not saved. Try again."
+msgstr "Rating not saved. Try again."
 
 #. Chat status step detail; url is the page address
 #: src/lib/status-step-copy.ts
@@ -2198,6 +2201,11 @@ msgstr "Tengah"
 msgid "Terms of Service"
 msgstr "Terms of Service"
 
+#. Takes the place of 'Was this answer helpful?' once the thumbs rating is saved
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Thank you."
+msgstr "Thank you."
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Thanks for your feedback."
 msgstr "Thanks for your feedback."
@@ -2352,6 +2360,11 @@ msgstr "Visit website"
 #: src/lib/design-system/term-labels.ts
 msgid "Vocational training"
 msgstr "Vocational training"
+
+#. Small text beside the thumbs-up and thumbs-down buttons under a chat answer. Keep it short: it shares one line with four buttons on a phone
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Was this answer helpful?"
+msgstr "Was this answer helpful?"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx

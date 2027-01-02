@@ -44,6 +44,9 @@ class ResizeObserverStub implements ResizeObserver {
   observe() {}
   unobserve() {}
 }
+// jsdom has no layout, so it ships no scrollIntoView.
+Element.prototype.scrollIntoView = () => {};
+
 // jsdom ships no matchMedia. Resolve min-width queries against the jsdom
 // viewport so breakpoint-driven components render their desktop branch, which
 // is what a 1024px-wide window should produce.
