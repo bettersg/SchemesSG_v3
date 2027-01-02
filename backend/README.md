@@ -313,7 +313,8 @@ Set by hand on the board, because Notion's API can't make rules:
 
 - The formula field `🚦 Ready?` says what to do next: what to fix, or to set Status. It repeats the checks that send a row back, so people see them while they type.
 - The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
-  Status back to "👉 Click to decide" when a row in the view "Needs fixing" is approved. Without them, the job still makes the same checks.
+  Status back to "👉 Click to decide" when someone approves a row whose `🚦 Ready?` shows ❌. Without them, the job still makes
+  the same checks.
 
 Cards that were posted to Slack before #637 can still be decided there.
 
