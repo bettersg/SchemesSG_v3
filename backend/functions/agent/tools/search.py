@@ -10,10 +10,10 @@ from langgraph.config import get_stream_writer
 
 # Import ToolRuntime from langgraph.prebuilt
 from langgraph.prebuilt import ToolRuntime
-from new_scheme.centres import read_centres
+from new_scheme.centres import NO_AREA, read_centres
 from new_scheme.onemap import PLANNING_AREAS
 from pydantic import BaseModel, Field, field_validator
-from search import LLM_RESULT_LIMIT, PredictParams, QueryHandler, slim_for_llm
+from search import LLM_RESULT_LIMIT, PredictParams, QueryHandler, place_for, slim_for_llm
 from utils.latency import log_elapsed
 from utils.logging_setup import setup_logging
 
@@ -27,6 +27,13 @@ ACTION_MESSAGE_ON_START = 'Finding the schemes that best match "{query}"'
 ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
+# What `town_of` asks OneMap, so that people can see where the town came from.
+LOOKUP_ON_START = (
+    "Looking up postal code {postal_code} on OneMap, the government's map service: first its location, then the town "
+    "it is in"
+)
+LOOKUP_ON_END = "OneMap: {postal_code} is in {town}. Schemes there come first."
+LOOKUP_ON_FAIL = "OneMap did not give a town for {postal_code}."
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
 CALL_TO_TALK = "call about feelings, family, violence, health or addiction"
 # Almost nobody lives in these planning areas. Someone who says "Boon Lay" or "Paya Lebar" lives in the one next to it.
@@ -91,6 +98,15 @@ class SchemeSearchToolInput(BaseModel):
             "number or an amount of money is not a postal code."
         ),
     )
+    whole_town: bool = Field(
+        default=False,
+        description=(
+            "True only when the user asks what there is in a town or around a postal code and no message says what "
+            "they need help with, e.g. 'what schemes are there in Bedok?'. The search then lists the schemes in that "
+            "town instead of matching a need. False as soon as they name a need, such as food, work or an illness, or "
+            "who needs help, such as a senior."
+        ),
+    )
     # Every case has its own answer here, because with a yes or no the model also said yes to a hotline about rent.
     contact: Literal[
         "not said", "text or chat", "call a named organisation", "call about practical help", CALL_TO_TALK
@@ -124,15 +140,31 @@ class SchemeSearchToolInput(BaseModel):
 
 
 def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
-    """What the model reads of each scheme, with its address and phone number, and whether it is in `town`."""
+    """What the model reads of each scheme: also its address and phone number and, for someone in `town`, its own town."""
     read = []
     for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
         centres = read_centres(scheme, scheme.get("planning_area"))
         there = [c for c in centres if town and c.area.upper() == town]
         where = [" ".join(filter(None, (c.address, c.phone))) for c in (there or centres)[:2]]
         where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
-        read.append(slim | ({"where": where} if where else {}) | ({f"in {town}": True} if there else {}))
+        place = town and place_for(town, scheme)
+        areas = {town} if there else set()
+        if place in ("serves", "elsewhere"):
+            areas = {c.area.upper() for c in centres[:2]} - {"", NO_AREA.upper()}
+        marks = {f"in {area}": True for area in sorted(areas)} | (
+            {f"serves {town}": True} if place == "serves" else {}
+        )
+        read.append(slim | ({"where": where} if where else {}) | marks)
     return read
+
+
+def _show_step(code: str, label: str, message: str, **params) -> None:
+    """Show a step of the search in the chat."""
+    try:
+        data = {"phase": "action_message", "label": label, "message": message, "code": code, "params": params}
+        get_stream_writer()({"type": "action_message", "data": data})
+    except Exception as e:
+        logger.debug(f"Failed to emit {code} to stream: {e}")
 
 
 def _search_schemes_sync(
@@ -141,6 +173,7 @@ def _search_schemes_sync(
     town: str | None = None,
     contact: str = "not said",
     postal_code: str | None = None,
+    whole_town: bool = False,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
@@ -154,6 +187,26 @@ def _search_schemes_sync(
     if runtime and runtime.config:
         session_id = runtime.config.get("configurable", {}).get("thread_id")
         opened_scheme_id = runtime.config.get("configurable", {}).get("opened_scheme_id")
+
+    looked_up = postal_code if not town else None  # a town they name comes first
+    if looked_up:
+        _show_step(
+            "postal.start",
+            "Looking up postal code",
+            LOOKUP_ON_START.format(postal_code=looked_up),
+            postal_code=looked_up,
+        )
+        found = town_of(looked_up)
+        town = found if found in TOWNS else None
+        if town:
+            message = LOOKUP_ON_END.format(postal_code=looked_up, town=town.title())
+            _show_step("postal.end", "Town found", message, postal_code=looked_up, town=town)
+        else:
+            message = LOOKUP_ON_FAIL.format(postal_code=looked_up)
+            _show_step("postal.fail", "Town not found", message, postal_code=looked_up)
+
+    if whole_town:  # chat often sends no words then, and people see them
+        queries = [f"help in {town.title() if town else 'Singapore'}"]
 
     # A centre can look at several needs together, so it should be among the results, unless they want to call someone.
     if (
@@ -169,51 +222,31 @@ def _search_schemes_sync(
         exclude_scheme_id=opened_scheme_id or None,
         town=town,
         by_phone=contact == CALL_TO_TALK,
+        whole_town=whole_town,
+    )
+    _show_step(
+        "search.start",
+        SHORT_ACTION_MESSAGE_ON_START,
+        ACTION_MESSAGE_ON_START.format(query=params.query_text),
+        query=params.query_text,
     )
 
-    try:
-        write = get_stream_writer()
-        write(
-            {
-                "type": "action_message",
-                "data": {
-                    "phase": "action_message",
-                    "label": SHORT_ACTION_MESSAGE_ON_START,
-                    "message": ACTION_MESSAGE_ON_START.format(query=params.query_text),
-                    "code": "search.start",
-                    "params": {"query": params.query_text},
-                },
-            },
-        )
-    except Exception as e:
-        logger.debug(f"Failed to emit search input to stream: {e}")
-
-    looked_up = postal_code if not town else None  # a town they name comes first
-    if looked_up:
-        found = town_of(looked_up)
-        town = params.town = found if found in TOWNS else None
     started_at = perf_counter()
     model = QueryHandler(FirebaseManager())
     log_elapsed(logger, session_id, "search_setup", started_at)
     started_at = perf_counter()
     results = model.predict_for_agent(params)
     log_elapsed(logger, session_id, "search_pipeline", started_at, result_count=len(results.get("data", [])))
+    count = len(results.get("data", []))
+    _show_step(
+        "search.end",
+        SHORT_ACTION_MESSAGE_ON_END.format(result_count=count),
+        ACTION_MESSAGE_ON_END.format(result_count=count, query=params.query_text),
+        count=count,
+        query=params.query_text,
+    )
     try:
         writer = get_stream_writer()
-        writer(
-            {
-                "type": "action_message",
-                "data": {
-                    "phase": "action_message",
-                    "label": SHORT_ACTION_MESSAGE_ON_END.format(result_count=len(results.get("data", []))),
-                    "message": ACTION_MESSAGE_ON_END.format(
-                        result_count=len(results.get("data", [])), query=params.query_text
-                    ),
-                    "code": "search.end",
-                    "params": {"count": len(results.get("data", [])), "query": params.query_text},
-                },
-            }
-        )
         writer(
             {
                 "type": "schemes_update",
@@ -237,12 +270,18 @@ def _search_schemes_sync(
         )
     elif postal_code:  # or chat said that the code is in the town they named
         results["town_of_postal_code"] = "Not looked up, because they named a town."
+    if whole_town and town:
+        results["about_these_results"] = (
+            f"The schemes in {town}, then those elsewhere that serve it. Name three that help different people, each by "
+            "its own name, and ask what they need."
+        )
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (
         "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
         "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
         + (
-            f'Those marked "in {town}" come first. If none of them fits, say that you found none there.'
+            f'Those marked "in {town}" come first. If none of them fits, say that you found none there. '
+            "For any other place, say which town it is in, and that it serves theirs if it is marked so."
             if town
             else "People can travel, so name them before you ask for their town."
         )

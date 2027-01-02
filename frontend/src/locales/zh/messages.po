@@ -989,6 +989,16 @@ msgstr "地点"
 msgid "Looking for the right fit for you"
 msgstr "正在为您寻找最合适的方案"
 
+#. Chat status step: the assistant is finding out which town a postal code is in
+#: src/lib/status-step-copy.ts
+msgid "Looking up postal code"
+msgstr "正在查询邮政编码"
+
+#. Chat status step detail; OneMap is the Singapore Land Authority's map service, keep its name
+#: src/lib/status-step-copy.ts
+msgid "Looking up postal code {postalCode} on OneMap, the government’s map service: first its location, then the town it is in"
+msgstr "正在政府地图服务 OneMap 上查询邮政编码 {postalCode}：先找到它的位置，再确定所在的市镇"
+
 #. Footer location text
 #: src/components/layout/footer.tsx
 msgid "Made with care in Singapore"
@@ -1143,6 +1153,16 @@ msgstr "不太适合您？"
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "诺维娜"
+
+#. Chat status step detail; OneMap is a map service, keep its name
+#: src/lib/status-step-copy.ts
+msgid "OneMap did not give a town for {postalCode}."
+msgstr "OneMap 没有提供 {postalCode} 所在的市镇。"
+
+#. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
+#: src/lib/status-step-copy.ts
+msgid "OneMap: {postalCode} is in {town}. Schemes there come first."
+msgstr "OneMap：{postalCode} 位于{town}。该市镇的援助计划会排在前面。"
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -1715,6 +1735,16 @@ msgstr "大巴窑"
 #: src/components/landing/sections/features-section.tsx
 msgid "Tools that do the searching for you"
 msgstr "帮您寻找援助的工具"
+
+#. Chat status step: the town of a postal code was found
+#: src/lib/status-step-copy.ts
+msgid "Town found"
+msgstr "已找到市镇"
+
+#. Chat status step: no town was found for a postal code
+#: src/lib/status-step-copy.ts
+msgid "Town not found"
+msgstr "未找到市镇"
 
 #: src/components/catalog/catalog-detail.tsx
 msgid "Try a different search or category"

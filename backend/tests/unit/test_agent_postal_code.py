@@ -36,6 +36,13 @@ SCHEMES = [
         "phone": ["6111 1111", "6222 2222"],
     },
     {"scheme_id": "web", "scheme": "Kopi Club", "link": "https://kopi.example.org", "planning_area": "BEDOK"},
+    {"scheme_id": "serves", "scheme": "Youth @ Yishun", "planning_area": "YISHUN", "service_area": "Yishun, Sengkang"},
+    {
+        "scheme_id": "money",
+        "scheme": "Bill Fund",
+        "planning_area": "GEYLANG",
+        "what_it_gives": ["Financial assistance (general)"],
+    },
 ]
 
 
@@ -56,7 +63,8 @@ def searched(onemap):
 def _read(result):
     """What chat reads of each scheme apart from its name and summary."""
     return {
-        s["scheme_id"]: {k: v for k, v in s.items() if k == "where" or k.startswith("in ")} for s in result["data"]
+        s["scheme_id"]: {k: v for k, v in s.items() if k == "where" or k.startswith(("in ", "serves "))}
+        for s in result["data"]
     }
 
 
@@ -65,7 +73,12 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
 
     assert town == "SENGKANG"
     assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
-    assert _read(result) == {"many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True}, "web": {}}
+    assert _read(result) == {
+        "many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True},
+        "web": {"in BEDOK": True},
+        "serves": {"in YISHUN": True, "serves SENGKANG": True},
+        "money": {},  # its head office is no reason to go to Geylang
+    }
 
 
 def test_a_town_they_name_comes_before_the_postal_codes(searched, onemap):
@@ -97,13 +110,59 @@ def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
     assert _read(result)["web"] == {"where": ["https://kopi.example.org"], "in BEDOK": True}
 
 
-def test_the_person_sees_that_chat_is_searching_before_the_lookup(searched):
-    steps = []
-    with mock.patch.object(search, "get_stream_writer", return_value=lambda event: steps.append(event["type"])):
-        with mock.patch.object(search, "town_of", side_effect=lambda _code: steps.append("lookup")):
-            searched(postal_code="545078")
+@pytest.mark.parametrize(
+    ("given", "asked"),
+    [
+        ({"town": "BEDOK"}, ["help in Bedok"]),
+        ({"postal_code": "545078"}, ["help in Sengkang"]),
+        ({"postal_code": "999999"}, ["help in Singapore"]),
+    ],
+)
+def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searched, given, asked):
+    with mock.patch.object(search, "PredictParams", wraps=search.PredictParams) as params:
+        town, result = searched(queries=[""], whole_town=True, **given)
 
-    assert steps[:2] == ["action_message", "lookup"]
+    assert params.call_args.kwargs["queries"] == asked
+    assert params.call_args.kwargs["whole_town"] is True
+    assert ("about_these_results" in result) == bool(town)
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        (
+            {"postal_code": "545078"},
+            [
+                ("postal.start", {"postal_code": "545078"}),
+                "lookup",
+                ("postal.end", {"postal_code": "545078", "town": "SENGKANG"}),
+            ],
+        ),
+        (
+            {"postal_code": "999999"},
+            [("postal.start", {"postal_code": "999999"}), "lookup", ("postal.fail", {"postal_code": "999999"})],
+        ),
+        ({"postal_code": "545078", "town": "BEDOK"}, []),
+    ],
+)
+def test_the_person_sees_the_lookup_on_onemap_and_what_it_found(searched, given, expected):
+    steps = []
+
+    def write(event):
+        if event["type"] == "action_message":
+            assert event["data"]["label"] and event["data"]["message"]
+            steps.append((event["data"]["code"], event["data"]["params"]))
+
+    def look_up(code):
+        steps.append("lookup")
+        return TOWNS.get(code)
+
+    with mock.patch.object(search, "get_stream_writer", return_value=write):
+        with mock.patch.object(search, "town_of", side_effect=look_up):
+            searched(**given)
+
+    assert steps[:-2] == expected
+    assert [code for code, _params in steps[-2:]] == ["search.start", "search.end"]
 
 
 @pytest.mark.parametrize(

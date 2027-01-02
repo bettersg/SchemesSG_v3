@@ -11,11 +11,11 @@ from utils.catalog_filtering import _as_list
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
 # How far a town moves a scheme's score, chosen with scripts/run_town_search_eval.py. A bigger boost brings up the wrong
-# kind of help, and a smaller drop leaves more schemes that are too far away in the first five.
+# kind of help, and with a drop of 0.2 the first scheme was still in another town in 9 of 350 searches (#405).
 TOWN_BOOST = 0.1
-OTHER_TOWN_DROP = 0.2
-# Kinds of help that people apply for and don't have to live near, as `what_it_gives` words them.
-APPLIED_FOR = ("financial assistance", "legal aid", "employment assistance")
+OTHER_TOWN_DROP = 0.3
+# Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
+APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
 NO_PLACE = frozenset({"", "none", "no location"})
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
@@ -52,26 +52,33 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
     return results.sort_values("combined_scores", ascending=False)
 
 
-def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gives: Any = None) -> float:
-    """What to add to a scheme's score for someone in `town`.
+def place_for(town: str, scheme: dict[str, Any]) -> str:
+    """Where a scheme is for someone in `town`: "in" it, somewhere else but "serves" it, "elsewhere", or "anywhere".
 
-    Up when either area names the town, down when the scheme is only somewhere else, and nothing when it serves
-    everywhere or says nothing about where it is. Money, legal aid and job help with no service area count as
-    everywhere, because their planning area is only where the head office is. The fields are free text or lists, in any
-    case.
+    A place in another town is elsewhere even when it takes people from all of Singapore, because they would have to
+    travel there (#405). Help they apply for or call is anywhere, because its planning area is only the head office.
+    The fields are free text or lists, in any case.
     """
     located, served = (
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
-        for value in (planning_area, service_area)
+        for value in (scheme.get("planning_area"), scheme.get("service_area"))
     )
-    if any(re.search(rf"\b{re.escape(town)}\b", area, re.IGNORECASE) for area in (*located, *served)):
-        return TOWN_BOOST
-    if any(map(SERVES_EVERYWHERE.search, served)):
-        return 0.0
-    if not served or "no service boundaries" in " ".join(served).lower():
-        if not located or any(item.lower().startswith(APPLIED_FOR) for item in _as_list(what_it_gives)):
-            return 0.0
-    return -OTHER_TOWN_DROP
+    names_town = re.compile(rf"\b{re.escape(town)}\b", re.IGNORECASE).search
+    if any(map(names_town, located)):
+        return "in"
+    if any(map(names_town, served)):
+        return "serves"
+    open_to_all = (
+        not served or any(map(SERVES_EVERYWHERE.search, served)) or "no service boundaries" in " ".join(served).lower()
+    )
+    applied_for = any(item.lower().startswith(APPLIED_FOR) for item in _as_list(scheme.get("what_it_gives")))
+    no_trip = not located or applied_for or takes_calls(scheme)
+    return "anywhere" if open_to_all and no_trip else "elsewhere"
+
+
+def town_adjustment(place: str) -> float:
+    """What to add to a scheme's score, by its `place_for` the person's town."""
+    return {"in": TOWN_BOOST, "serves": TOWN_BOOST, "elsewhere": -OTHER_TOWN_DROP}.get(place, 0.0)
 
 
 def takes_calls(scheme: dict[str, Any]) -> bool:
