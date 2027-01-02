@@ -172,10 +172,10 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     } catch {
       return false;
     }
-    // By identity: a new chat may have replaced the messages while this saved.
+    // A new chat may have replaced the messages while this saved.
     setMessages((prev) =>
-      prev.map((message) =>
-        message === rated && message.type === "bot"
+      prev.map((message, i) =>
+        i === index && message.type === "bot" && message.text === rated?.text
           ? { ...message, rating: rating ?? undefined }
           : message,
       ),

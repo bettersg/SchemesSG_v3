@@ -1140,7 +1140,7 @@ msgstr "உங்களுக்குப் பொருந்தவில்�
 #. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Not saved. Try again."
-msgstr "சேமிக்கவில்லை. மறுபடி முயலவும்."
+msgstr "பதிவாகவில்லை. மறுபடி முயலவும்."
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts

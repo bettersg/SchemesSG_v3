@@ -141,6 +141,7 @@ describe("FeedbackPrompt", () => {
     });
 
     it("keeps plain icons without the question, but still says when saving fails", async () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
       const { finishSaving } = renderRating({ ask: false });
       expect(screen.getByRole("group", { name: "Response actions" })).toBeVisible();
       expect(screen.queryByText("Was this answer helpful?")).toBeNull();
@@ -148,6 +149,8 @@ describe("FeedbackPrompt", () => {
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(false);
       expect(screen.getByText("Not saved. Try again.")).toBeVisible();
+      // The words can land below the visible part of the chat.
+      expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole("group")]);
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(true);

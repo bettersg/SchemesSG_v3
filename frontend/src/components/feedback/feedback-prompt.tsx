@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@heroui/react";
 import {
   Check,
@@ -61,6 +61,12 @@ function RatingActions({
   const isSaving = pending !== undefined;
   const shownRating = isSaving ? pending : rating;
 
+  // The failure words can take a line of their own, below the visible chat.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failed) rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [failed]);
+
   const handleRate = async (thumb: Rating) => {
     // One save at a time, so two can't land in the wrong order.
     if (isSaving) return;
@@ -116,10 +122,11 @@ function RatingActions({
 
   return (
     <div
+      ref={rowRef}
       role="group"
       aria-label={ask ? question : t`Response actions`}
       className={cn(
-        "flex w-fit flex-wrap items-center gap-x-1.5 gap-y-1",
+        "flex w-fit scroll-mb-4 flex-wrap items-center gap-x-1.5 gap-y-1",
         className,
       )}
     >

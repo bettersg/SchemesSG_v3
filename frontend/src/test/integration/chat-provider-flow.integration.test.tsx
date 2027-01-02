@@ -136,6 +136,14 @@ describe("chat provider flow", () => {
       messageIndex: 1,
       rating: "up",
     });
+
+    for (const [rating, pressed] of [["down", "true"], [null, "false"]] as const) {
+      const notHelpful = screen.getAllByRole("button", { name: "Not helpful" })[0];
+      await user.click(notHelpful);
+      await waitFor(() => expect(notHelpful).toHaveAttribute("aria-disabled", "false"));
+      expect(feedbackRequests.at(-1)).toMatchObject({ messageIndex: 1, rating });
+      expect(notHelpful).toHaveAttribute("aria-pressed", pressed);
+    }
   });
 
   it("rolls a failed turn back into the composer for retry", async () => {
@@ -305,6 +313,56 @@ describe("rating an answer that can't be saved (#561)", () => {
     expect(helpful()).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Not saved. Try again.")).toBeNull();
     expect(ratings).toEqual(["up", "up", "up"]);
+  });
+
+  it("keeps the last rating when they change it after leaving the chat tab mid-save", async () => {
+    const finishSaving: (() => void)[] = [];
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          {
+            type: "action_message",
+            data: { phase: "search", label: "Searching", message: "Checking schemes" },
+          },
+          {
+            type: "status",
+            data: { phase: "session_started", sessionID: "session-123" },
+          },
+          { type: "text", data: { text: "Here is help with transport." } },
+        ]),
+      ),
+      http.post(`${TEST_API_URL}/feedback`, async () => {
+        await new Promise<void>((resolve) => finishSaving.push(resolve));
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Help with transport" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Here is help with transport.");
+    // The phone layout's row is the second one. Only its tab can be left.
+    const onPhone = (name: string) => screen.getAllByRole("button", { name })[1];
+
+    await user.click(onPhone("Helpful"));
+    await waitFor(() => expect(finishSaving).toHaveLength(1));
+    await user.click(screen.getByRole("tab", { name: "Schemes" }));
+    await user.click(screen.getByRole("tab", { name: "Chat" }));
+    await user.click(onPhone("Not helpful"));
+    await waitFor(() => expect(finishSaving).toHaveLength(2));
+
+    finishSaving[0]();
+    const onComputer = (name: string) => screen.getAllByRole("button", { name })[0];
+    await waitFor(() => expect(onComputer("Helpful")).toHaveAttribute("aria-pressed", "true"));
+    finishSaving[1]();
+    await waitFor(() => expect(onPhone("Not helpful")).toHaveAttribute("aria-disabled", "false"));
+    expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
+    expect(onPhone("Helpful")).toHaveAttribute("aria-pressed", "false");
   });
 });
 
