@@ -1283,6 +1283,15 @@ def test_source_in_the_middle_of_a_paragraph():
     assert saved["llm_description"] == saved["description"] == text
 
 
+def test_source_keeps_its_name_when_its_address_is_also_a_normal_link():
+    texts = {"eligibility": f'Aged 60 and above [1]({FORM} "Form (2026)")', "how_to_apply": f"Send [the form]({FORM})."}
+    db, notion = setup()
+    flag(db, suggestions=[{"field": field, "new_value": text} for field, text in texts.items()])
+    push(db, notion)
+    saved = approve(db, notion)[1]
+    assert {field: saved[field] for field in texts} == texts
+
+
 def test_live_text_with_sources_is_not_a_change():
     db, notion = setup(eligibility=SOURCED)
     flag(db, suggestions=[{"field": "summary", "new_value": "Up to $400 a month."}])

@@ -345,9 +345,12 @@ def _row_form(field: str, value: Any) -> Any:
 def with_source_names(text: str, known: Sequence[Any]) -> str:
     """The text with its links as the ``known`` texts have them. A row can't hold the name of a source, and Notion
     rewrites some addresses."""
-    links = {
-        link_key(link["url"]): link for each in known for link in MARKDOWN.finditer(_as_text(each)) if link["url"]
-    }
+    links: Dict[str, re.Match] = {}
+    for link in (link for each in known for link in MARKDOWN.finditer(_as_text(each)) if link["url"]):
+        if (
+            link["title"] or link_key(link["url"]) not in links
+        ):  # the same address can also be a normal link, without a name
+            links[link_key(link["url"])] = link
 
     def restore(link: re.Match) -> str:
         old = link["url"] and links.get(link_key(link["url"]))
