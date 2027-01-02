@@ -10,6 +10,11 @@ on:
       - ".github/workflows/deploy_functions_dev.yml"
   workflow_dispatch:
 
+# One at a time. Two at once can leave parts of both versions running together.
+concurrency:
+  group: deploy-functions-dev
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
