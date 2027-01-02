@@ -1,7 +1,7 @@
 """
 Monthly Scheme Content Change Check Batch Job (Cloud Run Job).
 
-Executes inside the scheme-processor container on Cloud Run (triggered monthly on schedule "0 10 1 * *").
+Executes inside the scheme-processor container on Cloud Run (triggered monthly on schedule "0 1 1 * *").
 Checks all schemes in Firestore for content changes and flags out-of-date fields in contentChecks.
 """
 
