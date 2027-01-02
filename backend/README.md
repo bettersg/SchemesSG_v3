@@ -281,7 +281,8 @@ curl -X POST http://localhost:8081/process \
 2. Frontend calls `update_scheme` endpoint
 3. Creates document in `schemeEntries` collection
 4. Firestore trigger (`on_new_scheme_entry`) fires
-5. Trigger calls scheme-processor Cloud Run service
+5. Trigger stops a scheme whose link and name are both listed already, and tells Slack. Otherwise it calls the scheme-processor Cloud Run
+   service. A scheme that only shares its link gets a row that names the listings with that link
 6. scheme-processor:
    - Scrapes URL with crawl4ai/pydoll
    - Researches the scheme with a LangGraph agent: reads more pages, searches the web, looks for duplicates
@@ -437,7 +438,7 @@ gcloud run services add-iam-policy-binding scheme-processor --region asia-southe
 gcloud run jobs add-iam-policy-binding scheme-content-check --region asia-southeast1 --project $P \
   --member serviceAccount:$FIREBASE_SA --role roles/run.invoker
 gcloud scheduler jobs create http scheduled-content-check --location asia-southeast1 --project $P \
-  --schedule "0 10 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
+  --schedule "0 1 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
   --uri "https://asia-southeast1-run.googleapis.com/v2/projects/$P/locations/asia-southeast1/jobs/scheme-content-check:run"
 ```
 

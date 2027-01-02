@@ -52,7 +52,7 @@ def test_process_new_scheme_entry_update_excludes_target_from_dup(mocker, update
 
     mod.process_new_scheme_entry("entry-1", update_data)
 
-    dup_mock.assert_called_once_with("https://example.com/foo", exclude_doc_id="scheme-abc")
+    dup_mock.assert_called_once_with("https://example.com/foo", exclude_doc_id="scheme-abc", name="Example Scheme")
 
 
 def test_process_new_scheme_entry_new_keeps_old_behaviour(mocker):
@@ -68,7 +68,7 @@ def test_process_new_scheme_entry_new_keeps_old_behaviour(mocker):
         },
     )
 
-    dup_mock.assert_called_once_with("https://example.com/new", exclude_doc_id=None)
+    dup_mock.assert_called_once_with("https://example.com/new", exclude_doc_id=None, name="New Scheme")
     body = post_mock.call_args.kwargs["json"]
     assert body["type_of_request"] == "new"
     assert body["target_scheme_id"] is None

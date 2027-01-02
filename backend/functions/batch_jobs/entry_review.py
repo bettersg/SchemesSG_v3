@@ -99,9 +99,11 @@ def entry_notes(
         state = "is paused" if pause.get("confirmed") else "may be paused, but this was not double-checked"
         notes.append(f"This scheme {state}. The provider says: “{pause['notice']}” ({pause['url']}). Keep it: a pause isn't an ending")
     if other := entry.get("shared_link"):
+        names = "; ".join([f"{other['scheme']} ({other['doc_id']})", *(other.get("others") or [])[:9]])
+        same = "reject this" if entry_kind(entry) == NEW else "reject this, and ask to retire one of the two"
         notes.append(
-            f"{other['scheme']} ({other['doc_id']}) has this link too. Different programmes on one page: approve as usual. "
-            "The same programme: reject this, and ask to retire one of the two"
+            f"On schemes.sg with this link too: {names}. Different programmes on one page: approve as usual. "
+            f"The same programme: {same}"
         )
     problem = str(entry.get("pipeline_error") or "").removeprefix("MANUAL_REVIEW_NEEDED: ")
     notes += research.get("to_check") or ([problem] if problem else [])

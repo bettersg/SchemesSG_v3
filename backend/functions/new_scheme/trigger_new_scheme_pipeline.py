@@ -189,10 +189,11 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
 
     # Check for duplicate URL (keep this in Firebase Functions for speed)
     link = data.get("Link", "")
-    duplicate = check_duplicate_scheme(link, exclude_doc_id=target_scheme_id)
+    duplicate = check_duplicate_scheme(link, exclude_doc_id=target_scheme_id, name=data.get("Scheme") or "")
     # An update keeps going: the page has likely changed, so a maintainer still reviews the
     # scraped fields, with a warning on the row that another scheme has this link.
-    if duplicate and type_of_request != "update":
+    # Several programmes can share one page, so a new scheme is stopped only when its name is listed too.
+    if duplicate and type_of_request != "update" and duplicate["same_name"]:
         logger.warning(f"Duplicate URL detected for {doc_id}: {duplicate}")
 
         # Update schemeEntries with duplicate status
@@ -201,7 +202,7 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
         entry_ref.update(
             {
                 "pipeline_status": "duplicate",
-                "pipeline_error": f"This URL already exists: {duplicate['scheme']} ({duplicate['link']})",
+                "pipeline_error": f"This scheme already exists: {duplicate['scheme']} ({duplicate['link']})",
                 "duplicate_scheme_id": duplicate["doc_id"],
                 "duplicate_scheme_name": duplicate["scheme"],
                 "duplicate_normalized_url": duplicate["normalized_url"],
@@ -214,7 +215,7 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
 
     if duplicate:
         get_firestore_client().collection("schemeEntries").document(doc_id).update(
-            {"shared_link": {key: duplicate[key] for key in ("doc_id", "scheme", "link")}}
+            {"shared_link": {key: duplicate[key] for key in ("doc_id", "scheme", "link", "others")}}
         )
 
     # Call scheme-processor Cloud Run service
@@ -390,7 +391,7 @@ def _update_error_status(doc_id: str, error_msg: str) -> None:
 
 def post_duplicate_to_slack(doc_id: str, data: dict, duplicate_info: dict) -> None:
     """
-    Post duplicate domain warning to Slack.
+    Tell Slack that a submission was stopped, because its link and name are listed already.
 
     Args:
         doc_id: Document ID from schemeEntries

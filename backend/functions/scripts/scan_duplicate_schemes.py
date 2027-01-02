@@ -16,9 +16,7 @@ JSON and Markdown reports for human triage.
 import argparse
 import json
 import os
-import re
 import sys
-import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,7 +29,7 @@ from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from new_scheme.url_utils import normalize_url  # noqa: E402
+from new_scheme.url_utils import normalize_name, normalize_url  # noqa: E402
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES  # noqa: E402
 
 
@@ -48,13 +46,6 @@ def parse_args() -> argparse.Namespace:
         help="JSON report path; a Markdown report is written beside it.",
     )
     return parser.parse_args()
-
-
-def normalize_name(name: str) -> str:
-    """Normalize a scheme name conservatively for human-review candidates."""
-    normalized = unicodedata.normalize("NFKC", name or "").casefold()
-    normalized = re.sub(r"[^\w\s]", " ", normalized)
-    return " ".join(normalized.split())
 
 
 def _record(doc_id: str, data: dict[str, Any]) -> dict[str, Any]:
