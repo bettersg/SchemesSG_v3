@@ -21,7 +21,7 @@ NOTION_VERSION = "2026-03-11"
 # Notion allows ~3 requests/second per connection.
 REQUEST_INTERVAL_SEC = 0.34
 # Notion rejects a single rich-text piece longer than this; longer text is split into pieces.
-MAX_TEXT = 2000
+MAX_TEXT = 1000  # the limit is 2000, but Notion counts an emoji as two
 # ...and a rich-text value with more pieces than this.
 MAX_PIECES = 100
 # The Markdown in scheme texts: bold, links, and numbered links to sources, such as [2](https://a.sg "Fact sheet (2022)")

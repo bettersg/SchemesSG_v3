@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from batch_jobs import entry_review
 from batch_jobs import notion_content_review as review
-from batch_jobs.notion_client import NotionClient, decode_row
+from batch_jobs.notion_client import NotionClient, decode_row, rich_text
 
 from tests.fakes import FakeFirestore
 
@@ -425,6 +425,13 @@ def test_long_description_survives_the_round_trip():
     sweep(db, notion)
     saved = db.get_document("schemes", "s1")
     assert saved["llm_description"] == long_text.strip() and saved["description"] == long_text.strip()
+
+
+def test_long_text_with_emoji_fits_notions_limit():
+    """Notion counts an emoji as two characters. Two schemes never reached the board because of that (January 2027)."""
+    text = "🎉" * 2500
+    sent = [piece["text"]["content"] for piece in rich_text(text)]
+    assert "".join(sent) == text and max(len(each.encode("utf-16-le")) // 2 for each in sent) <= 2000
 
 
 #### Hourly sweep
