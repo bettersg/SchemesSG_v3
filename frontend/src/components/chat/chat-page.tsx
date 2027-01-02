@@ -10,7 +10,6 @@ import { Tabs } from "@heroui/react";
 import NewChatModal from "@/components/chat/new-chat-modal";
 import { mapToScheme } from "@/lib/scheme-mappers";
 import { ChatStreamEvent, streamChat } from "@/lib/schemes";
-import { fetchWithAuth } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { Trans, useLingui } from "@lingui/react/macro";
 
@@ -40,6 +39,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
   const {
     messages,
     setMessages,
+    tapThumb,
+    ratingSave,
     sessionId,
     schemes,
     setSchemes,
@@ -147,35 +148,6 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     }
     abortControllerRef.current?.abort();
     rollbackActiveRequest();
-  };
-
-  // Toggle a thumbs rating on a bot message. Clicking the active rating clears
-  // it (undo). State persists in sessionStorage for instant UI; we also POST
-  // the rating to the backend (best-effort) so it's recorded server-side.
-  const handleMsgRate = (index: number, rating: "up" | "down") => {
-    const current = messages[index];
-    const nextRating =
-      current?.type === "bot" && current.rating === rating ? null : rating;
-
-    setMessages((prev) =>
-      prev.map((message, i) => {
-        if (i !== index || message.type !== "bot") return message;
-        return { ...message, rating: nextRating ?? undefined };
-      }),
-    );
-
-    if (!sessionId) return;
-    void fetchWithAuth(`${process.env.NEXT_PUBLIC_API_BASE_URL}/feedback`, {
-      method: "POST",
-      body: JSON.stringify({
-        source: "chat",
-        sessionId,
-        messageIndex: index,
-        rating: nextRating, // null = undo
-      }),
-    }).catch(() => {
-      // Best-effort: the rating already shows locally; ignore network failures.
-    });
   };
 
   const fetchResponse = async (
@@ -403,23 +375,14 @@ export default function ChatPage({ onReset }: ChatPageProps) {
     if (!label || !message) return;
     if (streamingBlocksRef.current.some(Boolean)) return;
 
-    const step: StatusStep = {
-      id: `${requestId}-${Date.now()}-${phase ?? label}`,
-      label,
-      message,
-      phase,
-      code: copy?.code,
-      params: copy?.params,
-    };
-    setStatusSteps((prev) => {
-      if (prev.at(-1)?.label === step.label) {
-        statusStepsRef.current = prev;
-        return prev;
-      }
-      const next = [...prev, step];
-      statusStepsRef.current = next;
-      return next;
-    });
+    const steps = statusStepsRef.current;
+    if (steps.at(-1)?.label === label && steps.at(-1)?.message === message) return;
+    // Numbered and kept here, because several steps can arrive before the next render.
+    statusStepsRef.current = [
+      ...steps,
+      { id: `${requestId}-${steps.length}`, label, message, phase, code: copy?.code, params: copy?.params },
+    ];
+    setStatusSteps(statusStepsRef.current);
   };
 
   const appendStreamingChunk = (chunk: string, blockIndex?: number) => {
@@ -654,7 +617,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
             streamingBlocks={streamingBlocks}
             statusSteps={statusSteps}
             isGenerating={isGenerating}
-            onMsgRate={handleMsgRate}
+            onThumb={tapThumb}
+            ratingSave={ratingSave}
           />
 
           {/* Quick replies */}
@@ -735,7 +699,8 @@ export default function ChatPage({ onReset }: ChatPageProps) {
                 streamingBlocks={streamingBlocks}
                 statusSteps={statusSteps}
                 isGenerating={isGenerating}
-                onMsgRate={handleMsgRate}
+                onThumb={tapThumb}
+                ratingSave={ratingSave}
                 onNoticePress={handleNoticePress}
               />
 

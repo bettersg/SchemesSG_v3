@@ -226,7 +226,7 @@
  * `:lang(zh)` matches the `zh-Hans` that LanguageProvider writes to <html>, and
  * matches by subtag, so future regional variants are covered. The rule tests
  * the element's own language, so content marked `lang="en"` (scheme data such
- * as category pills) keeps its English size. Malay is written in Latin script
+ * as agency names) keeps its English size. Malay is written in Latin script
  * and needs nothing.
  *
  * The arbitrary sizes are listed individually because CSS cannot clamp a
@@ -322,6 +322,32 @@
   opacity: 0.03;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+/* The two lights behind the home page search box. The stops copy the falloff of
+ * a 600px circle under blur(120px). Don't use the filter itself: WebKit draws
+ * it again for every letter typed.
+ */
+.glow-orbs {
+  background-image:
+    radial-gradient(
+      circle at calc(95% - 300px) calc(10% + 300px),
+      rgb(142 197 255 / 0.191),
+      rgb(142 197 255 / 0.183) 90px,
+      rgb(142 197 255 / 0.154) 180px,
+      rgb(142 197 255 / 0.049) 360px,
+      rgb(142 197 255 / 0.016) 450px,
+      rgb(142 197 255 / 0) 570px
+    ),
+    radial-gradient(
+      circle at calc(10% + 300px) calc(90% - 300px),
+      rgb(255 210 48 / 0.096),
+      rgb(255 210 48 / 0.092) 90px,
+      rgb(255 210 48 / 0.077) 180px,
+      rgb(255 210 48 / 0.025) 360px,
+      rgb(255 210 48 / 0.008) 450px,
+      rgb(255 210 48 / 0) 570px
+    );
 }
 
 .no-scrollbar::-webkit-scrollbar {

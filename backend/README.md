@@ -18,7 +18,7 @@ Backend services for the Singapore government schemes discovery platform.
 
 The backend consists of two main components:
 
-1. **Firebase Functions** (Python 3.10) - API endpoints, Slack handlers, Firestore triggers
+1. **Firebase Functions** (Python 3.10) - API endpoints, the Notion review job, Firestore triggers
 2. **scheme-processor** (Cloud Run, Python 3.11) - Heavy processing: web scraping, LLM extraction
 
 ### Tech Stack
@@ -26,7 +26,7 @@ The backend consists of two main components:
 - **Search**: Firestore Vector Search (migrated from ChromaDB)
 - **LLM**: Azure OpenAI for field extraction
 - **Scraping**: crawl4ai (primary) + pydoll (Cloudflare bypass)
-- **Admin Workflow**: Slack approval for new schemes
+- **Admin Workflow**: every change to a scheme is approved on a Notion board; Slack only gets plain alerts
 
 ### New Scheme Submission Flow
 ```
@@ -42,13 +42,16 @@ User submits scheme (/contribute)
   Calls scheme-processor (Cloud Run)
          │
          ▼
-  Scrape → LLM Extract → Post to Slack
+  Scrape → Research agent → Ready for review
          │
          ▼
-  Admin reviews in Slack modal
+  Hourly job adds a row to the Notion board
          │
          ▼
-  Approve → Added to schemes collection
+  Volunteer checks the row, sets Approved
+         │
+         ▼
+  Hourly job saves it to the schemes collection
 ```
 
 ### Monthly Batch Job
@@ -61,9 +64,9 @@ User submits scheme (/contribute)
 
 | Directory | Description |
 |-----------|-------------|
-| `functions/` | Firebase Functions (Python 3.10) - API endpoints, Firestore triggers, Slack handlers |
-| `functions/batch_jobs/` | Scheduled jobs (monthly link check & embedding reindex) |
-| `functions/new_scheme/` | Firestore trigger + Slack approval workflow for new submissions |
+| `functions/` | Firebase Functions (Python 3.10) - API endpoints, Firestore triggers, handlers of older Slack cards |
+| `functions/batch_jobs/` | Scheduled jobs (link check & embedding reindex, Notion review board, review leaderboard) |
+| `functions/new_scheme/` | Firestore trigger for submissions, and what an approval saves |
 | `functions/scripts/` | Setup scripts (populate embeddings, test vector search) |
 | `functions/.env` | Local development (uses local scheme-processor) |
 | `functions/.env.dev` | Dev config for scripts (`schemessg-v3-dev`) |
@@ -78,7 +81,7 @@ User submits scheme (/contribute)
 backend/
 ├── functions/                   # Firebase Functions (Python 3.10)
 │   ├── batch_jobs/              # Scheduled link check and reindex
-│   ├── new_scheme/              # Firestore trigger + Slack approval
+│   ├── new_scheme/              # Firestore trigger + approvals
 │   ├── scripts/                 # Setup scripts (embeddings, testing)
 │   ├── .env                     # Dev credentials (schemessg-v3-dev)
 │   ├── .env.prod                # Prod credentials (schemessg)
@@ -166,8 +169,8 @@ Base URL (local): `http://127.0.0.1:5001/schemessg-v3-dev/asia-southeast1`
 | `/feedback` | POST | Submit user feedback |
 | `/retrieve_search_queries/{session_id}` | GET | Get search history |
 | `/whats_new` | GET | Public: app updates, and schemes added in the last 30 days dated by the reindex that made them searchable |
-| `/slack_trigger_message` | POST | Trigger Slack review message |
-| `/slack_interactive` | POST | Handle Slack buttons/modals |
+| `/slack_trigger_message` | POST | Trigger Slack review message (not used for reviews any more) |
+| `/slack_interactive` | POST | Handle buttons and forms of review cards from before #637 |
 | `/keep_endpoints_warm-0` | GET | Warmup function (scheduled) |
 
 ### Warmup Requests
@@ -196,7 +199,7 @@ Separate service for heavy processing tasks.
    - Used when crawl4ai fails on protected sites
 
 ### Research Agent
-After the crawl, one agent fills in the listing, so the Slack form opens with researched values. It is a single LangGraph
+After the crawl, one agent fills in the listing, so the review row holds researched values. It is a single LangGraph
 loop, built with LangChain's `create_agent` (`app/services/research_agent.py`):
 
 ```
@@ -226,12 +229,12 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Eligibility and how to apply**: every line needs an exact quote from a page it opened, with every number in that quote.
   The page must be about this exact scheme, or be a general page or form that names it. The second reader checks whose rule
   it is and that each step suits the people who can apply. A partly right line gets a corrected wording, which must pass the
-  same check. A line that still fails is removed, and the card says why. Amounts in the description need the same proof.
+  same check. A line that still fails is removed, and the row says why. Amounts in the description need the same proof.
 - **Older sources**: a line needs a date only when no current page or latest edition says it. If something newer
   disagrees, the newer source wins.
 - **Pages that disagree**: the second reader always sees the listing's own page, and writes down what any other page says
   instead. On who a provider takes, its own page beats a general page about the programme, even a ministry's. If a rule stays
-  and another page disagrees, the card says so.
+  and another page disagrees, the row says so.
 - **No exact match**: the listing says who to ask ("Contact ... to ask how to apply."). It never says that a provider
   doesn't publish something. The card gives the reviewer the gap.
 - **Contacts and links**: phones, emails, the postal code and links must be on a page it opened, and links must work. A
@@ -245,8 +248,8 @@ The checks themselves are in `research_checks.py` and `fact_check.py`:
 - **Several ways to apply or kinds of applicant**: each has its own labelled bullet, and how to apply may then have 200 words
   instead of 110. The second reader walks one person of each kind through each way.
 - **Closed rounds**: it asks about closing dates that have passed, and about a page with dates that wasn't opened.
-- **Citations** (`citations.py`): a rule or step quoted from any page but the listing's own gets a small numbered link to its
-  source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
+- **Citations** (`citations.py`): a rule, a step or a sentence of the description quoted from any page but the listing's own, child
+  pages included, gets a small numbered link to its source, such as `[1](https://.../facts.pdf#page=2 "Fact sheet (2022), page 2")`. Code adds them from the checked proof, so
   the model can't invent one. The card lists these sources.
 - **Needs review**: the card says so when there is no planning area, when eligibility or how to apply could not be
   confirmed, when a line about closed applications was removed, when web search didn't work, or when the fallback was used.
@@ -278,17 +281,55 @@ curl -X POST http://localhost:8081/process \
 2. Frontend calls `update_scheme` endpoint
 3. Creates document in `schemeEntries` collection
 4. Firestore trigger (`on_new_scheme_entry`) fires
-5. Trigger calls scheme-processor Cloud Run service
+5. Trigger stops a scheme whose link and name are both listed already, and tells Slack. Otherwise it calls the scheme-processor Cloud Run
+   service. A scheme that only shares its link gets a row that names the listings with that link
 6. scheme-processor:
    - Scrapes URL with crawl4ai/pydoll
    - Researches the scheme with a LangGraph agent: reads more pages, searches the web, looks for duplicates
    - Tags it with the taxonomy, and gets the planning area from OneMap API
    - If the agent returns no draft: one Azure OpenAI extraction call, plus contacts by regex
    - Updates Firestore with results
-   - Posts to Slack for review
-7. Admin reviews in Slack modal (can edit fields)
-8. On approval: scheme added to `schemes` collection
-9. On rejection: entry marked as rejected
+   - Marks the entry `review_status: pending`
+7. Within the hour, the entry gets a row on the Notion review board (below)
+
+An update (`typeOfRequest: update`) takes the same path. A retirement skips the scheme-processor.
+
+## Review board
+
+Every change to a scheme is a row on the "Schemes waiting for review" board in Notion, whatever it came from:
+
+| Type | Comes from | Approved | Rejected |
+|---|---|---|---|
+| Edit | the monthly content check (`contentChecks`), or an update that someone sent in (`schemeEntries`) | saves the fields that changed | the listing stays. For the monthly check, the same change isn't flagged again |
+| New | a new scheme that someone sent in (`schemeEntries`) | adds the scheme | the entry is marked as rejected |
+| Retire | a retirement request (`schemeEntries`) | takes the scheme off the site and out of search | the entry is marked as rejected |
+
+`scheduled_notion_content_review` runs every hour: it adds rows for what waits, then saves rows that are Approved or Rejected and
+removes them. The fields hold the agent's draft, with its sources; a folded table shows the live and the suggested text, and a box what the agent couldn't
+confirm. A row goes back to "👉 Click to decide", with the reason, when saving it could lose something: a centre it can't read, or a field that
+someone else changed since. Column names are a contract with the board: renaming one breaks the sync. Details are in
+`functions/batch_jobs/notion_content_review.py`, and what an approval saves in `functions/new_scheme/approval_handler.py`.
+
+Set by hand on the board, because Notion's API can't make rules:
+
+- The formula field `↗️ Open website` is a link to the address in Link, which is text so that people can edit it.
+- The formula field `🚦 Ready?` says what to do next: what to fix, or to set Status. It repeats the checks that send a row back, so people see them while they type.
+- The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
+  Status back to "👉 Click to decide" when someone approves a row whose `🚦 Ready?` shows ❌. Without them, the job still makes
+  the same checks.
+
+Cards that were posted to Slack before #637 can still be decided there.
+
+### Monthly content check
+A Cloud Run job (`scheme-processor/app/run_content_check.py`, 1st of the month) reads each scheme's page and compares it with the
+one it saved last time, by hash. When the page is different in any way, the research agent drafts the whole listing, and every
+field that differs from the live one goes on the row. Nothing decides first whether the change matters. These never make a row:
+
+- a link that changed since the last check: its page is saved as the new starting point
+- a "page not found" or maintenance page: it counts as a failed check, and is never saved
+- a firewall or robot check: Exa reads the page instead. If it can't, that counts as a failed check too
+- a contact that left the page but isn't on the listing
+- a scheme that the agent gave no draft for: it is checked again at the end of the run, then reported as failed
 
 ## Batch Jobs
 
@@ -387,7 +428,7 @@ gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles
 
 The account also reads `SCHEMES_APP_CONFIG`: it is in that secret's accessors in `bettersg/schemessg-infra`.
 
-The monthly schedule for the content check (10:00 SGT on the 1st), and the Firebase service account's right to call the
+The monthly schedule for the content check (1:00 SGT on the 1st), and the Firebase service account's right to call the
 service and run the job. For production, `FIREBASE_SA=firebase-adminsdk-jt0tt@schemessg.iam.gserviceaccount.com`:
 
 ```sh
@@ -397,9 +438,13 @@ gcloud run services add-iam-policy-binding scheme-processor --region asia-southe
 gcloud run jobs add-iam-policy-binding scheme-content-check --region asia-southeast1 --project $P \
   --member serviceAccount:$FIREBASE_SA --role roles/run.invoker
 gcloud scheduler jobs create http scheduled-content-check --location asia-southeast1 --project $P \
-  --schedule "0 10 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
+  --schedule "0 1 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
   --uri "https://asia-southeast1-run.googleapis.com/v2/projects/$P/locations/asia-southeast1/jobs/scheme-content-check:run"
 ```
+
+Only production reviews content. In development, the monthly schedule and the hourly Notion job are paused, because a run would use up
+the AI model that live chat shares, and the code never touches Notion outside `schemessg`. To pause a schedule again:
+`gcloud scheduler jobs pause scheduled-content-check --location asia-southeast1 --project schemessg-v3-dev`.
 
 ## Firebase Projects
 

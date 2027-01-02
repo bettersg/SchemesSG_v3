@@ -79,8 +79,8 @@ def test_retirement_pipeline_bypasses_scraping_and_duplicate_gate(mocker):
     duplicate_check.assert_not_called()
     processor_post.assert_not_called()
     first_patch = entry_ref.update.call_args_list[0].args[0]
-    assert first_patch["pipeline_status"] == "awaiting_approval"
-    slack.chat_postMessage.assert_called_once()
+    assert (first_patch["pipeline_status"], first_patch["review_status"]) == ("awaiting_approval", "pending")
+    slack.chat_postMessage.assert_not_called()
 
 
 def test_retirement_approval_updates_audit_and_deletes_embedding(mocker):

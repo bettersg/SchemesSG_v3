@@ -6,6 +6,7 @@ equally-close candidates. They do not assert the internal formula.
 """
 
 import pandas as pd
+import pytest
 from search.scorers import compute_vec_scores, rank_results
 
 
@@ -73,3 +74,35 @@ def test_bm25_breaks_ties_using_the_current_retriever_api():
     ranked = rank_results("school education bursary", tied_candidates)
 
     assert ranked["scheme_id"].tolist() == ["education", "healthcare", "housing"]
+
+
+def test_filler_words_and_punctuation_do_not_count_as_a_match():
+    results = pd.DataFrame(
+        [
+            ("filler", "help for a family with a need for the school", 0.5),
+            ("match", "Speech therapy. Early intervention", 0.5),
+            # A word counts for more when few schemes have it, so there have to be some without.
+            *((f"other {n}", "Meals, rent and legal advice", 0.1) for n in range(4)),
+        ],
+        columns=["scheme_id", "search_booster", "vec_similarity_score"],
+    )
+
+    ranked = rank_results("help for a child with a need for speech.", results)
+
+    assert ranked["scheme_id"].tolist()[:2] == ["match", "filler"]
+
+
+def test_a_search_that_shares_no_word_goes_by_similarity_alone():
+    similarity = [0.3, 1.0, 0.6, 0.9, 0.1, 0.7]
+    results = pd.DataFrame(
+        {
+            "scheme_id": [f"s{n}" for n in range(6)],
+            "search_booster": ["Meals, rent and legal advice"] * 6,
+            "vec_similarity_score": similarity,
+        }
+    )
+
+    for query in ("help me", "\u514d\u8d39\u98df\u7269"):
+        ranked = rank_results(query, results)
+
+        assert ranked["combined_scores"].tolist() == pytest.approx(sorted(similarity, reverse=True))

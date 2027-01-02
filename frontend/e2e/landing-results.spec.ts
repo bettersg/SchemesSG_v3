@@ -38,7 +38,7 @@ test("user can search from the landing page and receive streamed results", async
     "rgba(0, 0, 0, 0)",
   );
   await page.evaluate(() => document.fonts.ready);
-  // Type only the part that wraps. WebKit in CI needs about 0.2s for each key on this page.
+  // Type only the part that wraps, so a slow browser in CI has fewer keys to press.
   await searchInput.fill("A 70-year-old man lives alone and needs");
 
   // Sample the rendered composer in the browser while typing, so the check

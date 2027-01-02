@@ -2,7 +2,8 @@
 Firestore Trigger for New Scheme Entries.
 
 Triggers when a new document is created in schemeEntries collection.
-Calls the scheme-processor Cloud Run service for processing.
+Calls the scheme-processor Cloud Run service for processing. Once an entry has ``review_status: pending``, the hourly job in
+batch_jobs/notion_content_review.py gives it a row on the Notion review board. Slack only gets plain alerts.
 """
 
 import json
@@ -24,7 +25,7 @@ from utils.json_utils import safe_json_dumps
 from utils.runtime_secrets import RUNTIME_SECRETS
 from utils.scheme_lifecycle import retirement_validation_error
 
-from new_scheme.new_scheme_blocks import build_new_scheme_duplicate_message, build_scheme_retirement_review_message
+from new_scheme.new_scheme_blocks import build_new_scheme_duplicate_message
 from new_scheme.url_utils import check_duplicate_scheme
 
 
@@ -40,7 +41,7 @@ PROCESSOR_TIMEOUT_SEC = 330
 PROCESSOR_MAX_ATTEMPTS = 3
 PROCESSOR_RETRY_DELAYS_SEC = (15, 45)
 # 503: instance killed (out of memory) or not ready. 429: every instance busy. The processor
-# posts the review card last, so these are retried unless that card already exists. Timeouts
+# puts the entry up for review last, so these are retried unless that was done. Timeouts
 # and 504s are not retried: the processor may still be running and would process twice.
 PROCESSOR_RETRY_STATUSES = {429, 503}
 
@@ -89,7 +90,7 @@ def get_slack_channel() -> str:
 
 
 def process_scheme_retirement_entry(doc_id: str, data: dict) -> None:
-    """Validate a retirement request and send it directly to Slack review."""
+    """Validate a retirement request and put it up for review."""
     db = get_firestore_client()
     entry_ref = db.collection("schemeEntries").document(doc_id)
     target_scheme_id = data.get("targetSchemeId")
@@ -129,28 +130,16 @@ def process_scheme_retirement_entry(doc_id: str, data: dict) -> None:
         entry_ref.update(
             {
                 "pipeline_status": "awaiting_approval",
+                "review_status": "pending",
                 "pipeline_completed_at": datetime.now(timezone.utc).isoformat(),
                 "Scheme": target_data.get("scheme", data.get("Scheme")),
                 "Link": target_data.get("link", data.get("Link")),
             }
         )
-
-        slack_client = get_slack_client()
-        channel = get_slack_channel()
-        message = build_scheme_retirement_review_message(doc_id, data, target_data, merge_target_data)
-        response = slack_client.chat_postMessage(channel=channel, **message)
-        if response.get("ok"):
-            entry_ref.update(
-                {
-                    "slack_channel": channel,
-                    "slack_message_ts": response.get("ts"),
-                    "slack_notified_at": datetime.now(timezone.utc).isoformat(),
-                }
-            )
-        logger.info(f"Posted retirement request to Slack for {doc_id}")
+        logger.info(f"Retirement request {doc_id} is up for review")
     except Exception as e:
         logger.error(f"Failed to process retirement request {doc_id}: {e}")
-        _update_error_status(doc_id, str(e))
+        _fail_entry(doc_id, data, str(e))
 
 
 def process_new_scheme_entry(doc_id: str, data: dict) -> None:
@@ -165,8 +154,7 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
     2. LLM field extraction
     3. Contact extraction (regex)
     4. Planning area lookup
-    5. Firestore update
-    6. Slack posting
+    5. Firestore update, which puts the entry up for review
 
     Args:
         doc_id: Document ID from schemeEntries
@@ -201,10 +189,11 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
 
     # Check for duplicate URL (keep this in Firebase Functions for speed)
     link = data.get("Link", "")
-    duplicate = check_duplicate_scheme(link, exclude_doc_id=target_scheme_id)
+    duplicate = check_duplicate_scheme(link, exclude_doc_id=target_scheme_id, name=data.get("Scheme") or "")
     # An update keeps going: the page has likely changed, so a maintainer still reviews the
-    # scraped fields, with a warning on the card that another scheme has this link.
-    if duplicate and type_of_request != "update":
+    # scraped fields, with a warning on the row that another scheme has this link.
+    # Several programmes can share one page, so a new scheme is stopped only when its name is listed too.
+    if duplicate and type_of_request != "update" and duplicate["same_name"]:
         logger.warning(f"Duplicate URL detected for {doc_id}: {duplicate}")
 
         # Update schemeEntries with duplicate status
@@ -213,7 +202,7 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
         entry_ref.update(
             {
                 "pipeline_status": "duplicate",
-                "pipeline_error": f"This URL already exists: {duplicate['scheme']} ({duplicate['link']})",
+                "pipeline_error": f"This scheme already exists: {duplicate['scheme']} ({duplicate['link']})",
                 "duplicate_scheme_id": duplicate["doc_id"],
                 "duplicate_scheme_name": duplicate["scheme"],
                 "duplicate_normalized_url": duplicate["normalized_url"],
@@ -223,6 +212,11 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
         # Post to Slack with duplicate warning
         post_duplicate_to_slack(doc_id, data, duplicate)
         return
+
+    if duplicate:
+        get_firestore_client().collection("schemeEntries").document(doc_id).update(
+            {"shared_link": {key: duplicate[key] for key in ("doc_id", "scheme", "link", "others")}}
+        )
 
     # Call scheme-processor Cloud Run service
     logger.info(f"Calling scheme-processor for {doc_id} at {PROCESSOR_SERVICE_URL}")
@@ -254,8 +248,6 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
             started,
         )
         if response is None:
-            if duplicate:
-                _warn_shared_link(doc_id, duplicate)
             return
 
         result = response.json()
@@ -264,12 +256,10 @@ def process_new_scheme_entry(doc_id: str, data: dict) -> None:
         if not result.get("success"):
             logger.error(f"Scheme-processor failed for {doc_id}: {result.get('error')}")
             _alert_pipeline_failure(doc_id, data, result.get("error") or "Unknown processor error")
-        elif duplicate:
-            _warn_shared_link(doc_id, duplicate)
 
     except ProcessorStillRunning as e:
         logger.warning(f"Scheme-processor connection for {doc_id} dropped after it started: {e}")
-        _alert_outcome_unknown(doc_id, data, str(e), duplicate)
+        _alert_outcome_unknown(doc_id, data, str(e))
 
     except requests.exceptions.Timeout:
         logger.error(f"Scheme-processor timeout for {doc_id}")
@@ -290,7 +280,7 @@ def _post_to_processor(doc_id: str, payload: dict, headers: dict, started: float
 
     `started` is the function's own start (time.monotonic()), so earlier work counts against the budget.
 
-    Returns None when a retryable error arrives after the review card was posted: the
+    Returns None when a retryable error arrives after the entry was put up for review: the
     processor finished, so the entry must not be retried or marked failed.
 
     Raises ProcessorStillRunning when a connection error arrives after the processor started
@@ -311,8 +301,9 @@ def _post_to_processor(doc_id: str, payload: dict, headers: dict, started: float
             if not (connection_error or status in PROCESSOR_RETRY_STATUSES):
                 raise
             entry = _read_entry(doc_id)
-            if entry.get("slack_message_ts"):
-                logger.warning(f"Scheme-processor error for {doc_id} after its review card was posted: {e}")
+            # slack_message_ts: a processor from before reviews moved to Notion, while both deploy
+            if entry.get("review_status") or entry.get("slack_message_ts"):
+                logger.warning(f"Scheme-processor error for {doc_id} after it was put up for review: {e}")
                 return None
             if connection_error and _started_since(entry, attempt_started):
                 raise ProcessorStillRunning(str(e)) from e
@@ -356,7 +347,7 @@ def _alert_pipeline_failure(doc_id: str, data: dict, error_msg: str) -> None:
                 f":rotating_light: *Scheme submission failed processing.* `{doc_id}`\n"
                 f"*{data.get('Scheme', 'Unknown')}*: {data.get('Link', '')}\n"
                 f"Error: {error_msg}\n"
-                "The entry is marked `failed` and has no review card. Re-drive it once the processor is healthy."
+                "The entry is marked `failed` and won't get a row to review. Re-drive it once the processor is healthy."
             ),
             unfurl_links=False,
         )
@@ -364,13 +355,8 @@ def _alert_pipeline_failure(doc_id: str, data: dict, error_msg: str) -> None:
         logger.error(f"Failed to post pipeline failure alert for {doc_id}: {e}")
 
 
-def _alert_outcome_unknown(doc_id: str, data: dict, error_msg: str, duplicate: dict | None) -> None:
+def _alert_outcome_unknown(doc_id: str, data: dict, error_msg: str) -> None:
     """Tell maintainers the processor may still finish, so they check before re-driving."""
-    shared_link = (
-        f"\n:warning: This link also belongs to *{duplicate['scheme']}* (`{duplicate['doc_id']}`)."
-        if duplicate
-        else ""
-    )
     try:
         get_slack_client().chat_postMessage(
             channel=get_slack_channel(),
@@ -378,36 +364,13 @@ def _alert_outcome_unknown(doc_id: str, data: dict, error_msg: str, duplicate: d
                 f":hourglass: *Lost the connection to the scheme processor after it started.* `{doc_id}`\n"
                 f"*{data.get('Scheme', 'Unknown')}*: {data.get('Link', '')}\n"
                 f"Error: {error_msg}\n"
-                "It was not retried, to avoid processing twice. It may still post a review card. "
-                f"If none appears and the entry stays `processing`, re-drive it.{shared_link}"
+                "It was not retried, to avoid processing twice. It may still get a row on the Notion review board. "
+                "If none appears within the hour and the entry stays `processing`, re-drive it."
             ),
             unfurl_links=False,
         )
     except Exception as e:
         logger.error(f"Failed to post outcome-unknown alert for {doc_id}: {e}")
-
-
-def _warn_shared_link(doc_id: str, duplicate: dict) -> None:
-    """Reply on an update's review card when another scheme uses its link, and say what to do in each case."""
-    try:
-        entry = get_firestore_client().collection("schemeEntries").document(doc_id).get().to_dict() or {}
-        if not (entry.get("slack_channel") and entry.get("slack_message_ts")):
-            return
-        get_slack_client().chat_postMessage(
-            channel=entry["slack_channel"],
-            thread_ts=entry["slack_message_ts"],
-            reply_broadcast=True,
-            text=(
-                f":information_source: *Another scheme uses this link too:* "
-                f"*{duplicate['scheme']}* (`{duplicate['doc_id']}`): {duplicate['link']}\n"
-                "• Different programmes on one page: approve as usual. Both keep the link.\n"
-                f"• Same programme: reject this, then retire `{entry.get('targetSchemeId')}` "
-                f"with Merged into `{duplicate['doc_id']}`."
-            ),
-            unfurl_links=False,
-        )
-    except Exception as e:
-        logger.error(f"Failed to post shared-link warning for {doc_id}: {e}")
 
 
 def _update_error_status(doc_id: str, error_msg: str) -> None:
@@ -428,7 +391,7 @@ def _update_error_status(doc_id: str, error_msg: str) -> None:
 
 def post_duplicate_to_slack(doc_id: str, data: dict, duplicate_info: dict) -> None:
     """
-    Post duplicate domain warning to Slack.
+    Tell Slack that a submission was stopped, because its link and name are listed already.
 
     Args:
         doc_id: Document ID from schemeEntries

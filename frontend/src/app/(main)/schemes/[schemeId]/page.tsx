@@ -15,6 +15,7 @@ import {
   getCatalogCategoryPath,
   getSchemeBreadcrumbListJsonLd,
 } from "@/lib/catalog-seo";
+import { withoutCitations } from "@/lib/citations";
 import { hasIndexableContent } from "@/lib/scheme-indexing";
 import { RetiredSchemeNotice } from "@/components/schemes/retired-scheme-notice";
 
@@ -28,7 +29,7 @@ export async function generateStaticParams() {
 }
 
 const stripMarkdown = (text: string) =>
-  text
+  withoutCitations(text)
     .replace(/[#*_`>\-[\]()]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

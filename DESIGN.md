@@ -98,7 +98,7 @@ components:
   card-scheme-hover:
     backgroundColor: "{colors.schemes-blue-50}"
   chip-category:
-    rounded: "{rounded.full}"
+    rounded: "1rem"
     padding: "0.125rem 0.5rem"
   input-search:
     backgroundColor: "{colors.schemes-surface}"
@@ -204,7 +204,7 @@ A scheme page takes its header color from the agency's logo, so 800 pages built 
 
 **The Script Floor.** Chinese and Tamil text is never smaller than **18px**, whatever the English equivalent is set to. A Han character carries meaning in the strokes *inside* the glyph rather than in its outline, so at the 12px and 14px that read comfortably in Latin the strokes merge into a blur. Tamil letters are wide rather than dense. Both read clearly at 18px in their bundled faces, and one floor keeps the two languages the same size. This applies everywhere: labels, chips, captions, button text, input placeholders, helper text.
 
-The floor is enforced centrally in `globals.css`, scoped to `:lang(zh)` and `:lang(ta)`, which `LanguageProvider` writes to `<html>` as `zh-Hans` and `ta`. Do not re-implement it with conditional classes in components. Scheme data (names, descriptions, category pills) is still English, so mark it `lang="en"`, as `CategoryTag` does: the floor tests each element's own language, so that text keeps its English size and pronunciation. Because CSS cannot clamp a computed font-size, the rule lists the sub-floor sizes explicitly, so **prefer the named type scale over arbitrary `text-[13px]` values**, or the floor silently stops covering your text.
+The floor is enforced centrally in `globals.css`, scoped to `:lang(zh)` and `:lang(ta)`, which `LanguageProvider` writes to `<html>` as `zh-Hans` and `ta`. Do not re-implement it with conditional classes in components. Scheme names and details are still English, so mark them `lang="en"`. The fixed words on schemes (audiences, types of help, card labels) are translated: `termLabel` returns the text, and `lang="en"` when there is no translation. The floor tests each element's own language, so that text keeps its English size and pronunciation. Because CSS cannot clamp a computed font-size, the rule lists the sub-floor sizes explicitly, so **prefer the named type scale over arbitrary `text-[13px]` values**, or the floor silently stops covering your text.
 
 **The Tamil and Chinese Faces.** Lexend, Open Sans and DM Serif Display have no Tamil or Chinese glyphs, so every font in `layout.tsx` falls back first to "Schemes Tamil" (Noto Sans Tamil, declared in `globals.css`) and then to "Schemes Chinese" (Noto Sans SC, Open Sans's humanist companion, in `frontend/public/fonts/noto-sans-sc/noto-sans-sc.css`). Without them each platform picks its own system face (Nirmala UI on Windows sets Tamil wide), and the same label changes width from device to device. Both are self-hosted and split by `unicode-range`, so a page downloads only the slices its characters use. The Chinese stylesheet holds 90 rules, so it stays out of the bundle that every page loads, and the language store links it only once a visitor picks Chinese. "Schemes Chinese" stops at weight 500 and weight synthesis is off for Chinese, so bold Chinese renders as Medium rather than a full bold that fills in the strokes.
 
@@ -249,7 +249,7 @@ Shadows appear only as a response to state. The `SchemeCard` lifts on hover with
 - **State Independence:** Motion may attract attention but cannot be the sole carrier of loading, completion, or notification state.
 
 ### Chips: Category Tags
-- **Style:** Pill (`{rounded.full}`), tight padding (`0.125rem 0.5rem`).
+- **Style:** 16px corners (`rounded-2xl`), so one line looks like a pill, and tight padding (`0.125rem 0.5rem`). A long label wraps inside its card. In Tamil the chip starts under the logo, because long Tamil words don't fit beside it.
 - **Color:** Triplet tokens per category — `bg`, `border`, `text` from the `--schemes-category-{name}-*` family. Resolved via `getSchemeCategoryChipClassName()`.
 - **Typography:** `text-[10px]`, `font-semibold`, no uppercase. Reads as a quiet label, not a shouting badge.
 - **State:** Single-state. Categories don't toggle on the chip itself; selection lives in the filter UI.
@@ -270,7 +270,7 @@ Plain text on white, after Libby's title page. No panels, tabs or section menu.
 - **"Details can change":** one muted 14px italic line on every scheme page, linking to the scheme's own website. It ends "Who can apply", or the next text there is, because that is what people check before they apply. Chinese and Tamil are upright, since they have no italics. A page whose website failed our last check shows that notice instead.
 - **Tamil:** labels sit above their answers below 1024px, because they are long single words.
 - **Sources:** a link whose text is only a number says where a fact comes from. It is a 20px blue circle, level with the text and tied to the word before it, never superscript. It opens a card with one link: the page's title underlined, its site in grey. The card floats beside the number for a mouse, and sits at the bottom of the screen for a finger. Blue because it is a link; the logo's colour marks steps.
-- **Other languages:** one line at the top says the details are in English and links to our chat, with the scheme's name typed in but not sent. The chat answers in the visitor's language.
+- **Other languages:** one line at the top says most of the details are in English and links to our chat, with the scheme's name typed in but not sent. The chat answers in the visitor's language.
 - **Touch:** links and tags are 44px tall unless the device has a mouse and a desktop-width screen.
 - **Beside it (1024px and up; tablets use the phone layout):** the logo tile, then "Visit website" (Solid Amber, the only filled button, naming the site it opens) with an outlined share icon button, then tags. Phones get the button and share in a pinned bottom bar. On desktop a 56px strip with the name and button takes over once the header's own button has scrolled away, so exactly one is always on screen.
 - **Tags:** one grey style (`--schemes-tag-bg`) with a count. Each opens the catalogue filtered to exactly that many schemes. They sit in one place, never inside the facts, so answers read as text. "Similar", and "How to apply" below 1024px, use the logo tint, because they move within the page. "&" and "/" are drawn as Newsreader Italic's, and so are "and" and "or" in audience tags. Screen readers still hear the words.
@@ -314,7 +314,9 @@ The results pane carries per-dimension filter chips (location, agency) that refi
 
 ### Chat Message Action Row
 
-Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px, on 32px (≥mobile-target) hit areas, muted ink with a blue-tint hover. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
+Each completed agent response carries a quiet trailing action row: thumbs up, thumbs down, copy, and an ellipsis (more) menu. Icons are 15px in muted ink with a blue-tint hover, on 44px hit areas, or 32px on a computer with a mouse (`lg:pointer-fine:`). The tint also needs a mouse, because on a phone it would stay after a tap and look like a chosen thumb. The row stays visible on every prior message while a new response streams — it is never hidden during generation. Icon sizing is set explicitly (not via the icon library's size prop alone) so a HeroUI `Button`-wrapped icon does not collapse in Firefox.
+
+The newest response also asks "Was this answer helpful?" in muted `text-xs` before the thumbs. The thumbs keep the same borderless style and icon size as copy and more. "Thank you." or, in `--schemes-status-alert-text`, "Rating not saved. Try again." takes the question's place, so the thumbs stay where they are. The question sits above the buttons when they don't fit on one line. It is never asked in a chat where a response gives 999, 995 or a crisis helpline (SOS, National Mindline, the anti-violence helpline).
 
 ### Signature Component: BulletItem
 A custom list item with a 6px dot in `--schemes-muted`, `gap-2.5` between dot and text, body-size copy. Used in the landing page's scheme preview. It replaces native `<ul>` markers because the library-tag aesthetic prefers a single calm dot to a bullet glyph that varies across browsers and fonts.
@@ -358,6 +360,8 @@ Wayfinding rules) but are the signature of the landing register:
   and `bg-blue-300/20`, `~600px`, `blur-[120px]`, `pointer-events-none`, absolutely
   positioned behind content. They tint the off-white with the brand's own blue and
   amber rather than adding new hues. Used in hero, features, and CTA sections.
+  Behind a text box, draw the glow with the `.glow-orbs` gradient in `globals.css`
+  instead: WebKit draws a blur again for every letter typed, so typing lags.
 - **Grain overlay:** the `.grain-overlay` utility (3% fractal-noise SVG mask) over
   the hero. Adds paper tooth so the large flat off-white doesn't read as sterile.
 - **Dark CTA fold:** the closing CTA section inverts to a dark surface with white
@@ -423,7 +427,7 @@ as debt, not precedent, when extending the brand surface:
 ### Don't:
 - **Don't** use the gov.sg starchy template. No navy-and-white officialese, no dense policy paragraphs, no mandatory-looking forms.
 - **Don't** use the charity sympathy aesthetic. No stock photos of grief, no donation-CTA framing, no pity hierarchy. We are a wayfinding tool, not a fundraiser.
-- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages is the one gradient), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
+- **Don't** reach for SaaS hype: no neon gradients (the pale logo glow on scheme pages and the home page's `.glow-orbs` are the only gradients), glassmorphism, hero-metric templates, or decorative shimmer. A restrained status-text highlight is allowed only while communicating active work.
 - **Don't** ship identical icon-heading-text card grids. The library is not a SaaS pricing page.
 - **Don't** use `border-left` greater than 1px as a colored accent stripe on cards or callouts. Use a full border or a background tint instead.
 - **Don't** apply gradient text via `background-clip: text`. Solid color, weight contrast.

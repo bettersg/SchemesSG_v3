@@ -9,6 +9,11 @@ from scripts.dry_run_content_check import DryRunStore, pick_sample, run
 
 
 LINK = "https://example.org/aid"
+
+
+@pytest.fixture(autouse=True)
+def short_pages(monkeypatch):
+    monkeypatch.setattr("app.content_check.MIN_TEXT_CHARS", 0)  # the pages here are one line long
 READS = {"get_scheme", "get_texts"}
 
 
@@ -82,16 +87,13 @@ def scrape_returning(text):
     return scrape
 
 
-def fake_ai(calls):
-    async def review(scheme, pages):
-        calls.append(pages)
-        return [{"field": "eligibility", "new_value": "Age 65 and above", "quote": "Age 65", "page_url": LINK}]
+def fake_research(calls):
+    async def research(db, scheme_id, scheme, scraped, page_changes, contacts_gone):
+        calls.append(page_changes)
+        new = {"field": "eligibility", "new_value": "Age 65 and above", "quote": None, "page_url": LINK}
+        return {"suggestions": [new], "contacts_gone": contacts_gone, "concerns": [], "notes": ["Check the fee"]}
 
-    return review
-
-
-async def fake_research(db, scheme_id, scheme, scraped, suggestions):
-    return {"suggestions": suggestions, "researched": True, "concerns": [], "notes": ["Check the fee"]}
+    return research
 
 
 def scheme_doc(pages=None):
@@ -114,7 +116,7 @@ def test_unchanged_and_first_check_are_reported_without_writing():
     pages, new = hashed("Age 60 and above. Apply online.")
     db = FakeDb({"same": scheme_doc(pages), "first": scheme_doc()}, {"same": saved_text(new)})
     calls = []
-    results = asyncio.run(run(db, ["same", "first"], scrape_returning("Age 60 and above. Apply online."), fake_ai(calls)))
+    results = asyncio.run(run(db, ["same", "first"], scrape_returning("Age 60 and above. Apply online."), fake_research(calls)))
     assert [r["outcome"] for r in results] == ["unchanged", "baseline"]
     assert calls == []
 
@@ -124,7 +126,7 @@ def test_changed_page_with_saved_text_reaches_the_ai():
     db = FakeDb({"s1": scheme_doc(pages)}, {"s1": saved_text(new)})
     calls = []
     scrape = scrape_returning("Age 65 and above. Apply online.")
-    [r] = asyncio.run(run(db, ["s1"], scrape, fake_ai(calls), fake_research))
+    [r] = asyncio.run(run(db, ["s1"], scrape, fake_research(calls)))
     assert r["outcome"] == "flagged"
     assert len(calls) == 1
     assert r["pages_changed"] == [{"url": LINK, "change": "changed"}]
@@ -135,7 +137,7 @@ def test_changed_page_with_saved_text_reaches_the_ai():
 def test_empty_page_is_scrape_failed_and_the_run_carries_on():
     pages, new = hashed("Age 60 and above.")
     db = FakeDb({"a": scheme_doc(pages), "b": scheme_doc(pages)}, {"a": saved_text(new), "b": saved_text(new)})
-    results = asyncio.run(run(db, ["a", "b"], scrape_returning(""), fake_ai([])))
+    results = asyncio.run(run(db, ["a", "b"], scrape_returning(""), fake_research([])))
     assert [r["outcome"] for r in results] == ["scrape_failed", "scrape_failed"]
     assert all(r["pages_changed"] == [] for r in results)
 

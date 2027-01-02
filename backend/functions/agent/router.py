@@ -16,7 +16,7 @@ from utils.logging_setup import setup_logging
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
 from .followup import FollowupSubgraph, latest_user_message, written_language
-from .prompts.router import REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
+from .prompts.router import FOLLOW_UP_REMINDER, REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
     fetch_webpage_tool,
@@ -69,6 +69,15 @@ def _crisis_skill_loaded_this_turn(messages: list) -> bool:
     return False
 
 
+def _chooses_after_a_search(messages: list) -> bool:
+    """Whether the next step picks a tool for a message sent after a search. Loading the crisis guide doesn't end that."""
+    latest = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=0)
+    used = {message.name for message in messages[latest:] if message.type == "tool"}
+    return any(message.name == "search_schemes" for message in messages[:latest]) and (
+        not used or (used == {"load_skills"} and _crisis_skill_loaded_this_turn(messages))
+    )
+
+
 class RouterAgentState(TypedDict):
     messages: Annotated[list[AIMessage | HumanMessage | SystemMessage], add_messages]
 
@@ -118,6 +127,9 @@ class RouterAgentGraph:
                 stage = "answer_model_call"
                 break
         prompt = [SystemMessage(ROUTER_AGENT_SYSTEM_TEMPLATE)] + all_messages
+        if _chooses_after_a_search(all_messages):
+            # Late in a chat the instructions above lost to the history: narrowing ran a new search (#558).
+            prompt.append(SystemMessage(FOLLOW_UP_REMINDER))
         language = written_language(latest_user_message(state))
         if language:
             # Last in the prompt so it outweighs the history and tool results,

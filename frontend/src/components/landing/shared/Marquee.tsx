@@ -80,8 +80,10 @@ export function Marquee<T>({
       }}
     >
       <div className={cn("flex items-center h-full")} ref={container}>
+        {/* Keep will-change: without its own layer, WebKit redraws the column
+            on every frame, and typing in the search box beside it lags. */}
         <motion.div
-          className={cn("flex flex-col", innerClassName)}
+          className={cn("flex flex-col will-change-transform", innerClassName)}
           animate={{
             y: direction === "up" ? [0, -totalHeight] : [-totalHeight, 0],
           }}

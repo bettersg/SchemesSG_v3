@@ -11,6 +11,8 @@ class PredictParams(BaseModel):
     exclude_scheme_id: Optional[str] = None  # the scheme the user is asking for alternatives to
     requested_target: Optional[int] = None  # count the user asked for, e.g. "20 healthcare schemes"
     town: Optional[str] = None  # planning area to put first, e.g. "SENGKANG"
+    by_phone: bool = False  # the user wants to call someone, so put phone lines first
+    whole_town: bool = False  # the user named the town and no need, so list only what is there
 
     @property
     def query_text(self) -> str:

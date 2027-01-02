@@ -1,7 +1,7 @@
 """
 Monthly Scheme Content Change Check Batch Job (Cloud Run Job).
 
-Executes inside the scheme-processor container on Cloud Run (triggered monthly on schedule "0 10 1 * *").
+Executes inside the scheme-processor container on Cloud Run (triggered monthly on schedule "0 1 1 * *").
 Checks all schemes in Firestore for content changes and flags out-of-date fields in contentChecks.
 """
 
@@ -44,6 +44,8 @@ def check_single_scheme_in_job(
     )
 
 
+RETRY_OUTCOMES = ("not_researched", "error")
+FAILED_OUTCOMES = ("scrape_failed", *RETRY_OUTCOMES)
 MAX_ITEMS_PER_BLOCK = 10
 SLACK_MAX_BLOCKS = 50
 
@@ -151,8 +153,6 @@ def build_content_check_summary_message(
     flagged_count = outcomes.get("flagged", 0)
     baseline_count = outcomes.get("baseline", 0)
     skipped_count = outcomes.get("skipped", 0)
-    scrape_failed_count = outcomes.get("scrape_failed", 0)
-    error_count = outcomes.get("error", 0)
     duration = results_summary.get("duration_seconds", 0)
 
     # Format duration nicely
@@ -169,9 +169,9 @@ def build_content_check_summary_message(
         f":new: Baseline snapshots: *{baseline_count}*\n"
         f":fast_forward: Skipped: *{skipped_count}*\n"
     )
-    total_failures = scrape_failed_count + error_count
+    total_failures = sum(outcomes.get(outcome, 0) for outcome in FAILED_OUTCOMES)
     if total_failures > 0:
-        summary_text += f":x: Failures / Scrape errors: *{total_failures}*\n"
+        summary_text += f":x: Could not be checked: *{total_failures}*\n"
     summary_text += f":stopwatch: Duration: *{duration_str}*"
 
     blocks = [
@@ -192,7 +192,7 @@ def build_content_check_summary_message(
         blocks.append(
             {
                 "type": "context",
-                "elements": [{"type": "mrkdwn", "text": ":eyes: Pending review rows created in `contentChecks`"}],
+                "elements": [{"type": "mrkdwn", "text": ":eyes: Within the hour, each has a row to review on the *Schemes waiting for review* board in Notion"}],
             }
         )
 
@@ -234,6 +234,23 @@ def build_content_check_error_message(error: str) -> dict:
             {"type": "section", "text": {"type": "mrkdwn", "text": f":x: *Error:* {error}"}},
         ],
     }
+
+
+def _check_all(
+    scheme_ids: List[str], store: ContentStore, now: datetime, concurrency: int
+) -> Dict[str, Dict[str, Any]]:
+    """Check each scheme once. Returns {scheme ID: result}."""
+    results: Dict[str, Dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(concurrency, len(scheme_ids)))) as executor:
+        futures = {executor.submit(check_single_scheme_in_job, doc_id, store, now): doc_id for doc_id in scheme_ids}
+        for future in as_completed(futures):
+            doc_id = futures[future]
+            try:
+                results[doc_id] = future.result()
+            except Exception as e:
+                logger.error(f"Error checking scheme {doc_id}: {e}")
+                results[doc_id] = {"outcome": "error", "detail": str(e)}
+    return results
 
 
 def run_job_core(
@@ -281,12 +298,12 @@ def run_job_core(
             "flagged": 0,
             "skipped": 0,
             "scrape_failed": 0,
+            "not_researched": 0,
             "not_found": 0,
             "error": 0,
         }
         flagged_schemes: List[Dict[str, Any]] = []
         failed_schemes: List[Dict[str, Any]] = []
-        results: List[Dict[str, Any]] = []
 
         if total_count == 0:
             duration_seconds = round(time.time() - start_time, 2)
@@ -299,42 +316,21 @@ def run_job_core(
                 "duration_seconds": duration_seconds,
             }
 
-        max_workers = max(1, min(concurrency, total_count))
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            futures = {
-                executor.submit(check_single_scheme_in_job, doc_id, store, now): doc_id
-                for doc_id in scheme_ids
-            }
-            for future in as_completed(futures):
-                doc_id = futures[future]
-                try:
-                    res = future.result()
-                    results.append(res)
-                    outcome = res.get("outcome", "error")
-                    outcomes[outcome] = outcomes.get(outcome, 0) + 1
-                    scheme_name = res.get("scheme_name") or doc_id
-                    if outcome == "flagged":
-                        flagged_schemes.append(
-                            {
-                                "doc_id": doc_id,
-                                "scheme_name": scheme_name,
-                                "check_id": res.get("check_id"),
-                                "detail": res.get("detail"),
-                            }
-                        )
-                    elif outcome in ("scrape_failed", "error"):
-                        failed_schemes.append(
-                            {
-                                "doc_id": doc_id,
-                                "scheme_name": scheme_name,
-                                "outcome": outcome,
-                                "detail": res.get("detail"),
-                            }
-                        )
-                except Exception as e:
-                    logger.error(f"Error checking scheme {doc_id}: {e}")
-                    outcomes["error"] = outcomes.get("error", 0) + 1
-                    failed_schemes.append({"doc_id": doc_id, "scheme_name": doc_id, "outcome": "error", "detail": str(e)})
+        results = _check_all(scheme_ids, store, now, concurrency)
+        # Mostly rate limits of the shared model, which last minutes, while a run takes hours (#637)
+        again = [doc_id for doc_id, res in results.items() if res.get("outcome") in RETRY_OUTCOMES]
+        if again:
+            logger.info(f"Checking {len(again)} scheme(s) again")
+            results |= _check_all(again, store, now, 1)
+
+        for doc_id, res in results.items():
+            outcome = res.get("outcome", "error")
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+            item = {"doc_id": doc_id, "scheme_name": res.get("scheme_name") or doc_id, "detail": res.get("detail")}
+            if outcome == "flagged":
+                flagged_schemes.append({**item, "check_id": res.get("check_id")})
+            elif outcome in FAILED_OUTCOMES:
+                failed_schemes.append({**item, "outcome": outcome})
 
         duration_seconds = round(time.time() - start_time, 2)
         logger.info(f"Content check complete in {duration_seconds}s. Total: {total_count}. Outcomes: {outcomes}")

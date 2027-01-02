@@ -36,6 +36,7 @@ import {
   getSchemeCategory,
   resolveSchemeCategory,
 } from "@/lib/design-system/categories";
+import { termLabel } from "@/lib/design-system/term-labels";
 import { CATEGORY_LABELS } from "@/lib/design-system/category-labels";
 import { closingGlow, headerGlow, logoTint } from "@/lib/design-system/logo-tint";
 import { timeout as motionTimeout } from "@/lib/design-system/motion";
@@ -59,7 +60,7 @@ const shell = "mx-auto w-full max-w-[68rem] px-5 sm:px-8";
 const columns =
   "lg:grid lg:grid-cols-[minmax(0,40rem)_17rem] lg:justify-between lg:gap-x-12";
 const rule = "border-t border-(--schemes-ink)/15";
-/** For English scheme data: its own size, so the larger Chinese and Tamil minimum around it does not apply. */
+/** For scheme data: its own size, so English does not get the larger Chinese and Tamil minimum around it. */
 const englishText = "text-base leading-relaxed";
 /** The summary and details open the page, a step larger than the facts under them. */
 const leadText = "text-[1.0625rem] leading-relaxed text-(--schemes-ink) md:text-lg md:leading-relaxed";
@@ -133,8 +134,8 @@ function TextLink({ href = "", title, children }: { href?: string; title?: strin
 function SchemeText({ text, className = englishText }: { text: string; className?: string }) {
   return (
     <div lang="en" className={cn(styles.prose, "max-w-[68ch] wrap-anywhere", className)}>
-      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} rehypePlugins={[keepCitationsTogether]}>
-        {linkContacts(normalizeBulletMarkdown(text))}
+      <Markdown components={{ a: TextLink }} urlTransform={keepPhoneLinks} remarkPlugins={[linkContacts]} rehypePlugins={[keepCitationsTogether]}>
+        {normalizeBulletMarkdown(text)}
       </Markdown>
     </div>
   );
@@ -319,17 +320,20 @@ function DetailsCanChange({ link }: { link: string }) {
 const PROPER_NOUN = /^(?:[A-Z]{2}|Chinese|Eurasian|Indian|Malay|Sikh)/;
 
 function TagSentence({ tags }: { tags: string[] }) {
-  return (
-    <span lang="en" className={englishText}>
-      {tags
-        .map((tag, index) =>
-          index === 0 || PROPER_NOUN.test(tag)
-            ? tag
-            : tag.charAt(0).toLowerCase() + tag.slice(1),
-        )
-        .join(", ")}
-    </span>
-  );
+  const { i18n } = useLingui();
+  return tags.map((tag, index) => {
+    const { text, lang } = termLabel(i18n, tag);
+    return (
+      <Fragment key={tag}>
+        {index > 0 && ", "}
+        <span lang={lang} className={englishText}>
+          {index === 0 || PROPER_NOUN.test(text)
+            ? text
+            : text.charAt(0).toLowerCase() + text.slice(1)}
+        </span>
+      </Fragment>
+    );
+  });
 }
 
 function ContactLink({
@@ -815,7 +819,7 @@ export default function SchemeDetail({ scheme, look, similar, tags }: SchemeDeta
           {i18n.locale !== "en" && (
             <p className="mb-4 text-sm text-(--schemes-muted)">
               <Trans comment="Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language">
-                These details are in English. You can{" "}
+                Most of these details are in English. You can{" "}
                 <Link href={`/#${new URLSearchParams({ search: scheme.schemeName })}`} target="_blank" rel="noopener noreferrer" className={cn("font-semibold text-(--schemes-blue-600) underline underline-offset-4", focusRing)}>
                   ask our chat
                 </Link>{" "}

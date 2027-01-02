@@ -34,11 +34,8 @@ export default function ChatLanding({ onSubmitSuccess }: ChatLandingProps) {
             initial scrollport height on compact mobile screens. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        >
-          <div className="absolute bottom-[10%] left-[10%] h-[600px] w-[600px] rounded-full bg-amber-300/10 blur-[120px]" />
-          <div className="absolute top-[10%] right-[5%] h-[600px] w-[600px] rounded-full bg-blue-300/20 blur-[120px]" />
-        </div>
+          className="glow-orbs pointer-events-none absolute inset-0"
+        />
         <div className="my-auto flex w-full justify-center py-8">
           <ChatLandingInput
             query={draftMessage}

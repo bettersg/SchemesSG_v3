@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from app.clients import onemap
 from app.clients.onemap import PLANNING_AREAS
-from app.clients.slack_blocks import build_scheme_review_message
 from app.services import (
     citations,
     fact_check,
@@ -159,9 +158,12 @@ def test_the_card_asks_for_a_review_when_most_steps_were_removed():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**{**GOOD, "how_to_apply": "Step a here.\n\n1. Step b here.\n2. Lost a label?"}))
     run.unproven = {"Step a here.": "x", "Step b here.": "x"}
 
-    assert any("half or more of how to apply was removed" in item for item in research_result.result(run)["research"]["to_check"])
+    research = research_result.result(run)["research"]
+    assert any("half or more of how to apply was removed" in item for item in research["to_check"])
+    assert research["mostly_removed"] == ["how_to_apply"]  # so that an update keeps the live steps
     run.unproven = {"Step a here.": "x"}
-    assert not any("was removed" in item for item in research_result.result(run)["research"]["to_check"])
+    research = research_result.result(run)["research"]
+    assert not any("was removed" in item for item in research["to_check"]) and research["mostly_removed"] == []
 
 
 def test_an_address_with_a_stray_bracket_can_be_linked():
@@ -1245,8 +1247,7 @@ def test_live_centres_that_the_draft_leaves_out_are_asked_about_and_kept(monkeyp
     address, phone, _, area = contact(result)
     assert address == LIVE_LIST["address"] and phone == ["6294 2350", "6333 3333"] and area == ["ROCHOR", "BEDOK"]
     assert "remove any that closed: 3 Bedok Road" in str(result["research"]["to_check"])
-    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, **result}), ensure_ascii=False)
-    assert "*2 centres:*" in card and "• 3 Bedok Road, Singapore 460003 | 6333 3333 | BEDOK" in card
+    assert "remove any that closed: 3 Bedok Road" in str(result["research"]["unsettled"])  # so the monthly check makes a row
 
 
 def test_a_paused_scheme_with_several_centres_keeps_them_and_its_date(monkeypatch):
@@ -1353,31 +1354,6 @@ def test_planning_area_search_is_signed_in_and_uses_the_postal_code(monkeypatch)
     search = get.call_args_list[0].kwargs
     assert search["params"]["searchVal"] == "209408"
     assert search["headers"] == {"Authorization": "token"}
-
-
-def test_the_card_shows_the_concern_and_what_was_submitted():
-    data = {
-        "scheme_name": "Careers & Skills Advisory",
-        "scheme_url": "https://www.swda.gov.sg/advisory",
-        "scraped_text": "raw page text",
-        "processing_status": "completed",
-        "research": {
-            "concern": "duplicate",
-            "duplicate_of": "abc123",
-            "duplicate_name": "Connect by SWDA",
-            "notes": "WSG joined SWDA.",
-            "field_sources": {"eligibility": "https://www.swda.gov.sg/who", "how_to_apply": None},
-            "submitted_name": "Career Matching Services",
-            "submitted_link": "https://www.wsg.gov.sg/career",
-        },
-    }
-
-    card = json.dumps(build_scheme_review_message("doc", data))
-
-    for text in ("Looks like a duplicate", "Connect by SWDA", "abc123", "WSG joined SWDA.", "Career Matching Services", "wsg.gov.sg", "<https://www.swda.gov.sg/who|who can apply>"):
-        assert text in card
-    assert "raw page text" not in card  # the notes replace the raw preview
-    assert "raw page text" in json.dumps(build_scheme_review_message("doc", {**data, "research": None}))
 
 
 # --- The skill and the hooks
@@ -1714,32 +1690,21 @@ def test_a_notice_is_asked_about_once_and_the_reviewer_sees_it_if_the_draft_says
     assert not {"running", "how_to_apply", "dates", "form link"} & research_checks.reminders(run).keys()
 
 
-def test_a_paused_scheme_has_a_warning_at_the_top_of_the_card():
+def test_a_pause_says_whether_it_was_double_checked():
     run = run_with_page(name="Befriending", draft=SchemeDraft(**PAUSED))
     run.pages[LINK] = PAUSED_PAGE
     unchecked = research_result.result(run)["research"]  # the second reader failed
-    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": unchecked})
-    assert "*This scheme may be paused. This was not double-checked.*" in card["blocks"][1]["text"]["text"]
+    assert unchecked["paused"]["confirmed"] is False
 
     run.pause_agrees = True
     result = research_result.result(run)
 
     assert result["research"]["paused"] == {"notice": "Befriending (Temporarily suspended)", "url": LINK, "confirmed": True}
-    card = build_scheme_review_message("doc", {"scheme_name": "Befriending", "scheme_url": LINK, "research": result["research"]})
-    assert "*This scheme is paused.*" in card["blocks"][1]["text"]["text"] and LINK in card["blocks"][1]["text"]["text"]
-    assert card["text"].startswith("PAUSED: ")
 
     # The second reader says that the notice is about another service: no warning, but the reviewer is told
     run.pause_agrees = False
     rejected = research_result.result(run)["research"]
     assert rejected["paused"] is None and "the second check says otherwise" in str(rejected["to_check"])
-
-    odd = {"paused": {"notice": "<b> on hiatus & more |", "url": "https://a.sg/?a=1&b=2"}}
-    text = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": odd})["blocks"][1]["text"]["text"]
-    assert "<https://a.sg/?a=1&amp;b=2|The provider says>" in text and "<b>" not in text
-
-    running = build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"paused": None}})
-    assert "paused" not in json.dumps(running).lower()
 
 
 def test_the_kind_of_pause_is_compared_not_what_it_is_about():
@@ -1906,11 +1871,200 @@ def test_a_rule_from_another_page_is_cited_at_the_end_of_its_line_and_the_own_pa
     ]
 
 
+def test_a_step_is_cited_when_its_proof_has_the_step_number_too():
+    run = cited_run()
+    run.draft.evidence[1].line = "2. Bring your identity card."
+    assert "identity card. [1](" in research_result.result(run)["llm_fields"]["how_to_apply"]
+
+
 def test_a_rule_quoted_from_another_page_is_cited_even_when_the_own_page_has_the_same_words():
     run = cited_run()
     run.pages[LINK] += " Day care: Members must be 60 years old and above."
 
     assert "[1](" in research_result.result(run)["llm_fields"]["eligibility"]
+
+
+GUIDE = "https://www.example-charity.sg/befriending/visits"  # a child page of the listing's own link
+VISITS = "Befriending visits. Volunteers visit every Saturday. Each visit lasts one hour. Over 200 seniors have joined since 2019."
+DESCRIBED = (
+    "Befriending pairs a senior with a volunteer. Volunteers visit every Saturday. Each visit lasts one hour. It helps people feel "
+    "less alone.\n\n- Bring your identity card.\n\nOver 200 seniors have joined since 2019."
+)
+
+
+def described_run(description=DESCRIBED, lines=("Volunteers visit every Saturday.", "Each visit lasts one hour.", "Over 200 seniors have joined since 2019.")):
+    run = cited_run(description=description)
+    run.pages[GUIDE] = VISITS
+    run.draft.evidence += [Evidence(line=line, quote=line, url=GUIDE, scope="scheme", source_name="Visits") for line in lines]
+    return run
+
+
+def test_a_fact_in_the_description_is_cited_after_its_sentence_also_from_a_child_page():
+    values = research_result.result(described_run())
+    fields, guide = values["llm_fields"], f'[1]({GUIDE} "Visits")'
+
+    first, bullet, last = fields["llm_description"].split("\n\n")
+    # Two sentences in a row from one page have one number. What the listing's own page says has none.
+    assert first == (
+        f"Befriending pairs a senior with a volunteer. Volunteers visit every Saturday. Each visit lasts one hour. {guide} "
+        "It helps people feel less alone."
+    )
+    assert bullet == f'- Bring your identity card. [2]({FACTS}#page=2 "Fact sheet for partners (2022), page 2")'
+    assert last == f"Over 200 seniors have joined since 2019. {guide}"
+    # The numbers go on in the order of the scheme page
+    assert "[2](" in fields["eligibility"] and "[1](" not in fields["eligibility"] + fields["how_to_apply"]
+    assert numbering_problems(fields["llm_description"], fields["eligibility"], fields["how_to_apply"]) == []
+    assert "](" not in fields["summary"]
+
+
+def test_a_sentence_of_the_description_without_its_own_proof_gets_no_number():
+    values = research_result.result(described_run(lines=["Volunteers come every Saturday and stay for one hour."]))
+    assert GUIDE not in values["llm_fields"]["llm_description"]
+
+
+def test_a_full_stop_in_a_name_does_not_end_the_sentence():
+    line = "Started by the Brothers of St. Gabriel in 1948."
+    run = described_run(f"{line} It helps seniors.", lines=[])
+    run.pages[GUIDE] = f"Befriending. {line}"
+    run.draft.evidence += [Evidence(line=line, quote=line, url=GUIDE, scope="organisation", source_name="History")]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert text == f'{line} [1]({GUIDE} "History") It helps seniors.'
+
+
+def test_a_sentence_from_many_pages_is_asked_about_and_never_loses_a_source():
+    line = "It has homes, visits, calls and trips."
+    run = described_run(f"{line} It helps seniors.", lines=[])
+    for word in ("homes", "visits", "calls", "trips"):
+        run.pages[f"{GUIDE}/{word}"] = f"Befriending. We have {word} for seniors."
+        run.draft.evidence += [Evidence(line=line, quote=f"We have {word} for seniors", url=f"{GUIDE}/{word}", scope="scheme", source_name=word)]
+    assert "(4 pages)" in research_checks.reminders(run)["description sources"]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert [word in text for word in ("/homes ", "/visits ", "/calls ", "/trips ")] == [True] * 4
+
+
+def test_a_named_link_to_the_source_becomes_a_number_in_the_description():
+    line, form = "[Visits](" + GUIDE + "), every Saturday for one hour.", "https://charity.sg/rochor"
+    run = described_run(f"It helps seniors.\n\n- {line}\n- Fill in the [form]({form}).", lines=[])
+    run.draft.evidence += [Evidence(line="Visits, every Saturday for one hour.", quote="Volunteers visit every Saturday", url=GUIDE, scope="scheme", source_name="Visits")]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert f'- Visits, every Saturday for one hour. [1]({GUIDE} "Visits")' in text and f"[form]({form})" in text
+
+
+@pytest.mark.parametrize(
+    "description, failed, left",
+    [
+        ("- Day care\n- Day care for people with dementia", "Day care", "- Day care for people with dementia"),
+        ("It helps. Grants go up to $900. These cover rides at $2.50 a trip. Call them.", "Grants go up to $900.", "It helps. Call them."),
+        ("Rides cost $9. These are on the [visits page](https://charity.sg/rochor). Call them.", "Rides cost $9.", "Call them."),
+        ("It gave $2 million. Those aged 65 and above eat free.", "It gave $2 million.", "Those aged 65 and above eat free."),
+        ("It helps.\n\n- A ride costs $5. Volunteers go along.\n- Visits", "A ride costs $5.", "It helps.\n\n- Volunteers go along.\n- Visits"),
+        ("It helps.\n\n1. Meals for $5", "Meals for $5", "It helps."),
+    ],
+)
+def test_only_whole_sentences_that_failed_are_taken_out(description, failed, left):
+    run = described_run(description, lines=[])
+    if "$" not in failed:  # a sentence without an amount is checked when its proof is from another page
+        run.draft.evidence.append(Evidence(line=failed, quote=failed, url=GUIDE, scope="scheme", source_name="Visits"))
+    run.unproven = {failed: "not on the page"}
+    found = research_result.result(run)
+    assert found["llm_fields"]["llm_description"] == left
+    gone = {part for part in fact_check.sentences(description) if part not in fact_check.sentences(left)}
+    assert all(f'Removed "{part}"' in found["research"]["notes"] for part in gone)
+
+
+def test_opening_hours_are_one_sentence():
+    assert fact_check.sentences("Open until 5 p.m. Monday to Friday. It closes at 5 p.m. Call them.") == [
+        "Open until 5 p.m. Monday to Friday.", "It closes at 5 p.m.", "Call them."
+    ]  # fmt: skip
+
+
+def test_what_the_draft_cannot_settle_is_kept_apart_for_a_person():
+    """The monthly check makes a row for these, also when the draft changes nothing. Otherwise they are never seen again."""
+    run = run_with_page(draft=SchemeDraft(**GOOD))
+    assert research_result.result(run)["research"]["unsettled"] == []
+
+    run.live = {"eligibility": "- Lives alone"}
+    run.unproven = {"Singapore citizens only": "no quote", "Lives alone": "no quote"}
+    run.left_out = ["Only citizens can apply"]
+    run.disagree = {fact_check.line_key(fact_check.claims(GOOD["eligibility"])[0]): "one page says 65"}
+    new, other, left_out = research_result.result(run)["research"]["unsettled"]
+    assert "Singapore citizens only" in new and "65" in other and "Only citizens can apply" in left_out
+
+
+def test_a_later_try_that_drops_live_rules_is_noted():
+    run = run_with_page(draft=SchemeDraft(**GOOD))
+    run.rejections, run.live = 1, {"eligibility": "- Referred by a social worker at a hospital\n- Lives alone with no caregiver"}
+    assert any("leaves out 2 of the lines" in note and "social worker" in note for note in research_result.result(run)["research"]["to_check"])
+
+
+def test_proof_that_matches_no_line_is_asked_about():
+    run = described_run("Volunteers visit every Saturday. Each visit lasts one hour.", lines=["Volunteers visit every Saturday. Each visit lasts one hour."])
+    assert "Each visit lasts one hour" in research_checks.reminders(run)["unused proof"]
+    assert "unused proof" not in research_checks.reminders(described_run())
+
+
+def test_an_update_is_asked_once_about_live_rules_that_it_drops():
+    run = described_run()
+    run.live = {"eligibility": f'- Aged 60 or above [1]({GUIDE} "x")\n- Referred by a social worker at a hospital\n- Lives alone with no caregiver'}
+    advice = research_checks.reminders(run)["live rules"]
+    assert "Referred by a social worker" in advice and "no caregiver" in advice and "Aged 60" not in advice
+    run.rejections = 1
+    assert "live rules" not in research_checks.reminders(run)
+    run.rejections, run.live = 0, {}
+    assert "live rules" not in research_checks.reminders(run)
+
+
+@pytest.mark.parametrize(
+    "draft, live, kept",
+    [
+        ("For youth. Contact Boys' Town to check if you can join.", "- Boys aged 10 to 21\n- Referred by MSF\n- Lives here", False),
+        ("- Boys aged 10 to 21\n- Referred by MSF\n\nContact Boys' Town to check if you can join.", "- Boys aged 10", True),
+        ("- Boys aged 12 to 21", "- Boys aged 10 to 21\n- Referred by MSF", True),  # a real change, and the reviewer sees both
+        ("Contact Boys' Town to check if you can join.", "Anyone", False),
+        ("Contact Boys' Town to check if you can join.", None, True),
+    ],
+)
+def test_a_vaguer_draft_never_replaces_live_rules(draft, live, kept):
+    assert ("eligibility" in fact_check.keep_live_rules({"eligibility": draft}, {"eligibility": live})) is kept
+
+
+def test_a_sentence_that_points_at_a_removed_one_goes_with_it():
+    line = "Past help includes $900 for hearing aids."
+    run = described_run(f"It helps seniors. {line} These examples show what is possible. Call them.\n\nThese visits are free.", lines=[])
+    run.unproven = {line: "not on the page"}
+    assert research_result.result(run)["llm_fields"]["llm_description"] == "It helps seniors. Call them.\n\nThese visits are free."
+
+
+def test_cited_sentences_of_the_description_are_checked_like_rules():
+    run = described_run()
+    research_checks.check_quotes(run)
+    assert run.unproven == {}
+    run.draft.evidence[-1].quote = "Over 900 seniors have joined"
+    research_checks.check_quotes(run)
+    assert "not on any page" in run.unproven["Over 200 seniors have joined since 2019."]
+    assert "200 seniors" not in research_result.result(run)["llm_fields"]["llm_description"]
+
+
+def test_the_second_reader_sees_the_cited_sentences_and_can_remove_one(monkeypatch):
+    run = described_run()
+    run.checker = ScriptedModel(verdict=lambda line: "unsupported" if "one hour" in line else "supported")
+    research_checks.check_quotes(run)
+    asyncio.run(research_checks.second_read(run))
+
+    asked = run.checker.checked[0].split("Lines:")[1].split("<page")[0]
+    assert "Each visit lasts one hour." in asked and "pairs a senior" not in asked  # only what gets a number
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert "one hour" not in text and f'Volunteers visit every Saturday. [1]({GUIDE} "Visits")' in text
+
+
+def test_the_model_is_asked_once_for_the_sources_of_the_description():
+    run = described_run(lines=[])
+    assert "description sources" not in research_checks.reminders(run)  # no other page was opened
+    run.opened[GUIDE] = web_reader.Page(url=GUIDE, text=VISITS)
+    run.draft.evidence = [item for item in run.draft.evidence if item.line != "Bring your identity card."]
+    assert LINK in research_checks.reminders(run)["description sources"]
+    run.rejections = 1
+    assert "description sources" not in research_checks.reminders(run)
 
 
 def numbering_problems(*fields):
@@ -1996,6 +2150,7 @@ def test_bare_citation_marks_are_taken_out_and_the_real_ones_added():
 
     assert run.unproven == {} and run.draft.eligibility == "- Aged 60 or above\n- Living in Rochor"
     assert research_result.result(run)["llm_fields"]["eligibility"].count("[1](") == 1
+    assert citations.strip("Open daily.¹ A room of 20 m² is free. ²³") == "Open daily. A room of 20 m² is free."
     assert citations.strip("See the [1](https://charity.sg/a b) or [form](https://charity.sg/f)").count("(") == 2  # links stay
 
 
@@ -2032,6 +2187,22 @@ def test_a_source_address_cannot_break_the_link():
     assert citations._safe("https://charity.sg/a%20b.pdf") == "https://charity.sg/a%20b.pdf"
     for unusual in ("https://[2606:4700::1111]/a", "https://bücher.sg/a", "https://reader:p)ss@charity.sg/a"):
         assert citations._safe(unusual) == ""  # not cited
+
+
+def test_a_test_copy_of_a_site_is_never_linked_or_cited_and_the_reviewer_is_told():
+    copy = "https://dev.charity.sg/facts"
+    run = cited_run()
+    run.pages[copy] = run.pages[FACTS]
+    for item in run.draft.evidence:
+        item.url = copy if item.url == FACTS else item.url
+    run.links.add(copy)
+
+    found = research_result.result(run)
+
+    assert "dev.charity.sg" not in str(found["llm_fields"]) and found["research"]["citations"] == []
+    assert any(copy in note for note in found["research"]["to_check"])
+    assert copy in research_draft.bad_links(f"Fill in the [form]({copy})", run)
+    assert not any(map(research_draft.is_test_site, ("https://developers.sg/a", "https://www.testing.org.sg", "https://charity.sg/dev.html")))
 
 
 def test_a_reworded_line_does_not_cite_the_proof_of_a_rule_with_another_number():
@@ -2080,10 +2251,3 @@ def test_citations_that_the_model_or_the_live_listing_has_are_taken_out_first(mo
 
     assert result["llm_fields"]["eligibility"] == GOOD["eligibility"]
     assert "made-up.sg" not in str(model.seen[0])
-
-
-def test_the_card_lists_the_sources_that_are_not_on_the_scheme_page():
-    sources = [{"number": 1, "name": "Q&A <2026>", "url": "https://charity.sg/qa?a=1&b=2"}]
-    card = json.dumps(build_scheme_review_message("doc", {"scheme_name": "X", "scheme_url": LINK, "research": {"citations": sources}}))
-
-    assert "Sources not on the scheme page" in card and "<https://charity.sg/qa?a=1&amp;b=2|[1] Q&amp;A  2026 >" in card

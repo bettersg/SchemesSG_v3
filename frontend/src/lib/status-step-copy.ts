@@ -1,5 +1,6 @@
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
+import { planningAreaLabel } from "@/lib/planning-area-labels";
 import type { StatusStep } from "@/types/chat";
 
 type StepCopy = {
@@ -30,6 +31,28 @@ const STEP_COPY: Record<string, StepCopy> = {
     message: (p) => {
       const query = text(p, "query");
       return msg({ message: plural(count(p), { one: `Found # scheme matching "${query}".`, other: `Found # schemes matching "${query}".` }), comment: "Chat status step detail; query is the search the assistant ran" });
+    },
+  },
+  "postal.start": {
+    label: () => msg({ message: "Looking up postal code", comment: "Chat status step: the assistant is finding out which town a postal code is in" }),
+    message: (p) => {
+      const postalCode = text(p, "postal_code");
+      return msg({ message: `Looking up postal code ${postalCode} on OneMap: its location, then its town`, comment: "Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name" });
+    },
+  },
+  "postal.end": {
+    label: () => msg({ message: "Town found", comment: "Chat status step: the town of a postal code was found" }),
+    message: (p) => {
+      const postalCode = text(p, "postal_code");
+      const town = text(p, "town");
+      return msg({ message: `OneMap: ${postalCode} is in ${town}.`, comment: "Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang" });
+    },
+  },
+  "postal.fail": {
+    label: () => msg({ message: "Town not found", comment: "Chat status step: no town was found for a postal code" }),
+    message: (p) => {
+      const postalCode = text(p, "postal_code");
+      return msg({ message: `OneMap did not give a town for ${postalCode}.`, comment: "Chat status step detail; OneMap is a map service, keep its name" });
     },
   },
   "filter.start": {
@@ -96,6 +119,7 @@ const STEP_COPY: Record<string, StepCopy> = {
 export function statusStepCopy(i18n: I18n, step: StatusStep) {
   const copy = step.code ? STEP_COPY[step.code] : undefined;
   if (!copy) return { label: step.label, message: step.message };
-  const params = step.params ?? {};
+  const params = { ...step.params };
+  if (params.town) params.town = planningAreaLabel(i18n, String(params.town));
   return { label: i18n._(copy.label(params)), message: i18n._(copy.message(params)) };
 }

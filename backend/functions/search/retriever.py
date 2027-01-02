@@ -12,7 +12,15 @@ from utils.catalog_pagination import DETAIL_FIELDS
 from utils.latency import log_elapsed
 from utils.scheme_lifecycle import NON_SEARCHABLE_STATUSES
 
-from .scorers import compute_vec_scores, rank_results, similar_match, town_adjustment
+from .scorers import (
+    PHONE_BOOST,
+    compute_vec_scores,
+    place_for,
+    rank_results,
+    similar_match,
+    takes_calls,
+    town_adjustment,
+)
 
 
 load_dotenv(find_dotenv())
@@ -272,6 +280,8 @@ class SearchModel:
         trace_id: str | None = None,
         exclude_scheme_id: str | None = None,
         town: str | None = None,
+        by_phone: bool = False,
+        whole_town: bool = False,
     ) -> pd.DataFrame:
         """
         Perform hybrid vector + BM25 retrieval, then return a relevance-driven
@@ -285,7 +295,12 @@ class SearchModel:
         applies. The result count therefore varies with the query.
 
         `town` is a planning area. It moves schemes there up and schemes only in
-        other towns down, before `requested_target` is counted out.
+        other towns down, before `requested_target` is counted out. `by_phone`
+        moves phone lines up in the same way, whatever town they are in.
+
+        `whole_town` is for someone who named a town and no need: only the
+        schemes in the town, then those that serve it from elsewhere. No
+        threshold, because nothing says what would be relevant.
         """
         if threshold is None:
             threshold = RELEVANCE_THRESHOLD
@@ -305,16 +320,28 @@ class SearchModel:
         ranked = self.rank(query_text, results).drop_duplicates("scheme_id")
         log_elapsed(logger, trace_id, "bm25_hybrid_ranking", started_at, candidate_count=len(results))
 
-        relevant = ranked[(ranked["combined_scores"] >= threshold) & (ranked["scheme_id"] != exclude_scheme_id)]
-        if town:
-            # The ceiling comes first, so that a town only reorders.
+        ranked = ranked[ranked["scheme_id"] != exclude_scheme_id]
+        if town and whole_town:
+            places = pd.Series(
+                [place_for(town, scheme) for scheme in ranked.to_dict(orient="records")], index=ranked.index
+            )
+            if (places == "in").any():  # otherwise a normal search, which also finds help for all of Singapore
+                return pd.concat([ranked[places == "in"], ranked[places == "serves"]]).head(cap)
+
+        relevant = ranked[ranked["combined_scores"] >= threshold]
+        if town or by_phone:
+            # The ceiling comes first, so that these only reorder.
             relevant = relevant.head(SAFETY_CEILING)
-            adjustments = [
-                town_adjustment(
-                    town, scheme.get("planning_area"), scheme.get("service_area"), scheme.get("what_it_gives")
-                )
-                for scheme in relevant.to_dict(orient="records")
-            ]
+            adjustments = []
+            for scheme in relevant.to_dict(orient="records"):
+                if by_phone and takes_calls(scheme):
+                    adjustments.append(PHONE_BOOST)  # in any town, because people can call from anywhere
+                elif town:
+                    adjustments.append(
+                        town_adjustment(place_for(town, scheme), scheme.get("vec_similarity_score", 1.0))
+                    )
+                else:
+                    adjustments.append(0.0)
             relevant = relevant.assign(combined_scores=relevant["combined_scores"] + adjustments)
             relevant = relevant.sort_values("combined_scores", ascending=False)
         return relevant.head(cap)

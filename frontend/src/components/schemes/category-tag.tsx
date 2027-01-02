@@ -1,4 +1,6 @@
+import { useLingui } from "@lingui/react/macro";
 import { getSchemeCategoryChipClassName } from "@/lib/design-system/categories";
+import { termLabel } from "@/lib/design-system/term-labels";
 
 type Size = "sm" | "md";
 
@@ -18,18 +20,18 @@ export default function CategoryTag({
   size = "sm",
   className,
 }: CategoryTagProps) {
-  // Category names come from the scheme data, which is English, so the pill
-  // keeps English pronunciation and is not enlarged by the Chinese and Tamil
-  // size floors in globals.css.
+  const { i18n } = useLingui();
+  // The colour comes from the English label, the text from its translation.
+  const { text, lang } = termLabel(i18n, label);
   return (
     <span
-      lang="en"
+      lang={lang}
       className={getSchemeCategoryChipClassName(
         label,
-        `${SIZE_CLASSES[size]} ${className ?? ""}`,
+        `max-w-full rounded-2xl whitespace-normal wrap-anywhere ${SIZE_CLASSES[size]} ${className ?? ""}`,
       )}
     >
-      {label}
+      {text}
     </span>
   );
 }

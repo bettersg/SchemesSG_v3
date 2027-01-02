@@ -36,8 +36,7 @@ LLM_CALL_TIMEOUT_SECONDS = 90
 
 _HTML_TAG_RE = re.compile(r"<[a-zA-Z][^>]*>")
 
-# The fields the extractor fills, one "- name: definition" line each. The content-change
-# reviewer (app/content_check.py) sends the same list, so both read fields the same way.
+# The fields the extractor fills, one "- name: definition" line each
 FIELD_DEFINITIONS = """- llm_description: A comprehensive description of the scheme/service using newlines and bullet point lists for readability. Do NOT duplicate information from the eligibility, how_to_apply, or agency fields. Focus on what the scheme does, who it helps, and key benefits.
 - summary: A brief 1-2 sentence summary (string)
 - eligibility: Eligibility criteria and requirements (string)

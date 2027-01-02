@@ -182,6 +182,33 @@ def test_sync_merges_email_and_slack_id_then_updates_existing_row_and_creates_ne
     assert notion.pages["page-2"]["icon"] == {"type": "emoji", "emoji": "🥈"}
 
 
+def test_reviews_on_the_notion_board_count_for_the_same_person(prod_env):
+    db = FakeFirestore()
+    db.seed("schemeEntries", "e1", {"Status": "rejected", "rejected_by": "U-ann", "rejected_at": NOW})  # in Slack
+    db.seed("schemeEntries", "e2", {"Status": "rejected", "rejected_by": "ann@example.org", "rejected_at": NOW})
+    db.seed("contentChecks", "c1", {"status": "approved", "decided_by": "ann@example.org", "decided_at": NOW})
+    # No email: a bot, and a name that the job saved before it saved emails
+    db.seed("schemeEntries", "e3", {"Status": "approved", "approved_by": "ed9bd60d-ab8f-47b0-ab74-596de65e8c86"})
+    db.seed("contentChecks", "c2", {"status": "approved", "decided_by": "Ann Lee", "decided_at": NOW})
+    db.seed("contentChecks", "c3", {"status": "skipped", "decided_by": "ann@example.org", "decided_at": NOW})
+    notion = FakeNotion()
+
+    assert lb.sync_review_leaderboard(db=db, notion=notion, slack=FakeSlack(), now=NOW)["reviewers"] == 1
+    row = decode_row(notion.pages["page-1"])
+    assert (row["Reviewer key"], row["Approved"], row["Rejected"]) == ("U-ann", 1, 2)
+
+
+def test_reviewer_whose_notion_email_slack_does_not_know_gets_no_second_row(prod_env):
+    db = FakeFirestore()
+    db.seed("schemeEntries", "e1", {"Status": "approved", "approved_by": "ann@example.org", "approved_at": NOW})
+    private = {"approved_by": "ann.private@example.net", "approved_at": NOW, "notion_page_id": "p1"}
+    db.seed("schemeEntries", "e2", {"Status": "approved", **private})
+    db.seed("contentChecks", "c1", {"status": "approved", "decided_by": "ann.private@example.net", "decided_at": NOW})
+    notion = FakeNotion()
+    lb.sync_review_leaderboard(db=db, notion=notion, slack=FakeSlack(), now=NOW)
+    assert [decode_row(page)["Reviewer"] for page in notion.pages.values()] == ["Ann"]
+
+
 class SlackThatFindsCy(FakeSlack):
     USERS = {
         **FakeSlack.USERS,
