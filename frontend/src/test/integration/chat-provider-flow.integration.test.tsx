@@ -228,7 +228,13 @@ describe("chat provider flow", () => {
         turn += 1;
         return streamResponse(
           turn === 1
-            ? [{ type: "error", data: { reason: "timeout" } }]
+            ? [
+                {
+                  type: "action_message",
+                  data: { phase: "search", label: "Looking up", message: "Looking up 670111" },
+                },
+                { type: "error", data: { reason: "timeout" } },
+              ]
             : [
                 {
                   type: "action_message",
@@ -257,6 +263,8 @@ describe("chat provider flow", () => {
 
     expect((await screen.findAllByText("Here is help with rent.")).length).toBeGreaterThan(0);
     expect(questions).toEqual(["Help me pay rent this month", "Help me pay rent this month"]);
+    // The steps of the turn that failed are gone.
+    expect(screen.getAllByText("How I found these (1 step)").length).toBeGreaterThan(0);
     expect(screen.queryByText("No answer came through")).toBeNull();
   });
 });
@@ -373,6 +381,46 @@ describe("rating an answer that can't be saved (#561)", () => {
     expect(ratings).toEqual(["up", "down"]);
     expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
     expect(onPhone("Helpful")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("how the town was found (#405)", () => {
+  it("shows the postal code lookup as steps of its own, also when they arrive together", async () => {
+    const errors = vi.spyOn(console, "error");
+    const step = (code: string, params: object) => ({
+      type: "action_message",
+      data: { phase: "action_message", label: code, message: JSON.stringify(params), code, params },
+    });
+    server.use(
+      http.post(`${TEST_API_URL}/agent_chat_message`, () =>
+        streamResponse([
+          // Two searches can run at once.
+          step("postal.start", { postal_code: "670111" }),
+          step("postal.start", { postal_code: "545078" }),
+          step("postal.end", { postal_code: "670111", town: "BUKIT PANJANG" }),
+          step("search.start", { query: "transport" }),
+          step("search.end", { query: "transport", count: 3 }),
+          { type: "text", data: { text: "Here is transport help." } },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nWrapper>
+        <ChatProvider>
+          <ChatJourney message="Transport help near 670111" />
+        </ChatProvider>
+      </I18nWrapper>,
+    );
+    await user.click(screen.getByRole("button", { name: "Start chat" }));
+    await screen.findAllByText("Here is transport help.");
+
+    await user.click(screen.getAllByRole("button", { name: "How I found these (5 steps)" })[0]);
+
+    expect(screen.getAllByText(/^Looking up postal code 670111 on OneMap/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Looking up postal code 545078 on OneMap/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("OneMap: 670111 is in Bukit Panjang.").length).toBeGreaterThan(0);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes("same key"))).toEqual([]);
   });
 });
 

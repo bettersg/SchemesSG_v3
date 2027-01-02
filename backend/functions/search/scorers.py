@@ -1,5 +1,6 @@
 import math
 import re
+import string
 from typing import Any
 
 import pandas as pd
@@ -11,11 +12,24 @@ from utils.catalog_filtering import _as_list
 VEC_SIMILARITY_WEIGHT = 0.7
 BM25_SIMILARITY_WEIGHT = 0.3
 # How far a town moves a scheme's score, chosen with scripts/run_town_search_eval.py. A bigger boost brings up the wrong
-# kind of help, and a smaller drop leaves more schemes that are too far away in the first five.
+# kind of help, and a smaller drop leaves more schemes that are too far away in the first five. Help that is only for
+# people who live elsewhere drops further.
 TOWN_BOOST = 0.1
 OTHER_TOWN_DROP = 0.2
-# Kinds of help that people apply for and don't have to live near, as `what_it_gives` words them.
-APPLIED_FOR = ("financial assistance", "legal aid", "employment assistance")
+FOR_OTHERS_DROP = 0.4
+# Below this similarity, where the best match is 1, a scheme mostly shares words such as "child" with the search. Having no
+# address may not put it ahead of a good match in another town.
+WEAK_MATCH = 0.8
+# Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
+APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
+# Job help mostly means a visit, unless its `how_to_apply` starts with this.
+APPLY_ONLINE = re.compile(r"^\W*apply online\b", re.IGNORECASE)
+# The same for help that comes to people, as the scheme's name or summary words it.
+COMES_TO_YOU = re.compile(
+    r"\bhome[- ](visit|deliver|care\b|nursing|medical|personal care|help)|\bhomecare\b"
+    r"|\bdeliver(s|ed|ing|y)?\b[^.]*\b(homes?|doorstep)\b|\b(meals?|food|ration|grocery)[- ]deliver",
+    re.IGNORECASE,
+)
 NO_PLACE = frozenset({"", "none", "no location"})
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
@@ -24,6 +38,18 @@ SERVES_EVERYWHERE = re.compile(
 # service in the first five.
 PHONE_BOOST = 0.2
 PHONE_LINE = re.compile(r"(?<!whatsapp )(?<!text )\b(helpline|hotline)", re.IGNORECASE)
+
+
+# They say nothing about what someone needs, so a scheme that shares only these with a search doesn't match it.
+FILLER = frozenset(
+    "a an and any are as at be by for from get has have help i in is me my need needs of on or our that the their they "
+    "this to was we who with you your".split()
+)
+
+
+def _words(text: str) -> list[str]:
+    words = (word.strip(string.punctuation) for word in text.lower().split())
+    return [word for word in words if word and word not in FILLER]
 
 
 def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
@@ -36,12 +62,15 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
         Document(page_content=content or "", metadata={"id": sid})
         for sid, content in zip(results["scheme_id"], results["search_booster"])
     ]
-    retriever = BM25Retriever.from_documents(docs)
+    retriever = BM25Retriever.from_documents(docs, preprocess_func=_words)
     retriever.k = len(docs)
 
-    bm25_results = [
-        (doc.metadata["id"], 1.0 - (i / retriever.k)) for i, doc in enumerate(retriever.invoke(query_text))
-    ]
+    if retriever.vectorizer.get_scores(_words(query_text)).any():
+        bm25_results = [
+            (doc.metadata["id"], 1.0 - (i / retriever.k)) for i, doc in enumerate(retriever.invoke(query_text))
+        ]
+    else:  # no word matches, as for "help me" or a search in Chinese, so the order of the words would be random
+        bm25_results = list(zip(results["scheme_id"], results["vec_similarity_score"]))
     bm25_df = pd.DataFrame(bm25_results, columns=["scheme_id", "bm25_score"])
 
     results = pd.merge(results, bm25_df, on="scheme_id", how="left")
@@ -52,26 +81,52 @@ def rank_results(query_text: str, results: pd.DataFrame) -> pd.DataFrame:
     return results.sort_values("combined_scores", ascending=False)
 
 
-def town_adjustment(town: str, planning_area: Any, service_area: Any, what_it_gives: Any = None) -> float:
-    """What to add to a scheme's score for someone in `town`.
+def place_for(town: str, scheme: dict[str, Any]) -> str:
+    """Where a scheme is for someone in `town`: "in" it, somewhere else but "serves" it, "anywhere", "elsewhere", or only
+    "for others", who live in another area.
 
-    Up when either area names the town, down when the scheme is only somewhere else, and nothing when it serves
-    everywhere or says nothing about where it is. Money, legal aid and job help with no service area count as
-    everywhere, because their planning area is only where the head office is. The fields are free text or lists, in any
-    case.
+    A place in another town is elsewhere even when it takes people from all of Singapore, because they would have to
+    travel there (#405). Help they apply for or call, or that comes to them, is anywhere, because its planning area is
+    only the office. The fields are free text or lists, in any case. One in five listings has an address and no planning
+    area: that place is in the town if its address says so, and otherwise in one of the many others.
     """
     located, served = (
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
-        for value in (planning_area, service_area)
+        for value in (scheme.get("planning_area"), scheme.get("service_area"))
     )
-    if any(re.search(rf"\b{re.escape(town)}\b", area, re.IGNORECASE) for area in (*located, *served)):
-        return TOWN_BOOST
-    if any(map(SERVES_EVERYWHERE.search, served)):
-        return 0.0
-    if not served or "no service boundaries" in " ".join(served).lower():
-        if not located or any(item.lower().startswith(APPLIED_FOR) for item in _as_list(what_it_gives)):
-            return 0.0
-    return -OTHER_TOWN_DROP
+    # Several areas in one text, such as "Hougang, Sengkang", are where it helps people and not where an office is.
+    served = served or [area for area in located if "," in area]
+    located = located or [address for address in _as_list(scheme.get("address")) if re.search(r"\d", address)]
+    # "Serangoon Road" is a road that runs through other towns.
+    names_town = re.compile(rf"\b{re.escape(town)}\b(?!\s+r(oa)?d\b)", re.IGNORECASE).search
+    if any(map(names_town, located)):
+        return "in"
+    if any(map(names_town, served)):
+        return "serves"
+    open_to_all = (
+        not served or any(map(SERVES_EVERYWHERE.search, served)) or "no service boundaries" in " ".join(served).lower()
+    )
+    if not open_to_all:
+        return "for others"
+    gives = [item.lower() for item in _as_list(scheme.get("what_it_gives"))]
+    applied_for = any(item.startswith(APPLIED_FOR) for item in gives) or (
+        "employment assistance" in gives and any(map(APPLY_ONLINE.search, _as_list(scheme.get("how_to_apply"))))
+    )
+    words = (text for field in ("scheme", "summary") for text in _as_list(scheme.get(field)))
+    no_trip = not located or applied_for or takes_calls(scheme) or any(map(COMES_TO_YOU.search, words))
+    return "anywhere" if no_trip else "elsewhere"
+
+
+def town_adjustment(place: str, similarity: float = 1.0) -> float:
+    """What to add to a scheme's score, by its `place_for` the person's town and how well it matches the search."""
+    if place == "anywhere" and similarity < WEAK_MATCH:
+        place = "elsewhere"
+    return {
+        "in": TOWN_BOOST,
+        "serves": TOWN_BOOST,
+        "elsewhere": -OTHER_TOWN_DROP,
+        "for others": -FOR_OTHERS_DROP,
+    }.get(place, 0.0)
 
 
 def takes_calls(scheme: dict[str, Any]) -> bool:

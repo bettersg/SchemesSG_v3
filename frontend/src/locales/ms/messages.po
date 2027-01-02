@@ -1330,6 +1330,16 @@ msgstr "Lokasi"
 msgid "Looking for the right fit for you"
 msgstr "Mencari pilihan yang paling sesuai untuk anda"
 
+#. Chat status step: the assistant is finding out which town a postal code is in
+#: src/lib/status-step-copy.ts
+msgid "Looking up postal code"
+msgstr "Menyemak poskod"
+
+#. Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name
+#: src/lib/status-step-copy.ts
+msgid "Looking up postal code {postalCode} on OneMap: its location, then its town"
+msgstr "Menyemak poskod {postalCode} di OneMap: lokasinya, kemudian kawasannya"
+
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
 msgid "Low income"
@@ -1538,6 +1548,16 @@ msgstr "Kurang sesuai untuk anda?"
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
 msgstr "Novena"
+
+#. Chat status step detail; OneMap is a map service, keep its name
+#: src/lib/status-step-copy.ts
+msgid "OneMap did not give a town for {postalCode}."
+msgstr "OneMap tidak memberikan nama kawasan bagi poskod {postalCode}."
+
+#. Chat status step detail; OneMap is a map service, keep its name; town is a Singapore town, such as Bukit Panjang
+#: src/lib/status-step-copy.ts
+msgid "OneMap: {postalCode} is in {town}."
+msgstr "OneMap: poskod {postalCode} terletak di {town}."
 
 #: src/components/layout/navbar.tsx
 msgid "Open menu"
@@ -2270,6 +2290,16 @@ msgstr "Toa Payoh"
 #: src/components/landing/sections/features-section.tsx
 msgid "Tools that do the searching for you"
 msgstr "Alat yang membuat carian untuk anda"
+
+#. Chat status step: the town of a postal code was found
+#: src/lib/status-step-copy.ts
+msgid "Town found"
+msgstr "Kawasan ditemui"
+
+#. Chat status step: no town was found for a postal code
+#: src/lib/status-step-copy.ts
+msgid "Town not found"
+msgstr "Kawasan tidak ditemui"
 
 #. Type of help a scheme gives
 #: src/lib/design-system/term-labels.ts
