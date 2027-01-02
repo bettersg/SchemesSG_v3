@@ -28,7 +28,7 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 # What `town_of` asks OneMap, so that people can see where the town came from.
-LOOKUP_ON_START = "Looking up {postal_code} on OneMap, the government's map: its location, then its town"
+LOOKUP_ON_START = "Looking up postal code {postal_code} on OneMap, the government's map: its location, then its town"
 LOOKUP_ON_END = "OneMap: {postal_code} is in {town}."
 LOOKUP_ON_FAIL = "OneMap did not give a town for {postal_code}."
 FAMILY_SERVICE_CENTRE = "Family Service Centre"

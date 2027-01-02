@@ -1336,10 +1336,10 @@ msgstr "正在为您寻找最合适的方案"
 msgid "Looking up postal code"
 msgstr "正在查询邮政编码"
 
-#. Chat status step detail; OneMap is the Singapore Land Authority's map service, keep its name
+#. Chat status step detail; OneMap is the Singapore Land Authority's map, keep its name
 #: src/lib/status-step-copy.ts
-msgid "Looking up postal code {postalCode} on OneMap, the government’s map service: first its location, then the town it is in"
-msgstr "正在通过政府地图服务 OneMap 查询邮政编码 {postalCode}：先找到位置，再确定所属市镇"
+msgid "Looking up postal code {postalCode} on OneMap, the government’s map: its location, then its town"
+msgstr "正在政府地图 OneMap 上查询邮政编码 {postalCode}：先找位置，再找市镇"
 
 #. Who a scheme is for
 #: src/lib/design-system/term-labels.ts
