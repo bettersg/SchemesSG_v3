@@ -1,7 +1,8 @@
-"""Unit tests for the town of a postal code in a chat message (#405).
+"""Unit tests for what chat does with a postal code (#405).
 
-Behaviour under test: chat gets OneMap's town instead of guessing one, a slow OneMap doesn't hold up the turn, and a
-postal code never reaches the web search, which also finds places in China. OneMap and the web are replaced.
+Behaviour under test: the search looks the town up on OneMap instead of using one the model guessed, chat hears which
+town was used, a slow OneMap doesn't hold up the turn, and a postal code never reaches the web search, which also finds
+places in China. OneMap, the scheme search and the web are replaced.
 """
 
 import time
@@ -10,17 +11,11 @@ from unittest import mock
 import pytest
 from agent import postal_code
 from agent.handler import agent_chat_message
-from agent.tools import websearch
+from agent.tools import search, websearch
+from agent.tools.search import SchemeSearchToolInput, search_schemes_tool
 
 
-TOWN = (
-    "If {} is the postal code of an address they gave, it is in {} (from OneMap). If it is a case number, a reference or "
-    "an amount, it says nothing about where they are: do not use or mention its town."
-)
-NO_TOWN = (
-    "OneMap gave no town for {}. If it is the postal code of an address they gave, do not guess its town: ask for it."
-)
-TOWNS = {"545078": "SENGKANG", "469662": "BEDOK"}
+TOWNS = {"545078": "SENGKANG", "469662": "BEDOK", "629834": "PIONEER"}
 
 
 @pytest.fixture
@@ -30,53 +25,67 @@ def onemap():
         yield service
 
 
-@pytest.mark.parametrize(
-    ("message", "note"),
-    [
-        (
-            "Where is my nearest AAC? I live at S(545078).",
-            TOWN.format("545078", "SENGKANG"),
-        ),
-        ("我72岁,邮编469662,乐龄中心在哪里?", TOWN.format("469662", "BEDOK")),
-        (
-            "I live at 545078 and my mother at 469662",
-            TOWN.format("545078", "SENGKANG") + " " + TOWN.format("469662", "BEDOK"),
-        ),
-    ],
-)
-def test_the_note_gives_the_town_of_each_postal_code(onemap, message, note):
-    assert [m.content for m in postal_code.postal_code_note(message)] == [note]
+@pytest.fixture
+def searched(onemap):
+    """Run the search tool. Returns the town it searched with, and what the model reads."""
+    with mock.patch.object(search, "FirebaseManager"), mock.patch.object(search, "QueryHandler") as handler:
+        predict = handler.return_value.predict_for_agent
+        predict.side_effect = lambda _params: {"data": []}
+
+        def run(**args):
+            result = search_schemes_tool.invoke({"queries": ["senior activities"], **args})
+            return predict.call_args.args[0].town, result
+
+        yield run
 
 
-def test_a_number_without_a_town_tells_chat_not_to_guess(onemap):
-    [note] = postal_code.postal_code_note("We earn 120000 a year")
+def test_the_search_uses_onemaps_town_even_when_the_model_guessed_another(searched):
+    town, result = searched(postal_code="545078", town="SERANGOON")
 
-    assert note.content == NO_TOWN.format("120000")
+    assert town == "SENGKANG"
+    assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
+    assert "best three of these in SENGKANG" in result["if_they_asked_where_to_go"]
 
 
-@pytest.mark.parametrize(
-    "message",
-    ["I live in Sengkang", "Call me at 61234567", "We earn $120000 a year", "I'm at 1.352083, 103.819836", ""],
-)
-def test_a_message_without_a_postal_code_is_not_looked_up(onemap, message):
-    assert postal_code.postal_code_note(message) == []
+@pytest.mark.parametrize("code", ["999999", "629834"])  # not on OneMap, and an area where almost nobody lives
+def test_without_a_town_from_onemap_chat_asks_instead_of_guessing(searched, code):
+    town, result = searched(postal_code=code, town="SERANGOON")
+
+    assert town is None
+    assert result["town_of_postal_code"] == "OneMap gave none. Do not guess it: ask for it."
+    assert "wherever they are" in result["if_they_asked_where_to_go"]
+
+
+def test_a_search_without_a_postal_code_keeps_its_town_and_asks_onemap_nothing(searched, onemap):
+    town, result = searched(town="BEDOK")
+
+    assert town == "BEDOK"
+    assert "town_of_postal_code" not in result
     onemap.assert_not_called()
 
 
-def test_a_long_list_of_numbers_is_not_looked_up_in_full(onemap):
-    postal_code.postal_code_note("545078 469662 730900 310170 520123")
-
-    assert onemap.return_value.get_planning_area.call_count == 3
+@pytest.mark.parametrize(
+    ("given", "kept"),
+    [
+        ("545078", "545078"),
+        ("S(545078)", "545078"),
+        ("$120000", None),
+        ("1.352083", None),
+        ("61234567", None),
+        ("", None),
+    ],
+)
+def test_only_six_digits_on_their_own_count_as_a_postal_code(given, kept):
+    assert SchemeSearchToolInput(queries=["food"], postal_code=given).postal_code == kept
 
 
 def test_a_slow_onemap_does_not_hold_up_the_turn(onemap):
     onemap.side_effect = lambda: time.sleep(0.5)  # the login, which comes before the lookup
     started = time.perf_counter()
     with mock.patch.object(postal_code, "LOOKUP_TIMEOUT_S", 0.05):
-        [note] = postal_code.postal_code_note("545078")
+        assert postal_code.town_of("545078") is None
 
     assert time.perf_counter() - started < 0.4
-    assert note.content == NO_TOWN.format("545078")
 
 
 def test_chat_can_log_in_to_onemap():
@@ -86,11 +95,11 @@ def test_chat_can_log_in_to_onemap():
 
 def test_a_web_search_and_its_log_get_no_postal_code():
     with (
-        mock.patch.object(websearch, "DuckDuckGoSearchResults") as search,
+        mock.patch.object(websearch, "DuckDuckGoSearchResults") as web,
         mock.patch.object(websearch, "logger") as logger,
     ):
-        search.return_value.invoke.return_value = []
+        web.return_value.invoke.return_value = []
         result = websearch._duckduckgo_web_search_sync("active ageing centre 545078 Sengkang phone 61234567")
 
-    search.return_value.invoke.assert_called_once_with("active ageing centre Sengkang phone 61234567")
+    web.return_value.invoke.assert_called_once_with("active ageing centre Sengkang phone 61234567")
     assert "545078" not in str(logger.mock_calls) + str(result)

@@ -155,17 +155,6 @@ def test_the_agents_town_reaches_the_search_and_an_unknown_one_is_ignored(model,
     assert [scheme["scheme_id"] for scheme in results["data"]] == expected
 
 
-def test_only_a_search_without_a_town_tells_chat_not_to_hold_places_back(model, mocker):
-    mocker.patch("agent.tools.search.FirebaseManager")
-    mocker.patch.object(QueryHandler, "save_llm_query", return_value="doc-1")
-
-    anywhere = search_schemes_tool.invoke({"queries": ["senior activities"]})
-    in_bedok = search_schemes_tool.invoke({"queries": ["senior activities"], "town": "BEDOK"})
-
-    assert "name up to three of these by name now, wherever they are" in anywhere["no_town_set"]
-    assert "no_town_set" not in in_bedok
-
-
 @pytest.mark.parametrize("town", ["ANG MO KIO", "ANG MO KEO", "Ang Mo Kong"])
 def test_a_misspelt_ang_mo_kio_is_still_ang_mo_kio(town):
     # In Chinese chats the search lost the town in more than half of the tries (#558).

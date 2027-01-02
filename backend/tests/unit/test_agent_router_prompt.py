@@ -80,7 +80,7 @@ def test_router_prompt_gives_the_address_of_a_website_it_sends_people_to():
 
 
 def test_router_prompt_uses_onemaps_town_and_never_calls_a_place_the_nearest():
-    assert "a note after it says which town that postal code is in" in ROUTER_AGENT_SYSTEM_TEMPLATE
+    assert "pass it to search_schemes as postal_code: the search looks up the town" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "never call a place the nearest or closest" in ROUTER_AGENT_SYSTEM_TEMPLATE
     assert "https://www.aic.sg/care-services/active-ageing-centres" in ROUTER_AGENT_SYSTEM_TEMPLATE
 

@@ -3,6 +3,7 @@
 from time import perf_counter
 from typing import Annotated, Literal
 
+from agent.postal_code import POSTAL_CODE, town_of
 from integrations import FirebaseManager
 from langchain_core.tools import StructuredTool
 from langgraph.config import get_stream_writer
@@ -81,6 +82,14 @@ class SchemeSearchToolInput(BaseModel):
             "places, and never guess."
         ),
     )
+    postal_code: str | None = Field(
+        default=None,
+        description=(
+            "The six-digit Singapore postal code of where the person this search is for lives or wants help, when the "
+            "user gave one. The search looks up its town, so leave town UNSET then. A case, reference or application "
+            "number or an amount of money is not a postal code."
+        ),
+    )
     # Every case has its own answer here, because with a yes or no the model also said yes to a hotline about rent.
     contact: Literal[
         "not said", "text or chat", "call a named organisation", "call about practical help", CALL_TO_TALK
@@ -106,15 +115,25 @@ class SchemeSearchToolInput(BaseModel):
             return "ANG MO KIO"
         return town if town in TOWNS else None
 
+    @field_validator("postal_code")
+    @classmethod
+    def ignore_what_is_not_a_postal_code(cls, postal_code: str | None) -> str | None:
+        found = POSTAL_CODE.search(postal_code or "")
+        return found.group() if found else None
+
 
 def _search_schemes_sync(
     queries: list[str],
     requested_count: int | None = None,
     town: str | None = None,
     contact: str = "not said",
+    postal_code: str | None = None,
     runtime: ToolRuntime = None,  # 3. Added runtime parameter here
 ):
     logger.info("search_schemes tool invoked")
+    if postal_code:
+        town = town_of(postal_code)
+        town = town if town in TOWNS else None
     requested_target = int(requested_count) if requested_count else None
 
     # 4. Extract session_id directly from the graph state via runtime
@@ -196,12 +215,21 @@ def _search_schemes_sync(
     # stream above. The LLM only reads the top slice with minimal keys, to keep
     # the answer focused and bound per-turn token cost.
     results["data"] = slim_for_llm(results.get("data", []), LLM_RESULT_LIMIT)
-    if not town:
-        # In the main instructions alone this lost: chat held places back until it knew the town (#405).
-        results["no_town_set"] = (
-            "If they asked where to go, name up to three of these by name now, wherever they are, with an address or "
-            "phone number from retrieve_schemes_by_ids, and then ask for their town. People can travel."
+    if postal_code:
+        results["town_of_postal_code"] = (
+            f"{town}, from OneMap. Say that you used it, so that they can correct it."
+            if town
+            else "OneMap gave none. Do not guess it: ask for it."
         )
+    # In the main instructions alone this lost: chat gave only a map, and held places back until it knew the town (#405).
+    results["if_they_asked_where_to_go"] = (
+        f"Call retrieve_schemes_by_ids for the best three of these in {town}, and name them with their address, phone "
+        f"number or website. If none is in {town}, say so and name the best ones elsewhere. A map alone is not an answer."
+        if town
+        else "Call retrieve_schemes_by_ids for the best three of these, wherever they are, and name them with their "
+        "address or phone number, even if they serve only certain blocks: people can travel, or call and ask. A map "
+        "alone is not an answer. Then ask for their town."
+    )
 
     return results
 
