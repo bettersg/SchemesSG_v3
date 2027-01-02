@@ -21,7 +21,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 type RatingActionsProps = {
   text: string;
   rating?: Rating;
-  /** Ask in words whether the answer helped, beside clearer thumbs. */
+  /** Ask in words whether the answer helped, beside the thumbs. */
   ask?: boolean;
   /** The change to the rating that is being saved, or that failed to. */
   save?: RatingSave;
@@ -171,13 +171,12 @@ function RatingActions({
             title={label}
             className={cn(
               actionButtonBase,
-              ask && "border border-(--schemes-border-neutral) bg-white",
               shownRating === value &&
-                "border-(--schemes-blue-100) bg-(--schemes-blue-50) text-(--schemes-blue-600)",
+                "bg-(--schemes-blue-50) text-(--schemes-blue-600)",
             )}
           >
             <Icon
-              size={ask ? 18 : 15}
+              size={15}
               strokeWidth={2}
               className="shrink-0"
               fill={shownRating === value ? "currentColor" : "none"}
