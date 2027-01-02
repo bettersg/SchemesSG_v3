@@ -62,8 +62,9 @@ def _safe(url: str) -> str:
 
 
 def _supporting(line: str, evidence: list) -> list:
-    """The proof of this line. A reworded line borrows proof by its words, so a rule with another number is left out."""
-    return [item for item in evidence_for(line, evidence) if numbers_in(plain(item.line)) <= numbers_in(plain(line))]
+    """The proof of this line. A reworded line borrows proof by its words, so a rule with another number is left out. The "1." of
+    a step is not such a number."""
+    return [item for item in evidence_for(line, evidence) if numbers_in(plain(statement(item.line))) <= numbers_in(plain(line))]
 
 
 def _sources(line: str, evidence: list, run: Research, link: str, most: int | None = MOST_PER_LINE) -> List[Source]:
