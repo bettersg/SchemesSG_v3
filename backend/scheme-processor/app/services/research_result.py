@@ -85,7 +85,9 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
     if pause:
         pause["confirmed"] = bool(run.pause_agrees)
     for sentence in {*checked_sentences(draft)} & {*run.unproven}:  # whole sentences only
-        value["description"] = re.sub(rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?", "", value["description"])
+        # "These examples show..." means nothing without the sentence before it
+        pattern = rf"(?m)^- {re.escape(sentence)}\n?|{re.escape(sentence)} ?(?:(?:These|Those|Such) [^.!?\n]*[.!?] ?)?"
+        value["description"] = re.sub(pattern, "", value["description"])
     value["description"] = re.sub(r"[ \t]+$", "", re.sub(r"\n{3,}", "\n\n", value["description"]), flags=re.MULTILINE).strip()
     for name in PROVEN_FIELDS:
         # An unknown contact can sit on the enquiries line, which has no quote of its own

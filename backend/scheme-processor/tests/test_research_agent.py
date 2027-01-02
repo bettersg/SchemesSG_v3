@@ -1974,6 +1974,13 @@ def test_a_vaguer_draft_never_replaces_live_rules(draft, live, kept):
     assert ("eligibility" in fact_check.keep_live_rules({"eligibility": draft}, {"eligibility": live})) is kept
 
 
+def test_a_sentence_that_points_at_a_removed_one_goes_with_it():
+    line = "Past help includes $900 for hearing aids."
+    run = described_run(f"It helps seniors. {line} These examples show what is possible. Call them.\n\nThese visits are free.", lines=[])
+    run.unproven = {line: "not on the page"}
+    assert research_result.result(run)["llm_fields"]["llm_description"] == "It helps seniors. Call them.\n\nThese visits are free."
+
+
 def test_cited_sentences_of_the_description_are_checked_like_rules():
     run = described_run()
     research_checks.check_quotes(run)
