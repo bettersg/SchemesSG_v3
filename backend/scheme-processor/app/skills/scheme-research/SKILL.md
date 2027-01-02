@@ -96,7 +96,7 @@ Use it only for the part that is missing, never in place of a rule or step you f
 - **scheme:** the official programme name. If the submitted name is generic, such as "Various services", use a name that says
   what it is.
 - **link:** the most specific live page for this scheme, and one you opened. Never a test copy of a site, such as an address that
-  starts with dev. or staging. If only the test copy has the scheme's text, link the provider's closest live page and say so in notes.
+  starts with dev. or staging, here or in any text. If only the test copy has the scheme's text, link the provider's closest live page and say so in notes.
 - **agency:** the official name of the organisation that people apply to and contact, whose page the listing links to. When a
   ministry owns the scheme but another agency handles it, use that agency, and name the ministry in the description. The agency,
   logo, address and contacts all belong to the same organisation.

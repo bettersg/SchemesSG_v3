@@ -24,7 +24,16 @@ from app.services.fact_check import (
     quote_parts,
     statement,
 )
-from app.services.research_draft import FORM_CHARS, LINK, Research, address_key, quoted_elsewhere, same_page, undated
+from app.services.research_draft import (
+    FORM_CHARS,
+    LINK,
+    Research,
+    address_key,
+    is_test_site,
+    quoted_elsewhere,
+    same_page,
+    undated,
+)
 
 
 # With or without the address: the model sometimes writes a bare [1], or a ¹ after the sentence
@@ -55,8 +64,8 @@ def _name(given: str, url: str, page: str, title: str, number: int | None) -> st
 
 
 def _safe(url: str) -> str:
-    """The address without characters that would end a Markdown or Slack link early, or "" when its host is unusual."""
-    if not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d+)?", urlsplit(url).netloc):
+    """The address without characters that would end a Markdown or Slack link early, or "" when its host is unusual or a test site."""
+    if is_test_site(url) or not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d+)?", urlsplit(url).netloc):
         return ""
     return quote(url.split("#")[0], safe="%/:=&?~+!$,;'@*")
 

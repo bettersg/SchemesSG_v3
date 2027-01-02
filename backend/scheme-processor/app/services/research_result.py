@@ -26,6 +26,7 @@ from app.services.research_draft import (
     bad_links,
     checked_sentences,
     dated,
+    is_test_site,
     local_format,
     most_steps_words,
     other_emails,
@@ -162,6 +163,8 @@ def result(run: Research) -> Optional[Dict[str, Any]]:
         to_check.append("the text says that applications are closed, but also gives steps to apply")
     if run.search_failed:
         to_check.append("web search was not available, so check that the scheme still runs")
+    if copies := sorted({item.url for item in run.draft.evidence if is_test_site(item.url)}):
+        to_check.append(f"some of the text comes from a test copy of the provider's site, so it may be old: {', '.join(copies)}")
     if not run.double_checked:
         to_check.append("eligibility and how to apply were not double-checked")
     main = Centre(value["address"], value["phone"], value["email"], (run.planning_area if value["address"] else None) or "")

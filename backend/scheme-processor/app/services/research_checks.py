@@ -48,6 +48,7 @@ from app.services.research_draft import (
     bad_links,
     checked_sentences,
     is_address,
+    is_test_site,
     local_format,
     most_steps_words,
     on_page,
@@ -226,6 +227,8 @@ def check_draft(draft: SchemeDraft, run: Research) -> Dict[str, str]:
 
     if draft.link and not any(same_page(draft.link, url) for url in run.pages):
         problems["link"] = "open this page first, to check that it works"
+    elif is_test_site(draft.link):
+        problems["link"] = "this is a test copy of the provider's site; give the closest page of the live site, and say so in notes"
     if draft.image and draft.image not in run.known_images and (reason := web_reader.image_problem(draft.image)):
         problems["image"] = f"can't be used: {reason}"
     run.planning_area = None

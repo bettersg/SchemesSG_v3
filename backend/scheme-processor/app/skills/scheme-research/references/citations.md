@@ -16,6 +16,7 @@ A citation is an ordinary Markdown link whose text is only a number:
 - In eligibility and how_to_apply, cite every line that holds such a fact, even when the line above cites the same source. In the
   description, several sentences in a row from the same source need it once, after the last one. In a line with several facts,
   check that the source, and the PDF page, supports each one.
+- Never cite a test copy of a site, such as an address that starts with dev. or staging. Say in the notes that the text comes from one.
 - Links that people act on, such as forms and portals, stay in the sentence as named links. They are not citations.
 - Every citation needs proof from the same address, and every outside source in the proof needs a citation.
 - Citations don't count towards the word limits. They do count towards the 2,900 characters that the Slack form holds.

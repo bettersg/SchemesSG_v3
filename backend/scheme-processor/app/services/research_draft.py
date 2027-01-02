@@ -205,6 +205,11 @@ def is_address(url: str) -> bool:
         return False
 
 
+def is_test_site(url: str) -> bool:
+    """A provider's own test copy of its site, such as dev.charity.sg. It can prove a draft, but readers are never sent there."""
+    return bool(re.match(r"https?://(?:dev|staging|uat|test)\.", url, re.IGNORECASE))
+
+
 def same_site(a: str, b: str) -> bool:
     return (urlsplit(a).hostname or "").removeprefix("www.") == (urlsplit(b).hostname or "").removeprefix("www.")
 
@@ -364,7 +369,9 @@ def bad_links(text: str, run: Research) -> Dict[str, str]:
     known = {address_key(url) for url in [*run.links, *run.pages, *written]}
     bad = {}
     for _, url in LINK.findall(text):
-        if address_key(url) not in known:
+        if is_test_site(url):
+            bad[url] = "is on a test copy of the provider's site; link the live site"
+        elif address_key(url) not in known:
             bad[url] = "is not a link on any page you opened"
         elif url not in run.pages and not run.working_links.setdefault(url, web_reader.link_works(url)):
             bad[url] = "does not open, or is a form that is closed or can't be checked; open it with read_page to see"

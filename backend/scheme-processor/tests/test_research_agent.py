@@ -2135,6 +2135,22 @@ def test_a_source_address_cannot_break_the_link():
         assert citations._safe(unusual) == ""  # not cited
 
 
+def test_a_test_copy_of_a_site_is_never_linked_or_cited_and_the_reviewer_is_told():
+    copy = "https://dev.charity.sg/facts"
+    run = cited_run()
+    run.pages[copy] = run.pages[FACTS]
+    for item in run.draft.evidence:
+        item.url = copy if item.url == FACTS else item.url
+    run.links.add(copy)
+
+    found = research_result.result(run)
+
+    assert "dev.charity.sg" not in str(found["llm_fields"]) and found["research"]["citations"] == []
+    assert any(copy in note for note in found["research"]["to_check"])
+    assert copy in research_draft.bad_links(f"Fill in the [form]({copy})", run)
+    assert not any(map(research_draft.is_test_site, ("https://developers.sg/a", "https://www.testing.org.sg", "https://charity.sg/dev.html")))
+
+
 def test_a_reworded_line_does_not_cite_the_proof_of_a_rule_with_another_number():
     run = cited_run(eligibility="- Applicants must be aged 60 or above")
     wrong = "https://charity.sg/other.pdf"
