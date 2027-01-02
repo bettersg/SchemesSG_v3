@@ -31,7 +31,7 @@ def stream_chat_events_sync(input_text: str, session_id: str, scheme_id: str = "
 @https_fn.on_request(
     region="asia-southeast1",
     memory=options.MemoryOption.GB_1,
-    secrets=RUNTIME_SECRETS,
+    secrets=[*RUNTIME_SECRETS, "ONEMAP_EMAIL_PASSWORD"],  # to find the town of a postal code
 )
 def agent_chat_message(req: https_fn.Request) -> https_fn.Response:
     """HTTP endpoint for runtime-based agent chat and streaming."""

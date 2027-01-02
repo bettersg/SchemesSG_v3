@@ -56,7 +56,7 @@ def process_streaming_chunk(chunk: dict) -> dict:
         if not isinstance(data, tuple) or not data:
             return {}
         metadata = data[1]
-        if metadata.get("langgraph_node") == "tools":
+        if metadata.get("langgraph_node") in ("tools", "postal_code"):
             return {}
         message = data[0]
         content = getattr(message, "content", "")

@@ -16,6 +16,7 @@ from utils.logging_setup import setup_logging
 from .cache import InMemoryCacheWithMaxsize
 from .firestore_saver import FirestoreChatSaver
 from .followup import FollowupSubgraph, latest_user_message, written_language
+from .postal_code import postal_code_note
 from .prompts.router import FOLLOW_UP_REMINDER, REPLY_LANGUAGE_REMINDER, ROUTER_AGENT_SYSTEM_TEMPLATE
 from .tools import (
     duckduckgo_web_search_tool,
@@ -194,11 +195,13 @@ class RouterAgentGraph:
             return {"followup_result": {"messages": [followup_message]}}
 
         builder = StateGraph(RouterAgentState)
+        builder.add_node("postal_code", lambda state: {"messages": postal_code_note(latest_user_message(state))})
         builder.add_node("agent", self.call_chat_llm, cache_policy=CachePolicy())
         builder.add_node("tools", ToolNode(self._tools))
         builder.add_node("followup_subgraph", run_followup)
 
-        builder.add_edge(START, "agent")
+        builder.add_edge(START, "postal_code")
+        builder.add_edge("postal_code", "agent")
         builder.add_conditional_edges(
             "agent",
             self._route_after_agent,
