@@ -178,6 +178,20 @@ for (const locale of LOCALES) {
   });
 }
 
+// Tamil has the longest words, and at 1024px the heading shares a row with the
+// pickers and Search.
+test("ta: a long filter name leaves Search on the screen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("schemes-lang", "ta"));
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/catalog?audience=Transnational+families%2FForeign+spouses");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /வாழ்க்கைத்துணைகள்/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "திட்டங்களைத் தேடவும்" }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 // A started chat has its own phone toolbar (chat and schemes tabs, New chat)
 // and a results header, neither of which exists before the first search.
 const CHAT_WIDTHS = FULL ? [320, 390] : [320];

@@ -386,8 +386,9 @@ export default function CatalogPageClient({
                 it; below lg the controls come first, so the count stays
                 directly above the grid it describes. Side by side needs lg:
                 long picker values leave a 640-1000px heading a few words wide
-                and push Search out of view. */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+                and push Search out of view. There the heading wraps first, down
+                to its longest word, and only then do the pickers shrink. */}
+            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(min-content,1fr)_auto] lg:items-center lg:gap-3">
               <h1
                 className="order-2 font-(family-name:--font-head) text-xl font-semibold text-(--schemes-blue-900) sm:text-2xl lg:order-none">
                 {isLoadingInitial ? (
@@ -427,7 +428,7 @@ export default function CatalogPageClient({
                   next, so neither picker is truncated or pushes search off
                   screen. From sm up it is one content-width row whose pickers
                   shrink and truncate before it overflows. */}
-              <div className="order-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex lg:order-none lg:shrink-0">
+              <div className="order-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex lg:order-none lg:min-w-0">
                 {/* Names the dimension: the h1 already states the active
                     category, so an unlabelled trigger reads as a badge. */}
                 <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-wide text-(--schemes-muted) sm:inline">
