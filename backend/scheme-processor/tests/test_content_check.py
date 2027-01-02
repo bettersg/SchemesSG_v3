@@ -243,6 +243,49 @@ def test_scheme_whose_saved_page_was_an_error_page_starts_again(monkeypatch, pag
     assert review.calls == [] and store.scheme["content_pages"] == baseline({LINK: "Age 65 and above"})
 
 
+REAL_PAGE = "Youth counselling for those aged 13 to 25. Sessions are held every week at our centre. " * 4
+
+
+def check(store, scrape, exa, review=None):
+    return asyncio.run(check_scheme("s1", store, scrape, review or reviewer(), researcher(), now=NOW, exa=exa))
+
+
+@pytest.mark.parametrize("refusal", [*(scraper({LINK: ERROR_PAGES[k]}) for k in ("firewall", "robot", "blocked")), scraper(error="Bot protection detected")])
+def test_exa_reads_the_page_when_the_site_refuses_our_browser(refusal):
+    store = FakeStore(scheme())
+    assert check(store, refusal, lambda url: REAL_PAGE)["outcome"] == "baseline"
+    [page] = store.scheme["content_pages"]
+    assert (page["url"], page["reader"]) == (LINK, "exa") and store.fail_streak == 0
+    # Next month it reads the same page the same way, so nothing changed
+    assert check(store, refusal, lambda url: REAL_PAGE)["outcome"] == "unchanged"
+    review = reviewer()
+    check(store, refusal, lambda url: REAL_PAGE.replace("25", "30"), review)
+    assert "30" in review.calls[0]  # and a real change is found
+
+
+@pytest.mark.parametrize("exa", ["", "Too short", ERROR_PAGES["firewall"] * 2], ids=["nothing", "too short", "refused too"])
+def test_it_is_a_failed_check_when_exa_cannot_read_it_either(exa):
+    store = FakeStore(scheme({LINK: "Age 60 and above"}))
+    before = list(store.scheme["content_pages"])
+    assert check(store, scraper({LINK: ERROR_PAGES["firewall"]}), lambda url: exa)["outcome"] == "scrape_failed"
+    assert store.fail_streak == 1 and store.scheme["content_pages"] == before
+
+
+@pytest.mark.parametrize("page", ["missing", "no results", "maintenance"])
+def test_exa_never_hides_a_page_that_is_gone(page):
+    def never(url):
+        raise AssertionError("asked Exa")
+
+    assert check(FakeStore(scheme()), scraper({LINK: ERROR_PAGES[page]}), never)["outcome"] == "scrape_failed"
+
+
+def test_a_contact_that_only_our_browser_sees_is_not_gone():
+    """Exa leaves out footers."""
+    store = FakeStore(scheme({LINK: REAL_PAGE + "Call 6123 4567"}, phone="6123 4567"))
+    assert check(store, scraper({LINK: ERROR_PAGES["robot"]}), lambda url: REAL_PAGE)["outcome"] == "unchanged"
+    assert store.records == [] and store.scheme["content_pages"][0]["reader"] == "exa"
+
+
 def test_scheme_page_that_mentions_an_error_is_still_read():
     page = "Help with online forms. If you see page not found, call us. " + "Seniors can get help with bills. " * 60
     store = FakeStore(scheme())
@@ -465,6 +508,7 @@ def test_scraped_pages_drops_trackers_and_keeps_longest_copy():
             "main_text": "longer",
             "normalized_text": "longer",
             "hash": page_hash("longer"),
+            "reader": None,
         }
     }
 

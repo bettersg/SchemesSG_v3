@@ -5,7 +5,8 @@ For one scheme:
 1. Skip it when the weekly link check marked the link suspect or inactive.
 2. Scrape the scheme link. A failed scrape adds 1 to ``content_check_fail_streak``; nothing else
 changes and the AI is not called.
-A firewall, "page not found" or maintenance page counts as a failed scrape (``error_page``).
+A "page not found" or maintenance page counts as a failed scrape (``error_page``). When a site refuses our
+browser, Exa reads the page instead, if it can.
 3. Fingerprint each page: a SHA-256 hash of its main text (crawl4ai's pruning filter drops menus,
 sidebars and footers), normalised to lowercase words and numbers. The phones/emails on the
 full page text are kept too, because footers often hold them.
@@ -51,6 +52,7 @@ from app.services.fact_check import keep_live_rules
 from app.services.llm_extractor import tag_taxonomy
 from app.services.research_agent import PageAttack, is_prompt_attack, research_scheme
 from app.services.research_result import CLOSING_REMOVED
+from app.services.web_reader import MIN_TEXT_CHARS, exa_page_text
 from loguru import logger
 
 
@@ -112,6 +114,8 @@ ERROR_PAGE = re.compile(
     r"|access denied|request could not be satisfied|might be a robot|website is under maintenance)\b"
 )
 ERROR_PAGE_CHARS = 1200  # a longer page has the scheme on it too
+REFUSED = ("website firewall", "access denied", "request could not be satisfied", "might be a robot")
+EXA = "exa"
 CONTACT_JUNK = re.compile(r"sentry|wixpress|example\.", re.I)  # tracking-code "emails", placeholders
 
 REVIEW_SYSTEM = """You review the source web pages of a Singapore social service scheme listed on SchemesSG.
@@ -182,6 +186,10 @@ class MainContentExtractionError(Exception):
     """An HTML page did not yield a usable main-content fingerprint."""
 
 
+class SiteRefused(MainContentExtractionError):
+    """The site didn't let our browser in, so the page may be fine. A page that is gone is not this."""
+
+
 def error_page(normalized: str) -> Optional[str]:
     """What a firewall, missing or maintenance page says in place of the scheme, or None."""
     found = ERROR_PAGE.search(normalized) if len(normalized) < ERROR_PAGE_CHARS else None
@@ -209,7 +217,8 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
             main = text
             logger.warning(f"Missing main content for {url}; hashing normalized full-page text")
         if says := error_page(_words(main)):
-            raise MainContentExtractionError(f'The website shows "{says}" in place of the scheme: {url}')
+            kind = SiteRefused if says in REFUSED else MainContentExtractionError
+            raise kind(f'The website shows "{says}" in place of the scheme: {url}')
         # A tiny semantic extraction compared with the full page may be a widget.
         # Log the anomaly, but do not reject legitimate short scheme pages.
         ratio = len(main) / max(len(text), 1)
@@ -228,8 +237,18 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
                 "main_text": main,
                 "normalized_text": normalized,
                 "hash": page_hash(normalized),
+                "reader": EXA if page.get("extraction_method") == EXA else None,
             }
     return pages
+
+
+async def read_again(link: str, reader: Callable[[str], str]) -> Dict[str, Any]:
+    """The page from Exa, in the form of a scrape. Raises when Exa can't read it either."""
+    text = await asyncio.to_thread(reader, link)
+    if len(text) < MIN_TEXT_CHARS:
+        raise MainContentExtractionError("Exa could not read it either")
+    page = {"url": link, "text": text, "main_text": text, "extraction_method": EXA}
+    return {"content": text, "logo_url": None, "error": None, "pages": [page]}
 
 
 def stored_pages(scheme: Dict[str, Any]) -> Optional[Dict[str, Dict[str, Any]]]:
@@ -343,11 +362,13 @@ def contacts(text: str) -> List[str]:
 def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Flag an email/phone that was on a page crawled both times and is gone from the whole new
     scrape. Added contacts don't flag (extra crawled pages add many), but contacts new on the same
-    page are offered as replacements, as the page writes them."""
+    page are offered as replacements, as the page writes them. Not between our browser and Exa, which leaves out footers."""
     new_contacts = {k: page_contacts(p["text"]) for k, p in new.items()}
     everywhere = set().union(*new_contacts.values())
     found: Dict[str, Dict[str, Any]] = {}
     for key in sorted(old.keys() & new.keys()):
+        if old[key].get("reader") != new[key].get("reader"):
+            continue
         before = set(old[key].get("contacts") or [])
         for contact in before - everywhere:
             entry = found.setdefault(contact, {"contact": contact, "pages": [], "replacements": set()})
@@ -364,8 +385,11 @@ def shows_contact(listing: Dict[str, Any], contact: str) -> bool:
 
 
 def page_entries(new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """What is stored per page on the scheme: URL, hash and contacts, no text."""
-    return [{"url": p["url"], "hash": p["hash"], "contacts": contacts(p["text"])} for _, p in sorted(new.items())]
+    """What is stored per page on the scheme: URL, hash, contacts and a reader other than our browser, no text."""
+    return [
+        {"url": p["url"], "hash": p["hash"], "contacts": contacts(p["text"]), **({"reader": EXA} if p.get("reader") else {})}
+        for _, p in sorted(new.items())
+    ]
 
 
 #### AI reviewer
@@ -785,6 +809,7 @@ async def check_scheme(
     review: ReviewFn = review_changes,
     research: ResearchFn = research_changes,
     now: Optional[datetime] = None,
+    exa: Callable[[str], str] = exa_page_text,
 ) -> Dict[str, Any]:
     """Run a content check for one scheme. Returns {scheme_id, outcome, detail, check_id}, where
     outcome is one of: not_found, skipped, scrape_failed, baseline, unchanged, flagged, not_researched, error."""
@@ -807,10 +832,18 @@ async def check_scheme(
         return done("skipped", f"status {scheme['status']}")
     # One scrape only; missing main content falls back to normalized full-page text.
     try:
-        scrape_result = await scrape(scheme["link"])
-        if scrape_result.get("error"):
-            raise MainContentExtractionError(str(scrape_result["error"]))
-        new = scraped_pages(scrape_result)
+        try:
+            scrape_result = await scrape(scheme["link"])
+            if scrape_result.get("error"):
+                raise SiteRefused(str(scrape_result["error"]))
+            new = scraped_pages(scrape_result)
+        except SiteRefused as refused:
+            logger.warning(f"{scheme['link']} refused our browser, trying Exa: {refused}")
+            try:
+                scrape_result = await read_again(scheme["link"], exa)
+                new = scraped_pages(scrape_result)
+            except MainContentExtractionError as exc:
+                raise MainContentExtractionError(f"{refused} ({exc})") from exc
         if not new:
             raise MainContentExtractionError("No pages extracted")
     except Exception as exc:

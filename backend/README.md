@@ -324,7 +324,8 @@ one it saved last time. A quick model says whether a field is out of date; only 
 listing, and every field that differs from it goes on the row. These never make a row:
 
 - a link that changed since the last check: its page is saved as the new starting point
-- a firewall, "page not found" or maintenance page: it counts as a failed check, and is never saved
+- a "page not found" or maintenance page: it counts as a failed check, and is never saved
+- a firewall or robot check: Exa reads the page instead. If it can't, that counts as a failed check too
 - a contact that left the page but isn't on the listing
 - a scheme that the agent gave no draft for: it is checked again at the end of the run, then reported as failed
 
