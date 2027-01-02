@@ -148,10 +148,30 @@ msgstr "义工会审核并批准刊登"
 msgid "About"
 msgstr "关于我们"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Active Ageing and Social Activities"
+msgstr "活跃乐龄与社交活动"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Addictions Rehabilitation"
+msgstr "戒瘾康复"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Addictions treatment and rehabilitation"
+msgstr "戒瘾治疗与康复"
+
 #. Row label on a scheme page: street address, opens a map
 #: src/components/schemes/scheme-detail.tsx
 msgid "Address"
 msgstr "地址"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Adults"
+msgstr "成人"
 
 #. Filter label in the catalogue: the organisation that runs the schemes
 #. Filter label: filter schemes by agency
@@ -220,14 +240,39 @@ msgstr "继续提问……"
 msgid "Ask in this chat:"
 msgstr "在此对话中提问："
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Assistive technology"
+msgstr "辅助器材"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Available islandwide through Social Service Offices."
 msgstr "可通过全岛的社会服务处获得援助。"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Babysitting/Childcare services"
+msgstr "保姆/托儿服务"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Bedok"
 msgstr "勿洛"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Befriending services"
+msgstr "友伴服务"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Benefits and perks for PWDs (transport, discounts, facilities)"
+msgstr "残障人士优惠（交通、折扣、设施）"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Bereavement support"
+msgstr "丧亲支援"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -283,6 +328,11 @@ msgstr "武吉班让"
 msgid "Bukit Timah"
 msgstr "武吉知马"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Burial and emergency assistance"
+msgstr "丧葬与紧急援助"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Can I access Schemes.sg data through an API?"
 msgstr "我可以通过应用程序接口获取 Schemes.sg 的数据吗？"
@@ -290,6 +340,21 @@ msgstr "我可以通过应用程序接口获取 Schemes.sg 的数据吗？"
 #: src/components/chat/new-chat-modal.tsx
 msgid "Cancel"
 msgstr "取消"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Caregiver Support"
+msgstr "看护者支援"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Caregivers"
+msgstr "看护者"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Casework"
+msgstr "社工跟进服务"
 
 #. Breadcrumb: link to the main catalog page
 #. Navbar tab: browse every scheme by category
@@ -346,10 +411,35 @@ msgstr "请到机构网站查看{list}。"
 msgid "Checking what's out there for you"
 msgstr "正在为您查看有哪些选择"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Child and youth emotional support"
+msgstr "儿童与青少年情绪支持"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Childcare services"
+msgstr "托儿服务"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Children"
+msgstr "儿童"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Chinese community"
+msgstr "华族社群"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Choa Chu Kang"
 msgstr "蔡厝港"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Chronic or Terminal Illness Support"
+msgstr "慢性或末期疾病支持"
 
 #. Button: clear the active filter selections
 #: src/components/schemes/schemes-filter.tsx
@@ -392,6 +482,11 @@ msgstr "即将推出"
 #: src/components/landing/sections/faq-section.tsx
 msgid "Common questions"
 msgstr "常见问题"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Community Funding"
+msgstr "社区项目资助"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Community Health Assist Scheme (CHAS)"
@@ -481,6 +576,26 @@ msgstr "复制回答"
 msgid "Couldn’t read \"{url}\"."
 msgstr "无法读取“{url}”。"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Counselling"
+msgstr "辅导"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Debt assistance"
+msgstr "债务援助"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Dental Healthcare"
+msgstr "牙科护理"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Dental services"
+msgstr "牙科服务"
+
 #. Label above the demo search input in the features tutorial
 #. Placeholder and label of the search box at the end of a scheme page
 #: src/components/landing/sections/features-section.tsx
@@ -521,6 +636,11 @@ msgstr "开发者"
 msgid "Disability & Transport"
 msgstr "残障与交通"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Disability Support"
+msgstr "残障支持"
+
 #: src/components/landing/sections/agencies-section.tsx
 msgid "Discover schemes from <0/>200+ agencies"
 msgstr "探索来自<0/>200多个机构的援助计划"
@@ -552,11 +672,26 @@ msgstr "例如：https://www.msf.gov.sg/comcare"
 msgid "Education"
 msgstr "教育"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Education Support"
+msgstr "教育支持"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Educational programmes"
+msgstr "教育课程"
+
 #. Row label on a scheme page: email addresses
 #: src/app/(main)/feedback/page.tsx
 #: src/components/schemes/scheme-detail.tsx
 msgid "Email"
 msgstr "电邮"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Emotional care"
+msgstr "情绪支持"
 
 #. Category chip label
 #. Scheme category
@@ -566,6 +701,31 @@ msgstr "电邮"
 #: src/lib/design-system/category-labels.ts
 msgid "Employment & Training"
 msgstr "就业与培训"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Employment assistance"
+msgstr "就业援助"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Employment Support"
+msgstr "就业支持"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "End-of-life care"
+msgstr "临终关怀"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "End-of-Life/Palliative Care"
+msgstr "临终关怀/慈怀疗护"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Enrichment programmes"
+msgstr "增益课程"
 
 #: src/app/(main)/contribute/page.tsx
 msgid "Enter the full link, including http:// or https://"
@@ -587,10 +747,40 @@ msgstr "输入您的电邮地址"
 msgid "Enter your name"
 msgstr "输入您的姓名"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Ex-offender Support"
+msgstr "曾服刑人士支援"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Ex-offenders"
+msgstr "曾服刑人士"
+
 #: src/components/chat/chat-input-bar.tsx
 #: src/components/chat/chat-landing-input.tsx
 msgid "Expand search box"
 msgstr "展开搜索框"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Facing end of life"
+msgstr "生命末期患者与家属"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Facing financial hardship"
+msgstr "面对经济困难的人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Families"
+msgstr "家庭"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Families of inmates or ex-offenders"
+msgstr "服刑或曾服刑人士的家庭"
 
 #. Category chip label
 #. Scheme category
@@ -601,6 +791,11 @@ msgstr "展开搜索框"
 #: src/lib/design-system/category-labels.ts
 msgid "Family & Children"
 msgstr "家庭与儿童"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Family and Parenting Support"
+msgstr "家庭与育儿支持"
 
 #. Footer link
 #: src/components/layout/footer.tsx
@@ -657,12 +852,59 @@ msgstr "正在筛选援助计划"
 #. Category chip label
 #. Scheme category
 #. Scheme type shown in the scrolling list beside the home page search
+#. Short label on a scheme card
 #: src/components/chat/chat-landing-input.tsx
 #: src/components/landing/sections/features-section.tsx
 #: src/components/landing/sections/hero-section.tsx
 #: src/lib/design-system/category-labels.ts
+#: src/lib/design-system/term-labels.ts
 msgid "Financial Assistance"
 msgstr "经济援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance (general)"
+msgstr "经济援助（一般）"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for assistive technology and medical equipment"
+msgstr "辅助与医疗器材经济援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for chronic or terminal illnesses"
+msgstr "慢性或末期疾病经济援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for daily living expenses"
+msgstr "日常生活费援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for education"
+msgstr "教育经济援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for healthcare"
+msgstr "医疗费援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for housing"
+msgstr "住房经济援助"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Financial assistance for kindergarten/student care"
+msgstr "学前教育/学生托管经济援助"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Financial Planning and Retirement Support"
+msgstr "理财与退休规划支持"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Financial support for households facing temporary difficulty with essential expenses."
@@ -719,6 +961,21 @@ msgstr "正在寻找最符合“{query}”的援助计划"
 msgid "Fixed"
 msgstr "已修复"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Food support"
+msgstr "食物援助"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Foreign domestic workers/maids"
+msgstr "外籍女佣"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Fostering and alternative care"
+msgstr "儿童寄养与其他照顾安排"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Free to use. No sign-up required."
 msgstr "免费使用。无需注册。"
@@ -726,6 +983,21 @@ msgstr "免费使用。无需注册。"
 #: src/components/landing/sections/features-section.tsx
 msgid "From your first question to how to apply, in one place."
 msgstr "从第一次提问到了解如何申请，都能在这里完成。"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Funding for community projects"
+msgstr "社区项目资助"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "General Healthcare Subsidies"
+msgstr "一般医疗津贴"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "General public"
+msgstr "公众"
 
 #. Footer link to better.sg
 #: src/components/layout/footer.tsx
@@ -760,6 +1032,16 @@ msgstr "正在仔细斟酌您的需求"
 msgid "Health & Wellbeing"
 msgstr "健康与身心"
 
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Healthcare"
+msgstr "医疗保健"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Healthcare (general/basic services)"
+msgstr "医疗保健（一般/基本服务）"
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Help us improve Schemes.sg with your valuable input"
 msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
@@ -770,10 +1052,25 @@ msgstr "欢迎提供宝贵意见，帮助我们改进 Schemes.sg"
 msgid "Helpful"
 msgstr "有帮助"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Helpline services"
+msgstr "援助热线"
+
 #. What's new page: hide one week's list of new schemes
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Hide schemes"
 msgstr "收起援助计划"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Home retrofitting"
+msgstr "居家改装与维修"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Homeless"
+msgstr "无家可归者"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -792,6 +1089,11 @@ msgstr "需要基本生活开支援助的家庭"
 #: src/lib/design-system/category-labels.ts
 msgid "Housing & Food"
 msgstr "住房与食品"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Housing/Shelter"
+msgstr "住房/临时住所"
 
 #: src/components/landing/sections/faq-section.tsx
 msgid "How does the AI matching work?"
@@ -896,6 +1198,36 @@ msgstr "已改进"
 msgid "In immediate danger, call <0>999</0> for the police or <1>995</1> for an ambulance or fire."
 msgstr "如正面临危险，请拨打 <0>999</0> 报警，或拨打 <1>995</1> 呼叫救护车或消防。"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Indian community"
+msgstr "印族社群"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Individuals struggling with loss"
+msgstr "痛失亲友的人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Individuals with gambling addiction"
+msgstr "有赌瘾的人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Infants and toddlers (0-3)"
+msgstr "婴幼儿（0-3岁）"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Information and referral services"
+msgstr "资讯与转介服务"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Inmates"
+msgstr "服刑人士"
+
 #: src/components/landing/sections/faq-section.tsx
 msgid "Is my personal information safe?"
 msgstr "我的个人信息安全吗？"
@@ -950,6 +1282,11 @@ msgstr "最后更新"
 msgid "Last updated {updatedDate}"
 msgstr "最后更新：{updatedDate}"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Learning intervention"
+msgstr "学习困难支援"
+
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Legal"
@@ -963,6 +1300,11 @@ msgstr "法律"
 #: src/lib/design-system/category-labels.ts
 msgid "Legal & Safety"
 msgstr "法律与安全"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Legal aid and services"
+msgstr "法律援助与服务"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -989,6 +1331,21 @@ msgstr "地点"
 msgid "Looking for the right fit for you"
 msgstr "正在为您寻找最合适的方案"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income"
+msgstr "低收入人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income families"
+msgstr "低收入家庭"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Low income seniors"
+msgstr "低收入年长者"
+
 #. Footer location text
 #: src/components/layout/footer.tsx
 msgid "Made with care in Singapore"
@@ -1002,6 +1359,11 @@ msgstr "让每个人都能获取社会援助。"
 #: src/components/chat/thinking-phrases.ts
 msgid "Making sure I've understood you"
 msgstr "正在确认我已充分理解您的意思"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Malay/Muslim community"
+msgstr "马来回教社群"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1023,6 +1385,26 @@ msgstr "滨海南"
 msgid "Marine Parade"
 msgstr "马林百列"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Medical transport assistance"
+msgstr "就医交通援助"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Mental Health"
+msgstr "心理健康"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Mental health assessment and treatment"
+msgstr "心理健康评估与治疗"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Migrant workers/Foreign workers"
+msgstr "客工/外籍劳工"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Ministry of Health"
 msgstr "卫生部"
@@ -1035,6 +1417,21 @@ msgstr "社会及家庭发展部"
 #: src/components/feedback/feedback-prompt.tsx
 msgid "More actions"
 msgstr "更多操作"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Mortgage assistance"
+msgstr "房贷还款援助"
+
+#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
+#: src/components/schemes/scheme-detail.tsx
+msgid "Most of these details are in English. You can <0>ask our chat</0> about them in your language."
+msgstr "以下详情大多只有英文。您可以<0>在对话中用中文提问</0>。"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Multi-stressed families"
+msgstr "面对多重困难的家庭"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1187,6 +1584,36 @@ msgstr "巴西立"
 msgid "Paya Lebar"
 msgstr "巴耶利峇"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons on autism spectrum"
+msgstr "自闭症人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with chronic or terminal illnesses"
+msgstr "慢性或末期疾病患者"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with disabilities (PWDs)"
+msgstr "残障人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with mental health conditions"
+msgstr "有心理健康问题的人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with special needs"
+msgstr "有特别需要的人士"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Persons with substance and behavioural addictions"
+msgstr "有毒瘾、酒瘾或其他成瘾问题的人士"
+
 #. Row label on a scheme page: phone numbers
 #: src/components/schemes/scheme-detail.tsx
 msgid "Phone"
@@ -1214,6 +1641,21 @@ msgstr "规划区"
 msgid "Please enter a valid email address"
 msgstr "请输入有效的电邮地址"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Pregnant individuals in distress"
+msgstr "遇到困难的孕妇"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Preschool children (4-6)"
+msgstr "学前儿童（4-6岁）"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Primary school children (7-12)"
+msgstr "小学生（7-12岁）"
+
 #. Footer link
 #: src/components/layout/footer.tsx
 msgid "Privacy Policy"
@@ -1223,6 +1665,16 @@ msgstr "隐私政策"
 #: src/components/layout/footer.tsx
 msgid "Product"
 msgstr "产品"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Protection from Violence"
+msgstr "暴力与虐待受害者保护"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Psychological support/Psychotherapy"
+msgstr "心理支持/心理治疗"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1261,19 +1713,44 @@ msgstr "正在读取网页“{url}”"
 msgid "Reading your question"
 msgstr "正在阅读您的问题"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Rehabilitation services (Physiotherapy/Occupational therapy)"
+msgstr "复健服务（物理治疗/职能治疗）"
+
 #. Catalogue: link that removes one filter; value is an audience or agency name
 #: src/components/catalog/catalog-detail.tsx
 msgid "Remove filter: {value}"
 msgstr "移除筛选条件：{value}"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Residential care/programmes"
+msgstr "住宿式看护/住宿式计划"
 
 #. Footer column heading
 #: src/components/layout/footer.tsx
 msgid "Resources"
 msgstr "资源"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Respite care"
+msgstr "暂息护理（让看护者休息）"
+
 #: src/components/feedback/feedback-prompt.tsx
 msgid "Response actions"
 msgstr "回答操作"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Retirement and financial planning assistance"
+msgstr "退休与理财规划协助"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Retrenched"
+msgstr "被裁员的人士"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1429,6 +1906,16 @@ msgstr "请重新发送您的问题。"
 msgid "Sengkang"
 msgstr "盛港"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Senior sitting and caregiving services"
+msgstr "年长者陪伴与看护服务"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Seniors"
+msgstr "年长者"
+
 #. Category chip label
 #. Scheme category
 #. Scheme type shown in the scrolling list beside the home page search
@@ -1437,6 +1924,11 @@ msgstr "盛港"
 #: src/lib/design-system/category-labels.ts
 msgid "Seniors & Caregiving"
 msgstr "年长者与看护"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Seniors with dementia"
+msgstr "患有失智症的年长者"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1523,6 +2015,11 @@ msgstr "新加坡河"
 msgid "Single mother, Jurong West"
 msgstr "单亲妈妈，裕廊西"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Single parents"
+msgstr "单亲家长"
+
 #. What's new page section heading: changes to the website
 #: src/components/landing/whats-new-page-content.tsx
 msgid "Site updates"
@@ -1533,9 +2030,19 @@ msgstr "网站更新"
 msgid "Sitemap"
 msgstr "网站地图"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Skills training and job matching"
+msgstr "技能培训与工作配对"
+
 #: src/components/landing/sections/cta-section.tsx
 msgid "Skip hours of searching across agency websites. Describe your situation, and we’ll find schemes that match."
 msgstr "不必花几个小时逐一搜索各机构的网站。说说您的情况，我们会帮您寻找合适的援助计划。"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Social and recreational activities"
+msgstr "社交与休闲活动"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Sorting through the possibilities"
@@ -1580,6 +2087,21 @@ msgstr "停止生成"
 msgid "Straits View"
 msgstr "海峡景"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Student care"
+msgstr "学生托管"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Student Care Support"
+msgstr "学生托管支持"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Students"
+msgstr "学生"
+
 #: src/app/(main)/contribute/page.tsx
 msgid "Submit scheme"
 msgstr "提交援助计划"
@@ -1588,6 +2110,11 @@ msgstr "提交援助计划"
 #: src/app/(main)/feedback/page.tsx
 msgid "Submitting…"
 msgstr "正在提交……"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Subsidies for Foreign Domestic Workers (FDWs)"
+msgstr "雇用外籍女佣津贴"
 
 #: src/components/landing/sections/features-section.tsx
 msgid "Subsidies for medical and dental care at participating clinics."
@@ -1621,6 +2148,11 @@ msgstr "建议更正援助计划内容"
 msgid "Sungei Kadut"
 msgstr "双溪加株"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Support groups"
+msgstr "支援小组"
+
 #. Screen reader name for a table of schemes in a chat answer
 #: src/components/chat/chat-markdown.tsx
 msgid "Table"
@@ -1635,6 +2167,26 @@ msgstr "淡滨尼"
 #: src/lib/planning-area-labels.ts
 msgid "Tanglin"
 msgstr "东陵"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Technology assistance (internet/computers)"
+msgstr "科技援助（上网/电脑）"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Technology Support"
+msgstr "科技支持"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Teenagers (13-17)"
+msgstr "青少年（13-17岁）"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Teenagers facing pregnancy"
+msgstr "怀孕少女"
 
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
@@ -1671,11 +2223,6 @@ msgstr "连接在回答完成前中断了。准备好后请重新发送。"
 #: src/app/(main)/contribute/page.tsx
 msgid "The official webpage where details about this scheme can be found"
 msgstr "可查看这项援助计划详情的官方网页"
-
-#. Shown only when the page is not in English. The link opens our chat with the scheme's name typed in. It answers in the visitor's language
-#: src/components/schemes/scheme-detail.tsx
-msgid "These details are in English. You can <0>ask our chat</0> about them in your language."
-msgstr "以下详情只有英文。您可以用自己的语言<0>在对话中询问</0>。"
 
 #: src/components/chat/thinking-phrases.ts
 msgid "Thinking about what you need"
@@ -1716,6 +2263,26 @@ msgstr "大巴窑"
 msgid "Tools that do the searching for you"
 msgstr "帮您寻找援助的工具"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Traditional Chinese Medicine (TCM)"
+msgstr "中医"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Transnational families/Foreign spouses"
+msgstr "跨国家庭/外籍配偶"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Transport subsidies"
+msgstr "交通津贴"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Transport Support"
+msgstr "交通支持"
+
 #: src/components/catalog/catalog-detail.tsx
 msgid "Try a different search or category"
 msgstr "换个关键词或分类试试"
@@ -1742,6 +2309,11 @@ msgstr "试着放宽需求、减少条件，或搜索其他支援领域。"
 msgid "Tuas"
 msgstr "大士"
 
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Tuition"
+msgstr "补习"
+
 #: src/components/chat/thinking-phrases.ts
 msgid "Turning this over"
 msgstr "正在反复斟酌"
@@ -1755,9 +2327,19 @@ msgstr "援助类型"
 msgid "Understanding what support may fit your situation"
 msgstr "了解哪些援助可能适合您的情况"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Unemployed"
+msgstr "失业人士"
+
 #: src/components/landing/sections/features-section.tsx
 msgid "Use filters to narrow down schemes by agency, category, eligibility criteria, and the type of support you need."
 msgstr "使用筛选条件，按机构、分类、申请资格和所需支持类型对援助计划进行精准搜索。"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Victims of abuse or harassment"
+msgstr "家暴、虐待或骚扰受害者"
 
 #. Button on the demo scheme page
 #. Button: open the scheme's official website in a new tab
@@ -1765,6 +2347,11 @@ msgstr "使用筛选条件，按机构、分类、申请资格和所需支持类
 #: src/components/schemes/scheme-detail.tsx
 msgid "Visit website"
 msgstr "访问网站"
+
+#. Type of help a scheme gives
+#: src/lib/design-system/term-labels.ts
+msgid "Vocational training"
+msgstr "职业培训"
 
 #. What's new page: the updates could not be loaded
 #: src/components/landing/whats-new-page-content.tsx
@@ -1875,6 +2462,11 @@ msgstr "适用对象"
 msgid "Who qualifies"
 msgstr "谁符合资格"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Women"
+msgstr "女性"
+
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Woodlands"
@@ -1909,6 +2501,11 @@ msgstr "说说您的情况，我们会根据申请资格、您的居住地点等
 msgid "You provide the scheme name and link"
 msgstr "您提供援助计划的名称和链接"
 
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Young adults"
+msgstr "年轻成人"
+
 #: src/app/(main)/feedback/page.tsx
 msgid "Your feedback"
 msgstr "您的反馈"
@@ -1916,3 +2513,18 @@ msgstr "您的反馈"
 #: src/components/landing/sections/faq-section.tsx
 msgid "Your privacy is protected by design. We don't require any login or account and we never ask for your name or NRIC, which means there's no way for us to know who you are. Your searches are encrypted in transit, we don't sell your information, and the measurements we use to improve the site never include what you typed."
 msgstr "您的隐私从设计上就得到保护。我们不需要登录或注册账户，也绝不会询问您的姓名或身份证号码（NRIC），因此我们无法知道您的身份。您的搜索在传输过程中加密，我们不会出售您的信息，用于改进网站的使用数据也绝不包含您输入的内容。"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Youth"
+msgstr "青少年"
+
+#. Short label on a scheme card
+#: src/lib/design-system/term-labels.ts
+msgid "Youth development"
+msgstr "青少年发展"
+
+#. Who a scheme is for
+#: src/lib/design-system/term-labels.ts
+msgid "Youth-at-risk"
+msgstr "需要引导的青少年"

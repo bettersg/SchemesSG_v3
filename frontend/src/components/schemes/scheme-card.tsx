@@ -89,8 +89,14 @@ function SchemeCard({
             {scheme.agency}
           </p>
           {/* self-start: the chip is inline-flex, which a flex column would
-              otherwise stretch to the full text width. */}
-          {topType && <CategoryTag label={topType} className="self-start" />}
+              otherwise stretch to the full text width. Tamil words are long, so
+              in Tamil it starts under the 64px logo and its 12px gap. */}
+          {topType && (
+            <CategoryTag
+              label={topType}
+              className="self-start [&:lang(ta)]:-ml-19 [&:lang(ta)]:max-w-[calc(100%+4.75rem)]"
+            />
+          )}
         </div>
       </div>
       <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-(--schemes-ink-soft)">
