@@ -311,6 +311,7 @@ someone else changed since. Column names are a contract with the board: renaming
 
 Set by hand on the board, because Notion's API can't make rules:
 
+- The formula field `↗️ Open website` is a link to the address in Link, which is text so that people can edit it.
 - The formula field `🚦 Ready?` says what to do next: what to fix, or to set Status. It repeats the checks that send a row back, so people see them while they type.
 - The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
   Status back to "👉 Click to decide" when someone approves a row whose `🚦 Ready?` shows ❌. Without them, the job still makes
