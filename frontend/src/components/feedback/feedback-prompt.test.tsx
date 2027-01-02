@@ -10,6 +10,8 @@ const originalClipboard = Object.getOwnPropertyDescriptor(
 );
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   if (originalClipboard) {
     Object.defineProperty(navigator, "clipboard", originalClipboard);
   } else {
@@ -95,18 +97,49 @@ describe("FeedbackPrompt", () => {
       expect(pressed()).toEqual(["Helpful"]);
     });
 
-    it("ignores more taps while one is saving", async () => {
+    it("sends a double tap once", async () => {
       const { onMsgRate, finishSaving } = renderRating();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
-      const other = screen.getByRole("button", { name: "Not helpful" });
-      expect(other).toHaveAttribute("aria-disabled", "true");
-      fireEvent.click(other);
-      expect(onMsgRate).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      await finishSaving(true);
+      expect(onMsgRate.mock.calls).toEqual([["up"]]);
+      expect(pressed()).toEqual(["Helpful"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      await finishSaving(true);
+      expect(onMsgRate.mock.calls).toEqual([["up"], [null]]);
+      expect(pressed()).toEqual([]);
+    });
+
+    it("saves a correction made while the first tap is saving, after it", async () => {
+      const { onMsgRate, finishSaving } = renderRating();
+
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
+      expect(pressed()).toEqual(["Not helpful"]);
+      expect(onMsgRate.mock.calls).toEqual([["up"]]);
 
       await finishSaving(true);
-      fireEvent.click(other);
-      expect(onMsgRate).toHaveBeenLastCalledWith("down");
+      expect(onMsgRate.mock.calls).toEqual([["up"], ["down"]]);
+      expect(pressed()).toEqual(["Not helpful"]);
+      expect(screen.queryByText("Thank you.")).toBeNull();
+
+      await finishSaving(true);
+      expect(pressed()).toEqual(["Not helpful"]);
+      expect(screen.getByText("Thank you.")).toBeVisible();
+    });
+
+    it("goes back to the rating that did save when the correction doesn't", async () => {
+      const { finishSaving } = renderRating();
+
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
+      await finishSaving(true);
+      await finishSaving(false);
+      expect(pressed()).toEqual(["Helpful"]);
+      expect(screen.getByText("Rating not saved. Try again.")).toBeVisible();
     });
 
     it("removes the rating with the same thumb, and asks again", async () => {
@@ -131,31 +164,52 @@ describe("FeedbackPrompt", () => {
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(false);
       expect(pressed()).toEqual(back);
-      expect(screen.getByText("Not saved. Try again.")).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByText("Rating not saved. Try again.")).toHaveAttribute("aria-live", "polite");
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
-      expect(screen.queryByText("Not saved. Try again.")).toBeNull();
+      expect(screen.queryByText("Rating not saved. Try again.")).toBeNull();
       await finishSaving(true);
       expect(pressed()).toEqual(["Helpful"]);
       expect(screen.getByText("Thank you.")).toBeVisible();
     });
 
     it("keeps plain icons without the question, but still says when saving fails", async () => {
-      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
       const { finishSaving } = renderRating({ ask: false });
       expect(screen.getByRole("group", { name: "Response actions" })).toBeVisible();
       expect(screen.queryByText("Was this answer helpful?")).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(false);
-      expect(screen.getByText("Not saved. Try again.")).toBeVisible();
-      // The words can land below the visible part of the chat.
-      expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole("group")]);
+      expect(screen.getByText("Rating not saved. Try again.")).toBeVisible();
 
       fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
       await finishSaving(true);
       expect(pressed()).toEqual(["Helpful"]);
       expect(screen.queryByText("Thank you.")).toBeNull();
+    });
+
+    it.each([
+      { where: "its words land below the visible chat", seenTop: 500, scrolls: 1 },
+      { where: "they have scrolled past it", seenTop: 540, scrolls: 0 },
+    ])("scrolls to a failed rating when $where: $scrolls", async ({ seenTop, scrolls }) => {
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(private report: (entries: unknown[]) => void) {}
+          observe() {
+            this.report([
+              { isIntersecting: true, intersectionRect: { top: seenTop }, boundingClientRect: { top: 500 } },
+            ]);
+          }
+          disconnect() {}
+        },
+      );
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+      const { finishSaving } = renderRating();
+
+      fireEvent.click(screen.getByRole("button", { name: "Helpful" }));
+      await finishSaving(false);
+      expect(scrollIntoView).toHaveBeenCalledTimes(scrolls);
     });
   });
 

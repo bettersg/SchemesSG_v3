@@ -11,7 +11,7 @@ import { StreamStatusSteps } from "@/components/chat/stream-status-steps";
 import { SchemeUpdateNotice } from "@/components/chat/scheme-update-notice";
 import { StatusStepsAccordion } from "@/components/chat/status-steps-accordion";
 import { StatusStep } from "@/providers/chat-provider";
-import { givesEmergencyNumber, givesOneEmergencyNumber } from "@/lib/emergency-numbers";
+import { givesCrisisNumber, givesOneEmergencyNumber } from "@/lib/emergency-numbers";
 import FeedbackPrompt from "@/components/feedback/feedback-prompt";
 import { PressEvent, ScrollShadow } from "@heroui/react";
 import { useReducedMotion } from "framer-motion";
@@ -124,9 +124,9 @@ export default function ChatMessageList({
   const latestBotMessageIndex = messages.findLastIndex(
     (message) => message.type === "bot",
   );
-  // Someone in danger shouldn't be asked to rate the help they were given.
-  const hasEmergencyAnswer = messages.some(
-    (message) => message.type === "bot" && givesEmergencyNumber(message.text),
+  // Someone in danger or distress shouldn't be asked to rate the help they were given.
+  const hasCrisisAnswer = messages.some(
+    (message) => message.type === "bot" && givesCrisisNumber(message.text),
   );
 
   return (
@@ -188,7 +188,7 @@ export default function ChatMessageList({
                   variant="rating"
                   text={msg.text}
                   rating={msg.rating}
-                  ask={i === latestBotMessageIndex && !hasEmergencyAnswer}
+                  ask={i === latestBotMessageIndex && !hasCrisisAnswer}
                   onMsgRate={async (rating) =>
                     (await onMsgRate?.(i, rating)) ?? false
                   }

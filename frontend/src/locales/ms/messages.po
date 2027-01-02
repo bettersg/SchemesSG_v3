@@ -1137,11 +1137,6 @@ msgstr "Belum disenaraikan"
 msgid "Not quite right for you?"
 msgstr "Kurang sesuai untuk anda?"
 
-#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
-#: src/components/feedback/feedback-prompt.tsx
-msgid "Not saved. Try again."
-msgstr "Tidak disimpan. Cuba lagi."
-
 #. Singapore URA planning area name; use its official local name
 #: src/lib/planning-area-labels.ts
 msgid "Novena"
@@ -1236,6 +1231,11 @@ msgstr "Punggol"
 #: src/lib/planning-area-labels.ts
 msgid "Queenstown"
 msgstr "Queenstown"
+
+#. Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short
+#: src/components/feedback/feedback-prompt.tsx
+msgid "Rating not saved. Try again."
+msgstr "Penilaian tidak disimpan. Cuba lagi."
 
 #. Chat status step detail; url is the page address
 #: src/lib/status-step-copy.ts

@@ -297,7 +297,8 @@ describe("ChatMessageList", () => {
     it.each([
       ["the newest answer", [bot("If you are in danger, call **999**.")]],
       ["an earlier answer", [bot("Call 999 or 995."), ...userTurn, bot("Here is help with rent.")]],
-    ])("never asks once %s gives an emergency number, but keeps the icons", (_, messages) => {
+      ["a grieving person's answer", [bot("I'm so sorry about your dad. You can call SOS at 1767.")]],
+    ])("never asks once %s gives an emergency or crisis number, but keeps the icons", (_, messages) => {
       renderChat(...userTurn, ...messages);
 
       expect(screen.queryByText(question)).toBeNull();

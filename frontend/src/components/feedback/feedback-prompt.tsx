@@ -43,8 +43,10 @@ type FeedbackPromptProps =
     };
 
 // Compact ghost icon button for the per-response action row (thumbs/copy/more).
+// Hover needs a mouse: on a phone it sticks after a tap, and a thumb whose
+// rating didn't save would still look chosen.
 const actionButtonBase =
-  "inline-flex size-11 items-center justify-center rounded-lg text-(--schemes-muted) transition-[background-color,color] hover:bg-(--schemes-blue-50) hover:text-(--schemes-blue-600) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--schemes-blue-100) md:size-8";
+  "inline-flex size-11 items-center justify-center rounded-lg text-(--schemes-muted) transition-[background-color,color] pointer-fine:hover:bg-(--schemes-blue-50) pointer-fine:hover:text-(--schemes-blue-600) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--schemes-blue-400) lg:pointer-fine:size-8";
 
 function RatingActions({
   text,
@@ -57,23 +59,45 @@ function RatingActions({
   const [copied, setCopied] = useState(false);
   // The rating being saved (null removes it), or undefined when none is.
   const [pending, setPending] = useState<Rating | null>();
+  const wantedRef = useRef<Rating | null>(null);
   const [failed, setFailed] = useState(false);
   const isSaving = pending !== undefined;
   const shownRating = isSaving ? pending : rating;
 
   // The failure words can take a line of their own, below the visible chat.
+  // Someone who has scrolled past the row by then keeps their place.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (failed) rowRef.current?.scrollIntoView({ block: "nearest" });
+    const row = rowRef.current;
+    if (!failed || !row) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      const topInView =
+        entry.isIntersecting &&
+        entry.intersectionRect.top === entry.boundingClientRect.top;
+      if (topInView) row.scrollIntoView({ block: "nearest" });
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [failed]);
 
   const handleRate = async (thumb: Rating) => {
-    // One save at a time, so two can't land in the wrong order.
-    if (isSaving) return;
-    const next = thumb === rating ? null : thumb;
+    // The second half of a double tap.
+    if (isSaving && thumb === (pending ?? rating)) return;
+    const next = thumb === shownRating ? null : thumb;
+    wantedRef.current = next;
     setPending(next);
     setFailed(false);
-    setFailed(!(await onMsgRate(next)));
+    if (isSaving) return;
+    // One save at a time, so two can't land in the wrong order. If they change
+    // their mind during one, the last choice is saved after it.
+    let sent: Rating | null;
+    let saved: boolean;
+    do {
+      sent = wantedRef.current;
+      saved = await onMsgRate(sent);
+    } while (wantedRef.current !== sent);
+    setFailed(!saved);
     setPending(undefined);
   };
 
@@ -95,7 +119,7 @@ function RatingActions({
   let result = "";
   if (failed) {
     result = t({
-      message: "Not saved. Try again.",
+      message: "Rating not\u00a0saved. Try again.",
       comment:
         "Takes the place of 'Was this answer helpful?' when the thumbs rating couldn't be saved. Keep it short",
     });
@@ -126,7 +150,7 @@ function RatingActions({
       role="group"
       aria-label={ask ? question : t`Response actions`}
       className={cn(
-        "flex w-fit scroll-mb-4 flex-wrap items-center gap-x-1.5 gap-y-1",
+        "flex w-fit scroll-mb-6 flex-wrap items-center gap-x-1.5 gap-y-1",
         className,
       )}
     >
@@ -147,12 +171,17 @@ function RatingActions({
         {/* Not role="status": the schemes panel owns the page's only one. */}
         <span
           aria-live="polite"
-          className={cn("[grid-area:1/1]", ask && "w-0 min-w-full")}
+          className={cn(
+            "[grid-area:1/1]",
+            // Two lines of Chinese or Tamil are taller than a 32px button.
+            ask && "w-0 min-w-full lg:pointer-fine:-my-2",
+            failed && "text-(--schemes-status-alert-text)",
+          )}
         >
           {result}
         </span>
       </div>
-      <div className="flex gap-0.5">
+      <div className="flex flex-wrap gap-0.5 md:gap-1">
         {thumbs.map(({ value, Icon, label }) => (
           <button
             key={value}
@@ -160,13 +189,12 @@ function RatingActions({
             onClick={() => handleRate(value)}
             aria-label={label}
             aria-pressed={shownRating === value}
-            aria-disabled={isSaving}
             title={label}
             className={cn(
               actionButtonBase,
               ask && "border border-(--schemes-border-neutral) bg-white",
               shownRating === value &&
-                "border-(--schemes-blue-100) bg-(--schemes-blue-50) text-(--schemes-blue-600) hover:bg-(--schemes-blue-50)",
+                "border-(--schemes-blue-100) bg-(--schemes-blue-50) text-(--schemes-blue-600)",
             )}
           >
             <Icon

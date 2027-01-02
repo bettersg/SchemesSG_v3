@@ -15,17 +15,19 @@ const NOT_BEFORE = [
   String.raw`(?: [A-Z][a-z]+)+ (?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Crescent|Cres|Lane|Way|Close|Place|Walk|Link)\b`,
   String.raw` (?:Jalan|Lorong)\b`,
 ].join("|");
-const EMERGENCY_NUMBER = new RegExp(`(?<!${NOT_AFTER})(?:999|995)(?!${NOT_BEFORE})`, "g");
-
-const emergencyNumbers = (answer: string) =>
-  new Set(answer.replace(MARKS_AND_WEB_ADDRESSES, "").match(EMERGENCY_NUMBER));
+const numbersGiven = (answer: string, numbers: string) =>
+  new Set(
+    answer
+      .replace(MARKS_AND_WEB_ADDRESSES, "")
+      .match(new RegExp(`(?<!${NOT_AFTER})(?:${numbers})(?!${NOT_BEFORE})`, "g")),
+  );
 
 /** Whether an answer, in any language, gives 999 (police) or 995 (ambulance, fire) but not both. */
 export function givesOneEmergencyNumber(answer: string): boolean {
-  return emergencyNumbers(answer).size === 1;
+  return numbersGiven(answer, "999|995").size === 1;
 }
 
-/** Whether an answer, in any language, gives 999, 995 or both. */
-export function givesEmergencyNumber(answer: string): boolean {
-  return emergencyNumbers(answer).size > 0;
+/** Whether an answer, in any language, gives 999, 995 or a crisis helpline: SOS, National Mindline or the anti-violence one. */
+export function givesCrisisNumber(answer: string): boolean {
+  return numbersGiven(answer, "999|995|1767|1771|1800[- ]?777[- ]?0000").size > 0;
 }

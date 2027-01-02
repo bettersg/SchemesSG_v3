@@ -138,11 +138,12 @@ describe("chat provider flow", () => {
     });
 
     for (const [rating, pressed] of [["down", "true"], [null, "false"]] as const) {
-      const notHelpful = screen.getAllByRole("button", { name: "Not helpful" })[0];
-      await user.click(notHelpful);
-      await waitFor(() => expect(notHelpful).toHaveAttribute("aria-disabled", "false"));
+      const [onComputer, onPhone] = screen.getAllByRole("button", { name: "Not helpful" });
+      await user.click(onComputer);
+      // The other layout's copy shows a rating only once it has saved.
+      await waitFor(() => expect(onPhone).toHaveAttribute("aria-pressed", pressed));
       expect(feedbackRequests.at(-1)).toMatchObject({ messageIndex: 1, rating });
-      expect(notHelpful).toHaveAttribute("aria-pressed", pressed);
+      expect(onComputer).toHaveAttribute("aria-pressed", pressed);
     }
   });
 
@@ -300,7 +301,7 @@ describe("rating an answer that can't be saved (#561)", () => {
     for (const attempt of [1, 2]) {
       await user.click(helpful());
       await waitFor(() => expect(ratings).toHaveLength(attempt));
-      expect(await screen.findByText("Not saved. Try again.")).toBeInTheDocument();
+      expect(await screen.findByText("Rating not saved. Try again.")).toBeInTheDocument();
       expect(helpful()).toHaveAttribute("aria-pressed", "false");
     }
 
@@ -309,9 +310,12 @@ describe("rating an answer that can't be saved (#561)", () => {
     expect(questions).toEqual(["Help with school fees", "And transport?"]);
 
     await user.click(helpful());
-    await waitFor(() => expect(helpful()).toHaveAttribute("aria-disabled", "false"));
+    // The phone layout's copy of the same answer shows a rating only once it has saved.
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Helpful" })[2]).toHaveAttribute("aria-pressed", "true"),
+    );
     expect(helpful()).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByText("Not saved. Try again.")).toBeNull();
+    expect(screen.queryByText("Rating not saved. Try again.")).toBeNull();
     expect(ratings).toEqual(["up", "up", "up"]);
   });
 
@@ -360,7 +364,7 @@ describe("rating an answer that can't be saved (#561)", () => {
     const onComputer = (name: string) => screen.getAllByRole("button", { name })[0];
     await waitFor(() => expect(onComputer("Helpful")).toHaveAttribute("aria-pressed", "true"));
     finishSaving[1]();
-    await waitFor(() => expect(onPhone("Not helpful")).toHaveAttribute("aria-disabled", "false"));
+    await waitFor(() => expect(onComputer("Not helpful")).toHaveAttribute("aria-pressed", "true"));
     expect(onPhone("Not helpful")).toHaveAttribute("aria-pressed", "true");
     expect(onPhone("Helpful")).toHaveAttribute("aria-pressed", "false");
   });
