@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givesOneEmergencyNumber } from "./emergency-numbers";
+import { givesCrisisNumber, givesOneEmergencyNumber } from "./emergency-numbers";
 
 describe("givesOneEmergencyNumber (#574)", () => {
   it.each([
@@ -73,5 +73,21 @@ describe("givesOneEmergencyNumber (#574)", () => {
     "[Apply](https://example.test/apply?id=999)",
   ])("is false for other numbers: %s", (answer) => {
     expect(givesOneEmergencyNumber(answer)).toBe(false);
+  });
+});
+
+describe("givesCrisisNumber (#561)", () => {
+  it.each([
+    ["Jika anda dalam bahaya, hubungi 999.", true],
+    ["报警请拨打999，救护车或火警请拨打995。", true],
+    ["I'm so sorry about your dad. You can call **SOS at 1767** at any time.", true],
+    ["இப்போது ஒருவரிடம் பேச **National Mindline: 1771** என்ற எண்ணில் அழைக்கலாம்.", true],
+    ["Call SOS at 1-767.", true],
+    ["Helpline: [1800 777 0000](tel:18007770000)", true],
+    ["每月995元", false],
+    ["WhatsApp 9151 1767", false],
+    ["Here are two rental schemes that may help.", false],
+  ])("%s: %s", (answer, gives) => {
+    expect(givesCrisisNumber(answer)).toBe(gives);
   });
 });
