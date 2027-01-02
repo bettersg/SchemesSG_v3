@@ -28,10 +28,7 @@ ACTION_MESSAGE_ON_END = 'Found {result_count} schemes matching "{query}".'
 SHORT_ACTION_MESSAGE_ON_START = "Searching schemes database"
 SHORT_ACTION_MESSAGE_ON_END = "{result_count} schemes found"
 # What `town_of` asks OneMap, so that people can see where the town came from.
-LOOKUP_ON_START = (
-    "Looking up postal code {postal_code} on OneMap, the government's map service: first its location, then the town "
-    "it is in"
-)
+LOOKUP_ON_START = "Looking up {postal_code} on OneMap, the government's map: its location, then its town"
 LOOKUP_ON_END = "OneMap: {postal_code} is in {town}."
 LOOKUP_ON_FAIL = "OneMap did not give a town for {postal_code}."
 FAMILY_SERVICE_CENTRE = "Family Service Centre"
@@ -140,22 +137,24 @@ class SchemeSearchToolInput(BaseModel):
 
 
 def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
-    """What the model reads of each scheme: also its address and phone number and, for someone in `town`, its own town."""
+    """What the model reads of each scheme: also its address and phone number and, for someone in `town`, if it is there.
+
+    That another place isn't there stands right after its address, because chat left it out when it was a mark (#405).
+    """
     read = []
     for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
         centres = read_centres(scheme, scheme.get("planning_area"))
         there = [
             c for c in centres if town and place_for(town, {"planning_area": c.area, "address": c.address}) == "in"
         ]
-        where = [" ".join(filter(None, (c.address, c.phone))) for c in (there or centres)[:2]]
-        where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
         place = town and place_for(town, scheme)
-        areas = {town} if there else set()
-        if place in ("serves", "elsewhere"):
-            areas = {c.area.upper() for c in centres[:2]} - {"", "NONE", NO_AREA.upper()}
-        marks = {f"in {area}": True for area in sorted(areas)} | (
-            {f"serves {town}": True} if place == "serves" else {}
-        )
+        where = []
+        for c in (there or centres)[:2]:
+            area = "" if c.area.lower() in ("", "none", NO_AREA.lower()) else f"in {c.area.upper()}, "
+            away = f"({area}not in {town})" if place in ("serves", "elsewhere", "for others") else ""
+            where.append(" ".join(filter(None, (c.address, c.phone, away))))
+        where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
+        marks = ({f"in {town}": True} if there else {}) | ({f"serves {town}": True} if place == "serves" else {})
         read.append(slim | ({"where": where} if where else {}) | marks)
     return read
 
@@ -283,13 +282,17 @@ def _search_schemes_sync(
             else f"We list nothing in {town}. Say so first. Then name help that serves it or that nobody has to travel to, "
             "and ask what they need."
         )
+    if town:
+        results["if_your_answer_gives_an_address"] = (
+            f"They expect it to be in {town}. When `where` says that it is not, your answer must say so too."
+        )
     # Here and not only in the main instructions, where it lost: chat gave just a map, or asked for the town first (#405).
     results["if_they_asked_where_to_go"] = (
         "Name up to three of these that fit best, with what `where` says. A map alone is not an answer. "
         "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
         + (
-            f'Those marked "in {town}" come first. If none of them fits, say that you found none there. '
-            "For any other place, say where it is, and that it serves their town if it is marked so."
+            f'Only those marked "in {town}" are there, and they come first. If none of them gives what they need, say first '
+            f"that you found none in {town}. Then name others."
             if town
             else "People can travel, so name them before you ask for their town."
         )

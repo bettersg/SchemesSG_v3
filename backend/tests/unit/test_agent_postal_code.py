@@ -88,14 +88,17 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
     assert result["town_of_postal_code"].startswith("SENGKANG, from OneMap. Say that you used it")
     assert _read(result) == {
         "many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True},
-        "web": {"in BEDOK": True},
-        "serves": {"in YISHUN": True, "serves SENGKANG": True},
+        "web": {"where": ["(in BEDOK, not in SENGKANG)"]},
+        "serves": {"where": ["(in YISHUN, not in SENGKANG)"], "serves SENGKANG": True},
         "no-town": {"where": ["3 Sengkang Square, Singapore 545079"], "in SENGKANG": True},
         "one-area-for-two": {
-            "where": ["1 Lorong Ah Soo, Singapore 536731", "2 Kitchener Road, Singapore 200002"],
+            "where": [
+                "1 Lorong Ah Soo, Singapore 536731 (not in SENGKANG)",
+                "2 Kitchener Road, Singapore 200002 (not in SENGKANG)",
+            ]
         },
-        "far": {"where": ["1 Kitchener Road, Singapore 200001"]},
-        "far-too": {"where": ["2 Kitchener Road, Singapore 200002"]},
+        "far": {"where": ["1 Kitchener Road, Singapore 200001 (not in SENGKANG)"]},
+        "far-too": {"where": ["2 Kitchener Road, Singapore 200002 (not in SENGKANG)"]},
         "money": {},  # its head office is no reason to go to Geylang
     }
 
