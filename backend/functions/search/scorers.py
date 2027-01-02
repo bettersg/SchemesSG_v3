@@ -17,6 +17,7 @@ OTHER_TOWN_DROP = 0.3
 # Kinds of help that people apply for and don't have to travel to, as `what_it_gives` words them.
 APPLIED_FOR = ("financial assistance", "mortgage assistance", "transport subsidies", "funding for", "legal aid")
 NO_PLACE = frozenset({"", "none", "no location"})
+POSTAL_CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
 SERVES_EVERYWHERE = re.compile(
     r"^\s*(singapore|worldwide)\b|\b(islandwide|nationwide|across singapore)\b", re.IGNORECASE
 )
@@ -57,13 +58,16 @@ def place_for(town: str, scheme: dict[str, Any]) -> str:
 
     A place in another town is elsewhere even when it takes people from all of Singapore, because they would have to
     travel there (#405). Help they apply for or call is anywhere, because its planning area is only the head office.
-    The fields are free text or lists, in any case.
+    The fields are free text or lists, in any case. One in five listings has an address and no planning area: that place
+    is in the town if its address says so, and otherwise in one of the many others.
     """
     located, served = (
         [area for area in _as_list(value) if area.strip().lower() not in NO_PLACE]
         for value in (scheme.get("planning_area"), scheme.get("service_area"))
     )
-    names_town = re.compile(rf"\b{re.escape(town)}\b", re.IGNORECASE).search
+    located = located or [address for address in _as_list(scheme.get("address")) if POSTAL_CODE.search(address)]
+    # "Serangoon Road" is a road that runs through other towns.
+    names_town = re.compile(rf"\b{re.escape(town)}\b(?!\s+r(oa)?d\b)", re.IGNORECASE).search
     if any(map(names_town, located)):
         return "in"
     if any(map(names_town, served)):

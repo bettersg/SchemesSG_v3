@@ -134,6 +134,27 @@ def test_where_a_scheme_is_decides_how_it_moves(model, planning_area, service_ar
 
 
 @pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("Blk 217C Compassvale Drive, Sengkang, Singapore 543217", 0.9),
+        (["1 Kitchener Road, Singapore 200001", "2 Sengkang Square, Singapore 545078"], 0.9),
+        ("1 Kitchener Road, Singapore 200001", 0.5),
+        ("9 Sengkang Road, Singapore 200001", 0.5),  # a road can run through other towns
+        ("Online", 0.8),
+        (None, 0.8),
+    ],
+)
+@pytest.mark.parametrize("planning_area", [None, "No Location"])
+def test_a_listing_without_a_town_goes_by_its_address(model, planning_area, address, expected):
+    scheme = {"scheme_id": "s", "combined_scores": 0.8, "planning_area": planning_area, "service_area": "Singapore"}
+    model.search.return_value = pd.DataFrame([scheme | {"address": address}])
+
+    results = model.aggregate_and_rank_results("activities for seniors", town="SENGKANG")
+
+    assert results["combined_scores"].tolist() == pytest.approx([expected])
+
+
+@pytest.mark.parametrize(
     ("what_it_gives", "service_area", "expected"),
     [
         (["Financial assistance for healthcare"], "No Service Boundaries", 0.8),

@@ -144,7 +144,9 @@ def _with_places(schemes: list[dict], town: str | None) -> list[dict]:
     read = []
     for scheme, slim in zip(schemes, slim_for_llm(schemes, len(schemes))):
         centres = read_centres(scheme, scheme.get("planning_area"))
-        there = [c for c in centres if town and c.area.upper() == town]
+        there = [
+            c for c in centres if town and place_for(town, {"planning_area": c.area, "address": c.address}) == "in"
+        ]
         where = [" ".join(filter(None, (c.address, c.phone))) for c in (there or centres)[:2]]
         where = [text for text in where if text] or ([scheme["link"]] if there and scheme.get("link") else [])
         place = town and place_for(town, scheme)
@@ -270,7 +272,7 @@ def _search_schemes_sync(
         )
     elif postal_code:  # or chat said that the code is in the town they named
         results["town_of_postal_code"] = "Not looked up, because they named a town."
-    if whole_town and town:
+    if whole_town and any(scheme.keys() & {f"in {town}", f"serves {town}"} for scheme in results["data"]):
         results["about_these_results"] = (
             f"The schemes in {town}, then those elsewhere that serve it. Name three that help different people, each by "
             "its own name, and ask what they need."
@@ -281,7 +283,7 @@ def _search_schemes_sync(
         "But someone waiting on an application or a case needs the office that handles it: look it up if it is not here. "
         + (
             f'Those marked "in {town}" come first. If none of them fits, say that you found none there. '
-            "For any other place, say which town it is in, and that it serves theirs if it is marked so."
+            "For any other place, say where it is, and that it serves their town if it is marked so."
             if town
             else "People can travel, so name them before you ask for their town."
         )

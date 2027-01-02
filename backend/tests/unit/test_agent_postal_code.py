@@ -37,6 +37,7 @@ SCHEMES = [
     },
     {"scheme_id": "web", "scheme": "Kopi Club", "link": "https://kopi.example.org", "planning_area": "BEDOK"},
     {"scheme_id": "serves", "scheme": "Youth @ Yishun", "planning_area": "YISHUN", "service_area": "Yishun, Sengkang"},
+    {"scheme_id": "no-town", "scheme": "Gym Club", "address": "3 Sengkang Square, Singapore 545079"},
     {
         "scheme_id": "money",
         "scheme": "Bill Fund",
@@ -77,6 +78,7 @@ def test_the_search_uses_onemaps_town_and_shows_the_centre_that_is_there(searche
         "many": {"where": ["2 Compassvale Link 6222 2222"], "in SENGKANG": True},
         "web": {"in BEDOK": True},
         "serves": {"in YISHUN": True, "serves SENGKANG": True},
+        "no-town": {"where": ["3 Sengkang Square, Singapore 545079"], "in SENGKANG": True},
         "money": {},  # its head office is no reason to go to Geylang
     }
 
@@ -111,20 +113,21 @@ def test_a_place_with_only_a_website_still_counts_in_its_town(searched):
 
 
 @pytest.mark.parametrize(
-    ("given", "asked"),
+    ("given", "asked", "found"),
     [
-        ({"town": "BEDOK"}, ["help in Bedok"]),
-        ({"postal_code": "545078"}, ["help in Sengkang"]),
-        ({"postal_code": "999999"}, ["help in Singapore"]),
+        ({"town": "BEDOK"}, ["help in Bedok"], True),
+        ({"postal_code": "545078"}, ["help in Sengkang"], True),
+        ({"town": "TENGAH"}, ["help in Tengah"], False),  # we list nothing there, so chat may not say that we do
+        ({"postal_code": "999999"}, ["help in Singapore"], False),
     ],
 )
-def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searched, given, asked):
+def test_someone_who_names_only_a_place_gets_a_search_for_the_whole_town(searched, given, asked, found):
     with mock.patch.object(search, "PredictParams", wraps=search.PredictParams) as params:
-        town, result = searched(queries=[""], whole_town=True, **given)
+        _, result = searched(queries=[""], whole_town=True, **given)
 
     assert params.call_args.kwargs["queries"] == asked
     assert params.call_args.kwargs["whole_town"] is True
-    assert ("about_these_results" in result) == bool(town)
+    assert ("about_these_results" in result) == found
 
 
 @pytest.mark.parametrize(
