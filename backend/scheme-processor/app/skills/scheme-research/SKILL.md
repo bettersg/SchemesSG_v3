@@ -64,8 +64,9 @@ says 55 and above, write 55.
 used only to say who to ask, and emergency or abuse helplines from an official page.
 
 **Proof.** Each line needs the exact words from the page and the page's address. Every number in a line must be in its quote.
-A line that needs two quotes gets two entries. Sentences in the description that give an amount need proof too. Keep the
-strength of the page: "may" is not "will", "usually" is not "always", "and" is not "or".
+A line that needs two quotes gets two entries. In the description, two kinds of sentence need proof too: one that gives an
+amount, and one with a fact from any page other than the listing's own link, such as a page of one service, a PDF or a news
+story. Keep the strength of the page: "may" is not "will", "usually" is not "always", "and" is not "or".
 
 **Check the fit.** Think of a typical person who can apply, and walk them through each step. If a step makes no sense for their
 age, stage, citizenship or service, it is the wrong process: remove it.
@@ -94,7 +95,8 @@ Use it only for the part that is missing, never in place of a rule or step you f
 
 - **scheme:** the official programme name. If the submitted name is generic, such as "Various services", use a name that says
   what it is.
-- **link:** the most specific live page for this scheme, and one you opened.
+- **link:** the most specific live page for this scheme, and one you opened. Never a test copy of a site, such as an address that
+  starts with dev. or staging, here or in any text. If only the test copy has the scheme's text, link the provider's closest live page and say so in notes.
 - **agency:** the official name of the organisation that people apply to and contact, whose page the listing links to. When a
   ministry owns the scheme but another agency handles it, use that agency, and name the ministry in the description. The agency,
   logo, address and contacts all belong to the same organisation.
@@ -136,7 +138,10 @@ or a rule that holds for a time, start with when you checked: "As of December 20
   exact matches: the organisation's About page, annual reports, news and official directories, for who runs it, why it exists,
   what a session is like and how many people it helps. Say whose fact it is when it is about the organisation ("REACH also
   runs..."). An age, income limit, fee, referral rule or date still needs an exact match. Describe this programme, not
-  everything the organisation does. If other programmes on the same page have their own listing, leave them out. Don't repeat
+  everything the organisation does. Use what child pages and other sources say when it helps the reader decide: those facts matter
+  as much as the ones on the listing's own page, and each carries its source (see Citations). Keep facts from different pages
+  in separate sentences, so that each can have its own source. A list from several pages, such as an organisation's services,
+  goes in bullets, one for each page. Don't link a page by name only because a fact comes from it: the number does that. If other programmes on the same page have their own listing, leave them out. Don't repeat
   the eligibility rules or the steps.
 - **eligibility:** at most five bullets, one rule each, under 25 words. Look for each of these before you call it done:
   citizenship or residency, age, income or means test, condition or need, who must refer, exclusions, and what decides how much
@@ -178,11 +183,12 @@ such as the [Singapore Hospice Council e-form](https://www.singaporehospice.org.
 - Link each target once. Most belong in how_to_apply; keep them out of the first paragraph of the description.
 - Don't link emails, phone numbers or the listing's own link, unless a step needs that exact page.
 
-**Citations.** A rule or step that comes from anywhere other than the listing's own link carries a small number that opens its
-source, at the end of the line. Only eligibility and how_to_apply have them, never the description. Give each source a name
-that the reader understands: what the document is, with its year, such as "Fact sheet for community partners (2022)". If your
-tools add the numbers from the proof, don't write them. If you write the text yourself, follow
-[citations.md](references/citations.md).
+**Citations.** A fact that comes from anywhere other than the listing's own link carries a small number that opens its source:
+a child page of that link counts as another page. In eligibility and how_to_apply it stands at the end of the line. In the
+description it stands at the end of the sentence, or after the last of several sentences in a row from the same source. The
+summary never has any. Give each source a name that the reader understands: what the document is, with its year, such as "Fact
+sheet for community partners (2022)". If your tools add the numbers from the proof, don't write them. If you write the text
+yourself, follow [citations.md](references/citations.md).
 
 ## For the reviewer
 
@@ -192,4 +198,6 @@ tools add the numbers from the proof, don't write them. If you write the text yo
   is not a duplicate. A pause is not "ended". Fill in the fields even when you raise a concern.
 - **notes:** one to three short sentences on what the reviewer should know, such as conflicting facts, a changed name or link, a
   substitute logo, or a contact you couldn't find. Add "Not stated: ..." for the gaps. Empty if there is nothing to say.
-- For an update of a live listing, keep live values that are still right, and mention what you changed.
+- For an update of a live listing, start from the live text. Where its facts are still right and it follows these rules, keep
+  its wording, sentence by sentence. Change only what is wrong, missing, unclear or too thin. The reviewer compares old and
+  new line by line, so other words for the same facts cost them time. In notes, say what you changed.

@@ -84,8 +84,7 @@ def build_user_text(fields: Dict[str, Any]) -> str:
     parts = [f"Scheme: {fields.get('scheme') or ''}", f"Agency: {fields.get('agency') or ''}"]
     # "description" is the source text: the page content the extraction call read for a new scheme (same 12k cap), the stored
     # description for an existing one (eval and migration). llm_description is the extractor's rewrite of it.
-    desc = (fields.get("description") or "").strip()
-    llm = (fields.get("llm_description") or "").strip()
+    desc, llm = (CITATION.sub("", fields.get(name) or "").strip() for name in ("description", "llm_description"))
     if desc:
         parts.append(f"Description: {desc[:SOURCE_TEXT_CHARS]}")
     if llm and llm != desc:

@@ -5,18 +5,19 @@ For one scheme:
 1. Skip it when the weekly link check marked the link suspect or inactive.
 2. Scrape the scheme link. A failed scrape adds 1 to ``content_check_fail_streak``; nothing else
 changes and the AI is not called.
+A "page not found" or maintenance page counts as a failed scrape (``error_page``). When a site refuses our
+browser, Exa reads the page instead, if it can.
 3. Fingerprint each page: a SHA-256 hash of its main text (crawl4ai's pruning filter drops menus,
 sidebars and footers), normalised to lowercase words and numbers. The phones/emails on the
 full page text are kept too, because footers often hold them.
-4. No hashes stored yet: save them as the baseline (no AI).
-5. Otherwise a page is changed when its hash differs or its URL is new. Only changed pages go to
-the AI reviewer, as word diffs (added and unchanged text as the page writes it, so suggested
-values keep their capitals and punctuation), with the stored fields; it says which fields are now out of
-date. Phone/email are checked by regex on every run, even when no hash changed.
-6. Only when a field is out of date does the research agent, the one that new schemes get, read the
-scheme's pages, forms and PDFs (#606). Its values replace the reviewer's for those fields only: it
-rewrites every field in its own words, so its other fields would be noise. Without a usable draft the
-reviewer's values stay, marked as not researched.
+4. No hashes stored yet, the scheme's link changed since, or the stored page was an error page: save
+them as the baseline (no AI). Whoever changed the link has read the new page.
+5. Otherwise a page is changed when its hash differs or its URL is new. Phone/email are checked by regex on
+every run, even when no hash changed.
+6. When a page changed, or a contact that the listing shows left it, the research agent, the one that new schemes
+get, reads the scheme's pages, forms and PDFs (#606) and drafts the whole listing. Nothing decides first whether the
+change matters. Every field where the draft differs from the live listing is suggested, with its sources (#637).
+Without a draft nothing is written, and the monthly job tries the scheme again at the end.
 7. Not flagged: the new hashes and contacts are saved. Flagged: the old ones stay, so the change
 is found again until a volunteer acts, and a ``contentChecks`` record holds the
 suggestions and what the volunteer should know about them (``review_notes``).
@@ -26,29 +27,25 @@ Firestore:
 content_check_fail_streak (only while failing). Normalized text is stored separately in ``schemeContent/<id>``.
 ``scraped_text`` and ``last_scraped_update`` are never touched.
 - ``contentChecks/<id>``: one record per flag.
-
-Prompt, filters and contact check were chosen in the trial (Notion "#407 AI reviewer test");
-the prompt was adapted from reading a diff to reading whole changed pages.
 """
 
 import asyncio
 import difflib
 import hashlib
 import json
-import os
 import re
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app import taxonomy
 from app.clients.centres import NO_AREA, Centre, read_centres, same_place, to_fields
-from app.clients.slack_blocks import CONCERNS
 from app.services.citations import strip
 from app.services.extraction import extract_contacts
-from app.services.fact_check import ASK, claims
+from app.services.fact_check import keep_live_rules
 from app.services.llm_extractor import tag_taxonomy
-from app.services.research_agent import PageAttack, is_prompt_attack, research_scheme
+from app.services.research_agent import PageAttack, research_scheme
+from app.services.web_reader import MIN_TEXT_CHARS, exa_page_text
 from loguru import logger
 
 
@@ -61,9 +58,7 @@ SNAPSHOT_TRUNCATION_MARKER = "\n\n... [text truncated to stay within Firestore 1
 
 SKIP_STATUSES = ("inactive", "retired")
 
-REVIEW_MODEL = "gpt-5.4-mini"
-PROMPT_VERSION = "v6-cased-diff"
-# Fields the reviewer sees and may update: the extractor's content fields plus regex phone/email.
+# The fields of a listing that say something about the scheme
 CONTENT_FIELDS = (
     "llm_description",
     "summary",
@@ -79,14 +74,16 @@ CONTENT_FIELDS = (
     "service_area",
     "search_booster",
 )
-REGEX_FIELDS = ("phone", "email")
 
-NOT_RESEARCHED = (
-    "Not researched: the new values come from one quick read of the changed page. Check them against the source."
-)
-WHOLE_SCHEME = (
-    "The research covered the whole scheme, so the points below can mention fields that did not change here:"
-)
+# The agent words this differently on every run, so on its own it is no reason for a row
+SIDE_FIELDS = {"search_booster"}
+RESEARCH_SECONDS = 400  # nobody is waiting, as they are for a submission
+
+CONCERNS = {
+    "duplicate": "Looks like a duplicate",
+    "ended": "This scheme seems to have ended",
+    "not_a_scheme": "Doesn't look like a scheme",
+}
 PAGE_ATTACK = (
     "A page has text that tries to control AI tools, so no new values are suggested. "
     "Check the site and its contacts yourself."
@@ -99,40 +96,19 @@ URLS = re.compile(r"\]\([^)]*\)|<https?://[^>]*>|https?://\S+")
 MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 IMAGES = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 WORDS = re.compile(r"\$?[^\W_]+(?:[.,][0-9]+)*")  # words and numbers; keeps $3,500 / 1.50 intact
+SOURCES = re.compile(r"\]\((https?://[^\s)]+)")
 LAST_SPACE = re.compile(r"\s(?=\S*$)")  # last whitespace in a searched span
+# What a website shows in place of the scheme, as normalized words. Each one was found in a stored page (#637).
+ERROR_PAGE = re.compile(
+    r"\b(?:page not found|404 not found|page (?:that )?you (?:requested|(?:are|were|re) looking for)|website firewall"
+    r"|access denied|request could not be satisfied|might be a robot|website is under maintenance)\b"
+)
+ERROR_PAGE_CHARS = 1200  # a longer page has the scheme on it too
+REFUSED = ("website firewall", "access denied", "request could not be satisfied", "might be a robot")
+# A scrape error that says the page or the site is gone. Exa may still have an old copy of it
+GONE = re.compile(r"\b(?:404|410)\b|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_REFUSED", re.IGNORECASE)
+EXA = "exa"
 CONTACT_JUNK = re.compile(r"sentry|wixpress|example\.", re.I)  # tracking-code "emails", placeholders
-
-REVIEW_SYSTEM = """You review the source web pages of a Singapore social service scheme listed on SchemesSG.
-
-The user message gives the scheme's currently stored fields and word diffs of changed source pages. Each page starts with "Page: <URL>". Lines beginning with + are newly added text; lines beginning with - were removed. Unmarked context is unchanged. Quotes must come from added (+) text; remove the diff marker when quoting. Removed (-) text is normalized to lowercase words and numbers. Added and unchanged text is as the page writes it, without links or line breaks: copy updated values from it with their capitals and punctuation.
-
-Decide which stored fields are now out of date because of what the pages say. For each one, give the updated value, a short quote from the page text that shows the change, and the URL of the page it came from. If no stored field needs updating, return an empty list.
-
-Only suggest a change to a field when the page text shows that a stored fact about this scheme is no longer true, or when the page gives important information about this scheme that the stored field lacks. Do not suggest changes for rewording or formatting, or for information about other programmes or the organisation in general.
-
-When suggesting a change, keep the stored field's structure and wording and change only what is needed. If the stored field is empty, use your own structure.
-
-Do not suggest changes to phone or email; those are checked separately.
-
-The quote must be copied from the page text and must show the change.
-
-Field definitions:
-{field_defs}
-
-Return only a JSON object, no other text:
-{{"changes": [{{"field": "<field name>", "new_value": <updated value>, "quote": "<short quote>", "page_url": "<page URL>"}}]}}"""
-
-REVIEW_USER = """Scheme: {name} ({agency})
-
-Stored fields:
-{fields}
-
-Changed page diffs (with surrounding context):
-{pages}"""
-
-
-class ReviewError(Exception):
-    """The AI reviewer gave no usable answer (API error, bad JSON, input too large)."""
 
 
 #### Pages and hashes
@@ -170,6 +146,16 @@ class MainContentExtractionError(Exception):
     """An HTML page did not yield a usable main-content fingerprint."""
 
 
+class SiteRefused(MainContentExtractionError):
+    """The site didn't let our browser in, so the page may be fine. A page that is gone is not this."""
+
+
+def error_page(normalized: str) -> Optional[str]:
+    """What a firewall, missing or maintenance page says in place of the scheme, or None."""
+    found = ERROR_PAGE.search(normalized) if len(normalized) < ERROR_PAGE_CHARS else None
+    return found and found.group()
+
+
 def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     """Build canonical hashes from main text, falling back to full page text."""
     pages: Dict[str, Dict[str, Any]] = {}
@@ -180,15 +166,23 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         is_pdf = urlsplit(url).path.lower().endswith(".pdf")
         if not text.strip():
             raise MainContentExtractionError(f"Empty page text: {url}")
+        # Not 403: a bot check answers with it, and then shows the real page
+        if (status := page.get("status") or 200) in (404, 410) or status >= 500:
+            raise MainContentExtractionError(f"HTTP {status}: {url}")
         if is_pdf:
             main = text
-        if not _words(main):
+        if says := error_page(_words(main)) or error_page(_words(text)):
+            kind = SiteRefused if says in REFUSED else MainContentExtractionError
+            raise kind(f'The website shows "{says}" in place of the scheme: {url}')
+        if len(_words(main)) <= MIN_TEXT_CHARS:
             # Keep content elsewhere on the page when semantic/pruned extraction fails.
             # clean_text converts HTML (including the Pydoll path) to readable text.
             main = text
-            logger.warning(f"Missing main content for {url}; hashing normalized full-page text")
-        # A tiny semantic extraction compared with the full page may be a widget.
-        # Log the anomaly, but do not reject legitimate short scheme pages.
+            logger.warning(f"Little or no main content for {url}; hashing normalized full-page text")
+        words = _words(main)
+        if len(words) < (ERROR_PAGE_CHARS if status in (401, 403, 429) else MIN_TEXT_CHARS):
+            raise SiteRefused(f'The website shows only "{words[:100]}" in place of the scheme: {url}')
+        # A tiny semantic extraction compared with the full page may be a widget. Only log it.
         ratio = len(main) / max(len(text), 1)
         logger.info(
             f"Content extraction {url}: method={page.get('extraction_method', 'unknown')} "
@@ -205,8 +199,18 @@ def scraped_pages(scrape_result: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
                 "main_text": main,
                 "normalized_text": normalized,
                 "hash": page_hash(normalized),
+                "reader": EXA if page.get("extraction_method") == EXA else None,
             }
     return pages
+
+
+async def read_again(link: str, reader: Callable[[str], str]) -> Dict[str, Any]:
+    """The page from Exa, in the form of a scrape. Raises when Exa can't read it either."""
+    text = await asyncio.to_thread(reader, link)
+    if len(text) < MIN_TEXT_CHARS:
+        raise MainContentExtractionError("Exa could not read it either")
+    page = {"url": link, "text": text, "main_text": text, "extraction_method": EXA}
+    return {"content": text, "logo_url": None, "error": None, "pages": [page]}
 
 
 def stored_pages(scheme: Dict[str, Any]) -> Optional[Dict[str, Dict[str, Any]]]:
@@ -253,7 +257,7 @@ def _one_line(parts: List[str]) -> str:
 
 
 def normalized_diff(old_text: str, new_text: str, new_page_text: str, context_words: int = 35) -> str:
-    """Compact word-level diff with unchanged surrounding words for the AI reviewer. Words are
+    """Compact word-level diff with unchanged surrounding words. Words are
     compared normalized. Removed words can only be shown normalized (that is all that is stored);
     added and unchanged words are shown as new_page_text writes them."""
     old_words, new_words = old_text.split(), new_text.split()
@@ -317,14 +321,19 @@ def contacts(text: str) -> List[str]:
     return sorted(page_contacts(text))
 
 
-def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+def contact_check(
+    old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]], other_reader: bool = False
+) -> List[Dict[str, Any]]:
     """Flag an email/phone that was on a page crawled both times and is gone from the whole new
     scrape. Added contacts don't flag (extra crawled pages add many), but contacts new on the same
-    page are offered as replacements, as the page writes them."""
+    page are offered as replacements, as the page writes them. Exa leaves out footers, so a contact that is gone between our
+    browser and Exa proves little: those are found only with ``other_reader``."""
     new_contacts = {k: page_contacts(p["text"]) for k, p in new.items()}
     everywhere = set().union(*new_contacts.values())
     found: Dict[str, Dict[str, Any]] = {}
     for key in sorted(old.keys() & new.keys()):
+        if (old[key].get("reader") != new[key].get("reader")) != other_reader:
+            continue
         before = set(old[key].get("contacts") or [])
         for contact in before - everywhere:
             entry = found.setdefault(contact, {"contact": contact, "pages": [], "replacements": set()})
@@ -333,12 +342,22 @@ def contact_check(old: Dict[str, Dict[str, Any]], new: Dict[str, Dict[str, Any]]
     return [{**e, "replacements": sorted(e["replacements"])} for _, e in sorted(found.items())]
 
 
+def shows_contact(listing: Dict[str, Any], contact: str) -> bool:
+    """Whether a listing has this email or phone_key in any field, such as how to apply."""
+    shown = {**listing, "llm_description": listing.get("llm_description") or listing.get("description")}
+    text = " ".join(strip(str(shown.get(field) or "")) for field in CONTENT_FIELDS)  # an address can hold any number
+    return contact in text.lower() if "@" in contact else contact in re.sub(r"[\s().+-]", "", text)
+
+
 def page_entries(new: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """What is stored per page on the scheme: URL, hash and contacts, no text."""
-    return [{"url": p["url"], "hash": p["hash"], "contacts": contacts(p["text"])} for _, p in sorted(new.items())]
+    """What is stored per page on the scheme: URL, hash, contacts and a reader other than our browser, no text."""
+    return [
+        {"url": p["url"], "hash": p["hash"], "contacts": contacts(p["text"]), **({"reader": EXA} if p.get("reader") else {})}
+        for _, p in sorted(new.items())
+    ]
 
 
-#### AI reviewer
+#### Comparing values
 
 
 def _same_words(one: Any, other: Any) -> bool:
@@ -349,70 +368,30 @@ def _same_words(one: Any, other: Any) -> bool:
     return _words(one) == _words(other)
 
 
-def filter_suggestions(changes: Any, stored: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Drop phone/email (regex owns them) and copy-backs (same words as the stored value)."""
-    return [
-        c
-        for c in (changes if isinstance(changes, list) else [])
-        if isinstance(c, dict)
-        and c.get("field") in CONTENT_FIELDS
-        and c["field"] not in REGEX_FIELDS
-        and not _same_words(stored.get(c["field"]), c.get("new_value"))
-    ]
+def _phones(value: Any) -> set:
+    return {phone_key(phone) for phone in re.split(r"[,;\n]", ", ".join(value) if isinstance(value, list) else value or "")}
 
 
-def review_messages(scheme: Dict[str, Any], pages: str) -> List[Dict[str, str]]:
-    from app.services.llm_extractor import FIELD_DEFINITIONS
-
-    stored = {k: scheme.get(k) for k in CONTENT_FIELDS}
-    user = REVIEW_USER.format(
-        name=scheme.get("scheme") or "",
-        agency=scheme.get("agency") or "",
-        fields=json.dumps(stored, indent=2, ensure_ascii=False, default=str),
-        pages=pages,
-    )
-    return [
-        {"role": "system", "content": REVIEW_SYSTEM.format(field_defs=FIELD_DEFINITIONS)},
-        {"role": "user", "content": user},
-    ]
+def _address(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", norm_url(url))
 
 
-async def review_changes(scheme: Dict[str, Any], pages: str) -> List[Dict[str, Any]]:
-    """Ask gpt-5.4-mini which stored fields the changed pages make out of date. Returns its raw
-    suggestions; raises ReviewError when there is no usable answer, and PageAttack when a page tries to control it."""
-    import litellm
+def _named_links(value: Any) -> set:
+    """Where the links in a text go, such as a form. Not the numbered ones: those are sources."""
+    return set(map(_address, SOURCES.findall(strip(value)))) if isinstance(value, str) else set()
 
-    endpoint = os.getenv("AZURE_OPENAI_ENDPOINT_SEA", "")
-    api_key = os.getenv("AZURE_OPENAI_API_KEY_SEA", "")
-    if not endpoint or not api_key:
-        raise ReviewError("AZURE_OPENAI_ENDPOINT_SEA / AZURE_OPENAI_API_KEY_SEA not set")
 
-    last_error: Optional[Exception] = None
-    for attempt in range(2):  # retry once for transient errors (e.g. rate limit)
-        try:
-            response = await litellm.acompletion(
-                model=f"azure/{REVIEW_MODEL}",
-                messages=review_messages(scheme, pages),
-                api_key=api_key,
-                api_base=endpoint,
-                api_version=os.getenv("OPENAI_API_VERSION", "2025-01-01-preview"),
-                response_format={"type": "json_object"},
-                reasoning_effort="low",
-                max_completion_tokens=8000,
-                timeout=180,
-            )
-            changes = json.loads(response.choices[0].message.content or "").get("changes")
-            if not isinstance(changes, list):
-                raise ValueError("'changes' is not a list")
-            return changes
-        except Exception as e:
-            if is_prompt_attack(e):
-                raise PageAttack(str(e)) from e
-            last_error = e
-            if attempt == 0:
-                logger.warning(f"Reviewer call failed, retrying: {e}")
-                await asyncio.sleep(10)
-    raise ReviewError(f"{type(last_error).__name__}: {last_error}"[:500])
+def _same_value(field: str, live: Any, new: Any) -> bool:
+    """Whether a listing already says this, however it is written."""
+    if field == "link":
+        return _address(live) == _address(new)
+    if field == "address" and live and isinstance(live, str) and isinstance(new, str):
+        return same_place(Centre(live), Centre(new))  # OneMap writes it in capitals, without the unit
+    if field == "image":
+        return live == new
+    if _named_links(new) - _named_links(live):  # the words can stay when a form moves
+        return False
+    return _phones(live) == _phones(new) if field == "phone" else _same_words(live, new)
 
 
 #### Research agent
@@ -430,87 +409,125 @@ def _concerns(research: Dict[str, Any]) -> List[str]:
     return concerns
 
 
-def _new_address(
-    s: Dict[str, Any], values: Dict[str, Any], area: Any, live: List[Centre]
-) -> Tuple[List[Dict[str, Any]], List[str]]:
-    """What to suggest for an out-of-date address, and any concern. A scheme with several centres gets all of them in one
-    suggestion, as in the Slack form, because one address must never replace the list."""
-    new = read_centres(values, area) if isinstance(values.get("address"), list) else []
-    if len(new) > 1 or (new and len(live) > 1):
-        # Only the address was out of date, so a centre keeps a phone or email that the agent didn't find
-        for at, each in enumerate(new):
-            old = next((one for one in live if same_place(each, one)), Centre())
-            new[at] = each._replace(phone=each.phone or old.phone, email=each.email or old.email)
-        if sorted(each[:3] for each in new) == sorted(each[:3] for each in live):
-            return [], []
-        return [{**s, "field": "centres", "new_value": to_fields(new)}], []
-    if len(live) > 1:
-        return [], [
-            "An address may have changed, but research gave no list of centres. This scheme has several centres, so check "
-            f'each one. New on the page: "{s.get("quote") or s.get("new_value")}"'
-        ]
-    if not values.get("address") or new:
-        return [s], []
-    changed = [{**s, "new_value": values["address"]}]
-    if area not in (None, NO_AREA):
-        changed.append({**s, "field": "planning_area", "new_value": area, "quote": None})
-    return changed, []
+def _new_centres(values: Dict[str, Any], area: Any, live: List[Centre]) -> Optional[Dict[str, Any]]:
+    """Every centre in one value, as in the review row, when there are several now or before: one address must never
+    replace the list. None when nothing changed. A centre keeps its address as we write it, and a phone or email that the
+    agent didn't find."""
+    new = read_centres(values, area)
+    for at, each in enumerate(new):
+        old = next((one for one in live if same_place(each, one)), Centre())
+        new[at] = Centre(old.address or each.address, each.phone or old.phone, each.email or old.email, each.area)
+    return None if sorted(each[:3] for each in new) == sorted(each[:3] for each in live) else to_fields(new)
 
 
 async def research_changes(
-    db, scheme_id: str, scheme: Dict[str, Any], scraped: Dict[str, Any], suggestions: List[Dict[str, Any]]
-) -> Dict[str, Any]:
-    """Research the scheme, as an Update Suggestion does, and give each out-of-date field the agent's value.
-    Returns {suggestions, researched, concerns, notes}; the last two are for the volunteer. Raises PageAttack."""
-    stale = [s["field"] for s in suggestions]
-    live = read_centres(scheme, scheme.get("planning_area"))
-    quotes = "; ".join(f'"{s["quote"]}"' for s in suggestions if s.get("quote"))
-    note = f"The source page changed, so these fields are out of date: {', '.join(stale)}. New on the page: {quotes}"
+    db,
+    scheme_id: str,
+    scheme: Dict[str, Any],
+    scraped: Dict[str, Any],
+    page_changes: str,
+    contacts_gone: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Research the scheme, as an Update Suggestion does, and suggest the agent's value for every field.
+    Returns {suggestions, contacts_gone, concerns, notes}, the last two for the volunteer, or None without a draft.
+    Raises PageAttack."""
+    note = "The source page changed since the last check. Check the whole listing against it."
+    if gone := ", ".join(each["contact"] for each in contacts_gone):
+        note += f" No longer on it: {gone}."
+    if page_changes:
+        note += f" What changed (+ added, - removed):\n{page_changes}"  # cut to what fits in a request
     try:
         found = await research_scheme(
-            db, scheme.get("scheme") or "", scheme["link"], scraped, target_scheme_id=scheme_id, request_note=note
+            db,
+            scheme.get("scheme") or "",
+            scheme["link"],
+            scraped,
+            target_scheme_id=scheme_id,
+            request_note=note,
+            budget_seconds=RESEARCH_SECONDS,
         )
     except PageAttack:
         raise
     except Exception as e:
         logger.error(f"Research failed for {scheme_id}: {e}")
         found = None
-    values, area, concerns = {}, None, []
-    if found:
-        values, area, concerns = dict(found["llm_fields"]), found["planning_area"], _concerns(found["research"])
-        if set(stale) & set(taxonomy.FIELDS):
-            text = found["link_text"] or scraped.get("content") or ""
-            values |= await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
-        # "Contact X to ask how to apply." is what the agent writes when it found no rule
-        values = {f: v for f, v in values.items() if not (isinstance(v, str) and ASK.search(v) and not claims(v))}
-
-    changed, notes = [], []
-    for s in suggestions:
-        if s["field"] == "address":
-            new, concern = _new_address(s, values, area, live)
-            concerns += concern
-        else:
-            new = [{**s, "new_value": values[s["field"]]}] if values.get(s["field"]) else [s]
-        changed += new
-        if any(one is s for one in new):  # still the quick reviewer's value
-            label = s["field"].replace("llm_", "").replace("_", " ")
-            notes.append(
-                f"The new {label} comes from one quick read of the changed page, because research gave no value for it"
-            )
     if not found:
-        return {"suggestions": changed, "researched": False, "concerns": concerns, "notes": [NOT_RESEARCHED]}
+        return None
 
-    name, link = found["scheme_name"], found["scheme_url"]
-    if name and _words(name) != _words(scheme.get("scheme")):
-        notes.append(f"Research suggests another name: {name}")
-    if link and norm_url(link) != norm_url(scheme["link"]):
-        notes.append(f"Research suggests another link: {link}")
-    if found["logo_url"] and not scheme.get("image"):
-        notes.append(f"This scheme has no logo. Research found one: {found['logo_url']}")
-    research = found["research"]
-    if found_notes := [*research["to_check"], *filter(None, [research["notes"]])]:
-        notes += [WHOLE_SCHEME, *(MARKDOWN_LINK.sub(r"\1", note) for note in found_notes)]
-    return {"suggestions": changed, "researched": True, "concerns": concerns, "notes": notes}
+    research, area, concerns = found["research"], found["planning_area"], _concerns(found["research"])
+    values = keep_live_rules(found["llm_fields"], scheme, research.get("mostly_removed") or [])
+    # The tagger picks afresh every time, and often replaces a good tag with a vaguer one
+    if untagged := {field for field in taxonomy.FIELDS if not scheme.get(field)}:
+        text = found["link_text"] or scraped.get("content") or ""
+        tags = await asyncio.to_thread(tag_taxonomy, values, found["scheme_name"], text)
+        values |= {field: tag for field, tag in tags.items() if field in untagged}
+    values |= {"scheme": found["scheme_name"], "link": found["scheme_url"]}
+    if not scheme.get("image") and (found["logo_url"] or "").startswith("https://"):
+        values["image"] = found["logo_url"]
+
+    contact = {field: values.pop(field, None) for field in ("address", "phone", "email")}
+    live = read_centres(scheme, scheme.get("planning_area"))
+    several = isinstance(contact["address"], list) and read_centres(contact, area)
+    if several and max(len(several), len(live)) > 1:
+        values["centres"] = _new_centres(contact, area, live)
+    elif len(live) < 2:
+        values |= contact
+        if contact["address"] and area not in (None, NO_AREA):
+            values["planning_area"] = area
+
+    unsettled = research.get("unsettled") or []
+    concerns += unsettled
+    unconfirmed = [field for field, value in found["llm_fields"].items() if value and field not in {**values, **contact}]
+    for field in unconfirmed:
+        concerns.append(
+            f"The page changed, but research could not confirm all of {field.replace('_', ' ')}, so the live text stays. "
+            f"Check it against the page. The draft says: “{strip(str(found['llm_fields'][field]))[:1000]}”"
+        )
+
+    sources = research.get("field_sources") or {}
+    suggestions = [
+        {
+            "field": field,
+            "new_value": value,
+            "quote": None,
+            "page_url": sources.get(field),
+        }
+        for field, value in values.items()
+        if value
+    ]
+    others = research["notes"] or ""
+    for each in unsettled:
+        others = others.replace(each, "")
+    notes = [*(note for note in research["to_check"] if note not in concerns), *filter(None, [" ".join(others.split())])]
+    asked = [f for f in ("eligibility", "how_to_apply", *contact) if f not in unconfirmed]
+    missing = [f for f in asked if len(live) < 2 and scheme.get(f) and not values.get(f)]
+    if len(live) > 1 and not several:
+        notes.append("This scheme has several centres, and research gave no list of them, so the live centres stay")
+    if missing and not contacts_gone:
+        names = ", ".join(missing).replace("_", " ")
+        notes.append(f"Research gave nothing better for these, so the live text stays: {names}")
+    return {
+        "suggestions": suggestions,
+        # The agent found it on another page, so it still works
+        "contacts_gone": [each for each in contacts_gone if not shows_contact({**values, **contact}, each["contact"])],
+        "concerns": [MARKDOWN_LINK.sub(r"\1", each) for each in concerns],
+        "notes": [MARKDOWN_LINK.sub(r"\1", each) for each in notes],
+    }
+
+
+def changes_to_review(scheme: Dict[str, Any], suggestions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The suggestions that differ from the live listing. A field that only gained sources is among them, but is no reason
+    for a row, and neither is a side field."""
+    live = {**scheme, "llm_description": scheme.get("llm_description") or scheme.get("description")}
+    new_words = [s for s in suggestions if not _same_value(s["field"], live.get(s["field"]), s.get("new_value"))]
+    if not any(s["field"] not in SIDE_FIELDS for s in new_words):
+        return []
+
+    def gained_sources(s: Dict[str, Any]) -> bool:
+        new, old = (set(SOURCES.findall(str(text or ""))) for text in (s.get("new_value"), live.get(s["field"])))
+        return s["field"] in ("llm_description", "eligibility", "how_to_apply") and bool(new - old)
+
+    return [s for s in suggestions if s in new_words or gained_sources(s)]
 
 
 def truncate_record_diff(record: Dict[str, Any], max_bytes: int = MAX_SNAPSHOT_BYTES) -> Dict[str, Any]:
@@ -684,20 +701,19 @@ class ContentStore:
 
 
 ScrapeFn = Callable[[str], Awaitable[Dict[str, Any]]]
-ReviewFn = Callable[[Dict[str, Any], str], Awaitable[List[Dict[str, Any]]]]
-ResearchFn = Callable[[Any, str, Dict[str, Any], Dict[str, Any], List[Dict[str, Any]]], Awaitable[Dict[str, Any]]]
+ResearchFn = Callable[..., Awaitable[Optional[Dict[str, Any]]]]  # same arguments as research_changes
 
 
 async def check_scheme(
     scheme_id: str,
     store: ContentStore,
     scrape: ScrapeFn,
-    review: ReviewFn = review_changes,
     research: ResearchFn = research_changes,
     now: Optional[datetime] = None,
+    exa: Callable[[str], str] = exa_page_text,
 ) -> Dict[str, Any]:
     """Run a content check for one scheme. Returns {scheme_id, outcome, detail, check_id}, where
-    outcome is one of: not_found, skipped, scrape_failed, baseline, unchanged, flagged, error."""
+    outcome is one of: not_found, skipped, scrape_failed, baseline, unchanged, flagged, not_researched, error."""
     now = now or datetime.now(timezone.utc)
     result: Dict[str, Any] = {"scheme_id": scheme_id, "outcome": "", "detail": None, "check_id": None, "diff": None}
 
@@ -717,10 +733,19 @@ async def check_scheme(
         return done("skipped", f"status {scheme['status']}")
     # One scrape only; missing main content falls back to normalized full-page text.
     try:
-        scrape_result = await scrape(scheme["link"])
-        if scrape_result.get("error"):
-            raise MainContentExtractionError(str(scrape_result["error"]))
-        new = scraped_pages(scrape_result)
+        try:
+            scrape_result = await scrape(scheme["link"])
+            if scrape_result.get("error"):
+                error = str(scrape_result["error"])
+                raise (MainContentExtractionError if GONE.search(error) else SiteRefused)(error)
+            new = scraped_pages(scrape_result)
+        except SiteRefused as refused:
+            logger.warning(f"{scheme['link']} refused our browser, trying Exa: {refused}")
+            try:
+                scrape_result = await read_again(scheme["link"], exa)
+                new = scraped_pages(scrape_result)
+            except MainContentExtractionError as exc:
+                raise MainContentExtractionError(f"{refused} ({exc})") from exc
         if not new:
             raise MainContentExtractionError("No pages extracted")
     except Exception as exc:
@@ -733,6 +758,9 @@ async def check_scheme(
     if old is None:
         store.save_pages(scheme_id, page_entries(new), new, now)
         return done("baseline", f"{len(new)} page(s) saved")
+    if not old.keys() & new.keys():
+        store.save_pages(scheme_id, page_entries(new), new, now)
+        return done("baseline", "the link changed since the last check")
 
     changed = changed_pages(old, new)
     # Existing hashes without text are a migration baseline, not an AI-reviewable diff.
@@ -743,31 +771,31 @@ async def check_scheme(
         if previous is None or any(c["change"] == "changed" and norm_url(c["url"]) not in previous for c in changed):
             store.save_pages(scheme_id, page_entries(new), new, now)
             return done("baseline", "normalized text snapshot initialized")
-    contacts_gone = contact_check(old, new)
+        if any(len(text) < MIN_TEXT_CHARS or error_page(text) for text in previous.values()):
+            store.save_pages(scheme_id, page_entries(new), new, now)
+            return done("baseline", "the page saved last time was an error page")
+    contacts_gone = [each for each in contact_check(old, new) if shows_contact(scheme, each["contact"])]
     if not changed and not contacts_gone:
         store.save_pages(scheme_id, page_entries(new), new, now)
         return done("unchanged")
 
     suggestions: List[Dict[str, Any]] = []
-    cut = False
-    text_diff = None
-    researched: Optional[bool] = None  # None: no field was out of date. False: no usable draft.
+    researched = True
     concerns: List[str] = []
     notes: List[str] = []
+    text_diff = format_pages([c["url"] for c in changed], new, previous or {}) or None
     try:
-        if changed:
-            pages = format_pages([c["url"] for c in changed], new, previous or {})
-            text_diff = pages if pages.strip() else None
-            suggestions = filter_suggestions(await review(scheme, pages), scheme)
-        if suggestions:
-            found = await research(store.db, scheme_id, scheme, scrape_result, suggestions)
-            suggestions = [
-                s for s in found["suggestions"] if not _same_words(scheme.get(s["field"]), s.get("new_value"))
-            ]
-            researched, concerns, notes = found["researched"], found["concerns"], found["notes"]
-    except ReviewError as e:
-        # Nothing written: the stored hashes stay and the scheme is retried next run.
-        return done("error", str(e))
+        found = await research(store.db, scheme_id, scheme, scrape_result, text_diff or "", contacts_gone)
+        if found is None:
+            # Nothing written, so the change is found again when the scheme is checked again
+            return done("not_researched", "the research agent gave no draft")
+        suggestions = changes_to_review(scheme, found["suggestions"])
+        contacts_gone, concerns, notes = found["contacts_gone"], found["concerns"], found["notes"]
+        drafted = {s["field"]: str(s.get("new_value") or "") for s in found["suggestions"]}
+        drafted["phone"] = f"{drafted.get('phone', '')} {drafted.get('centres', '')}"
+        unseen = [each["contact"] for each in contact_check(old, new, other_reader=True)]
+        if unseen := [each for each in unseen if shows_contact(scheme, each) and not shows_contact(drafted, each)]:
+            concerns.append(f"The site refused our browser, and these were not found on it any more: {', '.join(unseen)}")
     except PageAttack:
         # Nothing from these pages can be trusted, a new phone number included
         suggestions, contacts_gone, researched, concerns = [], [], False, [PAGE_ATTACK]
@@ -792,19 +820,16 @@ async def check_scheme(
         "pages": changed,
         "diff": text_diff,
         "text_diff": text_diff,
-        "review_input_truncated": cut,
         "suggestions": suggestions,
         "contact_check": contacts_gone,
         "researched": researched,
         "review_notes": [*concerns, *notes],
         "new_pages": page_entries(new),
         "new_snapshot": new_snapshot,
-        "model": REVIEW_MODEL,
-        "prompt_version": PROMPT_VERSION,
     }
     record = truncate_record_diff(record)
     check_id = store.save_flagged(scheme_id, record, now)
     result["check_id"] = check_id
     result["diff"] = record.get("diff")
     detail = f"{len(suggestions)} suggestion(s), {len(contacts_gone)} contact(s) gone"
-    return done("flagged", detail + (", not researched" if researched is False else ""))
+    return done("flagged", detail + ("" if researched else ", not researched"))

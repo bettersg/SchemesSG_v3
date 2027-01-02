@@ -574,12 +574,12 @@ def build_new_scheme_duplicate_message(
     return {
         "text": f"Scheme already exists: {scheme_name}",
         "blocks": [
-            {"type": "header", "text": {"type": "plain_text", "text": "Duplicate URL Detected", "emoji": True}},
+            {"type": "header", "text": {"type": "plain_text", "text": "Duplicate Scheme Detected", "emoji": True}},
             {
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": ":no_entry: *This scheme was not added because the same URL already exists in the database.*",
+                    "text": ":no_entry: *This scheme was not added because one with the same link and name already exists.*",
                 },
             },
             {

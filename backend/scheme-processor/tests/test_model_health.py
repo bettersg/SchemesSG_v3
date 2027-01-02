@@ -4,7 +4,6 @@ from unittest.mock import MagicMock
 
 import openai
 import pytest
-from app.content_check import REVIEW_MODEL
 from app.main import app
 from fastapi.testclient import TestClient
 
@@ -20,11 +19,11 @@ def azure(monkeypatch):
     return client.chat.completions.create
 
 
-def test_answers_when_every_model_answers(azure):
+def test_answers_when_the_model_answers(azure):
     response = TestClient(app).get("/health/model")
 
     assert response.status_code == 200
-    assert sorted(call.kwargs["model"] for call in azure.call_args_list) == sorted(["service-model", REVIEW_MODEL])
+    assert [call.kwargs["model"] for call in azure.call_args_list] == ["service-model"]
 
 
 def test_a_retired_deployment_fails_the_check_without_the_key(azure):

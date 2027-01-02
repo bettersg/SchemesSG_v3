@@ -6,22 +6,30 @@ calls only: no Notion AI, nothing that needs a paid plan. Property names are mat
 the column names in a job's schema are a contract with its Notion database.
 """
 
+import re
 import time
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Collection, Dict, Iterable, List, Optional
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 
+PROD_PROJECT_ID = "schemessg"  # the only project whose jobs may use Notion: the boards have no copy for development
 NOTION_API = "https://api.notion.com/v1"
 NOTION_VERSION = "2026-03-11"
 # Notion allows ~3 requests/second per connection.
 REQUEST_INTERVAL_SEC = 0.34
 # Notion rejects a single rich-text piece longer than this; longer text is split into pieces.
-MAX_TEXT = 2000
+MAX_TEXT = 1000  # the limit is 2000, but Notion counts an emoji as two
 # ...and a rich-text value with more pieces than this.
 MAX_PIECES = 100
+# The Markdown in scheme texts: bold, links, and numbered links to sources, such as [2](https://a.sg "Fact sheet (2022)")
+MARKDOWN = re.compile(
+    r"\*\*(?P<bold>[^\s*](?:[^*\n]*[^\s*])?)\*\*"
+    r"|\[(?P<label>[^\[\]\n]+)\]\((?P<url>https?://(?:[^\s()]|\([^\s()]*\))+)(?:\s+\"(?P<title>[^\"\n]*)\")?\)"
+)
 
 
 class NotionClient:
@@ -106,6 +114,10 @@ class NotionClient:
                 return users
             cursor = result["next_cursor"]
 
+    def emails_by_user(self) -> Dict[str, str]:
+        people = ((user["id"], (user.get("person") or {}).get("email")) for user in self.list_users())
+        return {user_id: email.lower() for user_id, email in people if email}
+
     def trash_page(self, page_id: str) -> dict:
         """Move a row to Notion's trash (restorable there for ~30 days)."""
         return self._call("PATCH", f"/pages/{page_id}", {"in_trash": True})
@@ -138,6 +150,67 @@ def rich_text(value: Any) -> List[dict]:
     return [{"type": "text", "text": {"content": piece}} for piece in pieces]
 
 
+def linked_text(value: Any) -> List[dict]:
+    """Markdown -> Notion rich text with real links and bold, so nobody has to read or edit Markdown. A source number
+    shows as [2]; the name of its source is left out. Past Notion's limit of pieces the rest stays Markdown."""
+    text, pieces, at = str(value or ""), [], 0
+    for found in MARKDOWN.finditer(text):
+        if len(pieces) + len(rich_text(text[at:])) + 2 > MAX_PIECES:
+            break
+        pieces += rich_text(text[at : found.start()])
+        label, url = found["label"], found["url"]
+        if found["bold"]:
+            pieces += [{**piece, "annotations": {"bold": True}} for piece in rich_text(found["bold"])]
+        elif len(url) > MAX_TEXT or len(label) > MAX_TEXT:  # Notion refuses these
+            pieces += rich_text(found[0])
+        else:
+            content = f"[{label}]" if label.isdigit() else label
+            pieces.append({"type": "text", "text": {"content": content, "link": {"url": url}}})
+        at = found.end()
+    return [*pieces, *rich_text(text[at:])]
+
+
+def link_key(url: str) -> str:
+    """An address as Notion gives it back: https://A.sg becomes https://a.sg/."""
+    parts = urlsplit(url)
+    return parts._replace(netloc=parts.netloc.lower(), path=parts.path or "/").geturl()
+
+
+def _says_itself(text: str, url: str) -> bool:
+    """Notion links a web address, email or phone that someone types. The website does that by itself."""
+    one, other = (re.sub(r"^(?:https?://|mailto:|tel:)|[\s/()-]", "", each).lower() for each in (text, url))
+    return one == other
+
+
+def to_markdown(pieces: List[dict]) -> str:
+    """Notion rich text -> Markdown, the reverse of linked_text."""
+    runs: List[list] = []
+    for piece in pieces or []:
+        sent = piece.get("text") or {}
+        text = piece.get("plain_text", sent.get("content", ""))
+        url = piece.get("href") or (sent.get("link") or {}).get("url") or ""
+        look = [url, bool((piece.get("annotations") or {}).get("bold"))]
+        if runs and runs[-1][1:] == look:  # one link or bold text, cut in two
+            runs[-1][0] += text
+        else:
+            runs.append([text, *look])
+
+    def written(text: str, url: str, bold: bool) -> str:
+        inner = text.strip()
+        if not inner:
+            return text
+        before, after = text.split(inner, 1)
+        # A link to another Notion page has no https://, and nobody outside can open it
+        if re.match(r"https?://|mailto:|tel:", url) and not _says_itself(inner, url):
+            number = re.fullmatch(r"\[?(\d{1,2})\]?", inner)
+            inner = f"[{number[1] if number else inner}]({link_key(url)})"
+        if bold:
+            inner = re.sub(r"(?m)^([ \t]*)(\S(?:.*\S)?)([ \t]*)$", r"\1**\2**\3", inner)
+        return f"{before}{inner}{after}"
+
+    return "".join(written(*run) for run in runs)
+
+
 def decode_property(prop: dict) -> Any:
     """Notion property value -> plain Python value."""
     kind = prop.get("type")
@@ -160,17 +233,22 @@ def decode_property(prop: dict) -> Any:
     return value
 
 
-def decode_row(page: dict) -> Dict[str, Any]:
-    return {name: decode_property(prop) for name, prop in page.get("properties", {}).items()}
+def decode_row(page: dict, linked: Collection[str] = ()) -> Dict[str, Any]:
+    """A row's plain values. The text columns in ``linked`` keep their links and bold, as Markdown. In any other column those
+    come along when someone pastes from a website, and would be saved as part of a phone number or a name."""
+    return {
+        name: to_markdown(prop["rich_text"]) if name in linked and prop.get("type") == "rich_text" else decode_property(prop)
+        for name, prop in page.get("properties", {}).items()
+    }
 
 
-def encode_properties(values: Dict[str, Any], types: Dict[str, str]) -> dict:
-    """Plain values -> Notion property payload."""
+def encode_properties(values: Dict[str, Any], types: Dict[str, str], linked: Collection[str] = ()) -> dict:
+    """Plain values -> Notion property payload. Markdown in the ``linked`` columns becomes real links and bold."""
     encoded = {}
     for name, value in values.items():
         kind = types[name]
         if kind in ("title", "rich_text"):
-            encoded[name] = {kind: rich_text(value)}
+            encoded[name] = {kind: linked_text(value) if name in linked else rich_text(value)}
         elif kind == "select":
             encoded[name] = {"select": {"name": value} if value else None}
         elif kind == "multi_select":

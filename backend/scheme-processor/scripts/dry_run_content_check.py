@@ -1,7 +1,7 @@
 """
 Dry run of the monthly content check (issue #407).
 
-Same scrape, page-hash compare, AI review and research as the monthly content check, but nothing is
+Same scrape, page-hash compare and research as the monthly content check, but nothing is
 written to Firestore: the stored hashes stay as the baseline, so the run can be repeated to count how many
 schemes get flagged.
 
@@ -38,7 +38,6 @@ from app.content_check import (
     changed_pages,
     check_scheme,
     research_changes,
-    review_changes,
     scraped_pages,
     stored_pages,
 )
@@ -101,7 +100,7 @@ def pages_changed(scheme, scraped):
     return changed_pages(old, new) if old is not None and new else []
 
 
-async def run(db, scheme_ids, scrape_page=None, review=review_changes, research=research_changes):
+async def run(db, scheme_ids, scrape_page=None, research=research_changes):
     if scrape_page is None:
         from app.services.scraper import scrape_url
 
@@ -118,7 +117,7 @@ async def run(db, scheme_ids, scrape_page=None, review=review_changes, research=
             return scraped
 
         try:
-            res = await check_scheme(scheme_id, store, scrape, review=review, research=research)
+            res = await check_scheme(scheme_id, store, scrape, research=research)
         except Exception as e:
             res = {"scheme_id": scheme_id, "outcome": "error", "detail": f"{type(e).__name__}: {e}"[:500]}
 

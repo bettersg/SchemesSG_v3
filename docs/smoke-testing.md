@@ -47,6 +47,6 @@ Availability failures also retain the page screenshot and trace. The smoke uses
 no credential or secret, never submits a search or form, cannot contact the
 production host, and cannot write development or production data.
 
-`.github/workflows/nightly-browser.yml` runs this smoke nightly and by manual
-dispatch. Availability/configuration and product steps have distinct names so
+`.github/workflows/nightly-browser.yml` runs this smoke nightly, on pull requests
+into `main`, and by manual dispatch. Availability/configuration and product steps have distinct names so
 the failure class is visible before opening the retained report and trace.

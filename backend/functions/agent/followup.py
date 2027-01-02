@@ -5,6 +5,7 @@ import re
 from langchain_core.messages import AIMessage
 from langgraph.graph.state import StateGraph, START
 from integrations.llm_manager import LLMManager, is_content_filter_error
+from search.llm_projection import without_citations
 from .prompts.followup import (
     DEFAULT_FOLLOWUP_KV,
     FOLLOWUP_SYSTEM_TEMPLATE,
@@ -120,8 +121,7 @@ def parse_schemes_json(schemes_json: object) -> str:
             return "\n".join(
                 [
                     f"Scheme Name: {item.get('scheme', 'Unnamed Scheme')} - Scheme Description: {item.get('description', 'No description')}"
-                    for item in data
-                    if isinstance(item, dict)
+                    for item in without_citations([item for item in data if isinstance(item, dict)])
                 ]
             )
     except Exception:

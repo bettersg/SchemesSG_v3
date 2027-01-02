@@ -6,6 +6,7 @@ import CategoryTag from "./category-tag";
 import { productCard } from "@/lib/design-system/product-styles";
 import { getSchemeCategory } from "@/lib/design-system/categories";
 import { track } from "@/lib/analytics";
+import { withoutCitations } from "@/lib/citations";
 import { useLingui } from "@lingui/react/macro";
 
 interface SchemeCardProps {
@@ -100,7 +101,7 @@ function SchemeCard({
         </div>
       </div>
       <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-(--schemes-ink-soft)">
-        {scheme.summary || scheme.description}
+        {scheme.summary || withoutCitations(scheme.description)}
       </p>
     </Link>
   );
