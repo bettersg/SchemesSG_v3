@@ -8,7 +8,12 @@ const buildScheme = {
   scheme: "Fixture Public Scheme",
   agency: "SchemesSG Test Agency",
   scheme_type: ["Community Support"],
-  who_is_it_for: ["Singapore residents"],
+  // A scheme page only tags an audience that another scheme shares, so two are shared with Family Care Fund.
+  who_is_it_for: [
+    "Singapore residents",
+    "Low income families",
+    "Transnational families/Foreign spouses",
+  ],
   description:
     "A stable record used to verify the deterministic public SSG build.",
   summary: "Deterministic public build fixture.",
