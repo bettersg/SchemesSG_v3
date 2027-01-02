@@ -161,6 +161,7 @@ class Research:
     areas: Dict[str, Optional[str]] = field(default_factory=dict)  # address -> planning area, so each is looked up once
     centres: List[Centre] = field(default_factory=list)  # the draft's more_centres that passed the check
     live_centres: List[Centre] = field(default_factory=list)
+    live: Dict[str, Any] = field(default_factory=dict)  # the listing that an update is for
     proven: set = field(default_factory=set)  # lines that passed the second check, so they aren't checked again
     unproven: Dict[str, str] = field(default_factory=dict)  # lines of eligibility / how_to_apply to leave out
     left_out: List[str] = field(default_factory=list)  # conditions on the pages that the draft doesn't mention

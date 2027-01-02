@@ -1935,6 +1935,39 @@ def test_a_sentence_from_many_pages_is_asked_about_and_never_loses_a_source():
     assert [word in text for word in ("/homes ", "/visits ", "/calls ", "/trips ")] == [True] * 4
 
 
+def test_a_named_link_to_the_source_becomes_a_number_in_the_description():
+    line, form = "[Visits](" + GUIDE + "), every Saturday for one hour.", "https://charity.sg/rochor"
+    run = described_run(f"It helps seniors.\n\n- {line}\n- Fill in the [form]({form}).", lines=[])
+    run.draft.evidence += [Evidence(line="Visits, every Saturday for one hour.", quote="Volunteers visit every Saturday", url=GUIDE, scope="scheme", source_name="Visits")]
+    text = research_result.result(run)["llm_fields"]["llm_description"]
+    assert f'- Visits, every Saturday for one hour. [1]({GUIDE} "Visits")' in text and f"[form]({form})" in text
+
+
+def test_an_update_is_asked_once_about_live_rules_that_it_drops():
+    run = described_run()
+    run.live = {"eligibility": f'- Aged 60 or above [1]({GUIDE} "x")\n- Referred by a social worker at a hospital\n- Lives alone with no caregiver'}
+    advice = research_checks.reminders(run)["live rules"]
+    assert "Referred by a social worker" in advice and "no caregiver" in advice and "Aged 60" not in advice
+    run.rejections = 1
+    assert "live rules" not in research_checks.reminders(run)
+    run.rejections, run.live = 0, {}
+    assert "live rules" not in research_checks.reminders(run)
+
+
+@pytest.mark.parametrize(
+    "draft, live, kept",
+    [
+        ("For youth. Contact Boys' Town to check if you can join.", "- Boys aged 10 to 21\n- Referred by MSF\n- Lives here", False),
+        ("- Boys aged 10 to 21\n- Referred by MSF\n\nContact Boys' Town to check if you can join.", "- Boys aged 10", True),
+        ("- Boys aged 12 to 21", "- Boys aged 10 to 21\n- Referred by MSF", True),  # a real change, and the reviewer sees both
+        ("Contact Boys' Town to check if you can join.", "Anyone", False),
+        ("Contact Boys' Town to check if you can join.", None, True),
+    ],
+)
+def test_a_vaguer_draft_never_replaces_live_rules(draft, live, kept):
+    assert ("eligibility" in fact_check.keep_live_rules({"eligibility": draft}, {"eligibility": live})) is kept
+
+
 def test_cited_sentences_of_the_description_are_checked_like_rules():
     run = described_run()
     research_checks.check_quotes(run)

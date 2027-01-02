@@ -215,6 +215,7 @@ async def research_scheme(
     try:
         every = await asyncio.to_thread(_listed_schemes, db)
         live = every.get(target_scheme_id) if target_scheme_id else None
+        run.live = live or {}
         run.live_centres = read_centres(live, live.get("planning_area")) if live else []
         run.known_images = {s.get("image") for s in every.values() if s.get("status") != "retired"}
         run.listed = {i: s for i, s in every.items() if s.get("status") not in ("retired", "inactive")}

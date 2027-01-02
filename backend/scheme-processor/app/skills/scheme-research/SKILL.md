@@ -141,7 +141,7 @@ or a rule that holds for a time, start with when you checked: "As of December 20
   everything the organisation does. Use what child pages and other sources say when it helps the reader decide: those facts matter
   as much as the ones on the listing's own page, and each carries its source (see Citations). Keep facts from different pages
   in separate sentences, so that each can have its own source. A list from several pages, such as an organisation's services,
-  goes in bullets, one for each page. If other programmes on the same page have their own listing, leave them out. Don't repeat
+  goes in bullets, one for each page. Don't link a page by name only because a fact comes from it: the number does that. If other programmes on the same page have their own listing, leave them out. Don't repeat
   the eligibility rules or the steps.
 - **eligibility:** at most five bullets, one rule each, under 25 words. Look for each of these before you call it done:
   citizenship or residency, age, income or means test, condition or need, who must refer, exclusions, and what decides how much
