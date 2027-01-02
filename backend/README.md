@@ -428,7 +428,7 @@ gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles
 
 The account also reads `SCHEMES_APP_CONFIG`: it is in that secret's accessors in `bettersg/schemessg-infra`.
 
-The monthly schedule for the content check (10:00 SGT on the 1st), and the Firebase service account's right to call the
+The monthly schedule for the content check (1:00 SGT on the 1st), and the Firebase service account's right to call the
 service and run the job. For production, `FIREBASE_SA=firebase-adminsdk-jt0tt@schemessg.iam.gserviceaccount.com`:
 
 ```sh
@@ -441,6 +441,10 @@ gcloud scheduler jobs create http scheduled-content-check --location asia-southe
   --schedule "0 1 1 * *" --time-zone Asia/Singapore --http-method POST --oauth-service-account-email $FIREBASE_SA \
   --uri "https://asia-southeast1-run.googleapis.com/v2/projects/$P/locations/asia-southeast1/jobs/scheme-content-check:run"
 ```
+
+Only production reviews content. In development, the monthly schedule and the hourly Notion job are paused, because a run would use up
+the AI model that live chat shares, and the code never touches Notion outside `schemessg`. To pause a schedule again:
+`gcloud scheduler jobs pause scheduled-content-check --location asia-southeast1 --project schemessg-v3-dev`.
 
 ## Firebase Projects
 

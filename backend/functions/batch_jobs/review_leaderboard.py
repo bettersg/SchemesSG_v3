@@ -25,13 +25,12 @@ from slack_sdk.errors import SlackApiError
 from utils.catalog_filtering import as_datetime
 from utils.runtime_secrets import RUNTIME_SECRETS
 
-from batch_jobs.notion_client import NotionClient, decode_row, encode_properties
+from batch_jobs.notion_client import PROD_PROJECT_ID, NotionClient, decode_row, encode_properties
 
 
 ENTRIES = "schemeEntries"
 CHECKS = "contentChecks"
 NOTION_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-PROD_PROJECT_ID = "schemessg"
 # "Review Leaderboard" data source in the Better.sg workspace.
 DATA_SOURCE_ID = "47fea1bd-3359-4dce-9325-620776f0a176"
 SGT = timezone(timedelta(hours=8))
