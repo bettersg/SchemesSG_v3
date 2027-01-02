@@ -267,10 +267,12 @@ def suggested_centres(record: Dict[str, Any]) -> List[Centre]:
 
 
 def picked_logo(links: List[str], old: str) -> str:
-    """The logo to save: the last one that was added, so nobody has to remove the live one or the AI's first."""
-    new = next((link for link in reversed(links) if not link or link != old), None)  # "" is an upload
-    if new is None:
-        return old if links else ""
+    """The logo to save. Like the board's Ready? field, it allows one picture, so that nobody has to guess which is used."""
+    if len(links) > 1:
+        raise SendBack("There is more than one picture in Logo. Keep only the right one.")
+    new = links[0] if links else ""
+    if not links or (new and new == old):
+        return new
     if not new:
         raise SendBack(
             "The new logo is an upload, and links to uploads stop working. Add the link of an image instead."

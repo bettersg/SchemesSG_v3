@@ -309,6 +309,12 @@ confirm. A row goes back to Pending, with the reason, when saving it could lose 
 someone else changed since. Column names are a contract with the board: renaming one breaks the sync. Details are in
 `functions/batch_jobs/notion_content_review.py`, and what an approval saves in `functions/new_scheme/approval_handler.py`.
 
+Set by hand on the board, because Notion's API can't make rules:
+
+- The formula field `🚦 Ready?` says what to fix. It repeats the checks that send a row back, so people see them while they type.
+- The rules (⚡) copy an edited scheme name between the page title and its field, put whoever edits a row in Reviewer, and set
+  Status back to Pending when a row in the view "Needs fixing" is approved. Without them, the job still makes the same checks.
+
 Cards that were posted to Slack before #637 can still be decided there.
 
 ### Monthly content check

@@ -976,6 +976,47 @@ def test_two_different_new_names_go_back():
     assert result["failed"] == 1 and saved["scheme"] == "Care Fund" and "Make them the same" in notion.body_text("page-1")
 
 
+#### Schemes with only some contact details
+
+
+NO_CONTACTS = {"address": "", "phone": "", "email": "", "planning_area": "No Location"}
+ONLY_EMAIL = {**NO_CONTACTS, "email": "a@b.sg"}
+
+
+@pytest.mark.parametrize("missing", ["", None], ids=["empty text", "nothing stored"])
+def test_only_an_email_uses_the_email_field_and_not_centres(missing, no_lookup):
+    live = {**ONLY_EMAIL, "address": missing, "phone": missing}
+    db, notion = setup(**live)
+    flag(db)
+    push(db, notion)
+    row = notion.row("page-1")
+    assert [row[C[f]] for f in ("centres", "address", "phone", "email", "planning_area")] == ["", "", "", "a@b.sg", "No Location"]
+    assert saved_centres(approve(db, notion)[1]) == live  # approving another field leaves all four as they were
+
+
+@pytest.mark.parametrize(
+    "typed, expected",
+    [
+        ({"email": "new@b.sg"}, {"email": "new@b.sg"}),
+        ({"email": "a@b.sg, c@d.sg"}, {"email": "a@b.sg, c@d.sg"}),
+        ({"phone": "6111 1111"}, {"phone": "6111 1111"}),
+        ({"address": BEDOK}, {"address": BEDOK, "planning_area": "BEDOK"}),
+        ({"email": ""}, {"email": ""}),
+        ({"centres": "new@b.sg"}, {"email": "new@b.sg"}),
+        ({"centres": f"{BEDOK} | 6111 1111"}, {"address": BEDOK, "phone": "6111 1111", "email": "", "planning_area": "BEDOK"}),
+    ],
+    ids=["email", "two emails", "phone added", "address added", "email removed", "one email in Centres", "one place in Centres"],
+)
+def test_one_place_is_always_saved_as_text(monkeypatch, typed, expected):
+    """Never as lists, which are for several centres, also when someone uses Centres for it."""
+    monkeypatch.setattr("new_scheme.centres._look_up", lambda addresses, seconds: {BEDOK: "BEDOK"})
+    db, notion = setup(**ONLY_EMAIL)
+    flag(db)
+    push(db, notion)
+    saved = approve(db, notion, **{C[field]: value for field, value in typed.items()})[1]
+    assert saved_centres(saved) == {**ONLY_EMAIL, **expected}
+
+
 def test_hourly_job_can_look_up_areas():
     secrets = review.scheduled_notion_content_review.__firebase_endpoint__.secretEnvironmentVariables
     assert "ONEMAP_EMAIL_PASSWORD" in {secret["key"] for secret in secrets}
@@ -1084,20 +1125,9 @@ def test_row_shows_the_logo_and_leaves_it_when_nobody_changes_it():
     assert result["approved"] == 1 and saved["image"] == OLD_LOGO
 
 
-@pytest.mark.parametrize("links", [(NEW_LOGO,), (OLD_LOGO, NEW_LOGO), (NEW_LOGO, OLD_LOGO)], ids=["replaced", "added", "added first"])
-def test_new_logo_is_saved_whether_or_not_the_old_one_was_removed(links):
-    result, saved, _ = approve_logo(OLD_LOGO, *links)
+def test_new_logo_is_saved():
+    result, saved, _ = approve_logo(OLD_LOGO, NEW_LOGO)
     assert result["approved"] == 1 and saved == NEW_LOGO
-
-
-def test_logo_added_last_is_used_when_the_ais_is_still_there():
-    ai = "https://example.org/photo.jpg"
-    db, notion = setup(image=None)
-    flag(db, suggestions=[{"field": "image", "new_value": ai}])
-    push(db, notion)
-    notion.pages["page-1"]["properties"][C["image"]] = files(ai, NEW_LOGO)
-    saved = approve(db, notion)[1]
-    assert saved["image"] == NEW_LOGO and list(saved["reviewer_edits"]) == ["image"]
 
 
 def test_scheme_without_a_logo_can_get_one():
@@ -1127,10 +1157,12 @@ def test_approving_without_touching_the_logo_keeps_it(live):
 @pytest.mark.parametrize(
     "links, reason",
     [
-        ((OLD_LOGO, ""), "upload"),
+        (("",), "upload"),
         (("http://example.org/new.png",), "https"),
+        ((OLD_LOGO, NEW_LOGO), "more than one"),
+        ((NEW_LOGO, ""), "more than one"),
     ],
-    ids=["uploaded", "http"],
+    ids=["uploaded", "http", "old one still there", "new and uploaded"],
 )
 def test_logo_that_cannot_be_used_goes_back_to_the_volunteer(links, reason):
     result, saved, notion = approve_logo(OLD_LOGO, *links)
@@ -1640,6 +1672,18 @@ def test_submission_about_a_scheme_that_is_gone_can_only_be_rejected(kind, live)
     assert sweep(db, notion)["failed"] == 1
     assert notion.row("page-1")["Status"] == "Pending" and "Set Status to Rejected" in notion.body_text("page-1")
     assert db.get_document("schemes", "s1") == scheme(**live)
+
+
+def test_new_scheme_with_only_an_email(no_lookup):
+    db, notion = FakeFirestore(), FakeNotion()
+    submit(db, "new", llm_fields={**DRAFT, "address": None, "phone": None, "email": "a@b.sg"}, planning_area=None)
+    push_waiting(db, notion)
+    row = notion.row("page-1")
+    assert (row[C["centres"]], row[C["address"]], row[C["phone"]], row[C["email"]]) == ("", "", "", "a@b.sg")
+    notion.set_values("page-1", Status="Approved")
+    sweep(db, notion)
+    saved = db.get_document("schemes", db.get_document("schemeEntries", "entry-1")["approved_scheme_id"])
+    assert saved_centres(saved) == ONLY_EMAIL
 
 
 @pytest.mark.parametrize("columns", [("Scheme name", review.NAME_COLUMN), (C["link"],)], ids=["name", "link"])
