@@ -5,6 +5,7 @@ import json
 import os
 from typing import Any
 
+from agent.postal_code import POSTAL_CODE
 from langchain_community.tools import DuckDuckGoSearchResults
 from langgraph.config import get_stream_writer
 from langchain_core.tools import StructuredTool
@@ -52,6 +53,8 @@ def _normalize_ddg_item(item: Any) -> dict[str, str] | None:
 
 def _duckduckgo_web_search_sync(query: str, max_results: int = 5) -> dict[str, Any]:
     max_results = max(1, min(int(max_results), 10))
+    # A postal code can point to one home, and China uses six digits too, so searching one finds places there.
+    query = " ".join(POSTAL_CODE.sub("", query).split())
     logger.info(f"duckduckgo_web_search tool invoked | query={query}")
     try:
         writer = get_stream_writer()
